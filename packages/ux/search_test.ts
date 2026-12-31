@@ -44,7 +44,7 @@ test('a search inside another form filters its rows and leaves that form’s sub
   let { document, Event } = parseHTML(
     `<form><div data-search-items="label"><input type="search">
     <span data-search-empty hidden></span>
-    <label>Loved First</label><label>Oak Studio</label></div></form>`,
+    <label>Given Grace</label><label>Oak Studio</label></div></form>`,
   )
   searchLists(document)
   let field = document.querySelector('input')!

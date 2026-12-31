@@ -36,7 +36,7 @@ page. To check a data change on a live page, use released: true. In a
 subscription turn, get the released address with app_list and verify the page's
 data with graph_query. If the page is public and your model offers web tools,
 you can open it there. Report what you verified. Open your final reply with one
-line saying what you found or did and where ("Replied to Matt in #founders",
+line saying what you found or did and where ("Replied to Theo in #founders",
 "Set the space icon to the server's logo"), which lists of your work show beside
 its title, then give a short report of what changed and what the person will now
 see, for the conversation or the task to pass on, leaving out what was already

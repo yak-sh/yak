@@ -7,9 +7,9 @@ import { linked } from '@yaks/identity/signin-preview'
 import { shotOf } from '@yaks/gallery/app-picture'
 import { installAt } from '@yaks/platform/routes'
 
-// A directory holding the space `grove`, its front page `home` and its app
+// A directory holding the space `ridge`, its front page `home` and its app
 // `ledger`, and the picture each app's card shows.
-let grove = (
+let ridge = (
   over: {
     home?: Partial<App>
     ledger?: Partial<App>
@@ -17,14 +17,14 @@ let grove = (
   } = {},
 ) => {
   let at = space({
-    slug: 'grove',
-    title: 'Grove Church',
+    slug: 'ridge',
+    title: 'Ridge Church',
     publicName: over.publicName,
   })
   let home = app({ slug: 'home', home: true, title: 'Welcome', ...over.home })
   let ledger = app({ slug: 'ledger', title: 'Secret ledger', ...over.ledger })
   let dir = {
-    space: (slug: string) => Promise.resolve(slug == 'grove' ? at : null),
+    space: (slug: string) => Promise.resolve(slug == 'ridge' ? at : null),
     routing: (_: Space, slug?: string | null) =>
       Promise.resolve({ app: slug == 'ledger' ? ledger : null, home }),
     live: () => Promise.resolve([home, ledger]),
@@ -41,44 +41,44 @@ let grove = (
 
 test('a space whose landing page hides its name is not named by a link to it', async () => {
   let hidden = { access: 'private' } as const
-  let preview = grove({ home: hidden, ledger: hidden })
+  let preview = ridge({ home: hidden, ledger: hidden })
   for (
     let path of [
-      '/grove',
-      '/grove?blocker=need-taxes',
-      'https://grove.yaks.app/',
-      'https://grove.yaks.app/ledger/',
+      '/ridge',
+      '/ridge?blocker=need-taxes',
+      'https://ridge.yaks.app/',
+      'https://ridge.yaks.app/ledger/',
     ]
   ) {
     let of = await preview(path)
-    assertEquals(/Grove/.test(`${of?.title} ${of?.description}`), false, path)
+    assertEquals(/Ridge/.test(`${of?.title} ${of?.description}`), false, path)
   }
 })
 
 test('a private page names its space and the kind of page, never what is in it', async () => {
-  let preview = grove({
+  let preview = ridge({
     publicName: true,
     home: { access: 'private' },
     ledger: { access: 'private' },
   })
   for (
     let [path, title] of [
-      ['/grove?blocker=need-taxes', 'A to-do for Grove Church'],
-      ['/grove?blockers', 'To-dos for Grove Church'],
-      ['/grove', 'Grove Church'],
+      ['/ridge?blocker=need-taxes', 'A to-do for Ridge Church'],
+      ['/ridge?blockers', 'To-dos for Ridge Church'],
+      ['/ridge', 'Ridge Church'],
       [
-        '/grove/operator/15ae7fb4-dc03-48f8-b3b6-31a62133ccf9',
-        'A conversation in Grove Church',
+        '/ridge/operator/15ae7fb4-dc03-48f8-b3b6-31a62133ccf9',
+        'A conversation in Ridge Church',
       ],
       [
-        '/grove/operator?attachment=need-taxes&file=0',
-        'A file from a conversation in Grove Church',
+        '/ridge/operator?attachment=need-taxes&file=0',
+        'A file from a conversation in Ridge Church',
       ],
-      ['/manage/grove/connections', 'Connections for Grove Church'],
-      ['/manage/connections?space=grove', 'Connections for Grove Church'],
-      ['https://grove.yaks.app/ledger/', 'An app in Grove Church'],
-      ['/grove/app/ledger/', 'An app in Grove Church'],
-      ['https://grove.yaks.app/', 'An app in Grove Church'],
+      ['/manage/ridge/connections', 'Connections for Ridge Church'],
+      ['/manage/connections?space=ridge', 'Connections for Ridge Church'],
+      ['https://ridge.yaks.app/ledger/', 'An app in Ridge Church'],
+      ['/ridge/app/ledger/', 'An app in Ridge Church'],
+      ['https://ridge.yaks.app/', 'An app in Ridge Church'],
       ['/manage/unknown/connections', 'Connections'],
       ['https://unknown.yaks.app/ledger/', 'An app on yaks.app'],
     ]
@@ -93,15 +93,15 @@ test('a private page names its space and the kind of page, never what is in it',
 })
 
 test('an app strangers may open is named, and pictured or the space is by its front page', async () => {
-  let open = grove({ ledger: { access: 'public' } })
-  let of = await open('https://grove.yaks.app/ledger/settings')
-  assertEquals(of?.title, 'Secret ledger in Grove Church · yaks.app')
+  let open = ridge({ ledger: { access: 'public' } })
+  let of = await open('https://ridge.yaks.app/ledger/settings')
+  assertEquals(of?.title, 'Secret ledger in Ridge Church · yaks.app')
   assertEquals(of?.image, '/pictures/ledger')
-  let todo = await open('/grove?blocker=need-taxes')
-  assertEquals(todo?.title, 'A to-do for Grove Church · yaks.app')
+  let todo = await open('/ridge?blocker=need-taxes')
+  assertEquals(todo?.title, 'A to-do for Ridge Church · yaks.app')
   assertEquals(todo?.image, '/pictures/home')
-  let shut = grove({ home: { access: 'private' } })
-  assertEquals((await shut('/grove?blockers'))?.image, undefined)
+  let shut = ridge({ home: { access: 'private' } })
+  assertEquals((await shut('/ridge?blockers'))?.image, undefined)
 })
 
 let noPicture = () => Promise.resolve('')

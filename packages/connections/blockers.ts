@@ -270,7 +270,7 @@ let place = (b: Blocker) => b.state == 'done' ? 0 : b.state == 'waiting' ? 2 : 1
  * import { blockersOf } from '@yaks/connections/blockers'
  * import { assertEquals } from '@std/assert'
  * let asked = {
- *   space: { slug: 'grove' },
+ *   space: { slug: 'ridge' },
  *   seller: null,
  *   apps: [{ eid: 'a', title: 'Give' }],
  *   connections: [],
@@ -729,8 +729,8 @@ export let blockersHeld = (rows: Bundle[], space: string): Blocker[] =>
  * ```ts
  * import { blockersPath } from '@yaks/connections/blockers'
  * import { assertEquals } from '@std/assert'
- * assertEquals(blockersPath('grove'), '/grove?blockers')
- * assertEquals(blockersPath('grove', 'c1'), '/grove?blocker=c1')
+ * assertEquals(blockersPath('ridge'), '/ridge?blockers')
+ * assertEquals(blockersPath('ridge', 'c1'), '/ridge?blocker=c1')
  * assertEquals(blockersPath('yak'), '/manage/yak/dashboard?blockers')
  * ```
  */
@@ -745,9 +745,9 @@ export let blockersPath = (space: string, request?: string): string =>
  * ```ts
  * import { opened } from '@yaks/connections/blockers'
  * import { assertEquals } from '@std/assert'
- * assertEquals(opened('/grove'), undefined)
- * assertEquals(opened('/grove?blockers'), true)
- * assertEquals(opened('https://yaks.app/grove/updates?blocker=c1'), 'c1')
+ * assertEquals(opened('/ridge'), undefined)
+ * assertEquals(opened('/ridge?blockers'), true)
+ * assertEquals(opened('https://yaks.app/ridge/updates?blocker=c1'), 'c1')
  * ```
  */
 export let opened = (address: string): true | string | undefined => {

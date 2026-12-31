@@ -182,8 +182,8 @@ let seen = (bug: string, tags: Record<string, string>) => {
   return { ...row, error: { ...row.error as object, bug } }
 }
 await remote.graph.apply([
-  seen(ids[1], { user_id: 'p1', account: 'person', space: 'jill' }),
-  seen(ids[1], { user_id: 'p2', account: 'person', space: 'jill' }),
+  seen(ids[1], { user_id: 'p1', account: 'person', space: 'iris' }),
+  seen(ids[1], { user_id: 'p2', account: 'person', space: 'iris' }),
   seen(ids[2], { user_id: 't1', account: 'test', space: 't1' }),
 ], { trusted: true })
 let secret = 'test-only'

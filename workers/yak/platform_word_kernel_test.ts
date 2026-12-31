@@ -16,7 +16,7 @@ let k = await fresh({}, (value) => env = value)
 cleanup(() => k.stop())
 let them = await seed(k, [
   { slug: 'township', apps: ['hall'] },
-  { slug: 'grove', apps: ['church'] },
+  { slug: 'ridge', apps: ['church'] },
 ])
 let agent = connector(k, them.cookie)
 
@@ -55,11 +55,11 @@ let event = {
   ends: '2024-10-13T10:15:00',
   repeats: 'FREQ=WEEKLY;BYDAY=SU',
   zone: 'America/Detroit',
-  place: 'Locust Grove',
+  place: 'Laurel Ridge',
 }
 let sunday = crypto.randomUUID(), bible = crypto.randomUUID()
 await agent.tool('graph_apply', {
-  space: 'grove',
+  space: 'ridge',
   app: 'church',
   entities: [{
     entity: { eid: sunday },
@@ -72,7 +72,7 @@ await agent.tool('graph_apply', {
     entity: { eid: bible },
     doc: { title: 'Bible study' },
     event,
-    $app: 'grove/church',
+    $app: 'ridge/church',
   }],
 })
 
@@ -81,7 +81,7 @@ let eids = async (args: Record<string, unknown>) =>
     .map((b) => b.entity.eid).sort()
 
 test('a platform word goes to the app the write names, in its space', async () => {
-  equal(await eids({ space: 'grove', app: 'church' }), [sunday, bible].sort())
+  equal(await eids({ space: 'ridge', app: 'church' }), [sunday, bible].sort())
   equal(await eids({ space: 'township', app: 'hall' }), [])
 })
 

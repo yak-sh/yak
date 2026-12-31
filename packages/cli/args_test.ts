@@ -344,22 +344,22 @@ test('an app uses its declared positionals, shorts and named arguments', async (
     ...declaration,
     positional: ['person', 'text...'],
   })
-  assertEquals(await argsFor(declared, ['matt', 'hello', '-n', '2', 'there']), {
-    person: 'matt',
+  assertEquals(await argsFor(declared, ['theo', 'hello', '-n', '2', 'there']), {
+    person: 'theo',
     text: 'hello there',
     limit: 2,
   })
   let flags = appGrammar('tell', declaration)
-  assertEquals(await argsFor(flags, ['--person=matt', '--text', 'hello']), {
-    person: 'matt',
+  assertEquals(await argsFor(flags, ['--person=theo', '--text', 'hello']), {
+    person: 'theo',
     text: 'hello',
   })
-  await assertRejects(() => argsFor(flags, ['matt', 'hello']), Usage)
-  assertEquals(await argsFor(flags, ['person=matt', 'text=hello']), {
-    person: 'matt',
+  await assertRejects(() => argsFor(flags, ['theo', 'hello']), Usage)
+  assertEquals(await argsFor(flags, ['person=theo', 'text=hello']), {
+    person: 'theo',
     text: 'hello',
   })
-  await assertRejects(() => argsFor(flags, ['--person=matt']), Usage)
+  await assertRejects(() => argsFor(flags, ['--person=theo']), Usage)
 })
 
 test('a forwarding grammar keeps remote words intact while taking its selector', async () => {

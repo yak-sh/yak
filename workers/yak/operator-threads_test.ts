@@ -343,7 +343,7 @@ test('another space member cannot read the conversation holding the sub-thread',
 })
 
 // Other people's threads in a room (operator-threads.ts `threadsItem`), on a
-// store as the room's words and answers leave it: Matt asked in the barn and
+// store as the room's words and answers leave it: Theo asked in the barn and
 // was answered twice, and his thread set a wake-up while answering him; Ada
 // asked there after him, Bo talking between them to nobody; Cy asked two
 // days ago and holds nothing open; and Kit asked alone in the loft.
@@ -409,7 +409,7 @@ await heardIn(
   matts,
   'barn',
   '1',
-  'Matt',
+  'Theo',
   "tell me when the explainer's owner changes",
   '2026-11-21T18:03:00Z',
 )
@@ -419,7 +419,7 @@ await wakeCall(
   (mattsRow.operator_session as { person: string }).person,
   matts,
   'wake_new',
-  { note: "Tell Matt when the explainer's owner changes.", at: '1h' },
+  { note: "Tell Theo when the explainer's owner changes.", at: '1h' },
 )
 await answered(
   'r1',
@@ -430,7 +430,7 @@ await answered(
 await answered(
   'r2',
   '1',
-  "<@Matt>, the explainer's owner is now Bo.",
+  "<@Theo>, the explainer's owner is now Bo.",
   '2026-11-21T18:20:00Z',
 )
 await rooms.g.apply(
@@ -460,12 +460,12 @@ test('a turn in a room is told each other thread there that is open, its newest 
   let ada = await told(adas, true)
   assertStringIncludes(
     ada!,
-    `In room barn on discord:\n- Matt's thread (session ${matts}): last said 2026-11-21 18:03 “tell me when the explainer's owner changes”; you answered “<@Matt>, the explainer's owner is now Bo.”; open: woken: Tell Matt when the explainer's owner changes.`,
+    `In room barn on discord:\n- Theo's thread (session ${matts}): last said 2026-11-21 18:03 “tell me when the explainer's owner changes”; you answered “<@Theo>, the explainer's owner is now Bo.”; open: woken: Tell Theo when the explainer's owner changes.`,
   )
   assertEquals(ada!.includes('Cy'), false)
   assertEquals(ada!.includes("Ada's thread"), false)
   let guest = await told(adas, false)
-  assertStringIncludes(guest!, `- Matt's thread (session ${matts})`)
+  assertStringIncludes(guest!, `- Theo's thread (session ${matts})`)
   assertEquals(guest!.includes('open:'), false)
 })
 

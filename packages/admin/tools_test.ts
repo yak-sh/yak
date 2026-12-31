@@ -1016,9 +1016,9 @@ test('store calls use checks for a test copy and honor an explicit account', asy
           filters: ['.doc'],
         })
         await ask('admin_apply', { where: 'checks/recipes', bundles: [] })
-        await ask('admin_apply', { where: 'grove/recipes', bundles: [] })
+        await ask('admin_apply', { where: 'ridge/recipes', bundles: [] })
         await ask('admin_apply', {
-          where: 'grove/recipes',
+          where: 'ridge/recipes',
           bundles: [],
           as: 'own@example.com',
         })

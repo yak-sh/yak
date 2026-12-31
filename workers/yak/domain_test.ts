@@ -1139,11 +1139,11 @@ test('a domain still being attached is left to its attach, and one cut off is fi
   assertEquals(await asked(3_600_000), true)
 })
 
-// As lovedfirst.org stands: Namecheap hosting, where a CNAME at the bare name
+// As givengrace.org stands: Namecheap hosting, where a CNAME at the bare name
 // would delete its A and MX records, and mail the domain already takes.
-let lovedfirst = await (async () => {
+let givengrace = await (async () => {
   let { k, slug, space, agent } = undomained
-  let bare = unique('lovedfirst') + '.org'
+  let bare = unique('givengrace') + '.org'
   k.dns.ns(bare, 'dns1.namecheaphosting.com.', 'dns2.namecheaphosting.com.')
   k.dns.mx(bare, '5 mx1-hosting.jellyfish.systems.')
   let www = `www.${bare}`
@@ -1154,7 +1154,7 @@ let lovedfirst = await (async () => {
 })()
 
 test('a bare name that needs a nameserver switch is restored without provisioning', async () => {
-  let { k, slug, space, agent, bare, attach } = lovedfirst
+  let { k, slug, space, agent, bare, attach } = givengrace
   let kept = async () =>
     (await k.dir.hosts({ eid: space })).find((h) => h.name == bare)!
   await attach()
@@ -1230,7 +1230,7 @@ test('attaching again while the nameserver lookup fails keeps the record the per
   assertEquals((await look.step()).state, 'done')
 })
 
-// As lovedfirst.org stands with its www name attached: the bare name's DNS is
+// As givengrace.org stands with its www name attached: the bare name's DNS is
 // at a provider that takes no record there.
 let stranded = await paired([
   'dns1.namecheaphosting.com.',

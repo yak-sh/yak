@@ -165,9 +165,9 @@ export let address = (text: unknown): Record<string, string> => {
  * Whether `row` may be the person `values` describe, as far as names go. Two
  * people may share a phone or an email (a couple, a household line), so a
  * contact alone does not make a sign-up someone's: the first names must not
- * disagree either, allowing for a short form of the name (Matt, Matthew).
+ * disagree either, allowing for a short form of the name (Theo, Theodore).
  */
-/// alike({ entity: { eid: 'a' }, individual: { first: 'Matthew' } }, { first: 'matt' }) -> true
+/// alike({ entity: { eid: 'a' }, individual: { first: 'Theodore' } }, { first: 'theo' }) -> true
 /// alike({ entity: { eid: 'a' }, individual: { first: 'Ann' } }, { first: 'Bo' }) -> false
 export let alike = (row: Bundle, values: Record<string, unknown>): boolean => {
   let held = folded(fields(row, 'individual').first),

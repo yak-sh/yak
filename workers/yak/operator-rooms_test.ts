@@ -236,9 +236,9 @@ test('chat_read reads a room addressed in the conversation before a message, its
 
 test("a room's messages are marked with the thread that took each, an answer with the one it replies to, and talk nobody took is unmarked", async () => {
   let room = 'r-marks'
-  let [matt, ada] = [crypto.randomUUID(), crypto.randomUUID()]
+  let [theo, ada] = [crypto.randomUUID(), crypto.randomUUID()]
   let said = [
-    spoken(room, 'm1', 'Matt', 'tell me when it changes'),
+    spoken(room, 'm1', 'Theo', 'tell me when it changes'),
     spoken(room, 'm2', 'Ann', 'pie?'),
     spoken(room, 'm3', 'Ada', 'make Bo the owner'),
     spoken(room, 'm4', 'Operator', 'I will.', 'm1'),
@@ -262,14 +262,14 @@ test("a room's messages are marked with the thread that took each, an answer wit
     ]
   }
   await store.g.apply([
-    ...took(matt, said[0]),
+    ...took(theo, said[0]),
     ...kept(via, said[1], connection),
     ...took(ada, said[2]),
   ], { trusted: true })
   let marks = await marksOf(store, via, said, new Set(['m4']), ada)
   equal(Object.fromEntries(marks), {
-    m1: "Matt's thread",
+    m1: "Theo's thread",
     m3: 'this thread',
-    m4: "Matt's thread",
+    m4: "Theo's thread",
   })
 })

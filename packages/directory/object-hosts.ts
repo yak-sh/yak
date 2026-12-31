@@ -13,7 +13,7 @@ export const RECOVER_METHOD = 'recoverStorage'
  * A Store defers only a few seconds: while an object waits out its deferral,
  * calls sent on the new version queue unanswered until the old instance is
  * gone. Under 30 minutes a store active just before a deploy answered nothing
- * for 61 to 122 s (jeff/sound and locustgrove/directory, Dec 4 to 7), past
+ * for 61 to 122 s (two busy stores, Dec 4 to 7), past
  * every reader's 10 s deadline (door.ts `GRAPH_WAIT`). Five seconds lets the
  * calls in flight finish and keeps that wait inside the deadline, and a call
  * the older code refuses is sent again for longer than that (running.ts

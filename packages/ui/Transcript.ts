@@ -468,7 +468,7 @@ export let specimens = (): Specimen[] => [
                     h(
                       Transcript.Live,
                       {},
-                      h(StepLabel, { icon: 'look' }, 'Checked lovedfirst.org'),
+                      h(StepLabel, { icon: 'look' }, 'Checked givengrace.org'),
                     ),
                   ),
                 ),

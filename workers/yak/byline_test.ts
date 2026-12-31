@@ -52,10 +52,10 @@ test('an owner turns the line on with space_set or in Settings, which offers it 
 test('the badge switch belongs to the paid space and is on by default', async () => {
   let env!: Env
   let k = await fresh({}, (e) => env = e)
-  let them = await seed(k, [{ slug: 'grove', apps: ['site'] }])
-  let eid = them.eids.grove
+  let them = await seed(k, [{ slug: 'ridge', apps: ['site'] }])
+  let eid = them.eids.ridge
   let read = async () => {
-    let page = await k.at(k.host, managePath('settings', 'grove'), {
+    let page = await k.at(k.host, managePath('settings', 'ridge'), {
       headers: { cookie: them.cookie },
     })
     equal(page.status, 200)

@@ -22,7 +22,7 @@ test('the slice is storable', () => {
 test('storable explains property spelling and reserved names separately', () => {
   let media = (prop: string) =>
     storable(
-      doc({ lovedfirst_media: { properties: { [prop]: { type: 'string' } } } }),
+      doc({ givengrace_media: { properties: { [prop]: { type: 'string' } } } }),
     )
   let [spelling] = media('blobHash')
   assert(spelling.includes('lowercase'))

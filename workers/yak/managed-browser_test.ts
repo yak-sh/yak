@@ -49,7 +49,7 @@ let { env } = platform('managed browser probe', {
 let dir = directoryOf(env.STORE)
 let owner = mint()
 let member = mint()
-let peterson = 'f9e359e0-37cc-4f80-bcc8-0973f06765fb'
+let ashcombe = 'f9e359e0-37cc-4f80-bcc8-0973f06765fb'
 let space = await dir.mint(owner, 'checks', 'Checks', {
   'x-yak-person': owner,
   'x-yak-role': 'owner',
@@ -61,7 +61,7 @@ await stamp(env, {
       entity: { eid: mint() },
       member: { person: member, space, role: 'viewer' },
     },
-    ...[[peterson, 'peterson']].flatMap(
+    ...[[ashcombe, 'ashcombe']].flatMap(
       ([eid, slug]) => [
         { entity: { eid }, space: { slug, store: slug } },
         {
@@ -186,7 +186,7 @@ test('the Operator and member agents can start a browser with the space’s stor
   let ctx = ctxOf(env)
   let [row] = await ctx.graph.apply(
     await need(ctx.graph.read, {
-      owner: peterson,
+      owner: ashcombe,
       integration: 'arkivdigital',
       hosts: ['app.arkivdigital.se'],
       fields: [
@@ -206,18 +206,18 @@ test('the Operator and member agents can start a browser with the space’s stor
     who: {
       person: owner,
       via: 'session' as const,
-      actor: peterson,
+      actor: ashcombe,
       agent: 'operator',
     },
   }
-  let args = { space: 'peterson' }
+  let args = { space: 'ashcombe' }
   let denied = await assertRejects(
     () => call(operator, 'browser_start', { ...args, connection: eid }),
     Error,
   )
   assertStringIncludes(
     denied.message,
-    `/manage/peterson/connections?detail=${eid}`,
+    `/manage/ashcombe/connections?detail=${eid}`,
   )
   assertStringIncludes(denied.message, 'save the sign-in details')
 
@@ -228,7 +228,7 @@ test('the Operator and member agents can start a browser with the space’s stor
       entity: { eid },
       browser_login: {
         person: owner,
-        space: peterson,
+        space: ashcombe,
         site: 'arkivdigital',
         agent: 'oauth:old',
         revision: mint(),
@@ -249,7 +249,7 @@ test('the Operator and member agents can start a browser with the space’s stor
   await stamp(env, {
     entities: [{
       entity: { eid: mint() },
-      member: { person: member, space: peterson, role: 'viewer' },
+      member: { person: member, space: ashcombe, role: 'viewer' },
     }],
   })
   for (let caller of [memberAgent, operator]) {
@@ -289,11 +289,11 @@ test('the Operator and member agents can start a browser with the space’s stor
   )
   assertStringIncludes(
     retry.message,
-    `/manage/peterson/connections?detail=${eid}`,
+    `/manage/ashcombe/connections?detail=${eid}`,
   )
   assertStringIncludes(
     retry.message,
-    `browser_start(space: "peterson", connection: "${eid}")`,
+    `browser_start(space: "ashcombe", connection: "${eid}")`,
   )
   let verify = await assertRejects(
     () =>
@@ -309,9 +309,9 @@ test('the Operator and member agents can start a browser with the space’s stor
   assertStringIncludes(verify.message, 'select Hand back')
   assertStringIncludes(
     verify.message,
-    `browser_act(space: "peterson", run: "${run}", connection: "${eid}", action: {"kind":"status"})`,
+    `browser_act(space: "ashcombe", run: "${run}", connection: "${eid}", action: {"kind":"status"})`,
   )
-  equal(await dir.read(line`.browser_login.space=${peterson}`), [])
+  equal(await dir.read(line`.browser_login.space=${ashcombe}`), [])
   for (let { lease, site } of started) {
     equal([lease.connection, site.origin], [eid, 'https://app.arkivdigital.se'])
     let login = (await browserLogin(env, lease.connection, lease))!
@@ -324,7 +324,7 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   let ctx = ctxOf(env)
   let [row] = await ctx.graph.apply(
     await need(ctx.graph.read, {
-      owner: peterson,
+      owner: ashcombe,
       integration: 'shop-orders',
       hosts: ['www.shop.example'],
       fields: [
@@ -345,7 +345,7 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
     who: {
       person: owner,
       via: 'session' as const,
-      actor: peterson,
+      actor: ashcombe,
       agent: 'operator',
     },
   }
@@ -365,7 +365,7 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   }
   let set = (browser: unknown) =>
     call(operator, 'integration_set', {
-      space: 'peterson',
+      space: 'ashcombe',
       integration: 'shop-orders',
       browser,
     })
@@ -380,7 +380,7 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   )
   assertStringIncludes(malformed.message, 'pages is a list')
   assertStringIncludes((await set(browser)).text, 'signs in at')
-  let args = { space: 'peterson' }
+  let args = { space: 'ashcombe' }
   let listed = await call(operator, 'browser_connections', args)
   equal(
     (listed.value!.connections as { connection: string; site: string }[]).find((
@@ -424,7 +424,7 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   let file = got.value!.file as { attachment: string; name: string }
   assertStringIncludes(got.text, `attachment ${file.attachment}`)
   equal(file.name, 'receipt-7.pdf')
-  let at = (await dir.at(peterson))!
+  let at = (await dir.at(ashcombe))!
   let read = (person: string) =>
     attachmentBytes(env, at, file.attachment, { person, role: 'owner' })
   equal(await read(owner), pdf)
@@ -470,14 +470,14 @@ test('an extension run signs in to nothing and needs the space’s browser machi
     who: {
       person: owner,
       via: 'session' as const,
-      actor: peterson,
+      actor: ashcombe,
       agent: 'operator',
     },
   }
   let refused = await assertRejects(
     () =>
       call(operator, 'browser_start', {
-        space: 'peterson',
+        space: 'ashcombe',
         extension: 'https://checks.test/extension.zip',
       }),
     Error,

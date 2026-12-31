@@ -1593,7 +1593,7 @@ import { blockersOf, blockersPath } from '@yaks/connections/blockers'
 import { equal } from '@yaks/testing'
 
 let asked = blockersOf({
-  space: { slug: 'grove' },
+  space: { slug: 'ridge' },
   seller: null,
   apps: [{ eid: 'give', title: 'Give' }],
   connections: [],
@@ -1611,7 +1611,7 @@ equal(asked.map((b) => [b.title, b.state]), [
   ['Set up Stripe', 'unstarted'],
   ['Turn on ACH Direct Debit', 'waiting'],
 ])
-equal(blockersPath('grove', 'pay'), '/grove?blocker=pay')
+equal(blockersPath('ridge', 'pay'), '/ridge?blocker=pay')
 ```
 
 ## Minting

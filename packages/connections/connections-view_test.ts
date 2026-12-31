@@ -291,24 +291,24 @@ test('every connection card says which account it is, who shares it, and which i
   let root = page(
     {
       ...connectionsViewOf(),
-      space: { eid: SPACE, slug: 'grove', title: 'Grove' },
+      space: { eid: SPACE, slug: 'ridge', title: 'Ridge' },
     },
     connections({
       list: [
         gmail('box', {
           held: false,
           standing: { state: 'unconnected', reason: '' },
-          mailbox: { address: 'menno@grove.test', ready: false, app: 'Home' },
+          mailbox: { address: 'menno@ridge.test', ready: false, app: 'Home' },
         }),
         gmail('office', {
-          account: 'office@grove.test',
-          mailbox: { address: 'office@grove.test', ready: true, app: 'Home' },
+          account: 'office@ridge.test',
+          mailbox: { address: 'office@ridge.test', ready: true, app: 'Home' },
         }),
         gmail('mine', { own: true, account: 'ada@mail.test', mailable: false }),
         gmail('old', { mailable: false }),
         {
           ...shown('weather'),
-          apps: [using('hub', 'Grove • Ministry Hub')],
+          apps: [using('hub', 'Ridge • Ministry Hub')],
         },
       ],
       borrowed: [{
@@ -329,17 +329,17 @@ test('every connection card says which account it is, who shares it, and which i
   let lines = (eid: string) =>
     [...card(eid).querySelectorAll('.Card_Sub')].map((p) => p.textContent)
   equal(lines('box'), [
-    'Waiting for menno@grove.test',
-    'Chosen as Grove’s mailbox. Connect it so the Operator and apps can send and receive email as menno@grove.test.',
+    'Waiting for menno@ridge.test',
+    'Chosen as Ridge’s mailbox. Connect it so the Operator and apps can send and receive email as menno@ridge.test.',
   ])
-  equal(lines('office')[0], 'office@grove.test')
+  equal(lines('office')[0], 'office@ridge.test')
   equal(
     lines('office')[1],
-    'Grove’s mailbox: the Operator and apps send and receive email as this address.',
+    'Ridge’s mailbox: the Operator and apps send and receive email as this address.',
   )
   equal(lines('mine')[0], 'ada@mail.test')
   equal(lines('old')[0], 'Sign in again to show which account')
-  equal(lines('weather'), ['For Grove • Ministry Hub'])
+  equal(lines('weather'), ['For Ridge • Ministry Hub'])
   equal(lines('lent'), ['Shared by Hillside', 'For Rota'])
 })
 

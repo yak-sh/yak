@@ -1050,14 +1050,14 @@ test('a new Operator is given a name, clear of the Operators its person already 
   assertEquals(new Set([space, orchard, pond].map((s) => s.operator)).size, 3)
 })
 
-let grove = (await dir.at(
-  await dir.mint(person, 'grove', 'Grove', headers, { operator: ' Menno ' }),
+let ridge = (await dir.at(
+  await dir.mint(person, 'ridge', 'Ridge', headers, { operator: ' Menno ' }),
 ))!
 test("a new Operator wears the name it was given, unless another of its people's goes by it", async () => {
-  assertEquals(grove.operator, 'Menno')
+  assertEquals(ridge.operator, 'Menno')
   await assertRejects(
     () =>
-      dir.mint(person, 'grove2', 'Grove', headers, {
+      dir.mint(person, 'ridge2', 'Ridge', headers, {
         operator: orchard.operator.toLowerCase(),
       }),
     CallError,

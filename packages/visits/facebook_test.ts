@@ -87,7 +87,7 @@ test('Facebook polls mirror posts, edits and deletions while retaining stored ph
             media_type: 'album',
             subattachments: { data: [school(signature)] },
           },
-          { media_type: 'link', target: { url: 'https://lovedfirst.org/' } },
+          { media_type: 'link', target: { url: 'https://givengrace.org/' } },
         ],
       },
     })
@@ -110,7 +110,7 @@ test('Facebook polls mirror posts, edits and deletions while retaining stored ph
     at: '2026-11-25T08:00:00.000Z',
     text: 'School opens',
     permalink: 'https://www.facebook.com/123/posts/456',
-    link: 'https://lovedfirst.org/',
+    link: 'https://givengrace.org/',
     photos: undefined,
   })
   batches.push({

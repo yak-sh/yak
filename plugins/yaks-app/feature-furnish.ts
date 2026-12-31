@@ -279,7 +279,7 @@ let states: [RegExp, (home: Home) => Promise<unknown>][] = [
   ],
   [
     /youth group’s/i,
-    ({ k, person }) => owned(k, person, 'grove-youth', 'Grove Youth Group'),
+    ({ k, person }) => owned(k, person, 'ridge-youth', 'Ridge Youth Group'),
   ],
   [/test workspace/i, async (home) => {
     await owned(home.k, home.person, 'test-kitchen', 'Test Workspace')

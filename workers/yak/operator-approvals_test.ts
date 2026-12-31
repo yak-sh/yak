@@ -640,12 +640,12 @@ test('an approval whose run stopped before it was answered leaves Updates, and a
 
 // Two owners beside the person, who may answer what the person's role does
 // not allow, or vouch for them in a private room (operator-route.ts).
-let jeff = crypto.randomUUID(), matt = crypto.randomUUID()
-let NAMES: Record<string, string> = { [jeff]: 'Jeff', [matt]: 'Matt' }
+let jeff = crypto.randomUUID(), theo = crypto.randomUUID()
+let NAMES: Record<string, string> = { [jeff]: 'Jeff', [theo]: 'Theo' }
 let members = (role: Role, other: Role | null = 'owner'): Member[] => [
   { person, role },
   ...other ? [{ person: jeff, role: other }] : [],
-  { person: matt, role: 'owner' },
+  { person: theo, role: 'owner' },
 ]
 let room = (
   role: 'editor' | 'owner',
@@ -767,13 +767,13 @@ test("an act beyond the person's role waits for everyone whose role allows it, a
   let said = String(
     await room('editor').run({ email: 'cy@x.com', role: 'owner' }),
   )
-  equal(said.includes('waits for Jeff or Matt to approve it'), true)
+  equal(said.includes('waits for Jeff or Theo to approve it'), true)
   let row = await newest()
   let a = row.operator_approval as Approval
-  equal([a.why, a.approvers], ['authority', [jeff, matt]])
+  equal([a.why, a.approvers], ['authority', [jeff, theo]])
   equal(renderToString(approvalCard(row)).includes('data-act'), false)
   let say = 'Add cy@x.com to the space as an owner?'
-  equal([await waits(jeff), await waits(matt)], [[say], [say]])
+  equal([await waits(jeff), await waits(theo)], [[say], [say]])
   equal((await needing()).includes(say), false)
   let digest = digestOf(a)
   equal(
@@ -785,17 +785,17 @@ test("an act beyond the person's role waits for everyone whose role allows it, a
       .state,
     'theirs',
   )
-  await updating(store, { person: matt, space: place, role: 'owner' }, {
-    choose: askOf(row.entity.eid, matt),
+  await updating(store, { person: theo, space: place, role: 'owner' }, {
+    choose: askOf(row.entity.eid, theo),
     choice: 'Approve',
   })
-  await answered(store, pressAs, askOf(row.entity.eid, matt))
+  await answered(store, pressAs, askOf(row.entity.eid, theo))
   await answered(store, pressAs, askOf(row.entity.eid, jeff))
-  equal(by, [matt])
-  equal([await waits(jeff), await waits(matt)], [[], []])
+  equal(by, [theo])
+  equal([await waits(jeff), await waits(theo)], [[], []])
   let [note] = await store.g.get([row.entity.eid])
   equal(
-    /Matt tapped Approve .* as Matt: added cy@x\.com/.test(
+    /Theo tapped Approve .* as Theo: added cy@x\.com/.test(
       String((note.operator_approval as { outcome: string }).outcome),
     ),
     true,
@@ -810,10 +810,10 @@ test('in a private room anyone whose role allows an act may vouch for the person
   let said = String(
     await room('owner', { private: true }).run({ email: 'ed@x.com' }),
   )
-  equal(['Jeff', 'Matt'].every((name) => said.includes(name)), true)
+  equal(['Jeff', 'Theo'].every((name) => said.includes(name)), true)
   let row = await newest()
   let a = row.operator_approval as Approval
-  equal([a.why, a.approvers], [undefined, [person, jeff, matt]])
+  equal([a.why, a.approvers], [undefined, [person, jeff, theo]])
   equal(renderToString(approvalCard(row)).includes('data-act'), true)
   await updating(store, { person: jeff, space: place, role: 'owner' }, {
     choose: askOf(row.entity.eid, jeff),
@@ -823,7 +823,7 @@ test('in a private room anyone whose role allows an act may vouch for the person
   equal(by, [jeff])
   ;[row] = await store.g.get([row.entity.eid])
   equal((row.decided as { choice: string }).choice, 'Approve')
-  equal(await waits(matt), [])
+  equal(await waits(theo), [])
 })
 
 for (
@@ -865,7 +865,7 @@ for (
       'done',
     )
     equal(
-      (await press(eid, digest, { decline: true, who: matt })).state,
+      (await press(eid, digest, { decline: true, who: theo })).state,
       'used',
     )
     equal(ran, [person])
@@ -887,7 +887,7 @@ test('Updates refuses a demoted approver before recording their answer', async (
   equal((await store.g.get([ask]))[0].decided, undefined)
   let digest = digestOf(row.operator_approval as Approval)
   equal(
-    (await pressAs(row.entity.eid, digest, { decline: true, who: matt })).state,
+    (await pressAs(row.entity.eid, digest, { decline: true, who: theo })).state,
     'declined',
   )
 })
@@ -966,9 +966,9 @@ test("a member's turn writes only what it sees: another's ask, by its number or 
   let ask = askOf(approval, jeff)
   let [held] = await store.g.get([ask])
   let num = `T-${held.entity.num}`
-  let turn = seenBy(store, { person: matt, member: true })
+  let turn = seenBy(store, { person: theo, member: true })
   let write = (b: Bundle) =>
-    turn.apply([{ ...b, $actor: { by: matt, via: session } }])
+    turn.apply([{ ...b, $actor: { by: theo, via: session } }])
   let unseen = (b: Bundle) =>
     assertRejects(async () => await write(b), Refused, 'names nothing')
   for (let at of [num, ask]) {
@@ -990,7 +990,7 @@ test("a member's turn writes only what it sees: another's ask, by its number or 
     doc: { title: 'Plan' },
   })
   await write({ entity: { eid: task.entity.eid }, doc: { title: 'Plan it' } })
-  for (let target of [task.entity.eid, askOf(approval, matt)]) {
+  for (let target of [task.entity.eid, askOf(approval, theo)]) {
     await write({
       entity: { eid: '$c' },
       comment: { target },

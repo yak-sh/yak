@@ -928,7 +928,7 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
     },
     {
       entity: { eid: account },
-      chat_account: { via: 'discord', id: 'matt-1', name: 'hittingkeys' },
+      chat_account: { via: 'discord', id: 'theo-1', name: 'quietpencil' },
     },
     {
       entity: { eid: item },
@@ -948,14 +948,14 @@ test('a guest speaking from a chat account linked to nobody is sent, privately i
     },
   ], { trusted: true })
   await escalate(store, raising('https://yaks.example'), space).run(
-    { say: 'hittingkeys wants the illustrated guide made an app.' },
+    { say: 'quietpencil wants the illustrated guide made an app.' },
     {
       session,
       call: { entity: { eid: crypto.randomUUID() } },
       entries: () => Promise.resolve([]),
     },
   )
-  let [sent] = await store.g.read(q`.chat_private.to=matt-1&*`)
+  let [sent] = await store.g.read(q`.chat_private.to=theo-1&*`)
   let body = String((sent.doc as { body: string }).body)
   assert(
     body.includes(

@@ -793,16 +793,16 @@ test('reading a person’s own space makes none and marks none', async () => {
 test("a person's own space stays theirs after they rename it", async () => {
   let m = held()
   let jeff = crypto.randomUUID()
-  let matt = crypto.randomUUID()
+  let theo = crypto.randomUUID()
   m.put(jeff, { person: {}, email: { address: 'jeff@yaks.app' } })
-  m.put(matt, { person: {}, email: { address: 'matt@yaks.app' } })
+  m.put(theo, { person: {}, email: { address: 'theo@yaks.app' } })
   let church = await m.dir.own(jeff)
-  let mine = await m.dir.own(matt)
+  let mine = await m.dir.own(theo)
   m.put(crypto.randomUUID(), {
-    member: { space: church.eid, person: matt, role: 'owner' },
+    member: { space: church.eid, person: theo, role: 'owner' },
   })
-  m.put(mine.eid, { space: { slug: 'yoder' } })
-  assertEquals((await m.dir.own(matt)).eid, mine.eid)
+  m.put(mine.eid, { space: { slug: 'tovar' } })
+  assertEquals((await m.dir.own(theo)).eid, mine.eid)
 })
 
 test("the starter is a person's once, on their first space", async () => {

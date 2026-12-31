@@ -49,7 +49,7 @@ let filled = async (
   let sheet = document.querySelector('form')!
   let field = (eid: string) =>
     sheet.querySelector<HTMLInputElement>(`[name="${eid}"]`)!
-  field(NAME).value = 'Neal Olson'
+  field(NAME).value = 'Otto Baird'
   field(EMAIL).value = 'neal@example.com'
   let book = new File(['%PDF-1.7'], 'book.pdf', { type: 'application/pdf' })
   Object.defineProperty(field(PDF), 'files', { value: [book] })
@@ -88,7 +88,7 @@ test('a sent book uploads its file, then gives the door the answers and says tha
   await send()
   equal(uploads, [[DOOR, PDF, 'book.pdf']])
   equal(answers(posts[0]), {
-    [NAME]: 'Neal Olson',
+    [NAME]: 'Otto Baird',
     [EMAIL]: 'neal@example.com',
     [PDF]: 'f'.repeat(64),
   })

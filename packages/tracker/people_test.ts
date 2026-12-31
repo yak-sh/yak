@@ -40,12 +40,12 @@ let reach = async (platform: string, ...seen: Record<string, string>[]) => {
 for (let platform of ['ram', 'sqlite']) {
   let customer = await reach(
     platform,
-    { user_id: 'jill', account: 'person', space: 'jill' },
-    { user_id: 'jill', account: 'person', space: 'jill' },
-    { user_id: 'graham', account: 'person', space: 'jill' },
+    { user_id: 'iris', account: 'person', space: 'iris' },
+    { user_id: 'iris', account: 'person', space: 'iris' },
+    { user_id: 'adrian', account: 'person', space: 'iris' },
   )
   let probe = await reach(platform, { user_id: 't1', account: 'test' })
-  let anonymous = await reach(platform, { account: 'person', space: 'jill' })
+  let anonymous = await reach(platform, { account: 'person', space: 'iris' })
   let box = await reach(platform, { source: 'box' })
   test(`a bug counts the people it reached and their kind (${platform})`, () => {
     equal([customer.people, customer.account], [2, 'person'])

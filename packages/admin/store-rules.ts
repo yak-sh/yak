@@ -1,7 +1,6 @@
 // The rules this release's stores move by (@yaks/store/mover).
 import { line as ql } from '@yaks/query'
 import type { Rule } from '@yaks/store/mover'
-import { trialCompMove } from '@yaks/billing/plan-trial-graph'
 import { journalRule, valuesRule } from '@yaks/directory/journal-move'
 import { returnedRule } from '@yaks/tools/returned'
 import { notifiedRule } from './notified-move.ts'
@@ -12,7 +11,6 @@ export let RULES: Rule[] = [
   returnedRule,
   journalRule,
   valuesRule,
-  trialCompMove,
   notifiedRule,
   // An app store's daily price wake, seeded for a day before the directory
   // alone refreshed prices (T-11874). It deletes a leftover and changes no

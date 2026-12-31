@@ -5,10 +5,10 @@
 // file, a page's form) stores it in one form, and "Breads" and "breads" meet
 // on `topic.name`'s unique index as one topic.
 //
-// Prose names a topic the way a wiki does, `[[Locust Grove]]`, in any text
+// Prose names a topic the way a wiki does, `[[Laurel Ridge]]`, in any text
 // the vocabulary declares `prose` (a task's, a comment's, a memory's, a mail's
 // body). On the way in each one is swapped for a link to the topic of that
-// name, `[Locust Grove](<eid>)`, the form a link written to an id is stored
+// name, `[Laurel Ridge](<eid>)`, the form a link written to an id is stored
 // in, and a `references` edge records it. A name no topic has yet makes a small
 // one, its title as written, so naming a thing in prose is enough to model it.
 

@@ -535,7 +535,7 @@ export let specimens = (): Specimen[] => (group = 0, [
     card(true, [
       step(
         'Connect Facebook',
-        'Needed by Grove Website',
+        'Needed by Ridge Website',
         ['caution', 'Not connected'],
         true,
         'Connect',
@@ -579,7 +579,7 @@ export let specimens = (): Specimen[] => (group = 0, [
     card(true, [stripe('done')], {
       done: 1,
       mod: 'done',
-      title: 'Grove is set up',
+      title: 'Ridge is set up',
     }),
   ],
   [

@@ -158,7 +158,7 @@ export let specimens = (): Specimen[] => [
     h(
       Composer,
       { as: 'form' },
-      h(Composer.Field, { lines: true, placeholder: 'Reply to Graham…' }),
+      h(Composer.Field, { lines: true, placeholder: 'Reply to Adrian…' }),
       h(Composer.Send, { type: 'button' }, 'Send'),
     ),
   ],

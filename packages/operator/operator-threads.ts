@@ -144,12 +144,12 @@ export let threadsIn = async (
  * import { threadLine } from './operator-threads.ts'
  * equal(
  *   threadLine({
- *     session: 's', person: 'p', name: 'Matt', at: '2026-11-21T18:03:00Z',
+ *     session: 's', person: 'p', name: 'Theo', at: '2026-11-21T18:03:00Z',
  *     asked: 'Tell me when the explainer has a new owner.',
  *     answered: 'I will.',
- *     promised: ['subscribed: Tell Matt when the explainer’s owner changes.'],
+ *     promised: ['subscribed: Tell Theo when the explainer’s owner changes.'],
  *   }),
- *   "- Matt's thread (session s): last said 2026-11-21 18:03 “Tell me when the explainer has a new owner.”; you answered “I will.”; open: subscribed: Tell Matt when the explainer’s owner changes.",
+ *   "- Theo's thread (session s): last said 2026-11-21 18:03 “Tell me when the explainer has a new owner.”; you answered “I will.”; open: subscribed: Tell Theo when the explainer’s owner changes.",
  * )
  * ```
  */

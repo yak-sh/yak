@@ -56,14 +56,14 @@ test('slash adapts declared app commands and leaves chat alone', async () => {
       ['/damage --on', 'damage', { on: true }],
       ['/damage --on=false', 'damage', { on: false }],
       ['/where', 'where', {}],
-      ['/where matt', 'where', { player: 'matt' }],
+      ['/where theo', 'where', { player: 'theo' }],
       ['/damage false --player yaks', 'damage', { on: false, player: 'yaks' }],
-      ['/teleport tombsands --player matt', 'teleport', {
+      ['/teleport tombsands --player theo', 'teleport', {
         level: 'tombsands',
-        player: 'matt',
+        player: 'theo',
       }],
-      ['/gather_wood --player matt', 'gather_wood', {
-        player: 'matt',
+      ['/gather_wood --player theo', 'gather_wood', {
+        player: 'theo',
         count: 1,
       }],
       ['/teleport tombsands', 'teleport', { level: 'tombsands' }],

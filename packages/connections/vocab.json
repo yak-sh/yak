@@ -957,7 +957,7 @@
         "who": {
           "$id": "urn:uuid:3a7a6840-3b4c-4a87-bd55-1adf15b2133d",
           "type": "string",
-          "description": "who should do it and with which account, by name where known: Someone who manages the Loved First Page on Facebook"
+          "description": "who should do it and with which account, by name where known: Someone who manages the Given Grace Page on Facebook"
         },
         "skipped": {
           "$id": "urn:uuid:19051991-d8e9-4341-aac0-ee0978246067",
@@ -1070,7 +1070,7 @@
             },
             "who": {
               "type": "string",
-              "description": "who should do it and with which account, by name where known: Someone who manages the Loved First Page on Facebook"
+              "description": "who should do it and with which account, by name where known: Someone who manages the Given Grace Page on Facebook"
             },
             "skipped": {
               "type": "string",

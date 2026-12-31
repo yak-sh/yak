@@ -216,8 +216,8 @@ test('a link is written once, by its words or else its address alone', () => {
 
 test('a reply converts each explicit mention once and preserves prose, code and links', () => {
   let people = [
-    { name: 'Matt', account: '7' },
-    { name: 'Matthew Doe', account: '7' },
+    { name: 'Theo', account: '7' },
+    { name: 'Theodore Doe', account: '7' },
     { name: 'Bo', account: '8' },
     { name: 'Ann', account: '9' },
     { name: 'yaks', account: '10' },
@@ -225,10 +225,10 @@ test('a reply converts each explicit mention once and preserves prose, code and 
   let at = (a: string) => `<@${a}>`
   for (
     let [text, want] of [
-      ['Matt, it is live.', 'Matt, it is live.'],
-      ['Matt and @matt and @Matt', 'Matt and <@7> and @Matt'],
-      ['@Matthew Doe, then @Matt.', '<@7>, then @Matt.'],
-      ['@Mattress, @Bo, @Matt.', '@Mattress, @Bo, <@7>.'],
+      ['Theo, it is live.', 'Theo, it is live.'],
+      ['Theo and @theo and @Theo', 'Theo and <@7> and @Theo'],
+      ['@Theodore Doe, then @Theo.', '<@7>, then @Theo.'],
+      ['@Mattress, @Bo, @Theo.', '@Mattress, @Bo, <@7>.'],
       [
         '`@Ann` [@Ann](https://a.com/Ann) <https://a.com/@Ann> https://a.com/@Ann, @ann!',
         '`@Ann` [@Ann](https://a.com/Ann) <https://a.com/@Ann> https://a.com/@Ann, <@9>!',
@@ -237,7 +237,7 @@ test('a reply converts each explicit mention once and preserves prose, code and 
         'The people who run yaks.app have been told. hi@yaks.app @yaks.app',
         'The people who run yaks.app have been told. hi@yaks.app @yaks.app',
       ],
-      ['\\@Matt <@9> and @nobody', '\\@Matt <@9> and @nobody'],
+      ['\\@Theo <@9> and @nobody', '\\@Theo <@9> and @nobody'],
       ['Nobody here.', 'Nobody here.'],
     ]
   ) assertEquals(mentioned(text, people, at), want, text)

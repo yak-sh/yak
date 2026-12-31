@@ -81,8 +81,7 @@ export let heardFirst = async (
 
 /** Whether a text of the Operator's store already reached `number`. Only its
  * first text there is signed: after it, the person knows who is texting
- * ("no need to say 'Ayla, yaks.app' as I have already saved that information
- * into my phone"). */
+ * and need not be told again. */
 export let introduced = async (g: Source, number: string): Promise<boolean> =>
   (await g.read(q`.text.to=${number}&.delivered .limit=1`)).length > 0
 

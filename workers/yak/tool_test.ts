@@ -100,7 +100,7 @@ test('a call naming no space means the app’s, the Operator’s, the person’s
 // A space named wrong is often a guess at the caller's own, so its refusal
 // names theirs; one that moved is the space it moved to (tool.ts `named`).
 test('a space that is not there is refused with the spaces the caller has', async () => {
-  let spaces = ['peterson', 'nottawatownship'].map((slug) => ({
+  let spaces = ['ashcombe', 'pemwicktownship'].map((slug) => ({
     eid: `e-${slug}`,
     slug,
   })) as unknown as Space[]
@@ -121,18 +121,18 @@ test('a space that is not there is refused with the spaces the caller has', asyn
     )
   assertEquals(
     await Promise.all([
-      said(dir(spaces), 'nottawa'),
-      said(dir([]), 'nottawa'),
-      said(dir(spaces), 'nottawatownship'),
+      said(dir(spaces), 'pemwick'),
+      said(dir([]), 'pemwick'),
+      said(dir(spaces), 'pemwicktownship'),
       said(dir(spaces), 'old'),
       said(dir(spaces), 'garden'),
     ]),
     [
-      'no space nottawa. Your spaces are nottawatownship, peterson. Retry with space: "nottawatownship", or call app_list() with no arguments to see every app in them. To make nottawa, call space_new {"slug":"nottawa","title":"<its name>"}.',
-      'no space nottawa. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone\'s space. To make nottawa, call space_new {"slug":"nottawa","title":"<its name>"}.',
-      'this connection cannot open nottawatownship — app_list() lists the spaces it can open. Reconnect with an account or session that can open the requested space.',
-      'peterson',
-      'no space garden. Your spaces are nottawatownship, peterson. None is named like garden; call app_list() with no arguments to see every app in them. To make garden, call space_new {"slug":"garden","title":"<its name>"}.',
+      'no space pemwick. Your spaces are ashcombe, pemwicktownship. Retry with space: "pemwicktownship", or call app_list() with no arguments to see every app in them. To make pemwick, call space_new {"slug":"pemwick","title":"<its name>"}.',
+      'no space pemwick. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone\'s space. To make pemwick, call space_new {"slug":"pemwick","title":"<its name>"}.',
+      'this connection cannot open pemwicktownship — app_list() lists the spaces it can open. Reconnect with an account or session that can open the requested space.',
+      'ashcombe',
+      'no space garden. Your spaces are ashcombe, pemwicktownship. None is named like garden; call app_list() with no arguments to see every app in them. To make garden, call space_new {"slug":"garden","title":"<its name>"}.',
     ],
   )
 })
@@ -141,12 +141,12 @@ test('a space that is not there is refused with the spaces the caller has', asyn
 // the id is read as its slug, so a directory that hides the space still does.
 test('a space named by its id is the space with that id', async () => {
   let id = '0b2f6c1e-1d4a-4c8e-9f3a-5e6d7c8b9a01'
-  let peterson = { eid: id, slug: 'peterson' } as unknown as Space
+  let ashcombe = { eid: id, slug: 'ashcombe' } as unknown as Space
   let dir = (shown: string[]) =>
     ({
-      at: (eid: string) => Promise.resolve(eid == id ? peterson : null),
+      at: (eid: string) => Promise.resolve(eid == id ? ashcombe : null),
       space: (slug: string) =>
-        Promise.resolve(shown.includes(slug) ? peterson : null),
+        Promise.resolve(shown.includes(slug) ? ashcombe : null),
       formerly: () => Promise.resolve(null),
       seats: () => Promise.resolve([]),
       role: () => Promise.resolve('owner'),
@@ -156,8 +156,8 @@ test('a space named by its id is the space with that id', async () => {
       ([s]) => s.space.slug,
       (e) => e.message,
     )
-  assertEquals(await Promise.all([seat(dir(['peterson'])), seat(dir([]))]), [
-    'peterson',
+  assertEquals(await Promise.all([seat(dir(['ashcombe'])), seat(dir([]))]), [
+    'ashcombe',
     `no space ${id}. You are a member of no space yet. Call app_list() to open your own space, sign up at https://yaks.app, or accept an invitation to someone's space.`,
   ])
 })

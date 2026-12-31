@@ -32,21 +32,21 @@ let deploy = async (page: string, message?: string) => {
 let generatedFirst = 'First release with index.html.'
 let second = 'Adds a Christmas services page.\n\nThe church asked for one ' +
   'page listing the Christmas Eve and Day services.'
-await deploy('<h1>Locust Grove</h1>')
+await deploy('<h1>Laurel Ridge</h1>')
 let name = unique('church')
 await agent.tool('app_publish', { ...app, name })
 await agent.tool('app_install', { space, name, as: 'copy' })
-await deploy('<h1>Locust Grove Christmas</h1>', second)
+await deploy('<h1>Laurel Ridge Christmas</h1>', second)
 let blank = await agent.call('tools/call', {
   name: 'app_deploy',
   arguments: { ...app, message: ' \n ' },
 })
 let third = '!'
-await deploy('<h1>Locust Grove</h1>', third)
+await deploy('<h1>Laurel Ridge</h1>', third)
 await agent.tool('app_files', {
   ...app,
   files: [
-    { path: 'index.html', content: '<h1>Locust Grove Services</h1>' },
+    { path: 'index.html', content: '<h1>Laurel Ridge Services</h1>' },
     { path: 'services.html', content: '<h1>Services</h1>' },
   ],
 })

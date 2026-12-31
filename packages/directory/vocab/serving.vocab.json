@@ -68,7 +68,7 @@
       "component": true,
       "type": "object",
       "properties": {},
-      "$comment": "An app whose pages in folders resolve their relative URLs from the app's root, the base every page had until each page was based at its own folder (apps.ts `asset`). Worn by the apps whose pages were written against the old base (app-grep found one, thecompanygardener's openai-math, T-124410); nothing else wears it."
+      "$comment": "An app whose pages in folders resolve their relative URLs from the app's root, the base every page had until each page was based at its own folder (apps.ts `asset`). Worn by the apps whose pages were written against the old base (app-grep found one, T-124410); nothing else wears it."
     },
     "publishing": {
       "$id": "urn:uuid:0d84b057-5c49-4859-935b-7f16317a0512",

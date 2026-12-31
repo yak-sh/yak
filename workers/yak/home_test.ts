@@ -94,7 +94,7 @@ test('the side’s top keeps its words to one line, and the selector has no Chan
           own: true,
           operator: 'Menno',
         },
-        { slug: 'grove', title: 'Grove', owner: true, own: false },
+        { slug: 'ridge', title: 'Ridge', owner: true, own: false },
       ],
     }),
   )
@@ -215,7 +215,7 @@ test('the title bar names site search on focus and carries the page filter into 
 test('Profile holds the name, the address that signs them in and the space opened first', async () => {
   let spaces = [
     { slug: 'dana', title: 'Dana', owner: true, own: true },
-    { slug: 'grove', title: 'Grove', owner: true, own: false },
+    { slug: 'ridge', title: 'Ridge', owner: true, own: false },
     { slug: 'club', title: 'Club', owner: false, own: false },
   ]
   let drawn = [
@@ -245,14 +245,14 @@ test('Profile holds the name, the address that signs them in and the space opene
     [...form.querySelectorAll('[name=first] option')].map((o) =>
       o.getAttribute('value')
     ),
-    ['dana', 'grove'],
+    ['dana', 'ridge'],
   )
 })
 
 test('the selector names the space, not its address, and keeps the page when another is chosen', async () => {
   let spaces = [
     { slug: 'dana', title: 'Dana', owner: true, own: true },
-    { slug: 'grove', title: 'Locust Grove', owner: true, own: false },
+    { slug: 'ridge', title: 'Laurel Ridge', owner: true, own: false },
     { slug: 'club', title: 'Book club', owner: false, own: false },
     { slug: 'quilt', title: 'Quilts', owner: false, own: false },
   ]
@@ -264,11 +264,11 @@ test('the selector names the space, not its address, and keeps the page when ano
       text: a.textContent,
       here: a.hasAttribute('aria-current'),
     }))
-  let page = await block({ view: 'billing', space: 'grove', spaces })
+  let page = await block({ view: 'billing', space: 'ridge', spaces })
   assertEquals(
     parseHTML(page).document.querySelector('summary.Select_Button')
       ?.textContent,
-    'LLocust Grove',
+    'LLaurel Ridge',
   )
   // The visible name is the accessible name: no aria-label to contradict
   // the letter avatar, which is aria-hidden.
@@ -284,8 +284,8 @@ test('the selector names the space, not its address, and keeps the page when ano
       here: false,
     },
     {
-      href: '/manage/grove/billing',
-      text: 'LLocust Grove',
+      href: '/manage/ridge/billing',
+      text: 'LLaurel Ridge',
       here: true,
     },
     // A space they are a member of opens at its Operator.
@@ -302,16 +302,16 @@ test('the selector names the space, not its address, and keeps the page when ano
   ])
   // On a page of their own, choosing a space stays on it.
   assertEquals(
-    rows(await block({ view: 'shared', space: 'grove', spaces }))[0].href,
+    rows(await block({ view: 'shared', space: 'ridge', spaces }))[0].href,
     '/manage/account/shared?space=dana',
   )
-  let picker = parseHTML(await block({ space: 'grove', spaces })).document
+  let picker = parseHTML(await block({ space: 'ridge', spaces })).document
     .querySelector('details[data-menu] > [popover]')!
   let add = picker.querySelector('[href="/manage/account/space"]')!
   assert(add.matches('.Menu_Item'))
   assertEquals(
     add.nextElementSibling?.getAttribute('href'),
-    'https://grove.yaks.app/',
+    'https://ridge.yaks.app/',
   )
   assert(add.querySelector('.Identity_Avatar-plain svg'))
   assertEquals(add.querySelector('.Identity_Name')?.textContent, 'New space')

@@ -84,15 +84,15 @@ normal pitch". The Operator is named on it as how changes get made, and
 The individual people who use yaks.app today are literal too. D-452 has each as
 a person to write for, and D-398 has the model built on them:
 
-- **Jill** builds tools for her work and for a hobby business, in one free
+- **The maker** builds tools for her work and for a hobby business, in one free
   space. She gets value and says she'd pay, yet pays nothing because she has hit
   no limit. Her next steps are what the Plus plan carries: her custom domain,
   payments to sell merch, coding taken off her own assistant's allowance, and a
   long list of features waiting in her app.
-- **companygardener** is a developer with more ideas than he builds, because of
-  friction. He writes very short prompts for unique ideas, and he'd be best
-  served by an operator that takes the idea and builds it. Behind him is the
-  startup idea person who wants an MVP, then help to make money from it.
+- **The developer** has more ideas than he builds, because of friction. He
+  writes very short prompts for unique ideas, and he'd be best served by an
+  operator that takes the idea and builds it. Behind him is the startup idea
+  person who wants an MVP, then help to make money from it.
 
 The rest in D-398 are guesses, marked as such. A persona nobody on yaks.app
 resembles stays a guess until someone who came on their own fits it.
@@ -127,7 +127,7 @@ Copy never says a plan, budget or allowance is a person's or an account's.
 
 ## Upgrades by pull
 
-Jill may never hit a limit, so the Plus plan carries what a maker wants next,
+The maker may never hit a limit, so the Plus plan carries what she wants next,
 and yaks.app helps them get there: "let's get your recipe site set up with your
 custom domain and here are some features i tihnk we could work on." That's the
 operator in D-398, an agent that works for the maker, often through their own

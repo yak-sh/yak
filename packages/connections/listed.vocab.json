@@ -71,7 +71,7 @@
             },
             "who": {
               "type": "string",
-              "description": "who should connect it and with which account, by name where known: Someone who manages the Grove Church Page on Facebook."
+              "description": "who should connect it and with which account, by name where known: Someone who manages the Ridge Church Page on Facebook."
             },
             "skipped": {
               "type": "string",

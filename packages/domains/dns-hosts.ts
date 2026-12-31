@@ -87,8 +87,8 @@ export let DNS_HOSTS: DnsHost[] = [
     bare: 'ALIAS',
   },
   // Namecheap web hosting, on its shared plans. Nameservers: verified (a live
-  // lookup of lovedfirst.org, on dns1 and dns2.namecheaphosting.com). Bare
-  // (none), page: guessed.
+  // lookup of a domain hosted there, on dns1 and
+  // dns2.namecheaphosting.com). Bare (none), page: guessed.
   {
     name: 'namecheap-hosting',
     title: 'Namecheap',
@@ -132,8 +132,9 @@ export let DNS_HOSTS: DnsHost[] = [
     ns: /[.]dreamhost[.]com$/,
     page: () => 'https://panel.dreamhost.com/',
   },
-  // Homestead. Nameservers: verified (a live lookup of nottawatownship.org, on
-  // ns3 and ns4.homestead.com). Bare (none), page: guessed.
+  // Homestead. Nameservers: verified (a live lookup of a
+  // domain hosted there, on ns3 and ns4.homestead.com). Bare (none), page:
+  // guessed.
   {
     name: 'homestead',
     title: 'Homestead',

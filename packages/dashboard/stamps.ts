@@ -51,17 +51,17 @@ export let principals = (rows: Row[]): string[] =>
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { agentRow, UNNAMED } from '@yaks/platform/instrument'
- * let jill = { entity: { eid: 'j' }, doc: { title: 'Jill' } }
+ * let iris = { entity: { eid: 'j' }, doc: { title: 'Iris' } }
  * let claude = agentRow('j', 'Claude'), unnamed = agentRow('j', UNNAMED)
  * let space = {
  *   entity: { eid: 's' },
- *   doc: { title: 'Jill' },
- *   space: { slug: 'jill' },
+ *   doc: { title: 'Iris' },
+ *   space: { slug: 'iris' },
  *   operator: { name: 'Elihu' },
  * }
  * assertEquals(
- *   [jill, claude, unnamed, space].map((r) => writerName(r)),
- *   ['Jill', 'Claude', 'an agent', 'Elihu'],
+ *   [iris, claude, unnamed, space].map((r) => writerName(r)),
+ *   ['Iris', 'Claude', 'an agent', 'Elihu'],
  * )
  * ```
  */

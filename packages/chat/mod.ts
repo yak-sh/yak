@@ -588,15 +588,15 @@ let HOW: Record<Addressed | 'heard', string> = {
  * ```ts
  * import { equal } from '@yaks/testing'
  * import { recounted } from '@yaks/chat'
- * let at = '2026-11-21T18:03:00Z', author = { id: '7', name: 'Matt' }
+ * let at = '2026-11-21T18:03:00Z', author = { id: '7', name: 'Theo' }
  * equal(
  *   recounted(
  *     [{ id: '1', room: 'r', author, text: 'hi', at }],
  *     new Set(),
  *     new Map(),
- *     new Map([['1', "Matt's thread"]]),
+ *     new Map([['1', "Theo's thread"]]),
  *   ),
- *   "[2026-11-21 18:03] (message 1) Matt [Matt's thread]: hi",
+ *   "[2026-11-21 18:03] (message 1) Theo [Theo's thread]: hi",
  * )
  * ```
  */
@@ -756,11 +756,11 @@ let takes = (people: Named[]) => {
  * ```ts
  * import { assertEquals } from '@std/assert'
  * let people = [
- *   { name: 'matt_t', account: '7' },
+ *   { name: 'theo_t', account: '7' },
  *   { name: 'Ann', account: '8' },
- *   { name: 'Matthew', account: '7' },
+ *   { name: 'Theodore', account: '7' },
  * ]
- * assertEquals(mentionable(people), '@matt_t or @Matthew; @Ann')
+ * assertEquals(mentionable(people), '@theo_t or @Theodore; @Ann')
  * ```
  */
 export let mentionable = (people: Named[]): string =>
@@ -777,8 +777,8 @@ export let mentionable = (people: Named[]): string =>
  * ```ts
  * import { assertEquals } from '@std/assert'
  * assertEquals(
- *   mentioned('@Matt, it is live. Thanks Matt!', [{ name: 'Matt', account: '7' }], (a) => `<@${a}>`),
- *   '<@7>, it is live. Thanks Matt!',
+ *   mentioned('@Theo, it is live. Thanks Theo!', [{ name: 'Theo', account: '7' }], (a) => `<@${a}>`),
+ *   '<@7>, it is live. Thanks Theo!',
  * )
  * ```
  */

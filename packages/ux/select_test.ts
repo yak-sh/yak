@@ -161,7 +161,7 @@ test('an option with a logo or a note is listed as an identity, and found by its
   let spaces = `<label for="to">Space</label><span class="Select">
   <select id="to" name="to" class="Select_Native">
     <option value="" disabled selected>Pick a space</option>
-    <option value="loved" data-note="Yours" data-logo="/loved.png">Loved First</option>
+    <option value="given" data-note="Yours" data-logo="/given.png">Given Grace</option>
     <option value="oak" data-note="Member">Oak Studio</option>
   </select></span>`
   let { document, fire, press } = page(spaces)
@@ -169,10 +169,10 @@ test('an option with a logo or a note is listed as an identity, and found by its
   let rows = [...document.querySelectorAll('[role=option]')]
   equal(rows.map((o) => o.querySelector('.Identity_Name')?.textContent), [
     undefined,
-    'Loved First',
+    'Given Grace',
     'Oak Studio',
   ])
-  equal(rows[1].querySelector('img')?.getAttribute('src'), '/loved.png')
+  equal(rows[1].querySelector('img')?.getAttribute('src'), '/given.png')
   equal(rows[2].querySelector('.Identity_Avatar')?.textContent, 'O')
   equal(rows[2].querySelector('.Identity_Note')?.textContent, 'Member')
   press('o')

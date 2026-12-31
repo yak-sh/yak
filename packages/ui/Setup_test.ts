@@ -9,7 +9,7 @@ import { renderToStaticMarkup as draw } from 'react-dom/server'
 import { type Entry, Records, Setup, specimens } from './Setup.ts'
 
 let found: Entry = {
-  purpose: 'Point www.grove.org at yaks.app.',
+  purpose: 'Point www.ridge.org at yaks.app.',
   type: 'CNAME',
   name: 'www',
   value: 'origin.saas.yaks.app',

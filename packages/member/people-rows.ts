@@ -187,7 +187,7 @@ let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
  * import { equal } from '@yaks/testing'
  * equal(recipient('bo@example.com'), { email: 'bo@example.com' })
  * equal(recipient('(269) 555-0142'), { phone: '2695550142' })
- * equal(recipient('Bo Peterson'), { name: 'Bo Peterson' })
+ * equal(recipient('Bo Ashcombe'), { name: 'Bo Ashcombe' })
  * ```
  */
 export let recipient = (typed: string): PeopleFields => {

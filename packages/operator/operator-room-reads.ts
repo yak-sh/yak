@@ -87,7 +87,7 @@ export type Heard = Omit<Where, 'room' | 'server'> & {
  * The marks of a room's messages, read back on `via`: for each message a
  * conversation took, and each answer of the Operator's to one (`mine`, by
  * the message it replies to), whose thread it is: "this thread" for
- * `person`, the one the turn is for, else "Matt's thread". A message nobody's
+ * `person`, the one the turn is for, else "Theo's thread". A message nobody's
  * conversation took is the room's own talk, and has none (T-2356).
  */
 export let marksOf = async (

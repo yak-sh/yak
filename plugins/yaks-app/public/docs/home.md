@@ -49,7 +49,7 @@ Put quotes around a phrase like `"all updates"` to require those words together.
 Without quotes, search puts the phrase first within each group, followed by
 matches with all the words, then partial matches. Shortcuts appear above matches
 in the text. Add a space name to choose a different space, as in
-`invite Loved First`. When signed in, the shortcuts you pick often or recently
+`invite Given Grace`. When signed in, the shortcuts you pick often or recently
 move up the list across your devices.
 
 **Finding and opening apps.** <https://yaks.app/manage> is the dashboard. Your

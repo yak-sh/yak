@@ -170,10 +170,10 @@ let within = (rule: RegExp): RegExp =>
 let TEXT = within(Lexer.rules.inline.gfm.text)
 let BREAKS = within(Lexer.rules.inline.breaks.text)
 
-// A topic named in prose, `[[Locust Grove]]`: its name between doubled
+// A topic named in prose, `[[Laurel Ridge]]`: its name between doubled
 // brackets, on one line, with no bracket or bar inside. A store that composes
 // @yaks/topic swaps it on the way in for a link to the topic of that name
-// (`[Locust Grove](<eid>)`); left unswapped, it is drawn as written.
+// (`[Laurel Ridge](<eid>)`); left unswapped, it is drawn as written.
 let WIKI = /^\[\[([^[\]|\n]{1,120})\]\]/
 let wiki = (src: string): number | undefined => {
   let i = src.slice(0, AHEAD).indexOf('[[')
@@ -451,7 +451,7 @@ export let eids = (source: string): string[] => {
 /** The topics prose names as `[[Name]]`, in reading order, once each by
  * name as written. Code keeps its brackets literal, so none in it is listed.
  * What {@link linked} is asked to swap. */
-/// topicNames('[[Locust Grove]] plans Pro; ask [[Neal Olson]], not `[[code]]`') -> ['Locust Grove', 'Neal Olson']
+/// topicNames('[[Laurel Ridge]] plans Pro; ask [[Otto Baird]], not `[[code]]`') -> ['Laurel Ridge', 'Otto Baird']
 /// topicNames('no topic here') -> []
 export let topicNames = (source: string): string[] => {
   if (!source.includes('[[')) return []
@@ -467,7 +467,7 @@ export let topicNames = (source: string): string[] => {
  * link to it, `[Name](<eid>)`: the form a link written to an id is stored in,
  * so it reads as its name and resolves by its id. One `at` names nothing for
  * stays as written, and so does everything in code. */
-/// linked('[[Locust Grove]] plans Pro', (n) => n == 'Locust Grove' ? 'q1' : undefined) -> '[Locust Grove](q1) plans Pro'
+/// linked('[[Laurel Ridge]] plans Pro', (n) => n == 'Laurel Ridge' ? 'q1' : undefined) -> '[Laurel Ridge](q1) plans Pro'
 export let linked = (
   source: string,
   at: (name: string) => string | undefined,

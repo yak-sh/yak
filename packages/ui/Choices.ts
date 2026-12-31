@@ -89,7 +89,7 @@ export let specimens = (): Specimen[] => [
       h(
         List,
         {},
-        radio('Loved First', 'Yours', true),
+        radio('Given Grace', 'Yours', true),
         radio('Oak Studio', 'Member'),
         radio('Community Fund', 'Ada Lovelace’s'),
       ),
@@ -132,9 +132,9 @@ export let specimens = (): Specimen[] => [
       h(
         List,
         {},
-        choice('Dave Peterson', '@52peterson', 'on'),
+        choice('Omar Ashcombe', '@52ashcombe', 'on'),
         choice('Sam Rivera', '@samrivera'),
-        choice('Jill Peterson', '@jill', 'hover'),
+        choice('Iris Ashcombe', '@iris', 'hover'),
       ),
     ),
   ],

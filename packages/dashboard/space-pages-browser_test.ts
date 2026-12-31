@@ -108,13 +108,13 @@ test('Settings save the space’s settings through the graph, and a new address 
   let moving = bound({
     answer: (b) => {
       moving.g.set(spaceSettings(SPACE), [
-        settingsRow(SPACE, settings({ slug: 'grove' })),
+        settingsRow(SPACE, settings({ slug: 'ridge' })),
       ])
       return Promise.resolve(b)
     },
   })
-  equal(await moving.save({ space: 'Grove' }), {
-    to: '/manage/grove/settings',
+  equal(await moving.save({ space: 'Ridge' }), {
+    to: '/manage/ridge/settings',
   })
 })
 
@@ -129,11 +129,11 @@ test('a setting the door refuses is said on the Save bar', async () => {
 test('a space renamed elsewhere is drawn again without a reload', () => {
   let { root, g } = bound()
   g.set(spaceSettings(SPACE), [
-    settingsRow(SPACE, settings({ title: 'Grove' })),
+    settingsRow(SPACE, settings({ title: 'Ridge' })),
   ])
   equal(
     root.querySelector<HTMLInputElement>('[name=title]')?.value,
-    'Grove',
+    'Ridge',
   )
 })
 
@@ -186,7 +186,7 @@ test('a domain pointed or offered to a space picked is written as its act, and w
     rows: held({ domains: [domain()] }),
     answer: said('Offered to oak.'),
     spaces: [
-      { eid: 'e-loved', slug: 'loved', title: 'Loved First', note: 'Yours' },
+      { eid: 'e-given', slug: 'given', title: 'Given Grace', note: 'Yours' },
       { eid: 'e-oak', slug: 'oak', title: 'Oak Studio', note: 'Bo’s' },
     ],
   })

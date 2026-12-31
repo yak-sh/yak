@@ -670,7 +670,7 @@ export let heldAloud = (h: Held): string => {
 }
 
 /** Each app's share of one stored ceiling, largest first, leaving out the
- * apps that hold none of it: `openai-math 900 MB, robolab 120 MB`. */
+ * apps that hold none of it: `primes-math 900 MB, botyard 120 MB`. */
 export let shares = (held: Holding, what: keyof Held): string =>
   [...held.apps].filter(([, h]) => h[what] > 0)
     .sort(([, a], [, b]) => b[what] - a[what])
@@ -679,7 +679,7 @@ export let shares = (held: Holding, what: keyof Held): string =>
 
 /** A line for each stored ceiling the space is near or at, saying each app's
  * share of it, so the agent can choose what to delete before a write is
- * refused: `Photos and files by app: openai-math 900 MB, robolab 120 MB`. */
+ * refused: `Photos and files by app: primes-math 900 MB, botyard 120 MB`. */
 export let divided = (
   space: Metered,
   apps: number,

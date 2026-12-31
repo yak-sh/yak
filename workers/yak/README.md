@@ -1192,10 +1192,10 @@ requests, 30 million CPU ms, 1 million Durable Object requests, 400,000 GB-s, 25
 billion rows read, 50 million rows written ($1 a million after, a thousand times
 a row read), 10 million Analytics Engine points and 10 million R2 class B reads.
 October used 2.7 million requests and 21 million CPU ms. The busiest day so far,
-the Hacker News share of companygardener/openai-math on Oct 15 (before
-yak-front), was 748,000 kernel requests, 5 million CPU ms, 1.43 million Durable
-Object requests, 24,700 GB-s and 1.1 million rows written: about $2 at overage
-rates even if none of it had been included.
+the Hacker News share of one space's math page on Oct 15 (before yak-front), was
+748,000 kernel requests, 5 million CPU ms, 1.43 million Durable Object requests,
+24,700 GB-s and 1.1 million rows written: about $2 at overage rates even if none
+of it had been included.
 
 **The alert.** Every hour the meter's sweep (@yaks/billing/usage, usage-alert)
 reads the account's Durable Object requests, rows read and written and duration,
@@ -1340,7 +1340,7 @@ invoice at all, is given its plan for the period by a platform owner (plan.ts,
 @yaks/billing/plan-given):
 
 ```sh
-yak admin plan nottawatownship pro 2026-12-21 2027-12-21
+yak admin plan pemwicktownship pro 2026-12-21 2027-12-21
 ```
 
 That writes `plan{tier, per, from, until, method: invoice}` with no

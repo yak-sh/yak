@@ -477,19 +477,19 @@ test('a core word is nobody’s, and a write aimed at a member stays in its spac
         },
       }),
   }
-  let grove: Member = {
-    ...member('grove/church', {
+  let ridge: Member = {
+    ...member('ridge/church', {
       $defs: { sermon: { component: true, properties: { text } } },
     }),
-    space: 'grove',
+    space: 'ridge',
   }
   let at = (named: Member | undefined, comps: Record<string, unknown>) =>
-    parts([town, grove], named, { entity: { eid: 'e' }, ...comps } as Bundle)
-  assertEquals(await at(grove, { doc: {} }), { 'grove/church': ['doc'] })
+    parts([town, ridge], named, { entity: { eid: 'e' }, ...comps } as Bundle)
+  assertEquals(await at(ridge, { doc: {} }), { 'ridge/church': ['doc'] })
   assertEquals(await at(undefined, { doc: {}, sermon: {} }), {
-    'grove/church': ['sermon', 'doc'],
+    'ridge/church': ['sermon', 'doc'],
   })
-  assertEquals(await at(grove, { loan: {} }), { 'grove/church': ['loan'] })
+  assertEquals(await at(ridge, { loan: {} }), { 'ridge/church': ['loan'] })
   assertEquals(await at(undefined, { loan: {} }), { 'town/hall': ['loan'] })
 })
 
@@ -602,7 +602,7 @@ test('a word no member declares is refused once, and no member is asked it', asy
     watch: (line, sink) => (asked.push(line), m.watch!(line, sink)),
   })
   let both = [told(books), told(loans)]
-  for (let line of ['.blocker.space=grove', '(.blocker|.book)']) {
+  for (let line of ['.blocker.space=ridge', '(.blocker|.book)']) {
     await assertRejects(
       () => fan.read(both, line),
       Error,

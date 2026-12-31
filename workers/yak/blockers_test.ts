@@ -14,7 +14,7 @@ import { heldConnection, heldEid, platform, vaulted } from './testing.ts'
 let p = platform('blockers', vaulted())
 let dir = directory({ fetch: (r) => directoryFetch(r, p.env) })
 let ann = crypto.randomUUID(), bob = crypto.randomUUID()
-let space = await ownedBy(dir, ann, 'grove')
+let space = await ownedBy(dir, ann, 'ridge')
 let made = await dir.apply({
   entities: ['give', 'mail'].map((slug) => ({
     entity: { eid: `$${slug}` },
@@ -22,7 +22,7 @@ let made = await dir.apply({
       slug,
       version: 1,
       space: space.eid,
-      store: `grove/${slug}.123456`,
+      store: `ridge/${slug}.123456`,
       access: 'public',
     },
     doc: { title: slug == 'give' ? 'Give' : 'Mail' },

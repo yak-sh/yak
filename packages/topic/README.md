@@ -36,7 +36,7 @@ Its edges are these relations:
 | `requires`            | [@yaks/task](../task)     | a topic to understand first                              |
 | `reads`, `references` | [@yaks/kernel](../kernel) | related things, listed but not held                      |
 | `cites{hash}`         | [@yaks/kernel](../kernel) | its sources: verbatim words, sessions, entries, memories |
-| `is_a`                | this package              | what it is: Locust Grove `is_a` Organization             |
+| `is_a`                | this package              | what it is: Laurel Ridge `is_a` Organization             |
 
 `is_a` runs from a topic to a category, and a category is a topic like any other
 (Organization, Church, Customer). It is only a link to follow and query,
@@ -132,16 +132,16 @@ equal(`${found({ near: 'T-9' })}`.startsWith('.near=T-9&.topic'), true)
 
 ## Naming a topic in prose
 
-Prose names a topic the way a wiki does: `[[Locust Grove]]` in any text the
+Prose names a topic the way a wiki does: `[[Laurel Ridge]]` in any text the
 vocabulary declares `prose` (a task's, comment's, memory's or mail's body). On
 the way in (`mentioned`, ./graph.ts, in the `normalize` phase) each one is
-swapped for a link to the topic of that name, `[Locust Grove](<eid>)`, the form
+swapped for a link to the topic of that name, `[Laurel Ridge](<eid>)`, the form
 a link written to an id is stored in, and a `references` edge from the text's
 entity to the topic records it. The name is matched as `topic{name}` folds it,
 so any case finds the topic. A name no topic has yet makes a small one, titled
 as written. Code keeps its brackets literal. The grammar is @yaks/markdown's
 (`topicNames`, `linked`), and a reader sees the link drawn with the topic's id,
-`[Locust Grove](Q-12)`.
+`[Laurel Ridge](Q-12)`.
 
 `plugins({ vocab })` of `@yaks/topic/graph` is that plugin. It also folds every
 `topic.name` a write carries, so a name typed in any case or spacing, through
@@ -170,14 +170,14 @@ let g = graph({
 })
 
 await g.apply([
-  { entity: { eid: 'n1' }, doc: { body: 'Visit [[Locust  Grove]].' } },
+  { entity: { eid: 'n1' }, doc: { body: 'Visit [[Laurel  Ridge]].' } },
 ])
-let [grove] = await g.read('.topic')
-equal(grove.topic, { name: 'locust grove' })
+let [ridge] = await g.read('.topic')
+equal(ridge.topic, { name: 'laurel ridge' })
 let [note] = await g.get(['n1'])
 equal(
   note.doc,
-  { body: `Visit [Locust  Grove](${grove.entity.eid}).` },
+  { body: `Visit [Laurel  Ridge](${ridge.entity.eid}).` },
 )
 equal((await g.read('.references&?edge')).length, 1)
 ```
@@ -368,11 +368,11 @@ import { above, holder, kept } from '@yaks/topic/share'
 import { equal } from '@yaks/testing'
 
 let shares = {
-  share: new Map([['pilots', 0.5], ['grove', 0.25]]),
-  up: new Map([['grove', ['pilots']], ['site', ['grove']]]),
+  share: new Map([['pilots', 0.5], ['ridge', 0.25]]),
+  up: new Map([['ridge', ['pilots']], ['site', ['ridge']]]),
 }
 equal(kept(shares).get('pilots'), 0.25)
-equal([holder(shares, 'site'), above(shares, 'grove')], ['grove', 'pilots'])
+equal([holder(shares, 'site'), above(shares, 'ridge')], ['ridge', 'pilots'])
 ```
 
 ## Exports

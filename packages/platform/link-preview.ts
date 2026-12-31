@@ -241,8 +241,8 @@ let shows = (view: string, at: URL) =>
  * ```ts
  * import { destination } from '@yaks/platform/link-preview'
  * import { assertEquals } from '@std/assert'
- * let to = destination('https://yaks.app/grove?blocker=c1')
- * assertEquals([to?.title, to?.space], ['A to-do · yaks.app', 'grove'])
+ * let to = destination('https://yaks.app/ridge?blocker=c1')
+ * assertEquals([to?.title, to?.space], ['A to-do · yaks.app', 'ridge'])
  * ```
  */
 export let destination = (
@@ -293,8 +293,8 @@ export let destination = (
  * ```ts
  * import { destination, naming } from '@yaks/platform/link-preview'
  * import { assertEquals } from '@std/assert'
- * let to = destination('/grove?blocker=c1')!
- * assertEquals(naming(to, 'Grove Church').title, 'A to-do for Grove Church · yaks.app')
+ * let to = destination('/ridge?blocker=c1')!
+ * assertEquals(naming(to, 'Ridge Church').title, 'A to-do for Ridge Church · yaks.app')
  * assertEquals(naming(to).title, 'A to-do · yaks.app')
  * ```
  */

@@ -126,8 +126,8 @@ let telnyx = endpoints(globalThis).open(async (req) => {
 
 let church = {
   business: {
-    name: 'Locust Grove Church',
-    website: 'https://locustgrove.yaks.app',
+    name: 'Laurel Ridge Church',
+    website: 'https://laurelridge.yaks.app',
     street: '1 Main St',
     city: 'Sturgis',
     state: 'MI',
@@ -143,7 +143,7 @@ let church = {
   },
   use_case: 'Religious Services',
   summary: 'Service times and prayer requests to members who signed up.',
-  sample: 'Locust Grove: Service is at 10am Sunday. Reply STOP to opt out.',
+  sample: 'Laurel Ridge: Service is at 10am Sunday. Reply STOP to opt out.',
   volume: '1,000',
   opt_in: 'Members sign up on a card at church.',
   opt_in_images: ['https://example.org/card.png'],
@@ -167,7 +167,7 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     })
     await k.settled()
 
-    let slug = unique('grove')
+    let slug = unique('ridge')
     let { cookie, eids, person, email } = await seed(k, [
       { slug, apps: ['members'] },
     ])

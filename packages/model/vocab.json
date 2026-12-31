@@ -451,7 +451,7 @@
           "$id": "urn:uuid:81988bf2-d35e-4650-b4b9-732717d5242d",
           "type": "string",
           "identity": true,
-          "description": "the account's directory, `/Users/erik/.claude-work`; the entity id is derived from it"
+          "description": "the account's directory, `/Users/hugo/.claude-work`; the entity id is derived from it"
         },
         "provider": {
           "$id": "urn:uuid:7d53b14a-422a-4aa0-9cbc-4b920024d060",

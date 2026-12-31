@@ -287,8 +287,8 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
   let church = {
     number: FREE,
     business: {
-      name: 'Locust Grove Church',
-      website: 'https://locustgrove.yaks.app',
+      name: 'Laurel Ridge Church',
+      website: 'https://laurelridge.yaks.app',
       address: {
         street: '1 Main St',
         city: 'Sturgis',
@@ -301,7 +301,7 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     contact: { first: 'Ann', last: 'Lee', email: 'ann@x.org', phone: ANA },
     useCase: 'Religious Services',
     summary: 'Service times and prayer requests to members who opted in.',
-    sample: 'Locust Grove: Service is at 10am Sunday. Reply STOP to opt out.',
+    sample: 'Laurel Ridge: Service is at 10am Sunday. Reply STOP to opt out.',
     volume: '1,000',
     optIn: 'Members sign up on a paper card.',
     optInImages: ['https://x.org/card.png'],
@@ -348,8 +348,8 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     messaging_profile_id: 'profile-1',
   })
   assertEquals(bodies[1], {
-    businessName: 'Locust Grove Church',
-    corporateWebsite: 'https://locustgrove.yaks.app',
+    businessName: 'Laurel Ridge Church',
+    corporateWebsite: 'https://laurelridge.yaks.app',
     businessAddr1: '1 Main St',
     businessCity: 'Sturgis',
     businessState: 'MI',
@@ -368,7 +368,7 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     useCaseSummary:
       'Service times and prayer requests to members who opted in.',
     productionMessageContent:
-      'Locust Grove: Service is at 10am Sunday. Reply STOP to opt out.',
+      'Laurel Ridge: Service is at 10am Sunday. Reply STOP to opt out.',
     optInWorkflow: 'Members sign up on a paper card.',
     optInWorkflowImageURLs: [{ url: 'https://x.org/card.png' }],
     additionalInformation: '',

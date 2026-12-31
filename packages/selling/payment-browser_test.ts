@@ -82,7 +82,7 @@ test('picking a space to share donations with names the fund after it and sends 
         canLend: true,
         lent: [],
         spaces: [
-          { eid: 'loved', slug: 'loved', title: 'Loved First', note: 'Yours' },
+          { eid: 'given', slug: 'given', title: 'Given Grace', note: 'Yours' },
           { eid: 'oak', slug: 'oak', title: 'Oak Studio', note: 'Member' },
         ],
       },
@@ -102,18 +102,18 @@ test('picking a space to share donations with names the fund after it and sends 
   }
   pick('oak')
   equal(fund.value, 'Oak Studio')
-  pick('loved')
-  equal(fund.value, 'Loved First')
-  fund.value = 'Loved First building fund'
+  pick('given')
+  equal(fund.value, 'Given Grace')
+  fund.value = 'Given Grace building fund'
   pick('oak')
-  equal(fund.value, 'Loved First building fund')
+  equal(fund.value, 'Given Grace building fund')
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   for (let n = 0; n < 5; n++) await Promise.resolve()
   equal(acts(g), [[{
     donationLoan: {
       space: SPACE,
       borrower: 'oak',
-      designation: 'Loved First building fund',
+      designation: 'Given Grace building fund',
       withdraw: false,
     },
   }]])

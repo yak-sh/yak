@@ -11,7 +11,7 @@ let renamed = {
   installed: { of: original.eid },
 }
 let unrelated = { slug: 'recipes', eid: mint() }
-let target = { slug: 'grove', owner: true, apps: [copy] }
+let target = { slug: 'ridge', owner: true, apps: [copy] }
 let member = { ...target, owner: false }
 let reserved = { ...target, slug: 'yak' }
 let cases: [
@@ -20,67 +20,67 @@ let cases: [
   Parameters<typeof switchPage>[1],
   string,
 ][] = [
-  ['Operator', { href: '/ada/operator' }, target, '/grove/operator'],
+  ['Operator', { href: '/ada/operator' }, target, '/ridge/operator'],
   ['reserved space chat', { href: '/ada/operator' }, reserved, '/manage/yak'],
-  ['conversation', { href: `/ada/operator/${id}` }, target, '/grove/operator'],
+  ['conversation', { href: `/ada/operator/${id}` }, target, '/ridge/operator'],
   [
     'app matched by slug',
     { href: '/ada/operator?app=recipes', app: original },
     { ...target, apps: [copy, unrelated] },
-    '/grove/operator?app=recipes',
+    '/ridge/operator?app=recipes',
   ],
   [
     'copy of the original, with a different slug',
     { href: `/ada/operator/${id}?app=recipes`, app: original },
     target,
-    '/grove/operator?app=kitchen',
+    '/ridge/operator?app=kitchen',
   ],
   [
     'two copies of the same original',
     { href: '/ada/operator?app=kitchen', app: copy },
     { ...target, apps: [renamed] },
-    '/grove/operator?app=cookbook',
+    '/ridge/operator?app=cookbook',
   ],
   [
     'from a copy back to its original',
     { href: '/manage/yak?app=kitchen', app: copy },
     { ...target, apps: [original] },
-    '/grove/operator?app=recipes',
+    '/ridge/operator?app=recipes',
   ],
   [
     'app absent',
     { href: '/ada/operator?app=recipes', app: original },
     { ...target, apps: [] },
-    '/grove/operator',
+    '/ridge/operator',
   ],
-  ['Dashboard', { href: '/ada' }, target, '/grove'],
-  ['Updates', { href: '/ada/updates' }, target, '/grove/updates'],
-  ['All Updates', { href: '/updates?in=ada' }, target, '/updates?in=grove'],
+  ['Dashboard', { href: '/ada' }, target, '/ridge'],
+  ['Updates', { href: '/ada/updates' }, target, '/ridge/updates'],
+  ['All Updates', { href: '/updates?in=ada' }, target, '/updates?in=ridge'],
   [
     'Match round',
     { href: `/ada/matches?round=${id}` },
     target,
-    '/grove/matches',
+    '/ridge/matches',
   ],
-  ['App version', { href: '/ada/versions/recipes/4' }, target, '/grove'],
+  ['App version', { href: '/ada/versions/recipes/4' }, target, '/ridge'],
   [
     'Connections detail',
     { href: `/manage/ada/connections#${id}` },
     target,
-    '/manage/grove/connections',
+    '/manage/ridge/connections',
   ],
   [
     'Member Manage',
     { href: '/manage/ada/people' },
     member,
-    '/manage/grove/operator',
+    '/manage/ridge/operator',
   ],
-  ['New app', { href: '/manage/ada/new' }, target, '/manage/grove/apps'],
+  ['New app', { href: '/manage/ada/new' }, target, '/manage/ridge/apps'],
   [
     'Account',
     { href: '/manage/account/profile?space=ada' },
     target,
-    '/manage/account/profile?space=grove',
+    '/manage/account/profile?space=ridge',
   ],
 ]
 
@@ -102,7 +102,7 @@ for (
     view,
     { href: `/manage/ada/${view}` },
     target,
-    `/manage/grove/${view}`,
+    `/manage/ridge/${view}`,
   ])
 }
 for (let [name, current, space, path] of cases) {

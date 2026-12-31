@@ -41,7 +41,7 @@ import { platformDoc } from '@yaks/platform/vocab'
 import needsJson from './vocab/needs.vocab.json' with { type: 'json' }
 
 let asked = (over: Partial<Asked> = {}): Asked => ({
-  space: { slug: 'grove' },
+  space: { slug: 'ridge' },
   seller: null,
   apps: [
     { eid: 'give', title: 'Give' },
@@ -52,7 +52,7 @@ let asked = (over: Partial<Asked> = {}): Asked => ({
   uses: [],
   needs: [],
   lent: [],
-  spaces: new Map([['loved', 'Loved First']]),
+  spaces: new Map([['given', 'Given Grace']]),
   integrations: new Map([['gmail', { title: 'Gmail', logo: 'g.svg' }]]),
   provider: {
     title: 'Stripe',
@@ -75,12 +75,12 @@ let gmail = (stands: 'unheld' | 'refused' | 'held', directions?: string) => ({
   ...directions ? { directions } : {},
 })
 
-// Locust Grove's setup: payments, then three steps each requiring it.
+// Laurel Ridge's setup: payments, then three steps each requiring it.
 let program = 'https://www.stripe.com/nonprofit'
-let grove = [
+let ridge = [
   { eid: 'p', of: 'payments', app: 'give' },
   { eid: 'b', of: 'bank_debit', app: 'give', requires: 'p' },
-  { eid: 'l', of: 'donation_loan', borrower: 'loved', requires: 'p' },
+  { eid: 'l', of: 'donation_loan', borrower: 'given', requires: 'p' },
   {
     eid: 'm',
     of: 'marked',
@@ -131,18 +131,18 @@ test('payments stand where the seller does, done once it can take payments', () 
 
 test('each step is done from where its truth lives, and only then', () => {
   let at = (over: Partial<Asked>) =>
-    states(asked({ needs: grove, seller: ready, ...over }))
+    states(asked({ needs: ridge, seller: ready, ...over }))
   equal(at({}), [
     ['Set up Stripe', 'done'],
     ['Turn on ACH Direct Debit', 'off'],
-    ['Share your donation account with Loved First', 'ungranted'],
+    ['Share your donation account with Given Grace', 'ungranted'],
     ['Apply for nonprofit pricing', 'unmarked'],
   ])
   equal(
     at({
       seller: { ...ready, bankDebit: true },
-      lent: ['loved'],
-      needs: grove.map((n) => n.eid == 'm' ? { ...n, done: true } : n),
+      lent: ['given'],
+      needs: ridge.map((n) => n.eid == 'm' ? { ...n, done: true } : n),
     }).map(([, state]) => state),
     ['done', 'done', 'done', 'done'],
   )
@@ -150,7 +150,7 @@ test('each step is done from where its truth lives, and only then', () => {
 
 test('a step requiring an undone one waits on it, below the steps to do now', () => {
   let all = blockersOf(asked({
-    needs: grove,
+    needs: ridge,
     connections: [gmail('unheld')],
     uses: [{ app: 'mail', connection: 'c' }],
   }))
@@ -158,7 +158,7 @@ test('a step requiring an undone one waits on it, below the steps to do now', ()
     ['Set up Stripe', 'unstarted', undefined],
     ['Connect Gmail', 'needed', undefined],
     ['Turn on ACH Direct Debit', 'waiting', ['Set up Stripe']],
-    ['Share your donation account with Loved First', 'waiting', [
+    ['Share your donation account with Given Grace', 'waiting', [
       'Set up Stripe',
     ]],
     ['Apply for nonprofit pricing', 'waiting', ['Set up Stripe']],
@@ -166,23 +166,23 @@ test('a step requiring an undone one waits on it, below the steps to do now', ()
 })
 
 test('done steps come first, and a step done before its prerequisite is still done', () => {
-  let needs = grove.map((n) => n.eid == 'm' ? { ...n, done: true } : n)
+  let needs = ridge.map((n) => n.eid == 'm' ? { ...n, done: true } : n)
   equal(states(asked({ needs })).map(([t, s]) => `${s} ${t}`), [
     'done Apply for nonprofit pricing',
     'unstarted Set up Stripe',
     'waiting Turn on ACH Direct Debit',
-    'waiting Share your donation account with Loved First',
+    'waiting Share your donation account with Given Grace',
   ])
 })
 
 test('each step says what its button does and where it goes', () => {
   equal(
-    blockersOf(asked({ needs: grove, seller: ready })).map((b) => [
+    blockersOf(asked({ needs: ridge, seller: ready })).map((b) => [
       b.go,
       b.href,
     ]),
     [
-      ['Set up payments', '/manage/grove/selling'],
+      ['Set up payments', '/manage/ridge/selling'],
       ['Open payment methods', 'https://pay.example/methods'],
       ['Share account', undefined],
       ['Mark done', undefined],
@@ -236,7 +236,7 @@ test('rows round-trip in order, per person and space', () => {
   let all = blockersOf(asked({
     connections: [gmail('unheld', 'Use the church account.')],
     uses: [{ app: 'mail', connection: 'c' }],
-    needs: grove,
+    needs: ridge,
   }))
   let rows = blockerRows('ada', 'S', all)
   equal(blockersHeld(rows.toReversed(), 'S'), all)
@@ -278,7 +278,7 @@ test('the read asks the space’s connections, links, needs, grants and domains,
       entity: { eid: 'i' },
       integration: { name: 'gmail', title: 'Gmail', logo: '<svg/>' },
     }],
-    entity: [{ entity: { eid: 'B' }, space: { slug: 'loved' } }],
+    entity: [{ entity: { eid: 'B' }, space: { slug: 'given' } }],
   }
   let asks: string[] = []
   let read = (q: string) => {
@@ -288,12 +288,12 @@ test('the read asks the space’s connections, links, needs, grants and domains,
   }
   let all = await blockersRead(
     read as never,
-    { eid: 'S', slug: 'grove', seller: null },
+    { eid: 'S', slug: 'ridge', seller: null },
     Promise.resolve(asked().apps),
     { title: 'Stripe' },
   )
   equal(all.map((b) => [b.title, b.state, b.logo, b.directions]), [
-    ['Share your donation account with loved', 'done', undefined, undefined],
+    ['Share your donation account with given', 'done', undefined, undefined],
     ['Apply', 'done', undefined, undefined],
     ['Set up Stripe', 'unstarted', undefined, undefined],
     [
@@ -345,7 +345,7 @@ test('a press marks a marked step done or grants a loan, and nothing else', asyn
   equal(needWrite([{ entity: { eid: 'w' }, need: { space: 'S' } }]), undefined)
 })
 
-let four = blockersOf(asked({ needs: grove, seller: ready }))
+let four = blockersOf(asked({ needs: ridge, seller: ready }))
   .map((b) => b.of == 'payments' ? { ...b, directions: 'Use the **EIN**.' } : b)
 
 let html = (all: Blocker[], open?: true | string, finished?: string) =>
@@ -370,7 +370,7 @@ test('the tab says how far the person is, and the pane opens on the next step to
 })
 
 test('a done step is checked and shut, a waiting one has no button', () => {
-  let doc = html(blockersOf(asked({ needs: grove })), true)
+  let doc = html(blockersOf(asked({ needs: ridge })), true)
   let done = html(four).querySelector('[data-blocker="p"]')!
   equal(done.tagName, 'DIV')
   equal(!!done.querySelector('.Setup_Check'), true)
@@ -395,9 +395,9 @@ test('a step that opens is named by its own address, a done one is not', () => {
   ])
   equal(names, [
     ['Set up Stripe', null],
-    ['Turn on ACH Direct Debit', '/grove?blocker=b'],
-    ['Share your donation account with Loved First', '/grove?blocker=l'],
-    ['Apply for nonprofit pricing', '/grove?blocker=m'],
+    ['Turn on ACH Direct Debit', '/ridge?blocker=b'],
+    ['Share your donation account with Given Grace', '/ridge?blocker=l'],
+    ['Apply for nonprofit pricing', '/ridge?blocker=m'],
   ])
 })
 
@@ -414,7 +414,7 @@ test('a step’s button sits in its pane: a link where it is done, or a press', 
   equal(go('m').getAttribute('href'), program)
   equal(go('m').getAttribute('target'), '_blank')
   equal(go('m').nextElementSibling!.textContent, 'Mark done')
-  let pay = html(blockersOf(asked({ needs: grove })), true)
+  let pay = html(blockersOf(asked({ needs: ridge })), true)
   equal(
     pay.querySelector('.Setup_Directions')?.textContent ?? null,
     null,
@@ -422,7 +422,7 @@ test('a step’s button sits in its pane: a link where it is done, or a press', 
   equal(
     pay.getElementById(stepId('p'))!.querySelector('.Button')!
       .getAttribute('href'),
-    '/manage/grove/selling',
+    '/manage/ridge/selling',
   )
 })
 
@@ -430,16 +430,16 @@ test('every step done just now says the space is set up', () => {
   let doc = html(
     four.map((b) => ({ ...b, state: 'done' })),
     undefined,
-    'Grove',
+    'Ridge',
   )
-  equal(doc.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
+  equal(doc.querySelector('.Setup_Title')!.textContent, 'Ridge is set up')
   equal(doc.querySelector('.Setup')!.className.includes('Setup-done'), true)
 })
 
 // A page holding the slot and the side-car, its window's address and the
 // tab's graph, its timers run when the test says.
 let page = (href: string) => {
-  let view = { space: 'S', slug: 'grove', title: 'Grove', person: 'ada' }
+  let view = { space: 'S', slug: 'ridge', title: 'Ridge', person: 'ada' }
   let { document } = parseHTML(
     `<html><body><p id=page>Page</p>${
       renderToString(
@@ -484,7 +484,7 @@ let toggle = (el: Element, open: boolean) => {
 }
 
 let undone = blockersOf(asked({
-  needs: grove,
+  needs: ridge,
   connections: [gmail('unheld')],
   uses: [{ app: 'mail', connection: 'c' }],
 }))
@@ -496,11 +496,11 @@ let ticked = (p: ReturnType<typeof page>) =>
     .map((d) => d.dataset.blocker)
 
 test('a step done while shown ticks, and the next one opens by itself', () => {
-  let p = page('https://yaks.app/grove?blocker=p')
+  let p = page('https://yaks.app/ridge?blocker=p')
   p.set(undone)
   equal(opened(p), 'p')
   p.set(blockersOf(asked({
-    needs: grove,
+    needs: ridge,
     seller: ready,
     connections: [gmail('unheld')],
     uses: [{ app: 'mail', connection: 'c' }],
@@ -514,7 +514,7 @@ test('a step done while shown ticks, and the next one opens by itself', () => {
 })
 
 test('a connection that leaves the rows once connected stays, checked', () => {
-  let p = page('https://yaks.app/grove')
+  let p = page('https://yaks.app/ridge')
   p.set(undone)
   p.set(undone.filter((b) => b.of != 'connection'))
   equal(ticked(p), ['c'])
@@ -522,20 +522,20 @@ test('a connection that leaves the rows once connected stays, checked', () => {
 })
 
 test('the last step done says the space is set up, then the tab goes', () => {
-  let p = page('https://yaks.app/grove')
+  let p = page('https://yaks.app/ridge')
   let last = four.map((b) =>
     b.request == 'm' ? b : { ...b, state: 'done' as const }
   )
   p.set(last)
   equal(p.pane.querySelector('.Setup-done'), null)
   p.set(four.map((b) => ({ ...b, state: 'done' })))
-  equal(p.pane.querySelector('.Setup_Title')!.textContent, 'Grove is set up')
+  equal(p.pane.querySelector('.Setup_Title')!.textContent, 'Ridge is set up')
   p.timers.forEach((go) => go())
   equal([p.pane.querySelector('.Setup'), p.tab.hidden], [null, true])
 })
 
 test('a press does its step through the tab’s graph', async () => {
-  let p = page('https://yaks.app/grove?blocker=l')
+  let p = page('https://yaks.app/ridge?blocker=l')
   p.set(four)
   let go = p.pane.querySelector<HTMLButtonElement>(`[${NEED}="l"]`)!
   let { Event } = p.document.defaultView!
@@ -545,7 +545,7 @@ test('a press does its step through the tab’s graph', async () => {
 })
 
 test('a tap on a step’s name opens it in place, not its page', () => {
-  let p = page('https://yaks.app/grove?blocker=b')
+  let p = page('https://yaks.app/ridge?blocker=b')
   p.set(four)
   let step = p.pane.querySelector(`#${stepId('l')}`)!
   let { Event } = p.document.defaultView!
@@ -555,15 +555,15 @@ test('a tap on a step’s name opens it in place, not its page', () => {
 })
 
 test('an address naming a step opens it, and opening folds writes the address', () => {
-  let p = page('https://yaks.app/grove/updates?blocker=m')
+  let p = page('https://yaks.app/ridge/updates?blocker=m')
   p.set(four)
   equal(opened(p), 'm')
   toggle(p.pane.querySelector(`#${stepId('m')}`)!, false)
-  equal(p.win.location.href, 'https://yaks.app/grove/updates?blockers')
+  equal(p.win.location.href, 'https://yaks.app/ridge/updates?blockers')
   toggle(p.pane.querySelector(`#${stepId('l')}`)!, true)
-  equal(p.win.location.href, 'https://yaks.app/grove/updates?blocker=l')
+  equal(p.win.location.href, 'https://yaks.app/ridge/updates?blocker=l')
   p.car.move({ type: 'close' })
-  equal(p.win.location.href, 'https://yaks.app/grove/updates')
+  equal(p.win.location.href, 'https://yaks.app/ridge/updates')
   equal(p.win.history.state, { kept: 1 })
   // A redraw keeps what the person opened.
   p.car.move({ type: 'tab', name: 'setup' })
@@ -573,27 +573,27 @@ test('an address naming a step opens it, and opening folds writes the address', 
 
 test('an app called what the space is goes unnamed in what a step holds up', () => {
   equal(
-    titles(asked({ space: { slug: 'grove', title: 'Give' }, needs: grove })),
+    titles(asked({ space: { slug: 'ridge', title: 'Give' }, needs: ridge })),
     [
       ['Set up Stripe', []],
       ['Turn on ACH Direct Debit', []],
-      ['Share your donation account with Loved First', []],
+      ['Share your donation account with Given Grace', []],
       ['Apply for nonprofit pricing', []],
     ],
   )
 })
 
 test('the pane opened by its tab opens on the next step that can be done', () => {
-  let p = page('https://yaks.app/grove')
+  let p = page('https://yaks.app/ridge')
   p.set(four)
   equal([p.tab.hidden, p.pane.hidden], [false, true])
   p.car.move({ type: 'tab', name: 'setup' })
   equal([p.pane.hidden, opened(p)], [false, 'b'])
-  equal(p.win.location.href, 'https://yaks.app/grove?blockers')
+  equal(p.win.location.href, 'https://yaks.app/ridge?blockers')
 })
 
 test('a link opens the pane on its step, and a press elsewhere shuts it', () => {
-  let p = page('https://yaks.app/grove?blocker=m')
+  let p = page('https://yaks.app/ridge?blocker=m')
   p.set(four)
   equal([p.car.state().open, opened(p)], ['setup', 'm'])
   let { Event } = p.document.defaultView!
@@ -601,18 +601,18 @@ test('a link opens the pane on its step, and a press elsewhere shuts it', () => 
     new Event('pointerdown', { bubbles: true }),
   )
   equal([p.car.state().open, p.pane.hidden], [undefined, true])
-  equal(p.win.location.href, 'https://yaks.app/grove')
+  equal(p.win.location.href, 'https://yaks.app/ridge')
 })
 
 test('a page opened with nothing named leaves the pane shut', () => {
-  let p = page('https://yaks.app/grove')
+  let p = page('https://yaks.app/ridge')
   p.set(four)
   equal([p.car.state().open, p.pane.hidden], [undefined, true])
 })
 
 // A domain's step, as the host reads it live.
 let pointing = (over: Partial<Pointing> = {}): Pointing => ({
-  name: 'www.grove.org',
+  name: 'www.ridge.org',
   app: 'give',
   live: false,
   said: 'Not live yet.',
@@ -629,15 +629,15 @@ test('a domain is a step until it is live: one plain line and the way to the Ope
   equal(details, {
     request: 'h',
     of: 'domain',
-    address: '/grove?blocker=h',
-    title: 'Connect www.grove.org',
+    address: '/ridge?blocker=h',
+    title: 'Connect www.ridge.org',
     unblocks: ['Give'],
     state: 'unpointed',
     directions: 'Not live yet.',
     go: 'Continue with the Operator',
   })
   let link = new URL(href!, 'https://yaks.app')
-  equal(link.pathname, '/grove/operator')
+  equal(link.pathname, '/ridge/operator')
   equal(
     link.searchParams.get('say')?.includes(
       'records to add at my current DNS provider',
@@ -651,25 +651,25 @@ test('a domain is a step until it is live: one plain line and the way to the Ope
 
 test('the platform space still asks to connect its own domain', () => {
   let [step] = blockersOf(asked({
-    space: { slug: 'grove', store: PLATFORM_SPACE },
+    space: { slug: 'ridge', store: PLATFORM_SPACE },
     domains: new Map([['h', pointing()]]),
   }))
   let link = new URL(step.href!, 'https://yaks.app')
-  equal(link.searchParams.get('say'), 'Connect www.grove.org to this space')
+  equal(link.searchParams.get('say'), 'Connect www.ridge.org to this space')
 })
 
 test('a domain connected by its nameservers says the switch, and goes back to its conversation', () => {
   let directions =
-    'Waiting for the nameservers to change at Namecheap.\n\nSign in to Namecheap and replace every nameserver grove.org has with these two.\n\n- `ada.ns.cloudflare.com`\n- `bob.ns.cloudflare.com`'
+    'Waiting for the nameservers to change at Namecheap.\n\nSign in to Namecheap and replace every nameserver ridge.org has with these two.\n\n- `ada.ns.cloudflare.com`\n- `bob.ns.cloudflare.com`'
   let all = site(
     new Map([[
       'h',
-      pointing({ name: 'grove.org', connected: true, directions }),
+      pointing({ name: 'ridge.org', connected: true, directions }),
     ]]),
   )
   equal([all[0].title, all[0].href, all[0].directions], [
-    'Connect grove.org',
-    '/grove/operator',
+    'Connect ridge.org',
+    '/ridge/operator',
     directions,
   ])
   let pane = html(all, true).getElementById(stepId('h'))!
@@ -721,13 +721,13 @@ let attached = (
 let domains = {
   again: attached('again.org', give),
   lost: attached('lost.org', home, 'error'),
-  www: attached('www.grove.org', give),
+  www: attached('www.ridge.org', give),
   live: attached('live.org', home, 'active'),
   binned: attached('binned.org', home, 'pending', { trashed: {} }),
   left: attached('left.org', old),
   bought: attached('bought.org', give),
   under: attached('shop.bought.org', give),
-  ours: attached('grove.yaks.app', home),
+  ours: attached('ridge.yaks.app', home),
   theirs: attached('oak.org', oak),
 }
 let order = (name: string, more: Record<string, unknown> = {}) => ({
@@ -737,7 +737,7 @@ let order = (name: string, more: Record<string, unknown> = {}) => ({
 })
 let directory = graph({ vocab: words, storage: ram(words) })
 await directory.apply([
-  { entity: { eid: home }, space: { slug: 'grove' } },
+  { entity: { eid: home }, space: { slug: 'ridge' } },
   { entity: { eid: oak }, space: { slug: 'oak' } },
   { entity: { eid: give }, app: { space: home, slug: 'give' } },
   { entity: { eid: old }, app: { space: home, slug: 'old' }, trashed: {} },
@@ -758,7 +758,7 @@ test('a step for each domain serving the space that is not live yet', async () =
   )
   let all = await blockersRead(
     async (q) => await directory.read(q),
-    { eid: home, slug: 'grove', seller: null },
+    { eid: home, slug: 'ridge', seller: null },
     [
       { eid: give, title: 'Give' },
       { eid: old, title: 'Old', trashed: { at: 'x' } },
@@ -826,7 +826,7 @@ test('a connection step says why in the asker’s words, and what access is aske
 
 test('every need and connection yaks.app can tell is done says why', () => {
   let all = blockersOf(asked({
-    needs: grove,
+    needs: ridge,
     connections: [gmail('unheld')],
     uses: [{ app: 'mail', connection: 'c' }],
   }))

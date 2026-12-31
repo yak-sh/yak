@@ -257,7 +257,7 @@ test('recipient suggestions rank name, handle and email', async () => {
       { person: 'admin', name: 'Admin', handle: 'admin' },
       { person: 'email', name: 'Alix', email: 'm@example.com' },
       { person: 'handle', name: 'Blair', handle: 'maker' },
-      { person: 'graham', name: 'Graham', handle: 'graham' },
+      { person: 'adrian', name: 'Adrian', handle: 'adrian' },
       { person: 'name', name: 'Riley Morgan', handle: 'riley' },
     ], SPACE.eid),
   })

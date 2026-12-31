@@ -398,7 +398,7 @@ top-level filing as defaults:
 
 ```json
 {
-  "title": "Take donations at Locust Grove",
+  "title": "Take donations at Laurel Ridge",
   "assignee": "U-1",
   "steps": ["Connect Stripe", { "title": "Verify the bank", "body": "…" }]
 }

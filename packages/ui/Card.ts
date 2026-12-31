@@ -291,7 +291,7 @@ export let specimens = (): Specimen[] => [
       mark: h(Mark, { 'aria-hidden': true }, '✉'),
       status: h(State, { mod: 'positive' }, 'Connected'),
       subtitle: h('strong', null, 'office@example.org'),
-    }, h(Sub, null, 'Grove’s mailbox. Apps send and receive email as it.')),
+    }, h(Sub, null, 'Ridge’s mailbox. Apps send and receive email as it.')),
   ],
   [
     'Card, a head too narrow for its status',

@@ -41,7 +41,7 @@
     "space_set": {
       "tool": true,
       "asks": [
-        "Rename our workspace to Grove Bakery but keep its current address."
+        "Rename our workspace to Ridge Bakery but keep its current address."
       ],
       "title": "Name, address, logo or visitor spending",
       "step": {

@@ -102,7 +102,7 @@
           "type": "string",
           "description": "the opt-in confirmation, answered to JOIN, START or YES",
           "examples": [
-            "Locust Grove Church: You're signed up for church texts. Msg frequency varies. Msg&data rates may apply. Reply HELP for help, STOP to opt out."
+            "Laurel Ridge Church: You're signed up for church texts. Msg frequency varies. Msg&data rates may apply. Reply HELP for help, STOP to opt out."
           ]
         },
         "stop": {

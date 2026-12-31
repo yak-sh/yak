@@ -177,9 +177,9 @@ on the way in.
 import { linked, topicNames } from '@yaks/markdown/structural'
 import { equal } from '@yaks/testing'
 
-let text = '[[Locust Grove]] and `[[code]]`'
-equal(topicNames(text), ['Locust Grove'])
-equal(linked(text, () => 'q1'), '[Locust Grove](q1) and `[[code]]`')
+let text = '[[Laurel Ridge]] and `[[code]]`'
+equal(topicNames(text), ['Laurel Ridge'])
+equal(linked(text, () => 'q1'), '[Laurel Ridge](q1) and `[[code]]`')
 ```
 
 ## Storing refs as eids

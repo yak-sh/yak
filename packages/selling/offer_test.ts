@@ -6,8 +6,8 @@ import { equal, ok, test } from '@yaks/testing'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { offerBlock, type OfferDirectory, offerRefusal } from './offer.ts'
 
-let inTrash = { at: '2026-11-01', by: 'yoder' }
-let space = { eid: 's1', slug: 'yoder', trashed: null } as unknown as Space
+let inTrash = { at: '2026-11-01', by: 'tovar' }
+let space = { eid: 's1', slug: 'tovar', trashed: null } as unknown as Space
 let trashed = { ...space, trashed: inTrash } as unknown as Space
 let app = {
   eid: 'a1',
@@ -72,17 +72,17 @@ test('an app is off the offer for the first reason that holds', () => {
 })
 
 test('an app never deployed is cleared by a deploy, then a publish', async () => {
-  let text = await says('yoder/privacyguard', [space], [
+  let text = await says('tovar/privacyguard', [space], [
     made({ published: null, version: null }),
   ])
   equal(tools(text), ['app_deploy', 'app_publish'])
   equal(whose(text, 'app_deploy'), 'owner or editor')
   equal(whose(text, 'app_publish'), 'owner')
-  equal(named(text)[1].args, { space: 'yoder', app: 'privacyguard' })
+  equal(named(text)[1].args, { space: 'tovar', app: 'privacyguard' })
 })
 
 test('an app deployed but not published is cleared by its owner publishing it', async () => {
-  let text = await says('yoder/privacyguard', [space], [
+  let text = await says('tovar/privacyguard', [space], [
     made({ published: null }),
   ])
   equal(tools(text), ['app_publish'])
@@ -90,18 +90,18 @@ test('an app deployed but not published is cleared by its owner publishing it', 
 })
 
 test('a trashed app or space is cleared by restoring it', async () => {
-  let inBin = await says('yoder/privacyguard', [space], [
+  let inBin = await says('tovar/privacyguard', [space], [
     made({ trashed: inTrash }),
   ])
   equal(tools(inBin), ['app_restore'])
   equal(whose(inBin, 'app_restore'), 'owner or editor')
-  let spaceBin = await says('yoder/privacyguard', [trashed], [app])
+  let spaceBin = await says('tovar/privacyguard', [trashed], [app])
   equal(tools(spaceBin), ['space_restore'])
   equal(whose(spaceBin, 'space_restore'), 'owner')
 })
 
 test('friends access is cleared by its owner setting the access to public', async () => {
-  let text = await says('yoder/privacyguard', [space], [
+  let text = await says('tovar/privacyguard', [space], [
     made({ access: 'friends' }),
   ])
   equal(tools(text), ['app_set'])
@@ -109,7 +109,7 @@ test('friends access is cleared by its owner setting the access to public', asyn
 })
 
 test('a name no app or space answers to names the call that lists them', async () => {
-  let noApp = await says('yoder/nothing', [space], [app])
+  let noApp = await says('tovar/nothing', [space], [app])
   equal(tools(noApp), ['app_list'])
   equal(whose(noApp, 'app_list'), 'member')
   let noSpace = await says('nowhere/privacyguard', [space], [app])
@@ -117,18 +117,18 @@ test('a name no app or space answers to names the call that lists them', async (
   equal(whose(noSpace, 'app_published'), 'anyone')
   equal(tools(await says('draft', [space], [app])), ['app_published'])
   equal(
-    tools(await says('yoder/privacyguard/extra', [space], [app])),
+    tools(await says('tovar/privacyguard/extra', [space], [app])),
     ['app_published'],
   )
 })
 
 test('the live app at an address is the one named, and an app on offer names no call', async () => {
-  let twin = await says('yoder/privacyguard', [space], [
+  let twin = await says('tovar/privacyguard', [space], [
     made({ trashed: inTrash }),
     made({ published: null }),
   ])
   equal(tools(twin), ['app_publish'])
-  let on = await says('yoder/privacyguard', [space], [app])
+  let on = await says('tovar/privacyguard', [space], [app])
   ok(on.includes('is on offer now'))
   equal(tools(on), [])
 })

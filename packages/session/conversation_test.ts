@@ -118,11 +118,11 @@ test("a model's thought is a step among its calls, opening on what it thought", 
   let thought = e('r', {
     output: {},
     reasoning: {},
-    content: { body: 'Matt asked for a **guide**.' },
+    content: { body: 'Theo asked for a **guide**.' },
   })
   equal(read(thought), [
     'step',
-    'Thought it through Matt asked for a guide .',
+    'Thought it through Theo asked for a guide .',
     '',
   ])
   equal(read(e('q', { output: {}, reasoning: {}, content: {} })), null)

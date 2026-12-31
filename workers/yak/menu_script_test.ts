@@ -13,7 +13,7 @@ let page = async () => {
     name: 'dana',
     spaces: [
       { slug: 'dana', title: 'Dana', owner: true, own: true },
-      { slug: 'grove', title: 'Grove', owner: true, own: false },
+      { slug: 'ridge', title: 'Ridge', owner: true, own: false },
     ],
   }, {}).text()
   let { document, Event } = parseHTML(html)

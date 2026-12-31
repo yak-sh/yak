@@ -38,7 +38,7 @@ The shared numbers cost the space nothing beyond each text it sends
 ([What a text costs](#what-a-text-costs)).
 
 Since a shared number texts for many apps, start each text with the app's name
-("GatherSnap: your album closes tomorrow"), so the person knows who it is from.
+("SnapCircle: your album closes tomorrow"), so the person knows who it is from.
 
 On the free plan, an app without a number of its own texts only people who
 agreed to yaks.app's own texts, and every other text is bounced with that

@@ -183,7 +183,7 @@ export let kits: Record<string, Kit> = {
             subject: 'Message from Bo',
             message: {
               friend: 'bo',
-              name: 'Bo Peterson',
+              name: 'Bo Ashcombe',
               said: [{
                 eid: 'guide-said',
                 from: 'bo',

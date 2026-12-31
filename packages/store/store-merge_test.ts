@@ -140,13 +140,13 @@ test('monthly gifts, due wakes, the mail address and connections stay', () => {
       { entity: { eid: 'w1' }, wake: { at: '2027-02-01T00:00:00.000Z' } },
       { entity: { eid: 'w2' }, wake: { every: '1d' } },
     ],
-    mail: 'give@lovedfirst.yaks.app',
+    mail: 'give@givengrace.yaks.app',
     connections: ['stripe'],
   })
   equal(out.stays, {
     gifts: ['sub_1'],
     wakes: ['n1', 'w1'],
-    mail: 'give@lovedfirst.yaks.app',
+    mail: 'give@givengrace.yaks.app',
     connections: ['stripe'],
   })
   // Gifts move as rows; a wake does not, and a row that is only a wake has

@@ -42,7 +42,7 @@ let fixture = async (named = false) => {
       $actor: { by: OTHER_PERSON },
     },
     { entity: { eid: 'old' }, look: { player: HERO, name: 'Old name', at: 1 } },
-    { entity: { eid: 'now' }, look: { player: HERO, name: 'Matt', at: 2 } },
+    { entity: { eid: 'now' }, look: { player: HERO, name: 'Theo', at: 2 } },
     {
       entity: { eid: 'other-look' },
       look: { player: OTHER, name: 'Yaks', at: 3 },
@@ -94,7 +94,7 @@ let fixture = async (named = false) => {
 
 test('hero commands accept current names and eids, default to the caller, and refuse stale names', async () => {
   let { ask, wrote } = await fixture()
-  for (let player of ['matt', HERO, undefined]) {
+  for (let player of ['theo', HERO, undefined]) {
     let selected = player === undefined ? {} : { player }
     let where = await ask('where', selected)
     assertEquals(where.status, 200)
@@ -178,7 +178,7 @@ test('hero commands refuse ambiguous names with each matching hero and retain au
   assertEquals(
     (await ask(
       'damage',
-      { player: 'Matt', on: false },
+      { player: 'Theo', on: false },
       PERSON,
       'editor',
     ))
@@ -188,7 +188,7 @@ test('hero commands refuse ambiguous names with each matching hero and retain au
   assertEquals(
     (await ask(
       'teleport',
-      { player: 'Matt', x: 50, z: 50 },
+      { player: 'Theo', x: 50, z: 50 },
       PERSON,
       'editor',
     )).status,
@@ -197,12 +197,12 @@ test('hero commands refuse ambiguous names with each matching hero and retain au
   assertEquals(wrote, [])
   await g.apply([{
     entity: { eid: 'other-new' },
-    look: { player: OTHER, name: 'Matt', at: 4 },
+    look: { player: OTHER, name: 'Theo', at: 4 },
   }])
   for (let command of ['where', 'damage', 'teleport', 'gather', 'inspect']) {
     let response = await ask(command, {
-      player: 'Matt',
-      target: 'Matt',
+      player: 'Theo',
+      target: 'Theo',
       on: false,
       x: 50,
       z: 50,

@@ -12,7 +12,7 @@ let crumb = (at: string, category: string, message: string) => ({
   message,
 })
 
-// A Connect press on yoder's Connections page that the broker refused, as
+// A Connect press on tovar's Connections page that the broker refused, as
 // the page and the door report it, and someone else's failure beside it.
 let reported = async () => {
   let g = fixture()
@@ -23,35 +23,35 @@ let reported = async () => {
       tags: {
         user_id: person,
         ...space ? { space } : {},
-        page: '/manage/yoder/connections',
+        page: '/manage/tovar/connections',
       },
       breadcrumbs: [
-        crumb('1', 'navigation', '/manage/yoder/connections'),
+        crumb('1', 'navigation', '/manage/tovar/connections'),
         crumb('2', 'press', 'Connect in #gmail-mailbox'),
-        crumb('3', 'fetch', '200 /manage/yoder/connections'),
+        crumb('3', 'fetch', '200 /manage/tovar/connections'),
         crumb('4', 'shown', 'The sign-in could not start.'),
       ],
     })
   await g.apply([
-    ...met('matt', 'nango: no gmail-mailbox config', 'yoder'),
+    ...met('theo', 'nango: no gmail-mailbox config', 'tovar'),
     ...met('ada', 'someone else'),
   ], { trusted: true })
-  return await g.read(line`${sub(metBy('matt', '2026-10-01T00:00:00Z'))} *`)
+  return await g.read(line`${sub(metBy('theo', '2026-10-01T00:00:00Z'))} *`)
 }
 
 test('a failure that reached a person is read back with what they pressed and saw', async () =>
   equal(metLines(await reported()), [
-    '2026-10-02 00:00:05 yoder /manage/yoder/connections: Error: nango: no gmail-mailbox config',
-    '  2026-10-02 00:00:01 navigation: /manage/yoder/connections',
+    '2026-10-02 00:00:05 tovar /manage/tovar/connections: Error: nango: no gmail-mailbox config',
+    '  2026-10-02 00:00:01 navigation: /manage/tovar/connections',
     '  2026-10-02 00:00:02 press: Connect in #gmail-mailbox',
-    '  2026-10-02 00:00:03 fetch: 200 /manage/yoder/connections',
+    '  2026-10-02 00:00:03 fetch: 200 /manage/tovar/connections',
     '  2026-10-02 00:00:04 shown: The sign-in could not start.',
   ]))
 
 test('their own agent reads what they did and saw, not our side of it', async () =>
   equal(metLines(await reported(), true), [
-    '2026-10-02 00:00:05 yoder /manage/yoder/connections: failed on yaks.app’s side',
-    '  2026-10-02 00:00:01 navigation: /manage/yoder/connections',
+    '2026-10-02 00:00:05 tovar /manage/tovar/connections: failed on yaks.app’s side',
+    '  2026-10-02 00:00:01 navigation: /manage/tovar/connections',
     '  2026-10-02 00:00:02 press: Connect in #gmail-mailbox',
     '  2026-10-02 00:00:04 shown: The sign-in could not start.',
   ]))

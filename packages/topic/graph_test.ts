@@ -93,10 +93,10 @@ let topic = (name: string): Bundle => ({
 })
 
 test('[[Name]] with no topic of that name makes one and links to it', async () =>
-  equal(await written('[[Locust Grove]] plans Pro'), {
-    body: '[Locust Grove](Locust Grove) plans Pro',
-    refs: ['Locust Grove'],
-    topics: ['locust grove'],
+  equal(await written('[[Laurel Ridge]] plans Pro'), {
+    body: '[Laurel Ridge](Laurel Ridge) plans Pro',
+    refs: ['Laurel Ridge'],
+    topics: ['laurel ridge'],
   }))
 
 test('[[Name]] in any case finds the topic that has the name', async () =>

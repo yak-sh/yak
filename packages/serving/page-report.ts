@@ -58,7 +58,7 @@ let over = flood(60)
 
 let ADDRESS = /\bhttps?:\/\/[^\s()<>"']+/g
 
-/// spaceOf('https://yaks.app/manage/yoder/connections#gmail-mailbox') -> 'yoder'
+/// spaceOf('https://yaks.app/manage/tovar/connections#gmail-mailbox') -> 'tovar'
 /// spaceOf('/login') -> undefined
 /** The space a platform page manages, as its address names it. */
 export let spaceOf = (page: string): string | undefined =>

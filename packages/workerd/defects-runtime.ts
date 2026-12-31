@@ -31,7 +31,7 @@ export let STORE_TIMEOUT = 'store graph timeout'
  * second there is a second for whoever asked (graph.ts `#slow`). */
 export let DIRECTORY_STALL = 'directory stall'
 
-/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'peterson/ancestry /storage' }], 10000) -> 'peterson/ancestry'
+/// stalledOn([{ name: 'store_wait', ms: 9787, what: 'ashcombe/ancestry /storage' }], 10000) -> 'ashcombe/ancestry'
 /// stalledOn([{ name: 'preview_target', ms: 9944 }, { name: 'store_wait', ms: 580 }], 10000) -> undefined
 /// stalledOn([{ name: 'store_wait', ms: 584, what: 'yourname/recipes /query' }], 20000) -> undefined
 /// stalledOn([], 10000) -> undefined

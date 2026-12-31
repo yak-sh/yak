@@ -354,7 +354,7 @@ type Sub = {
 // between them, and KEEP answers however few rows each holds (an empty answer
 // still holds its subscription), the longest unasked let go first. The
 // answers read for openings until the next commit hold OPENED rows between
-// them: a page's whole set of watches on a large app store (peterson/ancestry's
+// them: a page's whole set of watches on a large app store (ashcombe/ancestry's
 // 22 listings and their neighbours, about 40,000 rows).
 type Shared = { key: string; rows: Map<Eid, Bundle>; users: Set<Sub> }
 const HELD = 512, KEPT = 8192, KEEP = 256, OPENED = 512

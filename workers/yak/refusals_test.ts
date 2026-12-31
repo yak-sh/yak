@@ -208,14 +208,14 @@ test('a report groups by tool, code and cause, the most first', async () => {
 test('a cause counts once whichever space named it, and the group names them', async () => {
   let g = store()
   await g.apply([
-    heard('app_new', 'missing', 'jill has no app x', {
+    heard('app_new', 'missing', 'iris has no app x', {
       space: s1,
-      slug: 'jill',
+      slug: 'iris',
       at: '2026-11-10T10:00:00.000Z',
     }),
-    heard('app_new', 'missing', 'lovedfirst has no app x', {
+    heard('app_new', 'missing', 'givengrace has no app x', {
       space: s2,
-      slug: 'lovedfirst',
+      slug: 'givengrace',
       at: '2026-11-10T10:01:00.000Z',
     }),
   ], { trusted: true })
@@ -223,7 +223,7 @@ test('a cause counts once whichever space named it, and the group names them', a
   let { title, body } = await doc(g, report!)
   equal(title, 'yaks.app tool refusals: 2 in 1 group')
   ok(body.includes('2 × app_new · missing\n<space> has no app x\n'))
-  ok(body.includes('named jill, lovedfirst'))
+  ok(body.includes('named iris, givengrace'))
 })
 
 let rows = (...b: ReturnType<typeof heard>[]) =>

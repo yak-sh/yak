@@ -17,11 +17,11 @@
  *   id: 'to',
  *   name: 'to',
  *   label: 'Space',
- *   spaces: [{ eid: 'e1', slug: 'loved', title: 'Loved First', note: 'Yours' }],
+ *   spaces: [{ eid: 'e1', slug: 'given', title: 'Given Grace', note: 'Yours' }],
  * }))
  * assertStringIncludes(html, '<select')
  * assertStringIncludes(html, 'value="e1"')
- * assertStringIncludes(html, 'data-title="Loved First"')
+ * assertStringIncludes(html, 'data-title="Given Grace"')
  * ```
  *
  * @module

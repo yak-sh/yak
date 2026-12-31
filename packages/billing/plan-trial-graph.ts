@@ -1,8 +1,6 @@
 // The directory sweeps timed Plus trials and ends trial comps when paid plans
 // take their place.
-import type { Bundle, Plugin } from '@yaks/graph'
-import { token } from '@yaks/graph/sha256'
-import { type Line, line } from '@yaks/query'
+import type { Plugin } from '@yaks/graph'
 import type { Options } from '@yaks/store/lent'
 import type { Comp } from '@yaks/platform/comp'
 import { type Tier, TIERS } from '@yaks/platform/plans'
@@ -28,31 +26,3 @@ export let plugins = (
     },
   }],
 }]
-
-// T-5133. The original grant recorded the trial in its reason before there
-// was a marker. Keep its grantor and reason when adding the marker.
-let locustTrial =
-  'Trial until the church subscribes. Jeff, 2026-12-02: "can we put locustgrove on a trial so i can get things set up before they pay?"'
-
-export let trialCompMove: {
-  mark: 'yak/store/trial-comp/1'
-  stores: 'directory'
-  core: string[]
-  live: 'all'
-  find: Line
-  move: (row: Bundle) => Bundle[]
-} = {
-  mark: 'yak/store/trial-comp/1',
-  stores: 'directory',
-  core: ['space', 'comp'],
-  live: 'all',
-  find:
-    line`.space.slug=locustgrove&.comp.tier=pro&.comp.reason=${locustTrial}&!comp.trial`,
-  move: ({ entity }: Bundle): Bundle[] => [{
-    entity,
-    comp: { trial: true },
-    $was: {
-      comp: { trial: null, tier: token('pro'), reason: token(locustTrial) },
-    },
-  }],
-}

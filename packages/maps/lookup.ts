@@ -48,12 +48,12 @@ export type Lookups = Pick<Options, 'clock' | 'observe'> & {
 export let AGENT = 'yaks.app maps (+https://yaks.app)'
 
 /** The words as a lookup keeps them: trimmed, one space apart, lower-case,
- * so `" Loved First  School"` and `"loved first school"` are one answer.
+ * so `" Given Grace  School"` and `"given grace school"` are one answer.
  *
  * ```ts
  * import { assertEquals } from '@std/assert'
  * import { queryOf } from '@yaks/maps/lookup'
- * assertEquals(queryOf('  Loved First\n School '), 'loved first school')
+ * assertEquals(queryOf('  Given Grace\n School '), 'given grace school')
  * ```
  */
 export let queryOf = (words: string): string =>

@@ -71,9 +71,9 @@ await g.apply([
   { entity: { eid: 'thinking' }, session: {} },
   ...lines(
     'thinking',
-    words('Answer Matt'),
-    { content: { body: 'Matt wants a guide.' }, reasoning: {}, output: {} },
-    reply('Replied to Matt in #founders.'),
+    words('Answer Theo'),
+    { content: { body: 'Theo wants a guide.' }, reasoning: {}, output: {} },
+    reply('Replied to Theo in #founders.'),
   ),
   // A turn that says a line beside its call before its reply (T-7587).
   { entity: { eid: 'interim' }, session: {} },
@@ -268,6 +268,6 @@ test("a reply's thought is never its answer", async () => {
   let answer = await answerOf(g, 'thinking')
   assertEquals(
     [answer.text, answer.given.map((b) => b.entity.eid)],
-    ['Replied to Matt in #founders.', ['thinking-1']],
+    ['Replied to Theo in #founders.', ['thinking-1']],
   )
 })

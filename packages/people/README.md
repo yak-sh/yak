@@ -166,7 +166,7 @@ the write that saves a registration (@yaks/forms), so the sign-up and the
 directory changes it entails commit together:
 
 1. The person the sign-up names is matched by phone, else email, when the first
-   names agree (`matching`), allowing a short form (Matt, Matthew).
+   names agree (`matching`), allowing a short form (Theo, Theodore).
 2. With no match it adds a guest, `individual{status: 'guest'}` wearing
    `form_guest{registration}`, at an eid derived from the sign-up, so a retry or
    a later answer finds the same guest again.

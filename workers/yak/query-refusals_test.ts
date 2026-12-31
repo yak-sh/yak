@@ -35,7 +35,7 @@ test('graph_query refusals in a checks app speak its words', async () => {
         Error,
         said,
       )
-    for (let word of ['lovedfirst_media_file', 'slug']) {
+    for (let word of ['givengrace_media_file', 'slug']) {
       let { message } = await refused(
         `.${word}`,
         `no component called ${word} — the app's vocab.json does not declare it`,

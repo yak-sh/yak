@@ -208,7 +208,7 @@ export let specimens = (): Specimen[] => [
           { type: 'button' },
           'Centreville Schools and Community Programs',
         ),
-        h(Item, { type: 'button' }, 'Nottawa Township'),
+        h(Item, { type: 'button' }, 'Pemwick Township'),
       ),
     ),
   ],

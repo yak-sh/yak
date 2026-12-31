@@ -1,4 +1,4 @@
-/** Submit draws Locust Grove's Kids Club and membership card forms from
+/** Submit draws Laurel Ridge's Kids Club and membership card forms from
  * their door's answer, as a person on a phone would fill them in. */
 import { equal, test, until } from '@yaks/testing'
 import { IDBFactory } from 'fake-indexeddb'
@@ -857,7 +857,7 @@ test('cancelling an offline replacement keeps the previous answer', async () => 
   equal(p.sent, [{ people: [{ resume: 'first' }] }])
 })
 
-// A contact form like Locust Grove's: what is on their mind, then who they
+// A contact form like Laurel Ridge's: what is on their mind, then who they
 // are, then where they live.
 let contact: Door = {
   doc: { title: 'Contact us' },

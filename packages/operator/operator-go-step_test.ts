@@ -181,21 +181,21 @@ test("a write to a draft offers the draft, opened from the app's page at the pag
     })
   }
   files({ op: 'read', path: 'lists.html' })
-  equal(goSteps(rows, 0, 'locustgrove')[0].to, {
+  equal(goSteps(rows, 0, 'laurelridge')[0].to, {
     kind: 'app',
     app: 'messages',
   })
   files({ path: 'lists.html', content: '<h1>Lists</h1>' })
   files({ op: 'patch', path: 'lists.html', find: 'a', replace: 'b' })
-  let [go, ...more] = goSteps(rows, 0, 'locustgrove')
+  let [go, ...more] = goSteps(rows, 0, 'laurelridge')
   equal([go.to, go.at, more], [
     { kind: 'draft', app: 'messages', draft },
     session + ':5',
     [],
   ])
-  let at = 'https://locustgrove.yaks.app/messages/'
+  let at = 'https://laurelridge.yaks.app/messages/'
   let opened = (here: string) =>
-    goUrl(go.to, 'locustgrove', 'https://yaks.app/', undefined, false, {
+    goUrl(go.to, 'laurelridge', 'https://yaks.app/', undefined, false, {
       app: 'messages',
       at,
       here,
@@ -207,14 +207,14 @@ test("a write to a draft offers the draft, opened from the app's page at the pag
       opened(at),
     ],
     [
-      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove&path=lists%2F11%3Fsort%3Dnew`,
-      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove&path=lists%2F11`,
-      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=locustgrove`,
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=laurelridge&path=lists%2F11%3Fsort%3Dnew`,
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=laurelridge&path=lists%2F11`,
+      `https://yaks.app/manage/account/reach/draft-preview?app=messages&draft=${draft}&space=laurelridge`,
     ],
   )
   equal(
-    goPath(go.to, 'locustgrove'),
-    goPath({ kind: 'app', app: 'messages' }, 'locustgrove'),
+    goPath(go.to, 'laurelridge'),
+    goPath({ kind: 'app', app: 'messages' }, 'laurelridge'),
   )
 })
 
@@ -242,18 +242,18 @@ test("a turn that reads, then writes a draft, moves the app's page to the draft 
   }
   // The panel beside the live page: each live step carries the offers past
   // the one before it, and a turn moves the page once.
-  let at = 'https://locustgrove.yaks.app/messages/'
+  let at = 'https://laurelridge.yaks.app/messages/'
   let page = { page: at + 'lists/11' }
   let taken = new Set<string>()
   let take = (turn: string) => !taken.has(turn) && !!taken.add(turn)
   let stepped = 0
   let step = () => {
-    let moves = goSteps(rows, stepped, 'locustgrove')
+    let moves = goSteps(rows, stepped, 'laurelridge')
     stepped = rows.length
     let offer = nextOffer(
       moves,
       take,
-      (to) => goUrl(to, 'locustgrove', 'https://yaks.app/'),
+      (to) => goUrl(to, 'laurelridge', 'https://yaks.app/'),
       (to, address) => alreadyShown(to, address, page, 'messages'),
     )
     return offer && { to: offer.to.kind, shown: offer.shown }

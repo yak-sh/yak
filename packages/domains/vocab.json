@@ -473,7 +473,7 @@
     "domain_connect": {
       "tool": true,
       "asks": [
-        "Register grovebakery.com for our bakery and make the site use it."
+        "Register ridgebakery.com for our bakery and make the site use it."
       ],
       "role": "owner",
       "destructive": false,
@@ -513,7 +513,7 @@
     "domain_attach": {
       "tool": true,
       "asks": [
-        "I already own grovebakery.com. Point it at the bakery site and tell me which DNS records I need."
+        "I already own ridgebakery.com. Point it at the bakery site and tell me which DNS records I need."
       ],
       "destructive": false,
       "idempotent": true,
@@ -548,7 +548,7 @@
     "domain_status": {
       "tool": true,
       "asks": [
-        "I changed the DNS yesterday. Is grovebakery.com ready to serve the site with HTTPS?"
+        "I changed the DNS yesterday. Is ridgebakery.com ready to serve the site with HTTPS?"
       ],
       "readOnly": true,
       "openWorld": true,
@@ -742,7 +742,7 @@
     "domain_mail": {
       "tool": true,
       "asks": [
-        "Send our order emails from grovebakery.com instead of a yaks.app address."
+        "Send our order emails from ridgebakery.com instead of a yaks.app address."
       ],
       "role": "owner",
       "destructive": false,
@@ -775,7 +775,7 @@
     "domain_detach": {
       "tool": true,
       "asks": [
-        "Stop serving the site at grovebakery.com, but leave the app and my registration in place."
+        "Stop serving the site at ridgebakery.com, but leave the app and my registration in place."
       ],
       "role": "owner",
       "destructive": true,
@@ -808,7 +808,7 @@
     "domain_search": {
       "tool": true,
       "asks": [
-        "Is grovebakery.com available to buy, and how much would it cost?"
+        "Is ridgebakery.com available to buy, and how much would it cost?"
       ],
       "readOnly": true,
       "openWorld": true,

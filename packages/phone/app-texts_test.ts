@@ -44,7 +44,7 @@ test('a text leaves from the number it owes, else the app’s, else the pool in 
   )
 })
 
-let words = () => Promise.resolve(replies('Locust Grove'))
+let words = () => Promise.resolve(replies('Laurel Ridge'))
 let text = async (
   said: string,
   known: Partial<Parameters<typeof heard>[1]> = {},

@@ -150,7 +150,7 @@ test('a shared action prefers a named space, the open space, then the most used 
     family: 'invite',
   })
   let here = invite('Home', 'home')
-  let there = invite('Loved First', 'loved')
+  let there = invite('Given Grace', 'given')
   let elsewhere = { ...task, space: there.space }
   let open = (current?: string) =>
     jump(
@@ -179,7 +179,7 @@ test('a shared action prefers a named space, the open space, then the most used 
   }
   equal(await find('invite'), [there])
   equal(await find('invite', 'home'), [here])
-  equal(await find('invite loved first', 'home'), [there])
+  equal(await find('invite given grace', 'home'), [there])
 })
 
 test('shortcuts stay together above the ranked content matches', () => {

@@ -59,11 +59,11 @@ let state = () =>
   replay(hosted.room, turnsOf(store.read(line(hosted.room)) as Bundle[]))
 
 test('the invitation page is the game itself', async () => {
-  equal(await (await ask('matt', `room?room=${hosted.room}`)).text(), 'page')
+  equal(await (await ask('theo', `room?room=${hosted.room}`)).text(), 'page')
 })
 
 test('a friend joins from the link and the party sets out together', async () => {
-  equal((await ask('matt', at + 'join', { invite: hosted.invite })).status, 200)
+  equal((await ask('theo', at + 'join', { invite: hosted.invite })).status, 200)
   equal(
     (await ask('jeff', at + 'action', {
       kind: 'pick',
@@ -73,20 +73,20 @@ test('a friend joins from the link and the party sets out together', async () =>
     204,
   )
   equal(
-    (await ask('matt', at + 'action', {
+    (await ask('theo', at + 'action', {
       kind: 'pick',
       cls: 'runner',
       name: 'Jun',
     })).status,
     204,
   )
-  let refused = await ask('matt', at + 'action', {
+  let refused = await ask('theo', at + 'action', {
     kind: 'pick',
     cls: 'runner',
   })
   equal(refused.status, 409)
   ok((await refused.json()).message.includes('already has a Runner'))
-  equal((await ask('matt', at + 'action', { kind: 'start' })).status, 204)
+  equal((await ask('theo', at + 'action', { kind: 'start' })).status, 204)
   let s = state()
   equal(s.phase, 'travel')
   equal(s.heroes.map((h) => h.name), ['Mira', 'Jun'])
@@ -99,7 +99,7 @@ test('a stranger without the invitation reads nothing', async () => {
 })
 
 test('only the hero’s seat takes the turn', async () => {
-  equal((await ask('matt', at + 'action', { kind: 'end' })).status, 409)
+  equal((await ask('theo', at + 'action', { kind: 'end' })).status, 409)
   equal((await ask('jeff', at + 'action', { kind: 'camp' })).status, 204)
   equal(state().active, 1)
 })

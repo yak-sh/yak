@@ -189,7 +189,7 @@ test('ancestry can return from idle and serve three busy hours without a report'
   equal([found, reports], [[], []])
 })
 
-test('openai-math reports repeated costly alarms even with some incoming requests', async () => {
+test('primes-math reports repeated costly alarms even with some incoming requests', async () => {
   let sample = answer(run(0, 117_093_944, 83_761_364))
   let activity = minutes(
     at,

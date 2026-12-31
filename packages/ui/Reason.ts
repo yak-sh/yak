@@ -89,10 +89,10 @@ export let sheet = (c: Colors): Sheet => ({
 /** A website asking for a Facebook Page, as the specimens show it. */
 export let facebook: { of: Because[]; access: string[] } = {
   of: [{
-    app: 'Grove Website',
+    app: 'Ridge Website',
     does:
-      'Copies new posts from the Grove Church Facebook Page to the website’s News page.',
-    who: 'Someone who manages the Grove Church Page, signed in to Facebook.',
+      'Copies new posts from the Ridge Church Facebook Page to the website’s News page.',
+    who: 'Someone who manages the Ridge Church Page, signed in to Facebook.',
     skipped: 'The News page shows only stories written on the website.',
   }],
   access: [

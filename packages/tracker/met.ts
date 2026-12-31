@@ -47,14 +47,14 @@ let trail = (crumbs: Crumb[], theirs: boolean) =>
  * equal(metLines([{
  *   entity: { eid: 'e1' },
  *   error: { at: '2026-12-14T18:40:00.000Z', message: 'nango refused',
- *     tags: { page: '/manage/yoder/connections' } },
- *   reached: { person: 'p1', space: 'yoder' },
+ *     tags: { page: '/manage/tovar/connections' } },
+ *   reached: { person: 'p1', space: 'tovar' },
  *   breadcrumbs: { items: [
  *     { at: '2026-12-14T18:39:59.000Z', category: 'press',
  *       message: 'Connect in #gmail-mailbox' },
  *   ] },
  * }]), [
- *   '2026-12-14 18:40:00 yoder /manage/yoder/connections: nango refused',
+ *   '2026-12-14 18:40:00 tovar /manage/tovar/connections: nango refused',
  *   '  2026-12-14 18:39:59 press: Connect in #gmail-mailbox',
  * ])
  * ```

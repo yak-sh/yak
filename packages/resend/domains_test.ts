@@ -53,13 +53,13 @@ test('two setups at once answer the one domain', async () => {
 
 test('an apex domain receives at its own name', async () => {
   let { mail } = made()
-  let domain = await mail.setup('nottawa.org')
+  let domain = await mail.setup('pemwick.org')
   equal(domain.records.map((r) => r.name), [
-    'resend._domainkey.nottawa.org',
-    'send.nottawa.org',
-    'send.nottawa.org',
-    'rsend.nottawa.org',
-    'nottawa.org',
+    'resend._domainkey.pemwick.org',
+    'send.pemwick.org',
+    'send.pemwick.org',
+    'rsend.pemwick.org',
+    'pemwick.org',
   ])
 })
 

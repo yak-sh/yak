@@ -80,14 +80,14 @@ test("a reply's reasoning summaries are its thought, a paragraph a part", () => 
       {
         type: 'reasoning',
         summary: [
-          { type: 'summary_text', text: 'Matt asked for a guide.' },
+          { type: 'summary_text', text: 'Theo asked for a guide.' },
           { type: 'summary_text', text: ' Reply to his message. ' },
         ],
       },
       { type: 'reasoning', summary: [] },
       { type: 'message', content: [{ type: 'output_text', text: 'a' }] },
     ]),
-    'Matt asked for a guide.\n\nReply to his message.',
+    'Theo asked for a guide.\n\nReply to his message.',
   )
   assertEquals(thought([{ type: 'reasoning', summary: [] }]), undefined)
 })

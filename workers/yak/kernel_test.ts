@@ -119,7 +119,7 @@ test('a failure the platform filed says so, so its page files it no second time'
   } as unknown as Env
   for (
     let address of [
-      'https://jill.yaks.app/practice/api/release',
+      'https://iris.yaks.app/practice/api/release',
       'https://yaks.app/',
     ]
   ) {
@@ -141,7 +141,7 @@ test('a caller that hung up while its page was read is answered 499 and files no
     ERRORS: { send: (rows: unknown) => Promise.resolve(void sent.push(rows)) },
   } as unknown as Env
   let res = await handler.fetch(
-    new Request('https://jill.yaks.app/practice/calendar'),
+    new Request('https://iris.yaks.app/practice/calendar'),
     bindings,
   )
   equal(res.status, 499)

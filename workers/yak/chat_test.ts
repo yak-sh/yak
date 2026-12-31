@@ -730,17 +730,17 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
     VAULT: d1() as unknown as D1Like,
     VAULT_KEY: KEY,
   })
-  let matt = crypto.randomUUID()
+  let theo = crypto.randomUUID()
   await meta(p.env).apply([
     {
-      entity: { eid: matt },
+      entity: { eid: theo },
       person: {},
-      doc: { title: 'Matthew' },
-      email: { address: 'matt@example.com' },
+      doc: { title: 'Theodore' },
+      email: { address: 'theo@example.com' },
     },
     heldConnection({
       integration: 'discord-account',
-      owner: matt,
+      owner: theo,
       account: '700',
     }),
   ], KERNEL)
@@ -761,7 +761,7 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
   }]
   await store.g.apply([
     { entity: { eid: room }, chat_room: { via: 'discord', id: 'general' } },
-    ...said('700', 'mattp'),
+    ...said('700', 'theop'),
     ...said('800', 'Ember'),
     ...said('106256068165799936', 'yaks'),
   ], { trusted: true })
@@ -772,7 +772,7 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
   }, {
     eid,
     text:
-      '@Matthew, it is live on yaks.app. Ember says thanks. @Ember, @Bob, hi.',
+      '@Theodore, it is live on yaks.app. Ember says thanks. @Ember, @Bob, hi.',
   }, await peopleIn(p.env, store.g, room))
   assertEquals(row.doc, {
     body:
@@ -781,7 +781,7 @@ test('a room reply resolves explicit mentions by Discord or linked name', async 
   // The Operator is told those names, one account's together.
   assertStringIncludes(
     await toMention(p.env, store.g, room),
-    '@mattp or @Matthew',
+    '@theop or @Theodore',
   )
 })
 

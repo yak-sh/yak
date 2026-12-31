@@ -76,10 +76,10 @@ test('a connector schema is fetched first and its declared grammar wins over an 
     _meta: { [COMMAND]: { positional: ['person'] } },
   }
   let { ask, calls } = door([where], [{ ...recipe, name: 'where' }])
-  assertEquals(await toolCall(ask, 'where', ['matt']), done)
+  assertEquals(await toolCall(ask, 'where', ['theo']), done)
   assertEquals(calls, [
     { method: 'tools/list', params: undefined },
-    executed('where', { person: 'matt' }),
+    executed('where', { person: 'theo' }),
   ])
 })
 
@@ -142,7 +142,7 @@ test('the selected app reaches only a connector that takes one, after its own wo
 })
 
 test('a connector takes named arguments but no guessed positionals', async () => {
-  for (let words of [['matt'], ['--unknown=1'], []]) {
+  for (let words of [['theo'], ['--unknown=1'], []]) {
     let { ask, calls } = door([{
       name: 'where',
       inputSchema: {
@@ -162,8 +162,8 @@ test('a connector takes named arguments but no guessed positionals', async () =>
       properties: { person: { type: 'string' } },
     },
   }])
-  assertEquals(await toolCall(named.ask, 'where', ['person=matt']), done)
-  assertEquals(named.calls.at(-1), executed('where', { person: 'matt' }))
+  assertEquals(await toolCall(named.ask, 'where', ['person=theo']), done)
+  assertEquals(named.calls.at(-1), executed('where', { person: 'theo' }))
   let { ask, calls } = door([{ name: 'app_list' }])
   assertEquals(await toolCall(ask, 'app_list', []), done)
   assertEquals(calls.at(-1), executed('app_list', {}))
@@ -386,10 +386,10 @@ test('connector short hints stay beside the published schema and old listings st
       inputSchema,
       _meta: { [COMMAND]: metadata },
     }])
-    await toolCall(ask, 'where', ['matt', 'smith', '-n', '2'])
+    await toolCall(ask, 'where', ['theo', 'smith', '-n', '2'])
     assertEquals(
       calls.at(-1),
-      executed('where', { person: 'matt smith', limit: 2 }),
+      executed('where', { person: 'theo smith', limit: 2 }),
     )
     assertEquals(inputSchema.properties?.limit, { type: 'integer' })
   }

@@ -511,7 +511,7 @@ test("a reply's thinking blocks are its thought, as they streamed", () => {
       {
         type: 'content_block_delta',
         index: 0,
-        delta: { type: 'thinking_delta', thinking: 'Matt asked ' },
+        delta: { type: 'thinking_delta', thinking: 'Theo asked ' },
       },
       {
         type: 'content_block_delta',
@@ -525,7 +525,7 @@ test("a reply's thinking blocks are its thought, as they streamed", () => {
       },
     ]
   ) built(m, e)
-  equal(thought(m.content), 'Matt asked for a guide.')
+  equal(thought(m.content), 'Theo asked for a guide.')
   equal(thought(m.content.slice(1)), undefined)
 })
 

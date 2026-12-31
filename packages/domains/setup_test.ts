@@ -97,32 +97,32 @@ let answer = (name: string, type: number, data: string): Answer => ({
 let fake = (table: Record<string, Reply>): Resolve => (name, type) =>
   Promise.resolve(table[`${name} ${type}`] ?? { Status: 0 })
 
-let LOVEDFIRST = fake({
-  'lovedfirst.org NS': {
+let GIVENGRACE = fake({
+  'givengrace.org NS': {
     Status: 0,
     Answer: [
-      answer('lovedfirst.org', 2, 'dns1.namecheaphosting.com.'),
-      answer('lovedfirst.org', 2, 'dns2.namecheaphosting.com.'),
+      answer('givengrace.org', 2, 'dns1.namecheaphosting.com.'),
+      answer('givengrace.org', 2, 'dns2.namecheaphosting.com.'),
     ],
   },
-  'lovedfirst.org MX': {
+  'givengrace.org MX': {
     Status: 0,
     Answer: [
-      answer('lovedfirst.org', 15, '5 mx1-hosting.jellyfish.systems.'),
-      answer('lovedfirst.org', 15, '10 mx2-hosting.jellyfish.systems.'),
-      answer('lovedfirst.org', 15, '20 mx3-hosting.jellyfish.systems.'),
+      answer('givengrace.org', 15, '5 mx1-hosting.jellyfish.systems.'),
+      answer('givengrace.org', 15, '10 mx2-hosting.jellyfish.systems.'),
+      answer('givengrace.org', 15, '20 mx3-hosting.jellyfish.systems.'),
     ],
   },
 })
 
 // What DNS answers for the names a setup asks: www holds a CNAME to the bare
 // name, which is what made the bare name's CNAME route through it.
-let LOVEDFIRST_ANSWERS: Record<string, Answer[]> = {
-  'www.lovedfirst.org': [
-    answer('www.lovedfirst.org', 5, 'lovedfirst.org.'),
-    answer('lovedfirst.org.', 1, '68.65.122.103'),
+let GIVENGRACE_ANSWERS: Record<string, Answer[]> = {
+  'www.givengrace.org': [
+    answer('www.givengrace.org', 5, 'givengrace.org.'),
+    answer('givengrace.org.', 1, '68.65.122.103'),
   ],
-  'www.lovedfirst.org.lovedfirst.org': [],
+  'www.givengrace.org.givengrace.org': [],
 }
 
 let CLOUDFLARE_NS = fake({
@@ -135,18 +135,18 @@ let CLOUDFLARE_NS = fake({
 let TOKEN = target(mint())
 
 test('a typed domain is looked up in its zone: its provider, and whether it takes mail', async () => {
-  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
-  equal(found.domain, 'lovedfirst.org')
-  equal(found.zone, 'lovedfirst.org')
+  let found = await lookedUp(GIVENGRACE, 'givengrace.org')
+  equal(found.domain, 'givengrace.org')
+  equal(found.zone, 'givengrace.org')
   equal(found.host?.name, 'namecheap-hosting')
   equal(found.email, true)
 })
 
 test('a name below a domain is looked up in the domain it is in', async () => {
-  let found = await lookedUp(LOVEDFIRST, 'www.lovedfirst.org')
+  let found = await lookedUp(GIVENGRACE, 'www.givengrace.org')
   equal([found.domain, found.zone, found.email], [
-    'lovedfirst.org',
-    'lovedfirst.org',
+    'givengrace.org',
+    'givengrace.org',
     true,
   ])
 })
@@ -159,14 +159,14 @@ test('a domain with no MX and Cloudflare nameservers has no mail and a Cloudflar
 
 test('a bare domain attaches www, and the bare name to it; a name below attaches only itself', () => {
   equal(
-    planned('lovedfirst.org', {
-      domain: 'lovedfirst.org',
-      zone: 'lovedfirst.org',
+    planned('givengrace.org', {
+      domain: 'givengrace.org',
+      zone: 'givengrace.org',
       email: true,
     }),
     [
-      { name: 'www.lovedfirst.org' },
-      { name: 'lovedfirst.org', to: 'www.lovedfirst.org' },
+      { name: 'www.givengrace.org' },
+      { name: 'givengrace.org', to: 'www.givengrace.org' },
     ],
   )
   equal(
@@ -185,27 +185,27 @@ test('the site token is the 32 hex digits of the hostname row eid', () => {
   equal(/^[0-9a-f]{32}$/.test(target(eid)), true)
 })
 
-test('lovedfirst.org as it stands: the www record shows another record holds the name, and the bare name asks for no record', async () => {
-  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+test('givengrace.org as it stands: the www record shows another record holds the name, and the bare name asks for no record', async () => {
+  let found = await lookedUp(GIVENGRACE, 'givengrace.org')
   let setup = setupOf({
     platform: 'yaks.app',
     zone: found.zone,
     host: found.host,
     hosts: [
-      { name: 'www.lovedfirst.org', target: TOKEN },
-      { name: 'lovedfirst.org', to: 'www.lovedfirst.org' },
+      { name: 'www.givengrace.org', target: TOKEN },
+      { name: 'givengrace.org', to: 'www.givengrace.org' },
     ],
-    answers: LOVEDFIRST_ANSWERS,
+    answers: GIVENGRACE_ANSWERS,
   })
   equal(setup.records, [{
     purpose:
-      `Change the record for www.lovedfirst.org from lovedfirst.org to ${TOKEN}.saas.yaks.app.`,
+      `Change the record for www.givengrace.org from givengrace.org to ${TOKEN}.saas.yaks.app.`,
     type: 'CNAME',
     name: 'www',
     value: `${TOKEN}.saas.yaks.app`,
     found: false,
     fix:
-      'Another record still holds www.lovedfirst.org: change it to this one, or delete it.',
+      'Another record still holds www.givengrace.org: change it to this one, or delete it.',
   }])
   equal(setup.provider?.title, 'Namecheap')
   equal(setup.live, false)
@@ -312,13 +312,13 @@ test('the lines read out mark what is found and what is waited on', () => {
 })
 
 test('a bare name only forwards to its www name where its provider takes no record at it', async () => {
-  let row = { name: 'lovedfirst.org', to: 'www.lovedfirst.org' }
-  let { host } = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
+  let row = { name: 'givengrace.org', to: 'www.givengrace.org' }
+  let { host } = await lookedUp(GIVENGRACE, 'givengrace.org')
   equal(onlyForwards(row, host), true)
   equal(onlyForwards(row), true)
   equal(onlyForwards(row, dnsHostOf(['ada.ns.cloudflare.com'])), false)
   equal(onlyForwards({ ...row, to: null }, host), false)
-  equal(onlyForwards({ ...row, to: 'shop.lovedfirst.org' }, host), false)
+  equal(onlyForwards({ ...row, to: 'shop.givengrace.org' }, host), false)
 })
 test('a lookup that fails is not read as a domain with no mail', async () => {
   let failing = fake({

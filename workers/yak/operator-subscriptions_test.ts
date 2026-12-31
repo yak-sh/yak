@@ -50,14 +50,14 @@ await dir.apply({
     },
   ],
 }, owner)
-// Matt, an editor of the space, who asked to hear once his role changes.
-let matt = crypto.randomUUID(), seat = crypto.randomUUID()
+// Theo, an editor of the space, who asked to hear once his role changes.
+let theo = crypto.randomUUID(), seat = crypto.randomUUID()
 await dir.apply({
   entities: [
-    { entity: { eid: matt }, person: {}, email: { address: 'matt@x.test' } },
+    { entity: { eid: theo }, person: {}, email: { address: 'theo@x.test' } },
     {
       entity: { eid: seat },
-      member: { person: matt, space: eid, role: 'editor' },
+      member: { person: theo, space: eid, role: 'editor' },
     },
   ],
 }, owner)
@@ -139,10 +139,10 @@ let script: Record<string, [string, unknown]> = {
     args: { q: '.meeting', branch: 2 },
   }],
   'Who is in the space?': ['member_list', {}],
-  "Tell me when Matt's role changes": ['subscription_set', {
-    say: "Tell them Matt's role changed.",
+  "Tell me when Theo's role changes": ['subscription_set', {
+    say: "Tell them Theo's role changed.",
     tool: 'member_list',
-    args: { person: matt },
+    args: { person: theo },
   }],
   'What am I subscribed to?': ['subscription_list', {}],
   'What wake-ups do I have?': ['wake_list', {}],
@@ -307,8 +307,8 @@ await ask(`Cancel ${short(byApp.entity.eid)}`)
 // (@yaks/directory/seats-effects).
 await ask('Who is in the space?')
 let members = JSON.parse(results.at(-1)!.split('\n')[1])
-let mattSees = await seatsAs(dir, space, matt, 'editor')
-await ask("Tell me when Matt's role changes")
+let theoSees = await seatsAs(dir, space, theo, 'editor')
+await ask("Tell me when Theo's role changes")
 let [bySeat] = await store.g.read('.watch.tool=member_list&*')
 await dir.apply({
   entities: [{ entity: { eid: seat }, member: { role: 'owner' } }],
@@ -503,8 +503,8 @@ test('a graph_query watch takes app as the read does', () => {
 test('member_list says who is in the space as the person reads it: an owner every seat, anyone else their own', () => {
   let seen = (rows: { member: { person: { eid: string }; role: string } }[]) =>
     rows.map((r) => [r.member.person.eid, r.member.role]).sort()
-  assertEquals(seen(members), [[matt, 'editor'], [person, 'owner']].sort())
-  assertEquals(seen(mattSees as never), [[matt, 'editor']])
+  assertEquals(seen(members), [[theo, 'editor'], [person, 'owner']].sort())
+  assertEquals(seen(theoSees as never), [[theo, 'editor']])
 })
 
 test('a subscription to member_list hears a role change in the directory within seconds', () => {
@@ -549,8 +549,8 @@ test('a burst shares one input across action watches and leaves record-only acti
     'done',
   )
   let other = await operatorActivity(
-    seenBy(store, { person: matt, member: true }),
-    matt,
+    seenBy(store, { person: theo, member: true }),
+    theo,
   )
   assertEquals(other.activity.some((row) => row.id == saved.entity.eid), false)
   await look()

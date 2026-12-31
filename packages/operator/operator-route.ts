@@ -51,7 +51,7 @@ export type Route = { why: 'identity' | 'authority'; approvers: string[] }
  * import { route } from './operator-route.ts'
  * let seats = [
  *   { person: 'jeff', role: 'owner' as const },
- *   { person: 'matt', role: 'owner' as const },
+ *   { person: 'theo', role: 'owner' as const },
  *   { person: 'ana', role: 'editor' as const },
  *   { person: 'bo', role: 'viewer' as const },
  * ]
@@ -61,19 +61,19 @@ export type Route = { why: 'identity' | 'authority'; approvers: string[] }
  * })
  * equal(route({ need: 'editor', person: 'ana', seats, private: true }), {
  *   why: 'identity',
- *   approvers: ['ana', 'jeff', 'matt'],
+ *   approvers: ['ana', 'jeff', 'theo'],
  * })
  * equal(route({ need: 'owner', person: 'ana', seats }), {
  *   why: 'authority',
- *   approvers: ['jeff', 'matt'],
+ *   approvers: ['jeff', 'theo'],
  * })
  * equal(route({ need: 'editor', person: 'bo', seats }), {
  *   why: 'authority',
- *   approvers: ['jeff', 'matt', 'ana'],
+ *   approvers: ['jeff', 'theo', 'ana'],
  * })
  * equal(route({ person: 'stranger', seats }), {
  *   why: 'authority',
- *   approvers: ['jeff', 'matt', 'ana'],
+ *   approvers: ['jeff', 'theo', 'ana'],
  * })
  * equal(route({ need: 'self', person: 'ana', seats, private: true }), {
  *   why: 'identity',

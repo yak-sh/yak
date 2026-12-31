@@ -96,7 +96,7 @@ let row = ([person, name, note]: string[]) =>
   )
 let PEOPLE = [
   ['ada', 'Ada Lovelace', 'Active just now'],
-  ['bo', 'Bo Peterson', 'Lunch?'],
+  ['bo', 'Bo Ashcombe', 'Lunch?'],
   ['cy', 'Cy Young', 'Away'],
   ['di', 'Di Okafor', 'Last on yesterday'],
 ]

@@ -65,47 +65,47 @@ test('signed-out links keep sign-in navigation while previewing their destinatio
 })
 
 test('a link to a private page of a space names the space and the kind of page, never its content', async () => {
-  await owned(k, k.owner.person, 'grove', 'Grove Church')
+  await owned(k, k.owner.person, 'ridge', 'Ridge Church')
   let agent = connector(k, k.owner.cookie)
   await agent.answer('app_new', {
-    space: 'grove',
+    space: 'ridge',
     slug: 'ledger',
     title: 'Secret ledger',
     access: 'private',
     blank: true,
   })
   await agent.tool('app_files', {
-    space: 'grove',
+    space: 'ridge',
     app: 'ledger',
     path: 'index.html',
     content: plainPage('Secret ledger'),
   })
   // Its landing page keeps the name from strangers until its owner shows it.
   for (let path of ['/_yaks/signin', '/ledger/_yaks/signin']) {
-    let page = await (await k.at('grove.yaks.app', path)).text()
-    assert(!/Grove Church|Secret/.test(page), path)
+    let page = await (await k.at('ridge.yaks.app', path)).text()
+    assert(!/Ridge Church|Secret/.test(page), path)
   }
   let card = await k.at(
     'yaks.app',
-    '/login?return=https://grove.yaks.app/ledger/',
+    '/login?return=https://ridge.yaks.app/ledger/',
   )
-  assert(!/Grove Church|Secret/.test(await card.text()))
-  await agent.tool('space_set', { space: 'grove', public_name: true })
+  assert(!/Ridge Church|Secret/.test(await card.text()))
+  await agent.tool('space_set', { space: 'ridge', public_name: true })
   for (
     let [host, path, title] of [
-      ['yaks.app', '/grove?blocker=need-taxes', 'A to-do for Grove Church'],
-      ['yaks.app', '/grove', 'Grove Church'],
+      ['yaks.app', '/ridge?blocker=need-taxes', 'A to-do for Ridge Church'],
+      ['yaks.app', '/ridge', 'Ridge Church'],
       [
         'yaks.app',
-        chatPath('grove', '15ae7fb4-dc03-48f8-b3b6-31a62133ccf9'),
-        'A conversation in Grove Church',
+        chatPath('ridge', '15ae7fb4-dc03-48f8-b3b6-31a62133ccf9'),
+        'A conversation in Ridge Church',
       ],
       [
         'yaks.app',
-        managePath('settings', 'grove'),
-        'Settings for Grove Church',
+        managePath('settings', 'ridge'),
+        'Settings for Ridge Church',
       ],
-      ['grove.yaks.app', '/ledger/', 'An app in Grove Church'],
+      ['ridge.yaks.app', '/ledger/', 'An app in Ridge Church'],
     ]
   ) {
     let tags = await unfurled(host, path)
@@ -113,7 +113,7 @@ test('a link to a private page of a space names the space and the kind of page, 
     // An app's own sign-in page keeps the space's name in its tab.
     assertEquals(tags, {
       ...tags,
-      title: host == 'yaks.app' ? named : 'Sign in to Grove Church',
+      title: host == 'yaks.app' ? named : 'Sign in to Ridge Church',
       'og:title': named,
       'twitter:title': named,
     })

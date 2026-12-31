@@ -449,8 +449,8 @@ let roleIn = async (
 
 // The space a call names by its address. An assistant remembers a space by
 // the name it last used, and the space answers there still (D-131924). A name that never
-// was one is often a guess at the caller's own (`nottawa` for
-// `nottawatownship`), so the refusal names theirs, as `notMember` does.
+// was one is often a guess at the caller's own (`pemwick` for
+// `pemwicktownship`), so the refusal names theirs, as `notMember` does.
 // It names it by its slug, or by its id as conversation_projects lists it;
 // an id is read as its slug, so a narrowed directory still decides.
 let named = async (ctx: Admitting, slug: string, seats?: Seat[]) => {

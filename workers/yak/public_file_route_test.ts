@@ -44,7 +44,7 @@ let copy = (): ServingCopyDoor => {
   }
 }
 
-// Every app's worker, as openai-math's answers: its problem pages,
+// Every app's worker, as primes-math's answers: its problem pages,
 // `p/<number>`, and a 404 that passes the rest to the files. `asked` is each
 // path it was asked about.
 let asked: string[] = []

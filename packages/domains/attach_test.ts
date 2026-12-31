@@ -393,7 +393,7 @@ test('a bare name is asked for no record, only the nameserver switch', async () 
 })
 
 test('a bare name sent on is told only of the nameserver switch', async () => {
-  let bare = 'lovedfirst.org', www = 'www.lovedfirst.org'
+  let bare = 'givengrace.org', www = 'www.givengrace.org'
   let at = { serves: 'space', stage: 'pending', mail: null }
   let { p } = opened([
     { ...at, eid: 'w', name: www, to: null },
@@ -415,7 +415,7 @@ test('a bare name bought here is told of nothing to change', async () => {
 
 test('a trashed bare name that only forwards comes back with its mail and no custom hostname', async () => {
   let at = { serves: 'space', stage: 'pending', mail: null, to: null }
-  let bare = 'lovedfirst.org', www = 'www.lovedfirst.org'
+  let bare = 'givengrace.org', www = 'www.givengrace.org'
   let wrote: Bundle[][] = []
   let { p } = opened([
     { ...at, eid: 'w', name: www },

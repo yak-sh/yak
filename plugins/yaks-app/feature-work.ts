@@ -29,7 +29,7 @@ let shop: Work = {
   named:
     /\border(s|ing)?\b|checkout|\bshop\b|bakery|storefront|supplier|pickup|catalog|\bproducts?\b|\bmenu\b|deliver(y|ies)\b/i,
   slug: 'shop',
-  title: 'Grove Bakery',
+  title: 'Ridge Bakery',
   access: 'public',
   kinds: {
     bakery_order: {

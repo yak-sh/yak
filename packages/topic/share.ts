@@ -32,10 +32,10 @@ export type Shares = {
  * import { equal } from '@yaks/testing'
  *
  * let s = {
- *   share: new Map([['pilots', 0.4], ['grove', 0.1]]),
- *   up: new Map([['grove', ['pilots']], ['site', ['grove']], ['copy', ['site']]]),
+ *   share: new Map([['pilots', 0.4], ['ridge', 0.1]]),
+ *   up: new Map([['ridge', ['pilots']], ['site', ['ridge']], ['copy', ['site']]]),
  * }
- * equal([above(s, 'copy'), above(s, 'grove'), above(s, 'pilots')], ['grove', 'pilots', undefined])
+ * equal([above(s, 'copy'), above(s, 'ridge'), above(s, 'pilots')], ['ridge', 'pilots', undefined])
  * ```
  */
 export let above = (s: Shares, topic: Eid): Eid | undefined => {
@@ -58,8 +58,8 @@ export let above = (s: Shares, topic: Eid): Eid | undefined => {
  * import { holder } from './share.ts'
  * import { equal } from '@yaks/testing'
  *
- * let s = { share: new Map([['pilots', 0.4]]), up: new Map([['grove', ['pilots']]]) }
- * equal([holder(s, 'pilots'), holder(s, 'grove'), holder(s, 'funnel')], ['pilots', 'pilots', undefined])
+ * let s = { share: new Map([['pilots', 0.4]]), up: new Map([['ridge', ['pilots']]]) }
+ * equal([holder(s, 'pilots'), holder(s, 'ridge'), holder(s, 'funnel')], ['pilots', 'pilots', undefined])
  * ```
  */
 export let holder = (s: Shares, topic: Eid): Eid | undefined =>
@@ -74,10 +74,10 @@ export let holder = (s: Shares, topic: Eid): Eid | undefined =>
  * import { equal } from '@yaks/testing'
  *
  * let s = {
- *   share: new Map([['pilots', 0.5], ['grove', 0.25], ['funnel', 0.125]]),
- *   up: new Map([['grove', ['pilots']]]),
+ *   share: new Map([['pilots', 0.5], ['ridge', 0.25], ['funnel', 0.125]]),
+ *   up: new Map([['ridge', ['pilots']]]),
  * }
- * equal([...kept(s)], [['pilots', 0.25], ['grove', 0.25], ['funnel', 0.125]])
+ * equal([...kept(s)], [['pilots', 0.25], ['ridge', 0.25], ['funnel', 0.125]])
  * ```
  */
 export let kept = (s: Shares): Map<Eid, number> => {

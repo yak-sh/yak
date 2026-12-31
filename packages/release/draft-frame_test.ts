@@ -4,7 +4,7 @@ import { draftFrame } from './draft-frame.ts'
 import { pageScript } from '@yaks/serving/page-script'
 
 let mount = '/messages/~k3f9x2ab7q1z/'
-let origin = 'https://locustgrove.yaks.app'
+let origin = 'https://laurelridge.yaks.app'
 
 // The frame page's own script run against `document`, with the messages its
 // window hears sent by `tell`, and the addresses it moved to.
@@ -77,7 +77,7 @@ test("a frame page wears the reporter and the app's side-car, its chat the app's
   let { tags } = await pageScript(assets, '/messages/', 3, {
     badge: null,
     frame: true,
-    chat: 'https://yaks.app/locustgrove/operator?app=messages',
+    chat: 'https://yaks.app/laurelridge/operator?app=messages',
     person: 'p',
   }, (e) => {
     throw e
@@ -90,7 +90,7 @@ test("a frame page wears the reporter and the app's side-car, its chat the app's
   let corner = scripts[1]
   equal(
     corner.dataset.yakChat,
-    'https://yaks.app/locustgrove/operator?app=messages',
+    'https://yaks.app/laurelridge/operator?app=messages',
   )
   equal(corner.dataset.yakEdit, undefined)
 })

@@ -75,8 +75,8 @@ test('a timed-out request names the work it asked for, and is filed as before', 
 test('a request standing only on a stalled store files under the store timeout', async () => {
   let f = fixture(), store = Promise.withResolvers<Response>()
   let result = f.run(
-    'https://peterson.yaks.app/ancestry/api/ws',
-    () => elapsed('store_wait', () => store.promise, 'peterson/ancestry /ws'),
+    'https://ashcombe.yaks.app/ancestry/api/ws',
+    () => elapsed('store_wait', () => store.promise, 'ashcombe/ancestry /ws'),
   )
   await f.time.advance(50_000)
   equal((await result).status, 504)
@@ -84,7 +84,7 @@ test('a request standing only on a stalled store files under the store timeout',
     fault: string
     tags: Record<string, string>
   }
-  equal([fault, tags.store], ['store graph timeout', 'peterson/ancestry'])
+  equal([fault, tags.store], ['store graph timeout', 'ashcombe/ancestry'])
   store.resolve(new Response('late'))
 })
 

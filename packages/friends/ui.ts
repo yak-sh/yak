@@ -23,7 +23,7 @@ let friends: Befriended[] = [
   },
   {
     person: 'bo',
-    name: 'Bo Peterson',
+    name: 'Bo Ashcombe',
     shared: [],
     seen: { state: 'away', activity: 'away', spaces: [], apps: [] },
   },
