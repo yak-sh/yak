@@ -13,6 +13,8 @@ baseline = os.path.join(held, 'baseline.json')
 archive = os.path.join(held, 'snapshot.tar.gz')
 ready = os.path.join(held, 'ready')
 saved = os.path.join(held, 'saved.json')
+committed = os.path.join(held, 'committed.json')
+pending = os.path.join(held, 'pending.json')
 excluded = {'.yak-recovery', 'proc', 'sys', 'dev'}
 # Temporary files, caches and the yak CLI's versions: each refills itself
 # when needed, and together they were most of a 1.7 GB snapshot whose restore
@@ -82,6 +84,13 @@ def scan():
 def same(before, now):
     return before is not None and before[:3] + before[4:] == now[:3] + now[4:]
 
+def delta_same(before, now):
+    if before is None or stat.S_ISDIR(now[0]) != stat.S_ISDIR(before[0]):
+        return False
+    # Directory timestamps and size move when children change. For files,
+    # ctime catches same-size writes whose mtime was restored by the caller.
+    return before[0] == now[0] and before[4:] == now[4:] if stat.S_ISDIR(now[0]) else before == now
+
 # What an archive of these files holds, told apart from the next one's. The
 # ctime stays in, since both are read in one container and it moves with every
 # edit. A directory's times and size are left out: a wake alone moves them.
@@ -111,8 +120,10 @@ def write_saved(name, holding):
         with open(name + '.part', 'w') as out:
             json.dump(holding, out)
         os.replace(name + '.part', name)
+        return True
     except OSError:
         drop(name + '.part')
+        return False
 
 # An archive sent in parts as it is packed, so a save needs no room on the
 # disk it saves. Every part but the last is one size, as R2 asks, and at most
@@ -176,6 +187,12 @@ elif mode == 'saved':
     # The host kept the last archive: until a file changes, another is a copy.
     if os.path.exists(saved + '.next'):
         os.replace(saved + '.next', saved)
+elif mode == 'commit':
+    identity = sys.argv[3]
+    candidate = read_json(pending)
+    if candidate and candidate.get('identity') == identity and isinstance(candidate.get('scan'), dict):
+        if write_saved(committed, {'identity': identity, 'scan': candidate['scan']}):
+            drop(pending)
 elif mode in ('changed', 'save'):
     # A missing or incomplete baseline cannot distinguish edits from image
     # files. Keep all eligible files and replace the baseline conservatively.
@@ -186,16 +203,24 @@ elif mode in ('changed', 'save'):
         before = {}
         write_baseline(before)
     current = scan()
-    holding = held_by(before, current)
+    expected = sys.argv[4] if mode == 'save' and len(sys.argv) > 4 else ''
+    candidate_identity = sys.argv[5] if mode == 'save' and len(sys.argv) > 5 else ''
+    record = read_json(committed)
+    valid = record and expected and record.get('identity') == expected and isinstance(record.get('scan'), dict) and all(isinstance(k, str) and isinstance(v, list) and len(v) == 6 for k, v in record['scan'].items())
+    # A mismatched or damaged record is never a delta base. The image scan is
+    # the safe fallback, so removed image files remain explicit in the archive.
+    delta_base = record['scan'] if valid else before
+    compare = delta_same if valid else same
+    holding = held_by(delta_base, current)
     if mode == 'changed':
         print('unchanged' if read_json(saved) == holding else 'changed')
         sys.exit()
     # Until the host keeps this archive, no record says what is kept, so a cut
     # anywhere from here makes the next save a whole one.
-    for stale in (saved, saved + '.next', archive):
+    for stale in (saved, saved + '.next', archive, pending):
         drop(stale)
     # A baseline written before a path was regenerable still lists it.
-    removed = sorted({n for n in before if n not in current and kept(n)},
+    removed = sorted({n for n in delta_base if n not in current and kept(n)},
                      key=len, reverse=True)
     parts = Parts(sys.argv[3])
     try:
@@ -206,19 +231,27 @@ elif mode in ('changed', 'save'):
             entry.size = len(content)
             out.addfile(entry, io.BytesIO(content))
             for name, metadata in current.items():
-                if not same(before.get(name), metadata):
+                if not compare(delta_base.get(name), metadata):
                     out.add(path(name), arcname=name, recursive=False)
         # An unstable file is not a successful checkpoint: leave the box alive.
         if scan() != current:
             raise RuntimeError('workbench files changed during snapshot; retry')
         sent = parts.finish()
         write_saved(saved + '.next', holding)
+        if candidate_identity:
+            write_saved(pending, {'identity': candidate_identity, 'scan': current})
     except BaseException:
         # A failed save must not leave a record a later save could trust.
         for name in (saved + '.next', saved + '.next.part'):
             drop(name)
         raise
     print(json.dumps(sent))
+elif mode == 'restore-finalize':
+    identity = sys.argv[3]
+    if not write_saved(committed, {'identity': identity, 'scan': scan()}):
+        raise RuntimeError('could not commit restored filesystem scan')
+    drop(pending)
+    print('{}')
 elif mode == 'restore':
     # The download is extracted as it arrives and kept nowhere else. A cut one
     # goes on from its last byte, since an archive never changes; three tries
@@ -277,6 +310,7 @@ elif mode == 'restore':
                 os.unlink(target)
             elif os.path.isdir(target):
                 os.rmdir(target)
+    directories = []
     def extract(source, entry):
         target = path(entry.name)
         if os.path.islink(target):
@@ -289,6 +323,8 @@ elif mode == 'restore':
         elif entry.isdir() and os.path.lexists(target) and not os.path.isdir(target):
             os.unlink(target)
         source.extract(entry, root, filter='fully_trusted')
+        if entry.isdir():
+            directories.append(entry)
     arriving = Download(sys.argv[3])
     try:
         # Removed names and archived ones never overlap (save), so the
@@ -300,6 +336,13 @@ elif mode == 'restore':
                     remove(source, entry)
                 else:
                     extract(source, entry)
+        # Child extraction changes directory timestamps; apply saved directory
+        # attributes after all members, deepest first, as tarfile.extractall does.
+        for entry in reversed(directories):
+            target = path(entry.name)
+            source.chown(entry, target, numeric_owner=True)
+            source.chmod(entry, target)
+            source.utime(entry, target)
         phase = 'drain'
         arriving.progress()
         while arriving.read(1 << 20):
@@ -317,6 +360,7 @@ elif mode == 'restore':
     arriving.progress()
     before = read_json(baseline)
     if before is not None:
+        # Refresh the no-op signature after restore, even for legacy full saves.
         write_saved(saved, held_by(before, scan()))
     print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started)),
                       'cuts': arriving.cuts}))

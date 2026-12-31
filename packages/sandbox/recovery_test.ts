@@ -873,14 +873,16 @@ let hosted = () => {
   )
   let origin = `http://127.0.0.1:${server.addr.port}`
   let local = (root: string, exec = sh) => {
+    let identities = ['', '']
     let fs = filesystem({ live: () => true, exec }, root, origin)
     return {
       ...fs,
       /** Save as the object does: begin an upload, then join its parts. */
-      save: async () => {
+      save: async (expectedIdentity = '', candidateIdentity = '') => {
         parts.clear()
         let name = `${crypto.randomUUID()}.tar.gz`
-        let sent = await fs.save(name, 'an+upload', '', crypto.randomUUID())
+        let identity = candidateIdentity || crypto.randomUUID()
+        let sent = await fs.save(name, 'an+upload', expectedIdentity, identity)
         let joined = await new Blob(
           sent.parts.map(({ partNumber, etag }) => {
             equal(etag, `tag ${partNumber}`)
@@ -890,8 +892,9 @@ let hosted = () => {
         equal(joined.length, sent.size)
         sizes = sent.parts.map((p) => parts.get(p.partNumber)!.length)
         archives.set(`workbench/mine/${name}`, joined)
-        return { name, size: sent.size, bytes: joined }
+        return { name, size: sent.size, bytes: joined, identity }
       },
+      commit: (identity: string) => fs.run('commit', identity),
     }
   }
   return {
@@ -1086,6 +1089,62 @@ test('a restored file the image already has is not kept again', async () => {
   }
 })
 
+test('committed scans pack deltas and restore replacements in order', async () => {
+  await using host = hosted()
+  let made = await Deno.makeTempDir()
+  try {
+    let was = `${made}/was`
+    let woken = `${made}/woken`
+    await image(was, {
+      'work/file': 'aaaa',
+      'work/tree/child': 'old',
+      'work/gone': 'gone',
+    })
+    await image(woken, {
+      'work/file': 'aaaa',
+      'work/tree/child': 'old',
+      'work/gone': 'gone',
+    })
+    let source = host.local(was)
+    await source.run('fresh')
+    let base = await source.save()
+    await source.commit(base.identity)
+
+    let file = `${was}/work/file`
+    let stat = await Deno.stat(file)
+    await Deno.writeTextFile(file, 'bbbb')
+    await Deno.utime(file, stat.atime!, stat.mtime!)
+    await Deno.remove(`${was}/work/tree`, { recursive: true })
+    await Deno.symlink('file', `${was}/work/tree`)
+    await Deno.remove(`${was}/work/gone`)
+    let delta = await source.save(base.identity, crypto.randomUUID())
+    // Read the packed upload through a throwaway tar file.
+    await Deno.writeFile(`${made}/delta.tar.gz`, delta.bytes)
+    let entries = (await sh(`tar -tzf ${made}/delta.tar.gz`)).stdout
+    equal(entries.includes('work/file'), true)
+    equal(entries.includes('work/tree'), true)
+    let inspect = await sh(
+      `python3 -c 'import json,tarfile,sys; print(json.dumps(json.load(tarfile.open(sys.argv[1]).extractfile(".yak-recovery/deleted.json"))))' ${made}/delta.tar.gz`,
+    )
+    equal(inspect.stdout.includes('work/gone'), true)
+    await source.commit(delta.identity)
+
+    let restored = host.local(woken)
+    await restored.run('fresh')
+    await restored.restore(base.name, base.size)
+    await restored.restore(delta.name, delta.size)
+    await restored.restored(delta.identity)
+    equal(await Deno.readTextFile(`${woken}/work/file`), 'bbbb')
+    equal(await Deno.readLink(`${woken}/work/tree`), 'file')
+    equal(
+      await Deno.stat(`${woken}/work/gone`).then(() => true, () => false),
+      false,
+    )
+  } finally {
+    await Deno.remove(made, { recursive: true })
+  }
+})
+
 test('a sandbox with no room for its archive is still saved, and restores from it', async () => {
   await using host = hosted()
   let made = await Deno.makeTempDir()
@@ -1105,13 +1164,13 @@ test('a sandbox with no room for its archive is still saved, and restores from i
     // An archive an older save packed here is given back to the disk.
     await image(was, { '.yak-recovery/snapshot.tar.gz': 'old' })
     host.refuse(1)
-    let { name, size } = await cramped.save()
+    let { name, size } = await cramped.save('', '')
     equal(host.sizes.slice(0, 2), [part, part])
     equal(host.sizes.length, 3)
     let kept = async (root: string) =>
       (await Array.fromAsync(Deno.readDir(`${root}/.yak-recovery`)))
         .map((entry) => entry.name).sort()
-    equal(await kept(was), ['baseline.json', 'saved.json.next'])
+    equal(await kept(was), ['baseline.json', 'pending.json', 'saved.json.next'])
     let fs = host.local(woken)
     await fs.run('fresh')
     await fs.restore(name, size)
