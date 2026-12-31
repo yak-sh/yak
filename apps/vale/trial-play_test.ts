@@ -2,6 +2,9 @@ import { equal, ok, test } from '@yaks/testing'
 import { seedDesigns } from './designs_fixture.ts'
 import { open, still, world } from './fight_fixture.ts'
 import { vocabulary } from './net.ts'
+import { destinationOf, resumed } from './teleport.ts'
+import { vale } from './terrain.ts'
+import { arena } from './trial-arena.ts'
 import { practice } from './trial-play.ts'
 import { cleared, stamp, TRIALS } from './trials.ts'
 import type { Bundle } from './net.ts'
@@ -102,4 +105,19 @@ test('the first clear lends only the selected skill; mastery unlocks the mixed p
     replay.close()
   }
   equal(t.saved().learned, [])
+})
+
+test('by Mossvale’s fire, no house stands between the hero and the camera', () => {
+  seedDesigns()
+  let v = vale(0.25)
+  let at = resumed(v, { ...destinationOf(v, { level: 'mossvale' }), yaw: 0 })!
+  for (let round of ['first', 'borrow', 'rematch'] as const) {
+    let { x, z, yaw } = arena(v, at, { trial: hammer, round })!.start
+    for (let back = 1; back < 10; back++) {
+      equal(
+        v.buildings(x - back * Math.sin(yaw), z - back * Math.cos(yaw), 0),
+        [],
+      )
+    }
+  }
 })

@@ -43,7 +43,12 @@ let place = (x: number, z: number, yaw: number, f: Foe): Foe => ({
   z: z - f.x * Math.sin(yaw) + f.z * Math.cos(yaw),
 })
 
-/** Find walkable ground for both flanks, not just the hero's feet. */
+// Metres behind the hero, out to where the camera starts (main.ts): a house
+// there would stand between the two.
+let BEHIND = [2, 4, 6, 8, 10]
+
+/** Find walkable ground for both flanks, not just the hero's feet, and open
+ * ground behind for the camera where there is any. */
 export let arena = (
   v: Vale,
   at: Body,
@@ -56,6 +61,7 @@ export let arena = (
       return !id || !BEASTS[id]?.combat || !figureOf(id)
     })
   ) return null
+  let walledIn: { start: Body; foes: Foe[] } | null = null
   for (let r of [19, 26, 13, 0, 34]) {
     for (let n = 0; n < 16; n++) {
       let yaw = n * Math.PI / 8
@@ -71,8 +77,14 @@ export let arena = (
           clear(v, start, place(start.x, start.z, yaw, wolf(x, z)))
         )
       )
-      if (room && foes.every((f) => clear(v, start, f))) return { start, foes }
+      if (!room || !foes.every((f) => clear(v, start, f))) continue
+      let housed = BEHIND.some((back) => {
+        let { x, z } = place(start.x, start.z, yaw, wolf(0, -back))
+        return v.buildings(x, z, 1.5).length > 0
+      })
+      if (!housed) return { start, foes }
+      walledIn ??= { start, foes }
     }
   }
-  return null
+  return walledIn
 }

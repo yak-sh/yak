@@ -488,6 +488,9 @@ let cam: Cam = {
   orbiting: false,
   lift: 0,
 }
+// Whether the camera goes straight to the hero next frame, rather than easing
+// there. It keeps its place until then, since the rest of a frame reads it.
+let jump = false
 let target = new THREE.Vector3()
 let mouseRay = new THREE.Raycaster()
 let friendly = ''
@@ -608,7 +611,7 @@ let begin = async (
     cam.pitch = resting = innerWidth < innerHeight ? 0.6 : 0.42
     cam.dist = phone ? 11 : 9.5
     // The camera starts behind the hero, wherever they stand.
-    cam.x = NaN
+    jump = true
     cam.snap = true
     cam.orbiting = false
     gate.remove()
@@ -1126,7 +1129,7 @@ function startPractice(match: Match) {
   returnYaw = cam.yaw
   last = null
   cam.yaw = trial.start.yaw + Math.PI
-  cam.x = NaN
+  jump = true
   h.panels.bag.close()
   h.panels.skills.close()
   h.talk(null)
@@ -1146,14 +1149,15 @@ function finishPractice(result: Result) {
   trial = null
   last = null
   cam.yaw = returnYaw
-  cam.x = NaN
+  jump = true
   coachView(undefined)
   h.panels.skills.show()
 }
 
 let followBody = (f: Frame, dt: number) => {
-  let k = Number.isNaN(cam.x) ? 1 : 1 - Math.exp(-dt * 10)
-  if (k == 1) [cam.x, cam.y, cam.z] = [f.body.x, f.body.y, f.body.z]
+  let k = 1 - Math.exp(-dt * 10)
+  if (jump) [cam.x, cam.y, cam.z] = [f.body.x, f.body.y, f.body.z]
+  jump = false
   cam.x += (f.body.x - cam.x) * k
   cam.y += (f.body.y - cam.y) * (1 - Math.exp(-dt * 6))
   cam.z += (f.body.z - cam.z) * k
