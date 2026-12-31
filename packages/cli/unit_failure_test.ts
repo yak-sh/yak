@@ -237,9 +237,11 @@ test('a unit killed by a signal reports the memory left and what an OOM killer l
     '/proc/pressure/memory': 'some avg10=40.72\n',
   }
   let asked: string[] = []
+  let since: string | undefined
   let evidence = (exit: { unit: string; result?: string; status?: string }) =>
-    killEvidence(exit, (command) => {
+    killEvidence(exit, (command, args) => {
       asked.push(command)
+      since = args.find((arg) => arg.startsWith('--since='))
       return Promise.resolve({
         code: command == 'sudo' ? 0 : 1,
         stdout: command == 'sudo' ? 'earlyoom: sending SIGKILL to 7\n' : '',
@@ -269,6 +271,14 @@ test('a unit killed by a signal reports the memory left and what an OOM killer l
     (await evidence({ ...exit, result: 'success', status: '143' })).killer,
     'earlyoom: sending SIGKILL to 7',
   )
+  equal(since, '--since=-2min')
+  // A watchdog waits three quiet minutes before it kills, so its evidence
+  // starts before them.
+  equal(
+    (await evidence({ ...exit, result: 'watchdog', status: 'ABRT' })).memory,
+    'MemTotal: 24 kB\nMemAvailable: 2 kB\nsome avg10=40.72',
+  )
+  equal(since, '--since=-6min')
   equal(
     await killEvidence(
       exit,

@@ -186,20 +186,24 @@ let journal = async (asked: string[], run: Run): Promise<string> => {
  * SIGTERM (143), which systemd may count as a success. systemd names the signal
  * and never its sender, so this reads the machine's memory just after
  * (`memory`) and what an out-of-memory killer logged in the two minutes before
- * (`killer`). Each is left out when it cannot be read or says nothing. */
+ * (`killer`). A unit its watchdog ended went quiet for the watchdog's three
+ * minutes first (./yak-unit-watchdog.conf), as a machine short of memory makes
+ * it, so its `killer` reaches back six. Each is left out when it cannot be read
+ * or says nothing. */
 export let killEvidence = async (
   exit: UnitExit,
   run: Run = execute,
   file: (path: string) => Promise<string> = disk.readTextFile,
 ): Promise<Record<string, string>> => {
-  if (exit.result != 'signal' && exit.status != '143') return {}
+  let quiet = exit.result == 'watchdog'
+  if (!quiet && exit.result != 'signal' && exit.status != '143') return {}
   let read = (path: string) => file(path).catch(() => '')
   let [info, pressure, killer] = await Promise.all([
     read('/proc/meminfo'),
     read('/proc/pressure/memory'),
     journal([
       '--output=short-iso',
-      '--since=-2min',
+      `--since=-${quiet ? 6 : 2}min`,
       '--lines=20',
       '--identifier=earlyoom',
       '--identifier=earlyoom-notify',

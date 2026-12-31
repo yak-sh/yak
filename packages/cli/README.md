@@ -1945,7 +1945,8 @@ systemd names the signal that ended a unit, never its sender. A unit that ended
 by one, or wound down on a SIGTERM and exited 143, also reports `memory`, the
 machine's memory, swap and memory pressure just after, and `killer`, what
 earlyoom, systemd-oomd or the kernel logged about a kill in the two minutes
-before.
+before. So does a unit its watchdog ended, whose `killer` reaches back six
+minutes, past the three it was quiet for.
 
 A unit on a machine without yak sends its exit here instead:
 `yak unit failure
