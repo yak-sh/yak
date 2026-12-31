@@ -883,6 +883,33 @@ test('a domain on Porkbun is set up in its owner’s account once they agree, an
     equal(held(), before)
   }))
 
+test('a domain already serving here is sent to www only once its owner agrees', () =>
+  atPorkbun(async (at, join) => {
+    await join()
+    let name = `${unique('bun-live')}.com`
+    k.dns.ns(name, 'maceio.ns.porkbun.com.')
+    at.hold(name, [
+      { name, type: 'ALIAS', content: 'origin.saas.yaks.app', prio: '0' },
+    ])
+    let ask = (tool: string, more = {}) =>
+      ours.tool(tool, { space: mine, hostname: name, ...more })
+    let bare = async () =>
+      (await k.dir.hosts({ eid: us.eids[mine] })).find((h) => h.name == name)!
+    await ask('domain_attach')
+    await stamp(env, {
+      entities: [{
+        entity: { eid: (await bare()).eid },
+        hostname: { serves: us.eids[mine], to: null },
+      }],
+    })
+    let offered = await ask('domain_connect')
+    ok(offered.includes('198.51.100.9'), offered)
+    ok(offered.includes('origin.saas.yaks.app'), offered)
+    equal((await bare()).to ?? null, null)
+    await ask('domain_connect', { confirmed: true })
+    equal((await bare()).to, `www.${name}`)
+  }))
+
 test('email turned on for a domain at Porkbun writes only its own records there, and goes with it', () =>
   atPorkbun(async (at, join) => {
     await join()

@@ -634,8 +634,9 @@ export let runs = <
     }
     p.reachable()
     // The hostnames the domain will have, written now so the place it
-    // opens is kept: one serving, and the other sending to it.
-    let naming = async (bare: boolean) => {
+    // opens is kept: one serving, and the other sending to it. Until the
+    // owner has agreed, a name that already serves is left as it is.
+    let naming = async (bare: boolean, agreed = true) => {
       let at = new Date().toISOString()
       let row = (name: string, to: string | null, had?: R): Bundle => ({
         entity: { eid: had?.eid ?? mint() },
@@ -646,11 +647,14 @@ export let runs = <
         },
         ...had?.trashed ? { trashed: null } : {},
       })
-      await p.apply(
-        bare
-          ? [row(domain, null, held[1]), row(www, domain, held[0])]
-          : [row(www, null, held[0]), row(domain, www, held[1])],
-      )
+      let serving = (had?: R) => !!had?.serves && !had.trashed
+      let rows = [
+        { name: www, to: bare ? domain : null, had: held[0] },
+        { name: domain, to: bare ? null : www, had: held[1] },
+      ].filter(({ had }) => agreed || !serving(had))
+      if (rows.length) {
+        await p.apply(rows.map(({ name, to, had }) => row(name, to, had)))
+      }
     }
     let unprepared = (e: unknown): never => {
       failing(p, 'domain_connect')(e)
@@ -686,9 +690,17 @@ export let runs = <
         where: their.where!,
         confirmed: args.confirmed === true,
       }).catch(unprepared)
-      await naming(false)
+      await naming(false, agreed)
       let c = agreed ? await checked(ports, of).catch(unprepared) : undefined
-      let change = await proposed(ports, of).catch(unprepared)
+      // What is proposed is for the names as they will be once agreed to.
+      let change = await proposed({
+        ...ports,
+        hosts: async (...at) =>
+          (await ports.hosts(...at)).map((h) => ({
+            ...h,
+            to: h.name == domain ? www : null,
+          })),
+      }, of).catch(unprepared)
       let mail = held[1]?.mail
       return saying(
         `${theirsText(domain, place(space, app), their, change, c)}\n\n` +
