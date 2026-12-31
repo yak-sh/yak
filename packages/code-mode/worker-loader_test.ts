@@ -127,6 +127,7 @@ test('evaluator ends the hold of a run a reset cut off, and says one that ran ha
           once: () => {
             throw new Error('a cell is not run once')
           },
+          stop: () => Promise.resolve(),
           run: () => Object.assign(run(), { [Symbol.dispose]: () => {} }),
         }),
         permit: () =>
@@ -279,6 +280,7 @@ test("evaluator runs a REPL's cell in its object, and refuses one where none is 
     once: () => {
       throw new Error('a cell is not run once')
     },
+    stop: () => Promise.resolve(),
     run: (modules, _bridge, running) => {
       asked.push([repl, Object.keys(modules), running])
       return Object.assign(Promise.resolve('cell'), {
@@ -307,6 +309,7 @@ test('evaluator runs a script apart in an object of its own, and here where none
     Object.assign(Promise.resolve(said), { [Symbol.dispose]: () => {} })
   let repls: Repls = (name) => ({
     run: () => answer('cell'),
+    stop: () => Promise.resolve(),
     once: (_modules, _bridge, running) => {
       equal(running, { isolated: true })
       asked.push(name)
@@ -321,6 +324,28 @@ test('evaluator runs a script apart in an object of its own, and here where none
   equal(await run({}, bridge, signal, running), 'apart')
   equal(new Set(asked).size, 2)
   equal(await f.evaluate({}, bridge, signal, running), 'here')
+})
+
+test('evaluator stops a script it ran apart when the run is aborted', async () => {
+  let left = Promise.withResolvers<string>()
+  let stopped = 0
+  let repls: Repls = () => ({
+    run: () => {
+      throw new Error('a script is no cell')
+    },
+    once: () => Object.assign(left.promise, { [Symbol.dispose]: () => {} }),
+    stop: () => {
+      stopped++
+      left.reject(new Error('RPC canceled'))
+      return Promise.resolve()
+    },
+  })
+  let abort = new AbortController()
+  let run = evaluator({ load: () => ({}) as never }, (b) => b, { repls })
+  let result = run({}, bridge, abort.signal, { apart: true })
+  abort.abort()
+  await throws(() => result, 'execution has ended')
+  equal(stopped, 1)
 })
 
 test('evaluator releases an unsent reservation and reports both unexpected failures to the host', async () => {

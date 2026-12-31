@@ -363,8 +363,9 @@ class_name = "Chats"
 
 # One object per REPL: each code_mode cell run with `repl` runs as its facet,
 # so the cells share one database (@yaks/code-mode/repl-object). Each file of an
-# app's tests is loaded by an object of its own here too, so its compute does
-# not stop the object running the suite (T-12894).
+# app's tests, and each code_mode script run without `repl`, is loaded by an
+# object of its own here too, so its compute does not stop the object that
+# asked for it (T-12894, T-12900).
 [[durable_objects.bindings]]
 name = "REPLS"
 class_name = "Repl"

@@ -83,7 +83,10 @@ test("a REPL's object runs each cell as its one facet, carries what it kept, and
       facetKv.set(k, structuredClone(v))
     },
   }
-  let repl = new Repl(state, loader, {}, () => 1000)
+  let repl = new Repl(state, loader, {}, {
+    now: () => 1000,
+    after: () => () => {},
+  })
   let cell = async (script: string) =>
     JSON.parse(
       await repl.run(
@@ -144,6 +147,39 @@ test('a script run once is loaded by the object, is no facet and leaves nothing 
   equal(disposed, 1)
 })
 
+test('a script run once that never answers ends when it is stopped or its time is up', async () => {
+  let disposed = 0
+  let loader: Loader = {
+    load: () => ({
+      getDurableObjectClass: () => undefined,
+      getEntrypoint: () => ({
+        run: () =>
+          Object.assign(new Promise<string>(() => {}), {
+            [Symbol.dispose]: () => void disposed++,
+          }),
+      }),
+    }),
+  }
+  let limit = () => {}
+  let object = () =>
+    new Repl({} as ReplState, loader, {}, {
+      now: () => 0,
+      after: (_ms, end) => (limit = end, () => {}),
+    })
+  let repl = object()
+  let run = repl.once({}, bridge, {})
+  equal(disposed, 0)
+  await repl.stop()
+  await run
+  equal(disposed, 1)
+  // Its caller was reset, so nobody asks: its time limit ends it.
+  let left = object().once({}, bridge, {})
+  equal(disposed, 1)
+  limit()
+  await left
+  equal(disposed, 2)
+})
+
 test('a restored browser declaration is bound and billed by the REPL exactly once, before its facet starts', async () => {
   let events: string[] = []
   let allowed = true
@@ -183,7 +219,7 @@ test('a restored browser declaration is bound and billed by the REPL exactly onc
   let lend = {
     browser: () => ({ fetch: () => Promise.resolve(new Response()) }),
   }
-  let repl = new Repl(state, loader, lend, Date.now, {
+  let repl = new Repl(state, loader, lend, undefined, {
     browser: () => Promise.resolve(browser),
     browse: async (_, work) => {
       events.push('repl hold')
@@ -199,6 +235,7 @@ test('a restored browser declaration is bound and billed by the REPL exactly onc
       once: () => {
         throw new Error('a cell is not run once')
       },
+      stop: () => Promise.resolve(),
       run: (...args) =>
         Object.assign(repl.run(...args), { [Symbol.dispose]() {} }),
     }),
@@ -272,6 +309,7 @@ test("a cell killed for its CPU is its script's failure, charged and run once; a
       once: () => {
         throw new Error('a cell is not run once')
       },
+      stop: () => Promise.resolve(),
       run: (...args) =>
         Object.assign(repl.run(...args), { [Symbol.dispose]() {} }),
     }),

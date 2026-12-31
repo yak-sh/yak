@@ -107,6 +107,9 @@ export type Repls<Bill extends ScriptBill = ScriptBill> = (repl: string) => {
     bridge: unknown,
     running: Omit<Running<Bill>, 'repl' | 'apart'>,
   ): PromiseLike<string> & Disposable
+  /** End the script `once` runs. Disposing the call to `once` tells its object
+   * nothing, so the script would go on making requests (T-12900). */
+  stop(): PromiseLike<void>
   run(
     modules: Record<string, string>,
     bridge: unknown,
@@ -176,20 +179,27 @@ async (modules, bridge, signal, running = {}) => {
     // as the script's own command (bug bdf40021).
     hold = bill && permit ? await bridge.prepare(() => permit(bill)) : undefined
     signal.throwIfAborted()
-    let started = () => {
-      let { repl: _, apart, ...rest } = running
+    let started = (own?: ReturnType<Repls<Bill>>) => {
+      let { repl: _, apart: __, ...rest } = running
       return repl
         ? repls!(repl).run(modules, target(bridge), rest)
-        : apart && repls
-        ? repls(mint()).once(modules, target(bridge), rest)
+        : own
+        ? own.once(modules, target(bridge), rest)
         : loader.load(workerCode(modules, lend, running)).getEntrypoint()
           .run(target(bridge))
     }
     let run = async () => {
       // Loader and entrypoint handles aren't disposable; the RPC call is.
-      using call = started()
+      let own = running.apart && !repl ? repls?.(mint()) : undefined
+      using call = started(own)
       sent = true
-      let abort = () => call[Symbol.dispose]()
+      let abort = () => {
+        call[Symbol.dispose]()
+        // An object moved meanwhile has already ended its script.
+        own?.stop().then(undefined, (error) => {
+          if (!moved(error)) report?.(error, { where: 'stop script' })
+        })
+      }
       signal.addEventListener('abort', abort, { once: true })
       try {
         return await call

@@ -6,7 +6,9 @@
 // next cell declares again (./repl.ts `Carried`) is kept here, as
 // the facet's storage cannot be read from outside it. Its alarm, an hour after
 // the last cell, drops the facet and everything it kept.
+import { type Clock, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
+import { HOSTED_LIMITS } from './mod.ts'
 import { type Carried, cells } from './repl.ts'
 import {
   type Hosting,
@@ -50,20 +52,21 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
   #ctx: ReplState
   #loader: Loader
   #lend: Lend
-  #now: () => number
+  #clock: Clock
   #browsing: Browsing<Bill>
+  #stopped = Promise.withResolvers<string>()
 
   constructor(
     ctx: ReplState,
     loader: Loader,
     lend: Lend,
-    now: () => number = Date.now,
+    clock: Clock = system,
     browsing: Browsing<Bill> = {},
   ) {
     this.#ctx = ctx
     this.#loader = loader
     this.#lend = lend
-    this.#now = now
+    this.#clock = clock
     this.#browsing = browsing
   }
 
@@ -76,7 +79,23 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
   ): Promise<string> {
     using call = this.#loader.load(workerCode(modules, this.#lend, running))
       .getEntrypoint().run(bridge)
-    return await call
+    // A caller that was reset can't ask for the stop, so the run's own time
+    // limit ends it too. Leaving disposes the call, which ends the script.
+    let cancel = this.#clock.after(
+      HOSTED_LIMITS.wallMs,
+      () => void this.stop(),
+    )
+    try {
+      return await Promise.race([call, this.#stopped.promise])
+    } finally {
+      cancel()
+    }
+  }
+
+  /** End the script `once` runs: its caller has stopped listening. */
+  stop(): Promise<void> {
+    this.#stopped.resolve('')
+    return Promise.resolve()
   }
 
   /** Run a cell once the cells asked before it have ended. */
@@ -125,7 +144,7 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
               ? new CallError('script', error.message)
               : error
           } finally {
-            await storage.setAlarm(this.#now() + LASTS)
+            await storage.setAlarm(this.#clock.now() + LASTS)
           }
         }
         // Explicit browser cells are already held by the outer evaluator.

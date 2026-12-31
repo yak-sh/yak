@@ -418,6 +418,9 @@ export let codeTools = <C extends CodeCtx>(host: CodeHost<C>): CodeTools<C> => {
             : undefined
           return await evaluate(modules, bridge, signal, {
             caller,
+            // A script that computes would stop the object running this call,
+            // and every other call it has out, until it is done (T-12900).
+            apart: true,
             bill: paying
               ? {
                 space: paying,

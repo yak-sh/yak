@@ -15,8 +15,12 @@ import { reserveScript } from './script-spend.ts'
 import { tallying } from '@yaks/workerd/hops'
 
 test('remote MCP tools run in code mode while the connector keeps its published roster', async () => {
+  let aparts: unknown[] = []
   let { env } = platform('mcp-code', {
-    CODE_MODE: evaluate,
+    CODE_MODE: (modules, bridge, signal, running) => {
+      aparts.push(running?.apart)
+      return evaluate(modules, bridge, signal)
+    },
     ESBUILD: compiler(),
   })
   let person = mint(), dir = directoryOf(env.STORE)
@@ -78,6 +82,8 @@ test('remote MCP tools run in code mode while the connector keeps its published 
   equal(out.error, undefined)
   equal(out.value, { total: 12 })
   equal(calls, [{ pages: 32 }])
+  // Its caller's object goes on answering while it computes (T-12900).
+  equal(aparts, [true])
 })
 
 test('a tool a host keeps out of scripts is listed for a direct call and found by no script', async () => {

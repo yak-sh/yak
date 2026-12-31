@@ -84,7 +84,7 @@ export let OUTLAST = [
 ] as const
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const
 export let CHATS = ['listen', 'stop', 'alarm', 'voice', 'voiced'] as const
-export let REPL = ['run', 'once', 'alarm'] as const
+export let REPL = ['run', 'once', 'stop', 'alarm'] as const
 
 type BrowserRelayState = Parameters<
   typeof import('@yaks/browser/machine-relay').machineRelay
@@ -409,7 +409,7 @@ export let classes: Record<string, Deferred> = {
         ctx,
         env.LOADER!,
         lending(env),
-        Date.now,
+        undefined,
         {
           browser: hasScriptBrowser(env) ? () => puppeteer(env) : undefined,
           browse: (bill, run) => browseScript(env, bill, run),
