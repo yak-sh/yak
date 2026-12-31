@@ -9,7 +9,7 @@ import { type Namespace, stubOf } from '@yaks/durable-object/door'
 import { retried } from '@yaks/durable-object/resets'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Classes } from '@yaks/sandbox/backup'
-import type { Head } from '@yaks/sandbox/recovery'
+import type { Head, SnapshotManifest } from '@yaks/sandbox/recovery'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import type { DirectoryAsk } from './held-directory.ts'
 import { RECOVER_METHOD, RESTORE_METHOD } from './object-hosts.ts'
@@ -119,7 +119,9 @@ let workbench = async (
   let id = boxes.idFromName(q.get('name')!)
   if (op == 'id') return done({ id: String(id) })
   if (op != 'adopt') return no(404, 'no such workbench call')
-  await (boxes.get(id) as unknown as { adopt(head: Head): Promise<void> })
+  await (boxes.get(id) as unknown as {
+    adopt(head: Head | SnapshotManifest): Promise<void>
+  })
     .adopt(await request.json())
   return done()
 }

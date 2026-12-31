@@ -2,20 +2,29 @@ import { bucketCode, BucketUnavailable, patient } from '@yaks/blob'
 import { type Clock, resolvers, sleep, within } from '@yaks/fp'
 import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
+import {
+  archiveName,
+  checkedFiles,
+  type Head,
+  readManifest,
+  receiptOf,
+  savedSnapshot,
+  type Snapshot,
+  type SnapshotFile,
+  type SnapshotManifest,
+  workbenchPrefix,
+} from './snapshot.ts'
 
-/** A single immutable archive in a saved snapshot. */
-export type SnapshotFile = { key: string; size: number }
-/** One-or-more ordered archives, newest state after applying the final item. */
-export type Snapshot = { files: SnapshotFile[]; at: string }
-/** A v2 manifest reference; `.snapshot.json` cannot be paired with an archive by legacy readers. */
-export type SnapshotReceipt = {
-  version: 2
-  key: string
-  size: number
-  at: string
-}
-/** Older full-archive representation, still read as a one-file snapshot. */
-export type Head = SnapshotFile & { at: string }
+export {
+  adoptedFiles,
+  type Head,
+  type Snapshot,
+  type SnapshotFile,
+  type SnapshotManifest,
+  type SnapshotReceipt,
+  workbenchPrefix,
+} from './snapshot.ts'
+
 /** Current and previous archive dependencies, oldest first per snapshot. */
 export type Held = { head?: Snapshot; previous: string[] }
 type Part = { partNumber: number; etag: string }
@@ -83,7 +92,7 @@ type Recovery = {
    * while it goes on; the next to ask joins it and hears how it ended. */
   stop(act: () => Promise<unknown>, wait?: number): Promise<void>
   purge(stop: () => Promise<unknown>): Promise<void>
-  adopt(head: Head): Promise<void>
+  adopt(head: Head | SnapshotManifest): Promise<void>
   /** Which archives the state names, read without waking the container. */
   held(): Promise<Held>
   reset(): void
@@ -92,16 +101,11 @@ type Recovery = {
 let quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'"
 export let RECOVERY_HOST = 'workbench-recovery.internal'
 
-/** Where a container's archives are kept, by its object's id. */
-export let workbenchPrefix = (id: string): string => `workbench/${id}/`
 let prefix = workbenchPrefix
 
 /** Where archives moved out of {@link workbenchPrefix} wait for the bucket's
  * rule to delete them (workers/yak/README.md, bucket setup). */
 export let trashedPrefix = (id: string): string => `.trash/${prefix(id)}`
-let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
-let manifestName =
-  /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.snapshot\.json$/
 let restoreProgress =
   /^workbench restore progress: (extract|drain|scan) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
 
@@ -316,77 +320,14 @@ export let recovery = (
   let snapshotOf = async (): Promise<Snapshot | undefined> => {
     let value = await state.get<unknown>(HEAD)
     if (value === undefined) return
-    if (!value || typeof value != 'object') {
-      throw new Error('workbench snapshot reference is invalid')
+    let receipt = receiptOf(id, value)
+    if (!receipt) return savedSnapshot(id, value)
+    let found = await bucket.get(receipt.key)
+    if (!found) throw new Error('workbench snapshot manifest is missing')
+    if (found.size != receipt.size) {
+      throw new Error('workbench snapshot manifest size is invalid')
     }
-    let row = value as Record<string, unknown>
-    if (
-      typeof row.key == 'string' &&
-      row.key.startsWith(prefix(id)) &&
-      manifestName.test(row.key.slice(prefix(id).length)) &&
-      typeof row.size == 'number' &&
-      Number.isSafeInteger(row.size) && row.size > 0
-    ) {
-      let body = await bucket.get(row.key)
-      if (!body) throw new Error('workbench snapshot manifest is missing')
-      if (body.size != row.size) {
-        throw new Error('workbench snapshot manifest size is invalid')
-      }
-      let manifest: unknown
-      try {
-        manifest = JSON.parse(
-          new TextDecoder().decode(await new Response(body.body).arrayBuffer()),
-        )
-      } catch {
-        throw new Error('workbench snapshot manifest is invalid')
-      }
-      if (!manifest || typeof manifest != 'object') {
-        throw new Error('workbench snapshot manifest is invalid')
-      }
-      let doc = manifest as Record<string, unknown>
-      if (
-        doc.version != 2 || !Array.isArray(doc.files) ||
-        typeof doc.at != 'string'
-      ) {
-        throw new Error('workbench snapshot manifest is invalid')
-      }
-      return { files: checkedFiles(doc.files as SnapshotFile[]), at: doc.at }
-    }
-    if (
-      typeof row.key == 'string' && typeof row.size == 'number' &&
-      typeof row.at == 'string' &&
-      Object.keys(row).sort().join(',') == 'at,key,size'
-    ) {
-      return {
-        files: checkedFiles([{ key: row.key, size: row.size }]),
-        at: row.at,
-      }
-    }
-    if (
-      row.version == 2 && Array.isArray(row.files) &&
-      typeof row.at == 'string' &&
-      Object.keys(row).sort().join(',') == 'at,files,version'
-    ) {
-      return { files: checkedFiles(row.files as SnapshotFile[]), at: row.at }
-    }
-    throw new Error('workbench snapshot reference is invalid')
-  }
-  let checkedFiles = (files: SnapshotFile[]): SnapshotFile[] => {
-    if (!files.length) throw new Error('workbench snapshot has no archives')
-    let seen = new Set<string>()
-    for (let item of files) {
-      if (
-        !item || Object.keys(item).sort().join(',') != 'key,size' ||
-        typeof item.key != 'string' ||
-        !item.key.startsWith(prefix(id)) ||
-        !archiveName.test(item.key.slice(prefix(id).length)) ||
-        !Number.isSafeInteger(item.size) || item.size <= 0 || seen.has(item.key)
-      ) {
-        throw new Error('workbench snapshot key is invalid')
-      }
-      seen.add(item.key)
-    }
-    return files
+    return await readManifest(id, found.body, found.size)
   }
   let retainedFiles = (value: unknown): SnapshotFile[] => {
     if (!Array.isArray(value)) {
@@ -399,7 +340,7 @@ export let recovery = (
       if (typeof item == 'string') {
         file = { key: item, size: 1 }
       } else if (item && typeof item == 'object') {
-        let checked = checkedFiles([item as SnapshotFile])
+        let checked = checkedFiles(id, [item])
         file = checked[0]
       } else {
         throw new Error('workbench previous snapshot reference is invalid')
@@ -418,7 +359,7 @@ export let recovery = (
   let restored = async (woke: number) => {
     let snapshot = await snapshotOf()
     if (snapshot) {
-      let files = checkedFiles(snapshot.files)
+      let { files } = snapshot
       let started = Date.now()
       let phases = ''
       for (let item of files) {
@@ -593,13 +534,14 @@ export let recovery = (
         await state.delete(REPLACED)
         prepared = undefined
       }),
-    // An archive put here from a backup. Files the container already kept are
+    // A snapshot put here from a backup. Files the container already kept are
     // never replaced by it.
     adopt: (head) =>
       locked(async () => {
-        if (await state.get<Head>(HEAD) || await box.live()) {
+        if (await state.get<unknown>(HEAD) || await box.live()) {
           throw new Error('this workbench already has files')
         }
+        savedSnapshot(id, head)
         await state.put(HEAD, head)
         prepared = undefined
       }),

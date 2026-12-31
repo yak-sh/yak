@@ -9,7 +9,7 @@
 // - `files/blobs` and `files/model-receipts`: each bucket's files by digest,
 //   with their keys in the `.db` beside them (@yaks/file/bucket). Git histories
 //   and workbench archives are among them.
-// - `workbenches.json`: each workbench's current archive.
+// - `workbenches.json`: each workbench's current snapshot.
 // - `vault.json`: the credentials, each still encrypted under the vault's key.
 // - `worker-keys.age`: that key and the platform's others, still encrypted to
 //   the recovery keys.
@@ -32,7 +32,7 @@ import {
 } from '@yaks/file/io'
 import { sha256 } from '@yaks/graph/sha256'
 import type { Classes } from '@yaks/sandbox/backup'
-import type { Head } from '@yaks/sandbox/recovery'
+import type { Head, SnapshotManifest } from '@yaks/sandbox/recovery'
 import { open, type Opened } from '@yaks/sqlite/db'
 import { RESTORE_METHOD } from './object-hosts.ts'
 import type { Target } from './restore-local.ts'
@@ -53,9 +53,9 @@ export let BUCKETS = ['blobs', 'model-receipts'] as const
 /// besideOf('stores/3.db') -> 'stores/3.json'
 export let besideOf = (file: string): string => file.replace(/\.db$/, '.json')
 
-/** A workbench's current archive: its container's class and name, and the key
- * of the archive in `files/blobs`. */
-export type Bench = Head & { coder: boolean; name: string }
+/** A workbench's current snapshot: its container's class and name, and the keys
+ * of its archives in `files/blobs`. */
+export type Bench = (Head | SnapshotManifest) & { coder: boolean; name: string }
 
 /** What `restore.json` says. */
 export type Record = {
@@ -122,7 +122,7 @@ export let diskPlatform = (
         return id
       },
       get: (id: unknown) => ({
-        adopt: (head: Head) =>
+        adopt: (head: Head | SnapshotManifest) =>
           Promise.resolve(
             void benches.push({ coder, name: names.get(String(id))!, ...head }),
           ),

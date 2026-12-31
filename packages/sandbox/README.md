@@ -791,16 +791,20 @@ equal(await disk.save('name.tar.gz', 'upload', '', crypto.randomUUID()), {
 
 ## Backing up workbenches
 
-`./backup` copies each lent workbench's current archive and puts it into an
-account whose Durable Objects have other ids.
+`./backup` copies each lent workbench's current snapshot and puts it into an
+account whose Durable Objects have other ids. A snapshot is one archive, or
+several applied in order; an entry is their bytes one after another.
 
 - `workbenchEntries(bucket, lent, { WORKBENCH, CODER })`: backup entries
   ([@yaks/backup](../backup/README.md)), one for each workbench, naming whom it
-  is lent to, in which group, and its container's class. Archives it replaced
-  are left out, and no container is woken. The last entry lists the ids whose
-  archives no `lent` row accounts for.
-- `restoreWorkbench(entry, bucket, { WORKBENCH, CODER })`: writes a restored
-  archive under its owner's id in this account and makes it current through the
-  object's `adopt(head)`, which refuses a workbench that already has files. With
-  a fourth argument, `omit(owner)`, an archive erased since the backup is read
-  through and not kept.
+  is lent to, in which group, its container's class and, where there are
+  several, each archive's size. Archives the current snapshot does not need are
+  left out, and no container is woken. A snapshot whose archives a save deletes
+  while it is copied gives way to the current one. A current snapshot that lacks
+  an archive fails the backup. The last entry lists the ids whose archives no
+  `lent` row accounts for.
+- `restoreWorkbench(entry, bucket, { WORKBENCH, CODER })`: writes the restored
+  archives under their owner's id in this account and, once all have arrived
+  whole, makes them current through the object's `adopt(head)`, which refuses a
+  workbench that already has files. With a fourth argument, `omit(owner)`, a
+  snapshot erased since the backup is read through and not kept.

@@ -8,6 +8,7 @@ import { SHA } from '@yaks/blob/pin'
 import { versions } from '@yaks/blob/version'
 import { backupState } from '@yaks/durable-object/backup'
 import { join, readTextFile } from '@yaks/file/io'
+import { adoptedFiles } from '@yaks/sandbox/recovery'
 import { opened } from '@yaks/secrets/export'
 import { as, catalogue, col, count, select, table, val } from '@yaks/sql'
 import { open } from '@yaks/sqlite/db'
@@ -132,8 +133,10 @@ export let checkRestored = async (
       if (name != 'blobs') return
       for (let bench of await json(WORKBENCHES) as Bench[]) {
         await trying(`workbench ${bench.name}`, async () => {
-          if ((await bucket.head(bench.key))?.size !== bench.size) {
-            throw new Error('its archive is missing or another size')
+          for (let { key, size } of adoptedFiles(bench)) {
+            if ((await bucket.head(key))?.size !== size) {
+              throw new Error('its archive is missing or another size')
+            }
           }
           all.workbenches++
         })

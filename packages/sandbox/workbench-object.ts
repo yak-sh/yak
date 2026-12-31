@@ -26,6 +26,7 @@ import {
   recovery,
   RECOVERY_HOST,
   snapshot,
+  type SnapshotManifest,
 } from './recovery.ts'
 import { awakeMeter } from './awake.ts'
 import { moved } from '@yaks/durable-object/resets'
@@ -294,8 +295,8 @@ export let workbenchObject = (
       await this.files.purge(() => super.destroy())
       await this.meter.stopped()
     }
-    /** Start from an archive a backup restored, on the next call. */
-    adopt(head: Head) {
+    /** Start from the snapshot a backup restored, on the next call. */
+    adopt(head: Head | SnapshotManifest) {
       return this.files.adopt(head)
     }
     /** The archives this object names, its container left as it is. */

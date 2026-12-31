@@ -9,7 +9,7 @@ import type { D1Vault, StoredVaultRows } from '@yaks/d1'
 import type { Stub } from '@yaks/durable-object/door'
 import type { StoreAddress } from './restore.ts'
 import type { Classes } from '@yaks/sandbox/backup'
-import type { Head } from '@yaks/sandbox/recovery'
+import type { Head, SnapshotManifest } from '@yaks/sandbox/recovery'
 import { RESTORE_METHOD } from './object-hosts.ts'
 import { RESTORE_PATH } from './restore-door.ts'
 import type { Workspace } from './restore-platform.ts'
@@ -141,7 +141,7 @@ export let remotePlatform = (
   let ask = asking(remote)
   let blobs = bucketAt(ask, 'blobs'), models = bucketAt(ask, 'models')
   let rows: { key: string; rows: StoredVaultRows } | undefined
-  let heads: { q: Record<string, string>; head: Head }[] = []
+  let heads: { q: Record<string, string>; head: Head | SnapshotManifest }[] = []
   let boxes = (name: 'WORKBENCH' | 'CODER') => {
     let names = new Map<string, string>()
     return {
@@ -153,7 +153,7 @@ export let remotePlatform = (
         return id
       },
       get: (id: unknown) => ({
-        adopt: (head: Head) =>
+        adopt: (head: Head | SnapshotManifest) =>
           Promise.resolve(
             void heads.push({
               q: { class: name, name: names.get(String(id))! },

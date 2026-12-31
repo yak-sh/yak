@@ -1227,6 +1227,31 @@ test('a workbench starts from an adopted archive, and never loses files to one',
   await throws(() => made.adopt(head), 'already has files')
 })
 
+test('a workbench starts from an adopted chain, and refuses one naming another container', async () => {
+  let bench = fixture()
+  let files = ['base', 'latest'].map((text, i) => {
+    let name = `${String(i + 1).repeat(8)}-1111-4111-8111-111111111111.tar.gz`
+    let key = `workbench/person-space/${name}`
+    let bytes = new TextEncoder().encode(
+      JSON.stringify([['/workspace/report', text]]),
+    )
+    bench.objects.set(key, bytes)
+    return { key, size: bytes.length }
+  })
+  let at = '2026-12-31T00:00:00.000Z'
+  let other = files.map((file) => ({
+    ...file,
+    key: file.key.replace('person-space', 'other'),
+  }))
+  await throws(
+    () => bench.adopt({ version: 2, at, files: other }),
+    'key is invalid',
+  )
+  await bench.adopt({ version: 2, at, files })
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'latest')
+})
+
 // A stop whose save is held until `finish`, its first caller already gone.
 let left = async () => {
   let time = clock()
