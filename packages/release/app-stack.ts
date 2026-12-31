@@ -35,6 +35,7 @@ import type { Calling } from '@yaks/store/door'
 import { bare, lends } from '@yaks/store/lent'
 import { appDocs, owned, owns } from '@yaks/store/manifest'
 import { commands } from '@yaks/tools/declared'
+import type { Vocab, VocabDoc } from '@yaks/vocab'
 import {
   caller,
   type Held,
@@ -112,24 +113,34 @@ export let plugins: Plug[] = [
   },
 ]
 
+/** An app's words composed with its plugins', as its child speaks them. */
+export let speaking = async (): Promise<(manifest: VocabDoc) => Vocab> => {
+  let vocabs = await taking(configured({ plugins }), 'vocab', facet)
+  return (manifest) => wordsOf(vocabs, appDocs(manifest)).vocab
+}
+
 /** Refuses the release at `dir` in one sentence where its permission or owner
  * names resolve to nothing in the words its store composes. */
 export let checked = async (dir: string): Promise<void> => {
   let { vocab, file } = await release(dir)
-  if (!owns(vocab)) return
-  let vocabs = await taking(configured({ plugins }), 'vocab', facet)
-  owned(wordsOf(vocabs, appDocs(vocab)).vocab, file)
+  if (owns(vocab)) owned((await speaking())(vocab), file)
 }
 
 /** The app a child holds, made whole from the release it serves. `running` is
  * what runs its worker (default a Deno Worker for each request). */
-export let stack = async (
+export let stack = async (child: Child, running?: Running): Promise<Stack> =>
+  holding(
+    JSON.parse(await disk.readTextFile(disk.join(child.dir, PLACED))),
+    child,
+    running,
+  )
+
+/** {@link stack}, for a child whose host says what it serves itself. */
+export let holding = async (
+  placed: Placed,
   { name, dir, config }: Child,
   running?: Running,
 ): Promise<Stack> => {
-  let placed: Placed = JSON.parse(
-    await disk.readTextFile(disk.join(dir, PLACED)),
-  )
   let { release: from, person } = placed
   let { vocab, source, file: manifestFile } = await release(from)
   let held: Held = {

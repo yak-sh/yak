@@ -91,6 +91,10 @@ export type Testing = {
   ) => Promise<unknown>
 }
 
+/** What a run alone needs of its host: no directory, nor a tracker, which
+ * only a deploy's tests are recorded in. */
+export type Trial = Omit<Testing, 'directory' | 'noted'>
+
 // A test's call to the branch: a query or bundles, answered as the Worker
 // reads a tool's answer, with the statements and rows the store counted.
 let storeCall = (
@@ -145,7 +149,7 @@ let vocabFile = (paths: string[]) =>
 // tests, and its app's, as the people it makes up (./app-test-draft.ts). The
 // commands its files declare get their rows first, as a release writes them.
 let callOn = async (
-  host: Testing,
+  host: Trial,
   space: Space,
   app: App,
   store: Door,
@@ -212,7 +216,7 @@ let failing = (error: unknown) =>
  * its own isolated Worker, all at once, on one branch of its store. `ms` is
  * the run's wall time as the kernel saw it, outside every Worker. */
 export let suiteRan = async (
-  host: Testing,
+  host: Trial,
   space: Space,
   app: App,
   who: Who,

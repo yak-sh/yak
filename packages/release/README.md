@@ -167,6 +167,24 @@ equal(name, 'recipes')
 equal('recipe' in (vocab.$defs ?? {}), true)
 ```
 
+### Testing a release directory
+
+```sh
+yak release test path/to/app [hub_test.ts ...]
+```
+
+It runs the directory's `*_test.ts` and `*_test.js` files as yaks.app's
+`app_test` runs a draft's, through the same `suiteRan`. A test is handed
+`store`, `as` (a made-up person in a role, or a stranger), `mail` (a made-up
+letter with attachments, which the app's immediate builders and `worker.js`
+answer) and `role`. It exits 1 when a test fails.
+
+`@yaks/release/local-tests` `testsRan(dir)` gives each file a store of its own:
+the app's child stack in memory, composed without its effects, so nothing is
+sent and nothing is kept. The store starts empty, where `app_test` starts from a
+branch of the app's live rows. The file and the app's worker run in a process
+denied every permission, network included (`@yaks/code-mode/deno`).
+
 ## App Worker configuration
 
 `@yaks/store/app-worker-config` reads an app's Wrangler configuration, reports

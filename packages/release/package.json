@@ -45,6 +45,7 @@
     "./draft-merge": "./draft-merge.ts",
     "./draft-word": "./draft-word.ts",
     "./file-read": "./file-read.ts",
+    "./local-tests": "./local-tests.ts",
     "./local-worker": "./local-worker.ts",
     "./preview": "./preview.ts",
     "./public-serving": "./public-serving.ts",
