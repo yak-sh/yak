@@ -501,10 +501,12 @@ export let execute = async (
     let fail = () => end(new CallError('timeout', over!))
     // The deadline ends the work. Only delivery of its answer gets time
     // after it, so a stuck or disconnected evaluator cannot hold the caller.
-    if (evaluating == null) fail()
-    else if (!done) rescue = clock.after(2000, fail)
+    if (!done) {
+      if (listening) rescue = clock.after(2000, fail)
+      else fail()
+    }
   })
-  let done = false
+  let done = false, listening = false
   opts.signal?.addEventListener('abort', stop, { once: true })
   if (opts.signal?.aborted) stop()
   let compiling = now()
@@ -532,7 +534,10 @@ export let execute = async (
           return evaluate(modules, {
             call: (set, name, args) => call(set, name, args),
             read,
-            until: () => deadline.promise,
+            until: () => {
+              listening = true
+              return deadline.promise
+            },
             browses: () => {
               browses = true
             },
