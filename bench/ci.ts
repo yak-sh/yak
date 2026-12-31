@@ -28,12 +28,14 @@
 import { configPath, read } from '../packages/cli/config.ts'
 import { reporter, revision } from '../packages/cli/report.ts'
 import { member } from '../bin/test-changes.ts'
+import { lanes } from '@yaks/fp'
 import {
   type Failed,
   firstRed,
   onMachine,
   type Probe,
   probing,
+  READS,
   red as test,
   runnable,
 } from './first-red.ts'
@@ -557,8 +559,10 @@ export let reporting = (doors: Doors) => {
     })
     let changes = await doors.history(before?.headSha, run.headSha)
       .then(changed, () => [])
+    let owed = now.filter((f) => !ran.has(f.name) && !known[f.name])
+    await lanes(READS)([...new Set(owed.flatMap((f) => f.file ?? []))], imports)
     let read = await Promise.all(
-      now.filter((f) => !ran.has(f.name) && !known[f.name]).map(async (f) => {
+      owed.map(async (f) => {
         let them = f.file ? await imports(f.file) : undefined
         return them ? { ...f, imports: them } : f
       }),

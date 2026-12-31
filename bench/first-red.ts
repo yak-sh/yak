@@ -5,7 +5,12 @@
 
 import { elsewhere } from '../bin/elsewhere.ts'
 import { CHECKED } from '../bin/check-work.ts'
-import { sleep } from '@yaks/fp'
+import { lanes, sleep } from '@yaks/fp'
+
+/** How many processes a pass starts at once to read what failed. A red run can
+ * name hundreds of test files, and a process for each at once would take the
+ * box's memory from its servers. */
+export let READS = 2
 
 /** A test or check that failed, the file it lives in, when known, the files
  * that file imports, when read, and the error the runner printed for it. */
@@ -82,8 +87,11 @@ export let probing = (
 ): Probe =>
 async (sha, them) => {
   let files = [...new Set(them.flatMap((f) => f.file ?? []))]
-  let there = await Promise.all(files.map((f) => has(sha, f)))
-  files = files.filter((_, i) => there[i])
+  let there = new Set<string>()
+  await lanes(READS)(files, async (f) => {
+    if (await has(sha, f)) there.add(f)
+  })
+  files = files.filter((f) => there.has(f))
   let reds = new Set<string>()
   if (files.length) {
     let ran = await run(sha, ['deno', 'task', 'test', ...files])

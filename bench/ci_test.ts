@@ -157,6 +157,8 @@ test('a failure on a commit before its resolution’s fix is explained by it', a
 // in `context` and its cause in `cause`.
 let context: Record<string, unknown> = {}
 let cause: unknown
+// How many module graphs were being read at once, at most.
+let open = 0, most = 0
 let told = async (
   ticks: string[][],
   logs: Record<number, string[]>,
@@ -202,10 +204,13 @@ let told = async (
               .map((l) => `2026-11-06T10:58:20.1234567Z ${l}\n`).join('')
           }).join(''),
         ),
-    imports: (file) =>
-      file in imports
-        ? Promise.resolve(imports[file])
-        : Promise.reject(new Error('no module graph')),
+    imports: async (file) => {
+      most = Math.max(most, ++open)
+      await Promise.resolve()
+      open--
+      if (file in imports) return imports[file]
+      throw new Error('no module graph')
+    },
     history: (from, to) =>
       Promise.resolve(
         order.slice(
@@ -342,6 +347,17 @@ test('a failure is blamed on the commit that changed what its test imports, not 
     ),
     ['gate failed on main: dir (workers/yak/directory_test.ts); possibly since b (b) run/3'],
   )
+})
+
+test('a red run that names many test files reads their imports a few at a time', async () => {
+  most = 0
+  let files = Array.from({ length: 40 }, (_, i) => `t${i} w/t${i}_test.ts`)
+  let [said] = await told([['ok', 'red']], { 2: files }, {
+    a: [],
+    b: ['w/x.ts'],
+  })
+  equal(said.includes('possibly since b'), true)
+  equal(most, 2)
 })
 
 test('a run that leaves a failure out keeps its blame, and a later commit is not blamed for it', async () => {

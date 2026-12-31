@@ -36,7 +36,9 @@
 # High: over High the kernel throttles every process in the group, the agent's
 # own included, and a runaway sits there frozen instead of failing. They go on
 # those names, not scope.d, since a drop-in overrides a scope's own
-# properties and bin/capped's 512M must stand.
+# properties and bin/capped's 512M must stand. cron.service has a session's
+# caps too: it is outside app.slice, so without them a scheduled job could take
+# the memory the servers and every session share.
 #
 # The tasks (processes and threads). Two git wrappers that called each other
 # filled the box with 51,000 tasks, at load 179 (T-10513). Each of the groups
@@ -198,6 +200,8 @@ printf '[Slice]\n%s\n' "$servers" | sudo tee "$system/user.slice.d/memory.conf" 
 printf '[Service]\n%s\n' "$job" | sudo tee \
   "$system/cron.service.d/io.conf" \
   "$system/deno-cache-prune.service.d/io.conf" >/dev/null
+printf '[Service]\n%s\n' "$session" |
+  sudo tee "$system/cron.service.d/memory.conf" >/dev/null
 sudo systemctl daemon-reload
 systemctl --user daemon-reexec
 
