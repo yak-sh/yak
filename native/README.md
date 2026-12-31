@@ -125,8 +125,9 @@ In Expo Go the token is issued for the EAS project under Expo Go's own Apple
 credentials. Expo documents push as removed from Expo Go on Android since SDK 53
 and says nothing either way for iOS, so whether a token comes is the first thing
 to see on a phone: a registration that fails is reported to the tracker. A build
-of the shell's own (TestFlight) needs the Apple Developer account (T-148411):
-the first `eas build` for iOS then makes the APNs key, and the
+of the shell's own (TestFlight) needs an APNs key kept on the EAS project, which
+Expo signs each push with. eas-cli makes one only for a person signed in to
+Apple, not with an App Store Connect key, so `bin/testflight.ts` doesn't. The
 `expo-notifications` plugin in `app.json` sets the entitlement.
 
 ## Publish it
@@ -162,6 +163,24 @@ npx expo-updates runtimeversion:resolve --platform ios
 ```
 
 A new binary is needed only when that value changes.
+
+## Send it to TestFlight
+
+From the repository's root, on a box signed in to Expo and to yaks.app's
+platform admin:
+
+```sh
+deno run -A bin/testflight.ts           # yaks.app
+deno run -A bin/testflight.ts checks    # another variant
+```
+
+It builds on EAS only when no finished build has the current fingerprint, and
+sends a build only when Apple hasn't taken it. yaks.app signs each call to
+Apple, so the App Store Connect key stays in its vault. The distribution signing
+key is made on the box and kept in its vault as `APPLE_DISTRIBUTION_KEY`; EAS is
+given it, with its certificate and profile, for each build. `--sign` makes the
+signing files alone and registers the bundle id. Each variant's app is created
+once by hand in App Store Connect, after its bundle id is registered.
 
 ## A new variant
 
