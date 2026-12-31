@@ -19,3 +19,5 @@
 *.mp4
 *.webm
 !/*/icon.png
+# A 1.5 MB drawing: released with the app, too large for git.
+/jolly-wedding/assets/background.svg
