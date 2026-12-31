@@ -36,7 +36,7 @@ let PLACES = 12
 // words are added to a description by meaning alone.
 let MOST = 20
 let DESCRIBED = 6
-let NEAR = 4
+let NEAR = 6
 
 type Hit = { path: string; line: number; text: string }
 
