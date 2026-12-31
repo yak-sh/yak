@@ -14,6 +14,7 @@ import {
   dnsRecord,
   dnsWarnings,
 } from './dns.ts'
+import { lookedUp } from './setup.ts'
 import { publicRecords, type Zones } from './zone.ts'
 
 /** Resolve only a claim or registered order held by this space. */
@@ -91,8 +92,14 @@ export let dnsTool = async <
         'Undo the change at the DNS provider for this domain.',
       )
     }
+    let host = await lookedUp(p.resolve, name).catch(() => undefined)
     return {
       domain,
+      ...host?.host
+        ? {
+          where: { title: host.host.title, page: host.host.page(host.zone) },
+        }
+        : {},
       records: await publicRecords(p.resolve, name),
       changes: [],
       manual: true,

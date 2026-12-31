@@ -19,6 +19,9 @@ export type Audit = {
 }
 export type Dns = {
   domain: string
+  /** Where the domain's DNS is managed, when that is somewhere else and its
+   * provider is known by its nameservers. */
+  where?: { title: string; page: string }
   records: Rec[]
   changes: Audit[]
   manual?: boolean
@@ -226,15 +229,126 @@ export let dnsDelta = (records: Rec[], want: Delta): Delta => {
   return { add, drop }
 }
 
+// Names and text that carry a domain's mail.
+let MAIL_NAME =
+  /(?:^|\.)(?:mail|smtp|autodiscover|_dmarc|_domainkey|_mta-sts|_smtp\._tls)\./
+let MAIL_TEXT = /(?:v=spf1|v=dkim1|v=dmarc1)/i
+
+/** What a record does, in the order a list shows its groups: `site` opens a
+ * website, `email` carries mail, `proof` shows a service that its owner
+ * controls the domain, and `other` is the rest. */
+export type DnsGroup = 'site' | 'email' | 'proof' | 'other'
+
+/** Each group and what a person calls it. */
+export let DNS_GROUPS: [DnsGroup, string][] = [
+  ['site', 'Your website'],
+  ['email', 'Your email'],
+  ['proof', 'Proving ownership'],
+  ['other', 'Everything else'],
+]
+
+/** The group a record is listed under. */
+export let dnsGroup = (r: Rec): DnsGroup =>
+  r.type == 'MX' || MAIL_NAME.test(r.name) ||
+    r.type == 'TXT' && MAIL_TEXT.test(r.content) ||
+    r.type == 'SRV' &&
+      /^_(?:imaps?|pop3s?|submissions?|autodiscover)\./.test(r.name)
+    ? 'email'
+    : r.type == 'TXT' || r.type == 'CNAME' && plain(r.name).startsWith('_')
+    ? 'proof'
+    : [...SITE, 'HTTPS', 'SVCB'].includes(r.type)
+    ? 'site'
+    : 'other'
+
+/** What a pasted instruction says of a record, each part as it was written. */
+export type Pasted = {
+  type?: string
+  name?: string
+  content?: string
+  priority?: string
+  ttl?: string
+}
+
+let TYPES = 'AAAA|ALIAS|CNAME|MX|TXT|SRV|CAA|NS|A'
+let bare = (v: string) =>
+  v.trim().replace(/^[`'“”]+|[`'“”]+$/g, '').replace(
+    /[.,;]$/,
+    (m) => m == '.' ? m : '',
+  ).trim()
+
+/** Read the record out of what a service says to add: its labelled fields
+ * ("Type: TXT", "Host: @", "Value: …"), a sentence ("add this TXT record:
+ * …"), a zone file's line, or a value alone that only one type holds.
+ * Undefined where no record is found. */
+/// dnsPasted('Add this TXT record: google-site-verification=abc') -> {type: 'TXT', content: 'google-site-verification=abc'}
+/// dnsPasted('shop 3600 IN CNAME shops.example.net.') -> {type: 'CNAME', name: 'shop', content: 'shops.example.net.', ttl: '3600'}
+/// dnsPasted('hello') -> undefined
+export let dnsPasted = (text: string): Pasted | undefined => {
+  let t = text.replace(/\r/g, '').trim()
+  if (!t) return
+  let field = (names: string) => {
+    let m = new RegExp(
+      `^[\\s*-]*(?:${names})\\**[ \\t]*(?::|\\t)[ \\t]*(.+?)[ \\t]*$`,
+      'im',
+    ).exec(t)?.[1]
+    return m && bare(m.replace(/^\*+\s*/, ''))
+  }
+  let typed = (v?: string) =>
+    v && new RegExp(`\\b(${TYPES})\\b`, 'i').exec(v)?.[1].toUpperCase()
+  let out: Pasted = {
+    type: typed(field('record type|type')),
+    name: field('host ?name|host|name'),
+    content: field('value|content|points to|target|data|answer|destination'),
+    priority: field('priority|preference'),
+    ttl: field('ttl'),
+  }
+  if (!out.content) {
+    let said = new RegExp(
+      `\\b(${TYPES})\\s+record\\b[^:\\n]*:\\s*(\\S.*)$`,
+      'im',
+    ).exec(t)
+    let line = new RegExp(
+      `^\\s*(\\S+)\\s+(?:(\\d+)\\s+)?(?:IN\\s+)?(${TYPES})\\s+(\\S.*)$`,
+      'm',
+    ).exec(t)
+    if (said) {
+      out = { ...out, type: said[1].toUpperCase(), content: bare(said[2]) }
+    } else if (line) {
+      out = {
+        ...out,
+        name: line[1],
+        ttl: line[2] ?? out.ttl,
+        type: line[3],
+        content: line[4].trim(),
+      }
+    } else if (!t.includes('\n')) {
+      let v = bare(t)
+      let type = out.type ??
+        (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(v)
+          ? 'A'
+          : /^[\da-f]*:[\da-f:]+$/i.test(v)
+          ? 'AAAA'
+          : /^"?(?:v=\w+|[\w.-]+=\S)/i.test(v)
+          ? 'TXT'
+          : undefined)
+      if (type) out = { ...out, type, content: v }
+    }
+  }
+  if (!out.type || !out.content) return
+  let mx = out.type == 'MX' && /^(\d+)\s+(\S+)$/.exec(out.content)
+  if (mx) out = { ...out, priority: out.priority ?? mx[1], content: mx[2] }
+  return Object.fromEntries(
+    Object.entries(out).filter(([, v]) => v != null && v !== ''),
+  )
+}
+
 /** Warnings are conservative: DNS cannot tell which hostnames customers use. */
 export let dnsWarnings = ({ add, drop }: Delta): string[] => {
   let lines = [...add, ...drop]
   return [
     ...lines.some((r) =>
         ['MX', 'SRV', 'NS', 'DS', 'DNAME'].includes(r.type) ||
-        /(?:^|\.)(?:mail|smtp|autodiscover|_dmarc|_domainkey|_mta-sts|_smtp\._tls)\./
-          .test(r.name) ||
-        r.type == 'TXT' && /(?:v=spf1|v=dkim1|v=dmarc1)/i.test(r.content)
+        MAIL_NAME.test(r.name) || r.type == 'TXT' && MAIL_TEXT.test(r.content)
       )
       ? [
         'This change could stop email from arriving, being sent, or passing spam checks.',

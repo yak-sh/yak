@@ -410,7 +410,12 @@ export let ownedDomain = (
       Rows.Detail,
       { mod: 'plain' },
       byHand(domain),
-      dnsView(path, domain.name, notes[`dns:${domain.name}`]),
+      dnsView(
+        at,
+        domain.name,
+        notes[`dns:${domain.name}`],
+        domain.records?.length ? dnsRecords(domain.records) : undefined,
+      ),
       email(path, domain, notes[`email:${domain.name}`]),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),
@@ -471,20 +476,26 @@ export let ownedDomain = (
         },
         hidden('point_domain', domain.name),
         h(
-          Select,
-          {
-            name: 'destination',
-            'aria-label': `App for ${domain.name}`,
-          },
-          option('', 'Unattached', domain.destination),
-          domain.destination == 'space' &&
-            option('space', 'This space', domain.destination),
-          apps.map((a) => option(a.eid, a.title || a.slug, domain.destination)),
+          Form.Line,
+          { 'data-domain-target-line': '' },
+          h(
+            Select,
+            {
+              name: 'destination',
+              'aria-label': `App for ${domain.name}`,
+            },
+            option('', 'Unattached', domain.destination),
+            domain.destination == 'space' &&
+              option('space', 'This space', domain.destination),
+            apps.map((a) =>
+              option(a.eid, a.title || a.slug, domain.destination)
+            ),
+          ),
+          h(Button, {
+            type: 'submit',
+            'aria-label': `Save destination for ${domain.name}`,
+          }, 'Save'),
         ),
-        h(Button, {
-          type: 'submit',
-          'aria-label': `Save destination for ${domain.name}`,
-        }, 'Save'),
         noted(notes[`point:${domain.name}`], 'data-domain-message'),
       )
       : null,

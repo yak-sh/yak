@@ -1,4 +1,4 @@
-import type { Dns } from '@yaks/domains/dns'
+import { type Dns, dnsPasted } from '@yaks/domains/dns'
 /**
  * What a space's Settings, Domains and Trash pages draw and write
  * (@yaks/dashboard/space-pages), behind the page graph's door: each line read
@@ -303,24 +303,38 @@ export let offersFor = async (
 
 // A page form names exactly the same records as the tool.
 let dnsArgs = (f: Record<string, string> = {}): Record<string, unknown> => {
-  let record = (k: string) => ({
-    type: f[`${k}_type`],
-    name: f[`${k}_name`],
-    content: f[`${k}_content`],
-    ...f[`${k}_priority`] ? { priority: Number(f[`${k}_priority`]) } : {},
-    ...f[`${k}_ttl`] ? { ttl: Number(f[`${k}_ttl`]) } : {},
-  })
-  if (f.op == 'undo') return { undo: f.undo }
-  if (f.op == 'remove') {
+  let pasted = f.pasted && !f.add_content ? dnsPasted(f.pasted) ?? {} : {}
+  let record = (k: string) => {
+    let of = (part: string) => f[`${k}_${part}`]
+    let [type, content, priority, ttl] = k == 'add'
+      ? [
+        f.add_content ? of('type') : pasted.type ?? of('type'),
+        of('content') || pasted.content,
+        of('priority') || pasted.priority,
+        of('ttl') || pasted.ttl,
+      ]
+      : [of('type'), of('content'), of('priority'), of('ttl')]
+    return {
+      type,
+      name: of('name') || (k == 'add' && pasted.name) || '@',
+      content,
+      ...priority ? { priority: Number(priority) } : {},
+      ...ttl ? { ttl: Number(ttl) } : {},
+    }
+  }
+  let held = () => {
     try {
-      return { remove: [JSON.parse(f.record)] }
+      return [JSON.parse(f.record)]
     } catch {
       throw new CallError(
         'arguments',
-        'List the current records and choose one to remove.',
+        'List the current records and choose one again.',
       )
     }
   }
+  if (f.op == 'undo') return { undo: f.undo }
+  if (f.op == 'remove') return { remove: held() }
+  if (f.op == 'replace') return { add: [record('add')], remove: held() }
   return f.op == 'add'
     ? {
       add: [record('add')],
@@ -564,7 +578,9 @@ export let spaceApply = async (
       let ids = result.value.changes.flatMap((c) => c.by ? [c.by] : [])
       let writers = ids.length ? Object.fromEntries(await dir.writers(ids)) : {}
       let said = result.value.preview
-        ? 'No records changed. Review the exact changes below.'
+        ? 'Nothing has changed yet. Review the change below.'
+        : input.op && input.op != 'list' && !result.value.manual
+        ? 'DNS already holds that. Nothing to change.'
         : ''
       answered.push({
         ...b,

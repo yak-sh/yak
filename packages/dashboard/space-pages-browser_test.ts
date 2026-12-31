@@ -577,3 +577,105 @@ test('sending from a domain is turned on from its row, and what it came to said 
     'Sending is on.',
   )
 })
+
+let rec = { type: 'CNAME', name: 'shop.ada.test', content: 'shops.example.net' }
+let dnsAnswer = (b: Bundle[]) =>
+  Promise.resolve(b.map(({ entity, ...comps }) => ({
+    entity,
+    editDomainDns: {
+      ...comps.editDomainDns as object,
+      said: '',
+      dns: { domain: 'ada.test', records: [rec], changes: [] },
+    },
+  })))
+
+test('opening DNS records reads them once and lists each under what it does, with Edit filled in and Remove', async () => {
+  let { root, g, submit } = bound({
+    on: 'domains',
+    rows: held({ domains: [domain()] }),
+    answer: dnsAnswer,
+  })
+  let fold = root.querySelector('details[data-domain-dns]')!
+  let open = () => {
+    fold.setAttribute('open', '')
+    Object.assign(fold, { open: true })
+    fold.dispatchEvent(
+      new (root.ownerDocument.defaultView!).Event('toggle', { bubbles: true }),
+    )
+  }
+  open()
+  await tick()
+  open()
+  await tick()
+  equal(acts(g), [[{
+    editDomainDns: { space: SPACE, name: 'ada.test', input: { op: 'list' } },
+  }]])
+  equal(shown(root, '[data-dns-group]'), ['Your website'])
+  let row = root.querySelector('[data-dns-record]')!
+  equal(row.getAttribute('data-dns-record'), 'CNAME')
+  let edit = row.querySelector('[data-dns-edit] form')!
+  equal(
+    ['add_name', 'add_content'].map((n) =>
+      edit.querySelector(`[name=${n}]`)!.getAttribute('value')
+    ),
+    ['shop', 'shops.example.net'],
+  )
+  equal(
+    edit.querySelector('option[selected]')!.getAttribute('value'),
+    'CNAME',
+  )
+  equal(
+    JSON.parse(edit.querySelector('[name=record]')!.getAttribute('value')!),
+    rec,
+  )
+  equal(!!root.querySelector('[data-dns-new] [data-dns-paste]'), true)
+  equal(
+    root.querySelector('[data-dns-ask]')!.getAttribute('action'),
+    '/manage/ada/operator',
+  )
+  submit(row.querySelector('[data-dns-remove]')!)
+  await tick()
+  let sent = g.wrote.at(-1)![0].editDomainDns as {
+    input: Record<string, string>
+  }
+  equal([sent.input.op, JSON.parse(sent.input.record)], ['remove', rec])
+})
+
+test('DNS managed elsewhere says where and offers no form', async () => {
+  let { root } = bound({
+    on: 'domains',
+    rows: held({ domains: [domain()] }),
+    answer: (b) =>
+      Promise.resolve(b.map(({ entity, ...comps }) => ({
+        entity,
+        editDomainDns: {
+          ...comps.editDomainDns as object,
+          said: '',
+          dns: {
+            domain: 'ada.test',
+            records: [rec],
+            changes: [],
+            manual: true,
+            where: {
+              title: 'GoDaddy',
+              page: 'https://dcc.godaddy.com/manage/dns',
+            },
+          },
+        },
+      }))),
+  })
+  let fold = root.querySelector('details[data-domain-dns]')!
+  Object.assign(fold, { open: true })
+  fold.dispatchEvent(
+    new (root.ownerDocument.defaultView!).Event('toggle', { bubbles: true }),
+  )
+  await tick()
+  equal(
+    root.querySelector('[data-dns-elsewhere]')!.textContent!.includes(
+      'GoDaddy',
+    ),
+    true,
+  )
+  equal(root.querySelector('[data-dns-form]'), null)
+  equal(root.querySelector('[data-dns-remove]'), null)
+})

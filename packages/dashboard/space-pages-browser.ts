@@ -36,6 +36,7 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { rebaseSave } from '@yaks/ux/save'
 import { refusal } from './page-feedback.ts'
 import type { Notes } from '@yaks/domains/pages'
+import { dnsPasted } from '@yaks/domains/dns'
 import { pageGraph } from './page-graph.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import { managePath } from '@yaks/platform/routes'
@@ -298,6 +299,39 @@ export let bindSpace = (
     if (button) button.disabled = false
     pressed?.drawn(performance.now() - began)
   }
+  // A domain's records are read as its fold opens, once.
+  let opened = async (e: Event) => {
+    let fold = e.target as HTMLDetailsElement
+    if (!fold.matches?.('details[data-domain-dns]') || !fold.open) return
+    let name = fold.getAttribute('data-domain-dns')!
+    let key = `dns:${name}`
+    if (state.notes[key]) return
+    say(key, 'Loading records…')
+    try {
+      await act(key, {
+        entity: { eid: mint() },
+        editDomainDns: { space, name, input: { op: 'list' } },
+      }, 'editDomainDns')
+    } catch (error) {
+      say(key, (error as Error).message, true)
+    }
+  }
+  // What a service said to add fills the record's form.
+  let pasted = (e: Event) => {
+    let box = e.target as HTMLTextAreaElement
+    if (!box.matches?.('[data-dns-paste]')) return
+    let found = dnsPasted(box.value)
+    let form = box.closest('form')
+    if (!found || !form) return
+    for (let [part, value] of Object.entries(found)) {
+      let el = form.querySelector<HTMLInputElement | HTMLSelectElement>(
+        `[name=add_${part}]`,
+      )
+      if (!el) continue
+      el.value = value
+      if (part == 'ttl') el.closest('details')?.setAttribute('open', '')
+    }
+  }
   let field = () => root.querySelector<HTMLInputElement>('#domain-query')
   // The registrar's offers for `query`, watched until another is asked.
   let search = (query: string, input?: Event) => {
@@ -372,6 +406,8 @@ export let bindSpace = (
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
   root.addEventListener('input', typed)
+  root.addEventListener('input', pasted)
+  root.addEventListener('toggle', opened, true)
   let uncopy = copying(root)
   if (state.query) search(state.query)
   draw()
@@ -381,6 +417,8 @@ export let bindSpace = (
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     root.removeEventListener('input', typed)
+    root.removeEventListener('input', pasted)
+    root.removeEventListener('toggle', opened, true)
     offersOff?.()
     offers?.close()
     for (let stop of off) stop()
