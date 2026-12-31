@@ -1611,6 +1611,9 @@ importers:
       '@yaks/id':
         specifier: 0.2.43
         version: link:../id
+      '@yaks/journal':
+        specifier: 0.2.43
+        version: link:../journal
       '@yaks/machine':
         specifier: 0.2.43
         version: link:../machine
@@ -5092,6 +5095,9 @@ importers:
       '@yaks/sql':
         specifier: 0.2.43
         version: link:../sql
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
       '@yaks/tools':
         specifier: 0.2.43
         version: link:../tools
@@ -5126,9 +5132,6 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
-      '@yaks/sqlite':
-        specifier: 0.2.43
-        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

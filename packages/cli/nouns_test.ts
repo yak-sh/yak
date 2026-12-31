@@ -36,6 +36,7 @@ let nounOf = (t: { name: string; noun?: string; verb?: string }) => {
 let cliFiles = [
   'cli/main.ts',
   'cli/git-credential.ts',
+  'cli/journal_upgrade.ts',
   'cli/unit_failure.ts',
   'admin/cli.ts',
   'connections/cli.ts',

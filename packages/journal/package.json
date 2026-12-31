@@ -10,7 +10,8 @@
     "./tools": "./tools.ts",
     "./service": "./service.ts",
     "./views": "./views.ts",
-    "./kept": "./kept.ts"
+    "./kept": "./kept.ts",
+    "./upgrade": "./upgrade.ts"
   },
   "runs": {
     ".": [
@@ -37,6 +38,7 @@
     "@yaks/query": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/sql": "0.2.43",
+    "@yaks/sqlite": "0.2.43",
     "@yaks/tools": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
@@ -50,7 +52,6 @@
     "@yaks/effects": "0.2.43",
     "@yaks/process": "0.2.43",
     "@yaks/ram": "0.2.43",
-    "@yaks/sqlite": "0.2.43",
     "@yaks/testing": "0.2.43",
     "@yaks/text": "0.2.43",
     "react": "19.3.0"

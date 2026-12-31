@@ -51,7 +51,7 @@ export let STARTER: NonNullable<Config['plugins']> = [
 /** The config a new graph starts from, its database beside it on disk, and
  * `person` the one who works in it. Written over a config that lists `was`, it
  * keeps that one's journal line: a graph whose journal recorded values is moved
- * to versions before it opens with them (bin/journal-upgrade.ts). */
+ * to versions before it opens with them (./journal_upgrade.ts). */
 export let starter = (
   person: string,
   was: NonNullable<Config['plugins']> = [],

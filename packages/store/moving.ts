@@ -6,7 +6,7 @@ import { blobRead } from '@yaks/blob'
 import { type Graph, graph, type Taken } from '@yaks/graph'
 import { purgeEntities } from '@yaks/graph/trash'
 import { contractPaths } from '@yaks/lens'
-import { journalPage } from './journal-move.ts'
+import { journalPage } from '@yaks/journal/upgrade'
 import { recordedValues, shed } from '@yaks/journal'
 import type { Driver, Settled } from '@yaks/sql'
 import {

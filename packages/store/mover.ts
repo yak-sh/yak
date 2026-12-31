@@ -157,7 +157,7 @@ export type Moving = {
   tx: <T extends Settled>(body: () => T) => T
   drop?: (paths: string[]) => void
   /** A page of the store's recorded changes, become versions
-   * (packages/store/journal-move.ts). */
+   * (@yaks/journal/upgrade). */
   journal?: (
     after: number,
     n: number,

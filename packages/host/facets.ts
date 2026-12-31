@@ -10,7 +10,14 @@ import type {
   Told,
 } from '@yaks/api'
 import type { Eid, Plugin, ReadOpts } from '@yaks/graph'
-import type { Backings, Derived, Extension, History, Stmt } from '@yaks/sql'
+import type {
+  Backings,
+  Derived,
+  Driver,
+  Extension,
+  History,
+  Stmt,
+} from '@yaks/sql'
 import type { Handlers } from '@yaks/effects'
 import type { Reply } from '@yaks/tools'
 import type { Runs } from '@yaks/graph/tools'
@@ -136,6 +143,10 @@ export type GraphFacet = {
    * the plugin out refuses to open the store (./config.ts `meet`). Names of
    * options say it also needs each of those set to true. */
   required?: (options: Options) => boolean | string[]
+  /** Why a store cannot open under `options` as it stands, in words for the
+   * person opening it, or nothing where it can. Asked of the open database
+   * before a host reads or writes its rows. */
+  refuses?: (driver: Driver, options: Options) => string | undefined
   /** What the store keeps every version a write replaces with, where this
    * plugin's options ask it to (@yaks/journal's versions). Asked before the
    * store is opened; at most one plugin answers. */

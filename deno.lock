@@ -872,7 +872,7 @@
         "@jsr/std__assert",
         "@jsr/std__async",
         "@jsr/std__data-structures",
-        "@jsr/std__fs@1.0.24",
+        "@jsr/std__fs",
         "@jsr/std__internal",
         "@jsr/std__path@1.1.6"
       ],
@@ -3971,6 +3971,7 @@
             "npm:@yaks/harness@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/id@0.2.43",
+            "npm:@yaks/journal@0.2.43",
             "npm:@yaks/kernel@0.2.43",
             "npm:@yaks/machine@0.2.43",
             "npm:@yaks/mcp@0.2.43",

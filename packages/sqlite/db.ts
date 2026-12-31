@@ -65,6 +65,9 @@ let CACHE = 64 * 1024 * 1024
  * `scratch` is for a private file that is published only once whole, such as
  * a copy being made: no commit waits for the disk, so a crash loses the file.
  *
+ * `alone` holds the file so that no other connection reads or writes it until
+ * this one closes, and refuses as locked at once while another has it open.
+ *
  * ```ts
  * import { open } from '@yaks/sqlite/db'
  *
@@ -79,6 +82,7 @@ export let open = (
     readOnly?: boolean
     wal?: number | false
     scratch?: boolean
+    alone?: boolean
     report?: Report
   } = {},
 ): Opened => {
@@ -119,7 +123,20 @@ export let open = (
     // elsewhere. It starts that way rather than leaving WAL once written:
     // SQLite refuses to leave WAL while another connection holds the file,
     // as the checkpoint thread's does, at once and past any busy timeout.
-    if (opts.scratch) {
+    if (opts.alone) {
+      // Leaving WAL is refused while anyone else holds the file, and in this
+      // locking mode the lock that took is kept. A file not in WAL is locked
+      // by the empty transaction.
+      try {
+        set('locking_mode', 'exclusive')
+        set('journal_mode', 'delete')
+        d.query({ t: 'begin', mode: 'exclusive' })
+        d.query({ t: 'commit' })
+      } catch (error) {
+        d.close()
+        throw error
+      }
+    } else if (opts.scratch) {
       set('synchronous', 'off')
       set('journal_mode', 'memory')
     } else if (opts.wal === false) set('journal_mode', 'delete')

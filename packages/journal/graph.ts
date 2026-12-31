@@ -15,6 +15,7 @@ import {
   as,
   col,
   type Derived,
+  type Driver,
   fn,
   type History,
   NOW,
@@ -26,6 +27,7 @@ import {
   table,
 } from '@yaks/sql'
 import type { Vocab } from '@yaks/vocab'
+import { legacy, UPGRADE } from './legacy.ts'
 import {
   ddl,
   journal,
@@ -184,6 +186,15 @@ export let history = (options?: Record<string, unknown>): History | undefined =>
  * without it would change live rows and keep nothing they replaced. */
 export let required = (options?: Record<string, unknown>): boolean =>
   aspects(options).versions
+
+/** A store whose values were recorded by an older journal is moved to versions
+ * (./upgrade.ts) before it opens keeping them: opened as it is, its history
+ * would start over beside values nothing reads. */
+export let refuses = (
+  driver: Driver,
+  options?: Record<string, unknown>,
+): string | undefined =>
+  aspects(options).versions && legacy(driver) ? UPGRADE : undefined
 
 /** Bind the hooks over the tables the installer prepared: the journal,
  * recording what the host's vocabulary keeps as history, as its aspects say,

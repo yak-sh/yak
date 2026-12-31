@@ -4,6 +4,7 @@
 // they stand in.
 
 import {
+  absentDerived,
   among,
   and,
   array,
@@ -11,6 +12,7 @@ import {
   type Backings,
   type BindOpts,
   col,
+  derivedOf,
   type Driver,
   eq,
   exists,
@@ -36,6 +38,7 @@ import { tablesOf } from '@yaks/archetype/sets'
 import { ledger } from './ledger.ts'
 import { versionedIn } from './history.ts'
 import { beside, BRANCH, FROM, SHAPES, TO } from './history-shapes.ts'
+import { unraised } from './raise.ts'
 import { versionsIn } from './read.ts'
 
 // The components these entities have held at any time: what their archetypes
@@ -74,6 +77,19 @@ let worn = (driver: Driver, vocab: Vocab, ids: number[]): string[] => {
   ]
 }
 
+// A computed property reads other components' live tables, and one nothing has
+// written yet has none: it reads as worn by nobody, as in ./read.ts `get`.
+let standing = (driver: Driver, vocab: Vocab, opts: BindOpts): BindOpts => {
+  let absent = opts.absent ?? unraised(driver, vocab)
+  return absent.length
+    ? {
+      ...opts,
+      absent,
+      derived: absentDerived(vocab, derivedOf(vocab, opts.derived), absent),
+    }
+    : opts
+}
+
 /** The versions main keeps in the store over `driver`, read with `opts` as
  * its reads are. */
 export let versions = (
@@ -92,6 +108,7 @@ export let versions = (
     if (eids && !names.size) return []
     let ids = eids && [...names.keys()]
     let stand = versionedIn(driver, vocab)
+    let reads = standing(driver, vocab, opts())
     let asked = comps ?? (ids ? worn(driver, vocab, ids) : stand)
     // A component no longer kept (`journal: false`) has what was kept before;
     // one never kept has none, nor one nobody has written.
@@ -114,7 +131,7 @@ export let versions = (
               ? []
               : [or(isNull(own(FROM)), op('<=', own(FROM), val(until)))],
           ),
-          opts(),
+          reads,
           { also: [FROM, TO], text },
         ).map(([id, value, row]) => ({
           id,

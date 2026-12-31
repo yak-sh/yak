@@ -492,6 +492,13 @@ one the version standing after its transaction says too. A value no version
 agrees with stays, and the page counts it by component, property and reason. A
 page after which a change it touched would read differently throws.
 
+`journalUpgrade` (`@yaks/journal/upgrade`) takes every page of a graph nothing
+else has open, and `yak journal upgrade`
+([@yaks/cli](../cli/README.md#upgrading-an-older-graph)) runs it and changes the
+config. A graph whose recorded values were never moved, or whose move was cut
+short, is refused by a config with `versions` on, which names that command
+(`refuses`).
+
 ## Daily size measurements
 
 Once a UTC day, the duty `@yaks/journal/service` measures the store's file and

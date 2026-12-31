@@ -385,6 +385,25 @@ yak --config yak.json name Ada
 yak --config yak.json init               # refused: it never replaces a config
 ```
 
+### Upgrading an older graph
+
+A graph made by an older release lists a bare `"@yaks/journal"`, which records
+its history as values. Newer ones keep versions instead. To move one, stop
+`yak serve` and anything else using the graph, then:
+
+```sh
+yak journal upgrade
+```
+
+It holds the graph alone while it works, and refuses to start while another
+process has it open. Each entity's versions are checked against what was
+recorded, and no recorded value is removed. When it finishes, the config's
+journal line says `"versions": true`, and the old config is saved beside it. If
+it is interrupted, run it again: until it finishes the config is unchanged. Run
+on a graph already upgraded, it changes nothing.
+
+### Adding a plugin
+
 A config is plain JSON, so a plugin is one more line. Pass another with
 `--config`, or set `$YAK_CONFIG`. This one adds @yaks/mail, with its options:
 

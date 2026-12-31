@@ -260,7 +260,7 @@ export let directoryConfigWith = (audit?: Plug): Config => ({
 export let directoryConfig: Config = directoryConfigWith()
 
 /** How a directory journals once its recorded values are versions
- * (packages/store/journal-move.ts): who changed what as before, the values in
+ * (@yaks/journal/upgrade): who changed what as before, the values in
  * versions, and no branch or feed. */
 export let directoryHistory = { versions: true, branches: false, feed: false }
 

@@ -72,6 +72,7 @@ import { unitFailureCommand } from './unit_failure.ts'
 import { startCommand } from './start.ts'
 import { feedbackCommand } from './feedback.ts'
 import { gitCredentialCommand } from './git-credential.ts'
+import { journalUpgradeCommand } from './journal_upgrade.ts'
 
 // The entry point uses the same loaded modules to drain on interruption.
 export { closeAccounts }
@@ -378,6 +379,7 @@ export let own: Command[] = [
   startCommand,
   feedbackCommand,
   gitCredentialCommand,
+  journalUpgradeCommand,
   {
     name: 'mcp',
     description:

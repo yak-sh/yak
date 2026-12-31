@@ -26,7 +26,7 @@ import {
   answering as operationHandler,
   type Operation,
 } from '@yaks/effects/invocation'
-import type { Extension, History, Stmt } from '@yaks/sql'
+import type { Driver, Extension, History, Stmt } from '@yaks/sql'
 import { gather } from '@yaks/ui/contributions'
 import type {
   Arrived,
@@ -168,6 +168,9 @@ export type Assembly = {
    * host writes requires it (GraphFacet `required`): what a writing host
    * records in the store beside its schema. */
   required: string[]
+  /** Why the store in this database cannot open under this config, by the
+   * first plugin to say so (GraphFacet `refuses`). */
+  refuses: (driver: Driver) => string | undefined
   /** Bind the loaded facets to the host's capabilities. Services are returned for its scheduler. */
   bind: (binding: Binding) => {
     host: Host
@@ -416,6 +419,12 @@ export let assemble = (
     words,
     reading: (choice) => wordsOf(vocabs, opts.docs, choice),
     required,
+    refuses: (driver) => {
+      for (let [r, options] of imported.graph) {
+        let why = r.refuses?.(driver, options)
+        if (why) return why
+      }
+    },
     bind: (binding) => {
       let boundWords = binding.words ?? words
       let { vocab } = boundWords

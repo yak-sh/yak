@@ -740,6 +740,8 @@ let composed = async (
     let words = packed ? plan.reading(packedWords) : plan.words
     let { vocab, derived, backed } = words
     let layout = bindStorage(sql, vocab)
+    let why = plan.refuses(sql)
+    if (why) throw new CallError('config', why)
     let schemaDerived = cutover ? derived : declaredReads
     let blobs = sqliteBlobs(
       statements(sql),
@@ -1660,7 +1662,11 @@ let composed = async (
       throw error
     }
     try {
-      await report(error, { tags: { step: 'compose host' } })
+      // A refusal is said by whoever asked for the host, in its own words.
+      await report(error, {
+        silent: error instanceof CallError,
+        tags: { step: 'compose host' },
+      })
       await cleanup('close capture', () => captureControl?.close())
       await cleanup('close traces', () => recorded?.close())
       await cleanup(

@@ -9,7 +9,7 @@ import { requirements } from '@yaks/sqlite/meta'
 import { equal, ok, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import { mem } from '../sqlite/testing.ts'
-import { journalUpgrade } from './journal-upgrade.ts'
+import { journalUpgrade } from './upgrade.ts'
 
 let vocab = loadVocab([journalDoc, {
   $defs: {
@@ -58,9 +58,9 @@ let fields = tally(driver, 'journal_field')
 test('a stopped legacy graph migrates its changes and graves without discarding the source', async () => {
   ok(fields > 0)
   let source = { driver, vocab, derived: {}, history: history(newer)! }
-  equal(journalUpgrade(source, 1), true)
-  equal(journalUpgrade(source, 1), false)
-  equal(requirements(driver), ['@yaks/journal'])
+  equal(await journalUpgrade(source, { limit: 1 }), true)
+  equal(await journalUpgrade(source, { limit: 1 }), false)
+  equal(requirements(driver), ['@yaks/journal', '@yaks/journal#versions'])
   let now = open(newer)
   equal(await attribution(now), was)
   let values = () =>

@@ -390,6 +390,12 @@ equal(meet(config, ['@yaks/blob']), undefined)
 throws(() => meet(config, ['@yaks/fts']), 'this store requires @yaks/fts')
 ```
 
+A plugin that finds a store it cannot open as it stands, such as one an older
+release wrote and nobody has upgraded, says why with `refuses(driver, options)`.
+The box's host (@yaks/cli) asks `Assembly.refuses` before it reads or writes a
+row, and refuses the store with those words. A Durable Object's host does not
+ask: its stores are moved by the store mover.
+
 A plugin removed from a store on purpose leaves the config and drops its
 requirement from the store, which for a SQLite store is one statement
 ([@yaks/sqlite](../sqlite/README.md#the-plugins-a-store-requires)).
