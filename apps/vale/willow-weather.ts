@@ -6,7 +6,13 @@ import type { Daylight, Light } from '@yaks/stage/sky'
 import type { WeatherBlend } from './air.ts'
 import { seasonAt } from './day.ts'
 
-let light = (top: number, low: number, sun: number, lux: number, fill: number): Light => ({ top, low, sun, lux, fill })
+let light = (
+  top: number,
+  low: number,
+  sun: number,
+  lux: number,
+  fill: number,
+): Light => ({ top, low, sun, lux, fill })
 let blue = light(0x101c3f, 0x2b4267, 0xb4c8ff, .48, .60)
 export const willowDaylight: Daylight = [
   [0, blue],
@@ -24,12 +30,21 @@ export const willowDaylight: Daylight = [
 
 // A continuous wash, including across New Year. Keep weather from collapsing
 // the view distance or blacking out the road; spell lights still own combat.
-const washes = [0xf8f7ed, 0xffeed1, 0xfbe1c4, 0xe1edf8].map((hex) => new THREE.Color(hex))
+const washes = [0xf8f7ed, 0xffeed1, 0xfbe1c4, 0xe1edf8].map((hex) =>
+  new THREE.Color(hex)
+)
 export const seasonWash = (seconds: number, out: THREE.Color) => {
   let { index, within } = seasonAt(seconds)
-  return out.copy(washes[index]).lerp(washes[(index + 1) % washes.length], THREE.MathUtils.smoothstep(within, .74, 1))
+  return out.copy(washes[index]).lerp(
+    washes[(index + 1) % washes.length],
+    THREE.MathUtils.smoothstep(within, .74, 1),
+  )
 }
 export const weatherGrades = ({ rain, snow, dust }: WeatherBlend) => {
   let wet = rain + snow
-  return { shade: .22 * rain + .13 * snow + .12 * dust, tint: .22 * wet + .23 * dust, haze: 1 + .13 * rain + .19 * snow + .15 * dust }
+  return {
+    shade: .22 * rain + .13 * snow + .12 * dust,
+    tint: .22 * wet + .23 * dust,
+    haze: 1 + .13 * rain + .19 * snow + .15 * dust,
+  }
 }

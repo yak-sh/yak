@@ -554,7 +554,9 @@ export let world = (
   scene.add(nearby)
   let drift = weatherAir(scene)
   let specks = fine ? weatherSpecks(scene, phone) : null
-  let wash = new THREE.Color(), storm = new THREE.Color(), landSky = new THREE.Color()
+  let wash = new THREE.Color(),
+    storm = new THREE.Color(),
+    landSky = new THREE.Color()
   let clearAir = { rain: 0, snow: 0, dust: 0 }
   let stormTint = new THREE.Color(0xa8b9d2)
   let dustTint = new THREE.Color(0xe4bb92)
@@ -565,9 +567,7 @@ export let world = (
   let looks = (t?: number, dt = 0) => {
     let b = blend(focus.x, focus.z)
     // Prewarming terrain has no frame time: set the region look only.
-    let mix = t == undefined
-      ? clearAir
-      : weatherLook(t, focus.x, focus.z, b)
+    let mix = t == undefined ? clearAir : weatherLook(t, focus.x, focus.z, b)
     let wet = mix.rain + mix.snow
     let grades = fine ? weatherGrades(mix) : null
     let shade = grades?.shade ?? (0.3 * wet + 0.16 * mix.dust)
@@ -594,7 +594,10 @@ export let world = (
       seasonWash(t, wash)
       ground.color.multiply(wash)
       // Fold atmospheric and local colours into one tint for the stage sky.
-      storm.copy(wash).lerp(stormTint, Math.min(.8, wet * .76)).lerp(dustTint, mix.dust * .78)
+      storm.copy(wash).lerp(stormTint, Math.min(.8, wet * .76)).lerp(
+        dustTint,
+        mix.dust * .78,
+      )
       let weather = .10 + grades.tint
       let combined = lean + (1 - lean) * weather
       leans.lerp(storm, (1 - lean) * weather / combined)
@@ -604,7 +607,9 @@ export let world = (
       leans.lerp(stormTint, wet * 0.65).lerp(dustTint, mix.dust * 0.65)
       lean = 1 - (1 - lean) * (1 - shade)
     }
-    if (t != undefined) drift(focus, dt, b.t > 0.5 ? la.air : lb.air, fine ? clearAir : mix)
+    if (t != undefined) {
+      drift(focus, dt, b.t > 0.5 ? la.air : lb.air, fine ? clearAir : mix)
+    }
     return shade
   }
 
