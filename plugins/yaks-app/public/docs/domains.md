@@ -377,9 +377,9 @@ one of them, attach the other with `to`:
 `domain_attach(app, hostname:
 'example.com', to: 'www.example.com')` sends every
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
-with a permanent redirect, once both are live; until `www.example.com` serves,
-`example.com` shows the place itself. Detaching `www.example.com` makes
-`example.com` serve the place again. The records `example.com` needs are in
+once both are live; until `www.example.com` serves, `example.com` shows the
+place itself. Detaching `www.example.com` makes `example.com` serve the place
+again. The records `example.com` needs are in
 [The bare domain](#the-bare-domain).
 
 ## DNS records: site and ownership
