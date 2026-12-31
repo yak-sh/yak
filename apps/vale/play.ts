@@ -109,7 +109,7 @@ import { homesNear, homesOf } from './homes.ts'
 import { nearReeds, REEDMARSH } from './reed-lamps.ts'
 import { reedClear, reedPack } from './rules.ts'
 import { formingNear, lendFigures, spawnedNear } from './spawn.ts'
-import { publish, pulses, replay } from './combat.ts'
+import { publish, pulses, replay, shotSource } from './combat.ts'
 import type { Intent } from './input.ts'
 import { ITEMS } from './items.ts'
 import { HOME, type Spot } from './levels.ts'
@@ -1296,7 +1296,10 @@ export let game = (
 
         let next = replay(f.events, f.serial, seen.get(eid) ?? 0, now)
         seen.set(eid, next.seen)
-        heard.push(...next.events)
+        for (let event of next.events) {
+          if (event.type === 'shot') shotSource.set(event, eid)
+          heard.push(event)
+        }
         spots.set(eid, {
           x: p.x,
           z: p.z,

@@ -30,6 +30,7 @@ import { figureOf, FIGURES, sizeOf } from './figure.ts'
 import { pendingSpawns } from './spawn.ts'
 import { aim, bearing, type Cam, depth, moveLook, steer } from '@yaks/stage/cam'
 import { cast } from './cast.ts'
+import { shotSource } from './combat.ts'
 import { groundRay, pickRay } from '@yaks/stage/aim'
 import type { chatbox } from './chatbox.ts'
 import { companion } from './companion.ts'
@@ -912,7 +913,14 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       )
     }
   } else if (e.type == 'shot') {
-    stage.fly(e.kind, e.from, e.to, e.ms, e.flame)
+    stage.fly(
+      e.kind,
+      e.from,
+      e.to,
+      e.ms,
+      e.flame,
+      shotSource.get(e) ?? trial?.hero ?? net.hero ?? undefined,
+    )
     sound.whiff(net.hero)
   } else if (e.type == 'ability') {
     // Mine as my skills make it; the others' as the row has it.

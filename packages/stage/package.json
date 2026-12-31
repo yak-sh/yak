@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./held-gear": "./held-gear.ts",
     ".": "./mod.ts",
     "./pace": "./pace.ts",
     "./creature-shape": "./creature-shape.ts",
@@ -24,6 +25,9 @@
     "./meter": "./meter.ts"
   },
   "runs": {
+    "./held-gear": [
+      "browser"
+    ],
     ".": [
       "browser"
     ],

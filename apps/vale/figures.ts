@@ -33,21 +33,37 @@ import {
   partOf,
   shade,
   stride,
-  topple,
 } from '@yaks/voxel/three'
 import { lerp } from '@yaks/game'
 import { flash, soft } from '@yaks/voxel/three'
 import { LAND } from './strike.ts'
+import {
+  type Grip,
+  heldBoxes,
+  strikeFamily,
+  trimmedArmor,
+} from '@yaks/stage/held-gear'
 
 /** Mossvale's hero poses extend the values consumed by a stage puppet. */
-export type Act = VoxelAct & { pose?: Pose; hand?: Hand; converse?: boolean }
-export type Puppet = VoxelPuppet<Act>
+export type Act = VoxelAct & {
+  pose?: Pose
+  hand?: Hand
+  converse?: boolean
+  shot?: 'arrow' | 'bolt'
+}
+export type Puppet = VoxelPuppet<Act> & {
+  muzzle?: (
+    kind: 'arrow' | 'bolt',
+    into: THREE.Vector3,
+  ) => THREE.Vector3 | undefined
+}
 
 // Procedural people keep their step phase even when an outfit is re-cut.
-let steps = new WeakMap<Puppet, { phase: number }>()
+type PoseMemory = { phase: number; family?: string; progress: number }
+let steps = new WeakMap<Puppet, PoseMemory>()
 export let carryPose = (from: Puppet, to: Puppet) => {
   let was = steps.get(from), next = steps.get(to)
-  if (was && next) next.phase = was.phase
+  if (was && next) Object.assign(next, was)
 }
 
 // A person owns its material; creature rigs may share theirs.
@@ -73,8 +89,7 @@ export type Dress = Record<string, string | undefined>
 // elbow, for what is swung; `across` the fist, square to the forearm as a
 // stick is held, its back away from the elbow; stood upright on it for the
 // rest, `out` before the hand for what is held up before them.
-type Hold = { at: number; hung?: true; across?: true; out?: number }
-let HOLDS: Record<string, Hold> = {
+let HOLDS: Record<string, Grip> = {
   sword: { at: 0.12, hung: true },
   axe: { at: 0.1, hung: true },
   hammer: { at: 0.1, hung: true },
@@ -87,18 +102,14 @@ let HOLDS: Record<string, Hold> = {
 }
 
 // A thing held, from its look (items.ts), in the hand's space.
-let grip = (kind: string): Box[] => {
+let grip = (kind: string, willow: boolean): Box[] => {
   let t = ITEMS[kind]
-  let h = HOLDS[t?.family ?? ''] ?? { at: 0 }
-  let boxes: Box[] = (t?.look ?? []).map((
-    [[x, y, z], [w, tall, d], c, round = 0.02],
-  ) => [
-    [x, h.hung ? h.at - y - tall : y - h.at, z + (h.out ?? 0)],
-    [w, tall, d],
-    c,
-    round,
-  ])
-  return h.across ? boxes.map(topple) : boxes
+  return heldBoxes(
+    t?.look ?? [],
+    HOLDS[t?.family ?? ''] ?? { at: 0 },
+    t?.family,
+    willow,
+  )
 }
 
 // A carried thing's glow follows its hand's bone through every pose. One
@@ -251,6 +262,7 @@ export let person = (
   staff = false,
   dress?: Dress,
   face: 'calm' | 'cheerful' = 'calm',
+  willow = false,
 ): Puppet => {
   let m = soft({ speckle: 0.06 })
   let tint = new THREE.Color(look.tint).getHex()
@@ -302,7 +314,11 @@ export let person = (
           pants,
           0.06,
         ],
-        [[-bw / 2, -shin, -t / 2 - 0.02], [bw, sole, bl], boots, 0.06],
+        ...trimmedArmor(
+          [[[-bw / 2, -shin, -t / 2 - 0.02], [bw, sole, bl], boots, 0.06]],
+          'feet',
+          willow && !!feet,
+        ),
         ...straps,
       ],
       [x, 0, 0],
@@ -325,11 +341,15 @@ export let person = (
           [[-0.048, 0.032, 0.17], [0.096, 0.012, 0.009], 0xf5d785],
         ] as Box[]
         : []),
-      ...(COATS[weight('body')]?.(
-        tone(worn('body')),
-        tone(worn('body'), 1),
-        tone(worn('body'), 2),
-      ) ?? []),
+      ...trimmedArmor(
+        COATS[weight('body')]?.(
+          tone(worn('body')),
+          tone(worn('body'), 1),
+          tone(worn('body'), 2),
+        ) ?? [],
+        'body',
+        willow,
+      ),
     ], kt),
     [0, 0, 0],
   )
@@ -380,7 +400,7 @@ export let person = (
         ],
         [[-0.07, tip, -0.07], [0.14, 0.12, 0.14], 0x8fd46a],
       ]
-      : grip(dress ? worn('main') : 'sword2'),
+      : grip(dress ? worn('main') : 'sword2', willow),
     fist,
     0.05,
   )
@@ -389,7 +409,7 @@ export let person = (
   let off = worn('off'), side = ITEMS[off]?.family
   // A blade in the left hand too is held as the right holds its own.
   let twin = ITEMS[off]?.slot == 'main'
-  let other = partOf(grip(off), fist, 0.05)
+  let other = partOf(grip(off, willow), fist, 0.05)
   foreL.add(other)
   gleam(off, other)
   let head = partOf(
@@ -416,11 +436,15 @@ export let person = (
         : [
           [[-0.047, 0.061, 0.2], [0.094, 0.019, 0.014], shade(skin, 0.73)],
         ] as Box[]),
-      ...(HATS[weight('head')]?.(
-        tone(worn('head')),
-        tone(worn('head'), 1),
-        tone(worn('head'), 2),
-      ) ?? []),
+      ...trimmedArmor(
+        HATS[weight('head')]?.(
+          tone(worn('head')),
+          tone(worn('head'), 1),
+          tone(worn('head'), 2),
+        ) ?? [],
+        'head',
+        willow,
+      ),
     ], kh),
     [0, b.torso[1], 0],
   )
@@ -439,9 +463,9 @@ export let person = (
   let hold = grasp?.hung ? -0.8 : grasp?.across ? 0 : -rest
   other.rotation.x = twin ? hold : side == 'torch' ? 0.3 : 0
   // A blow, `w` of the way through it, struck with `hand`: the weapon's own.
-  let swing = (w: number, hand: Hand = 'main') => {
+  let swing = (w: number, hand: Hand = 'main', actionFamily = family) => {
     let up = lunge(w, 0.35)
-    if (family == 'dagger' || family == 'fists') {
+    if (actionFamily == 'dagger' || actionFamily == 'fists') {
       // A stab: the arm drives straight out and back, the body turning
       // behind it, the left arm's the mirror of the right's.
       up = lunge(w, 0.3)
@@ -449,7 +473,7 @@ export let person = (
       arm.rotation.x = lerp(0.3, -1.5, up)
       fore.rotation.x = lerp(-1.3, -0.05, up)
       torso.rotation.y = k * lerp(0.25, -0.3, up)
-    } else if (family == 'bow') {
+    } else if (actionFamily == 'bow') {
       // Drawn and held to the loose, a third of the way in: the arm out
       // straight before them stands the bow in its fist upright, and the
       // string comes to the chin.
@@ -460,13 +484,13 @@ export let person = (
       armL.rotation.z = -0.5 * d
       foreL.rotation.x = -1.4 * d
       torso.rotation.y = 0.45 * d
-    } else if (family == 'staff') {
+    } else if (actionFamily == 'staff') {
       // Pointed at the foe: the staff tips forward as the arm comes up.
       armR.rotation.x = lerp(0.2, -1.2, up)
       foreR.rotation.x = lerp(rest, -0.2, up)
       held.rotation.x = hold + 0.9 * up
       torso.rotation.y = lerp(0.2, -0.2, up)
-    } else if (family == 'hammer') {
+    } else if (actionFamily == 'hammer') {
       // Raise the head before the blow, then bring it down through the hit.
       let wind = ease(Math.min(1, w / 0.12))
       let hit = ease(Math.max(0, Math.min(1, (w - 0.12) / (LAND - 0.12))))
@@ -523,10 +547,23 @@ export let person = (
       torso.rotation.x = 0.12 * up
     },
   }
-  let step = { phase: 0 }
+  // A bow looses at its grip; a staff casts from the tip of its own recipe.
+  let muzzleY = 0
+  if (willow && family === 'staff') {
+    for (const [[, y], [, h]] of ITEMS[worn('main')]?.look ?? []) {
+      muzzleY = Math.max(muzzleY, y - (grasp?.at ?? 0) + h)
+    }
+  }
+  let step: PoseMemory = { phase: 0, progress: -1 }
   let figure = sewn({
     root,
     material: m,
+    muzzle: willow
+      ? (kind, into) => {
+        if ((kind === 'arrow' ? 'bow' : 'staff') !== family) return
+        return held.localToWorld(into.set(0, muzzleY, 0))
+      }
+      : undefined,
     height: stature(b) + 0.24,
     animate: (a, dt) => {
       // Shorter legs step quicker to keep up.
@@ -582,7 +619,22 @@ export let person = (
       }
       body.rotation.y = 0
       let pose = POSES[a.pose ?? 'swing']
-      if (a.swing >= 0) pose ? pose(a.swing) : swing(a.swing, a.hand)
+      if (willow) {
+        step.family = strikeFamily(
+          step.family,
+          family,
+          pose ? -1 : a.swing,
+          step.progress,
+        )
+        // The current kit supplies the actual release event at LAND. If a
+        // weapon swap turns this hit into a shot, pose that release on this
+        // frame without restarting the combat clock.
+        if (a.shot && !pose) step.family = a.shot === 'arrow' ? 'bow' : 'staff'
+        step.progress = pose ? -1 : a.swing
+      }
+      if (a.swing >= 0) {
+        pose ? pose(a.swing) : swing(a.swing, a.hand, step.family)
+      }
       if (a.down) {
         body.rotation.x = -Math.PI / 2 + 0.1
         body.position.y = 0.22
@@ -599,4 +651,5 @@ export let hero = (
   b: Build,
   look: { tint: string; hair: string; skin: string },
   dress: Dress = {},
-) => person(b, look, false, dress)
+  willow = false,
+) => person(b, look, false, dress, 'calm', willow)

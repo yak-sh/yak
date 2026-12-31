@@ -12,8 +12,10 @@
 // A figure is made when someone arrives and dropped when they go; each frame
 // moves it to where the frame says it is, smoothing what arrives in steps (a
 // peer's position comes when their page sends it, not on this page's beat).
+import { shotSource } from './combat.ts'
 import { floorAt } from '@yaks/voxel/walker'
 import { footing } from './sim.ts'
+import { LAND } from './strike.ts'
 import { puppet } from '@yaks/voxel/three'
 import { labels } from '@yaks/game'
 // @ts-types="npm:@types/three@^0.186.0"
@@ -73,6 +75,7 @@ type Actor = {
   /** which way a roll tumbles it: 1 forward, -1 back, 0 not yet known */
   tumble: number
   swingAt: number
+  swingPace: number
   swings: number
   /** the hand their last blow was struck with */
   hand: Hand
@@ -428,6 +431,7 @@ export let cast = (
         ahead: 0,
         tumble: 0,
         swingAt: -1e9,
+        swingPace: 0,
         swings: -1,
         hand: 'main',
         doing: null,
@@ -514,7 +518,7 @@ export let cast = (
       let dress = dressOf(sheet)
       let a = actor(
         eid,
-        () => hero(build, look, dress),
+        () => hero(build, look, dress, willow),
         JSON.stringify([look, dress, itemVersion]),
       )
       a.fig.root.visible = false
@@ -547,7 +551,7 @@ export let cast = (
       let dress = dressOf(f.sheet)
       let mine = actor(
         me,
-        () => hero(build, look, dress),
+        () => hero(build, look, dress, willow),
         JSON.stringify([look, dress, itemVersion]),
       )
       mine.fig.root.visible = true
@@ -573,6 +577,9 @@ export let cast = (
         'Plate Plate-friend',
       )
       mine.speed = f.body.speed
+      let shot = willow
+        ? f.events.find((e) => e.type === 'shot' && !shotSource.has(e))
+        : undefined
       let hurt = f.events.some((e) => e.type == 'hurt')
       if (hurt) mine.hurtAt = now
       play(
@@ -580,11 +587,18 @@ export let cast = (
         {
           air: f.body.gait == 'jump',
           roll: f.roll,
-          swing: f.swing >= 0 ? f.swing : f.guard ? 0.5 : work?.swing ?? -1,
+          swing: f.swing >= 0
+            ? f.swing
+            : shot
+            ? LAND
+            : f.guard
+            ? 0.5
+            : work?.swing ?? -1,
           pose: f.swing < 0 && f.guard ? 'guard' : ABILITIES[f.doing]?.pose,
           hand: f.swing >= 0 ? f.hand : 'main',
           hurt: Math.max(0, 1 - (now - mine.hurtAt) / 250),
           down: f.down,
+          shot: shot?.type === 'shot' ? shot.kind : undefined,
           converse: !!f.talk && !f.foe && !work,
           look: mine.eye,
         },
@@ -597,7 +611,7 @@ export let cast = (
         let b = o.body
         let a = actor(
           o.eid,
-          () => hero(build, o.look, o.gear),
+          () => hero(build, o.look, o.gear, willow),
           JSON.stringify([o.look, o.gear, itemVersion]),
         )
         a.remote = follow(a.remote, b, now, dt)
@@ -615,6 +629,7 @@ export let cast = (
         let k = kitIn(o.gear)
         if (a.swings >= 0 && o.swing > a.swings) {
           a.swingAt = now
+          a.swingPace = k.pace
           a.hand = handOf(k, o.swing)
         }
         a.swings = o.swing
@@ -623,7 +638,7 @@ export let cast = (
         // An ability takes its own time, and is posed its own way.
         let d = a.doing, ab = d ? ABILITIES[d.id] : undefined
         let took = (ab && effect(ab.effects, 'guard')?.ms) || ab?.time ||
-          k.pace
+          (willow ? a.swingPace || k.pace : k.pace)
         let since = now - (d && ab ? d.at : a.swingAt)
         if (d && since >= took) a.doing = null
         play(
@@ -905,10 +920,14 @@ export let cast = (
       to: [number, number, number],
       ms: number,
       flame = false,
+      by?: string,
     ) =>
       fly(
         kind,
-        new THREE.Vector3(...from),
+        (willow && by
+          ? actors.get(by)?.fig.muzzle?.(kind, new THREE.Vector3())
+          : undefined) ??
+          new THREE.Vector3(...from),
         new THREE.Vector3(...to),
         ms,
         flame,

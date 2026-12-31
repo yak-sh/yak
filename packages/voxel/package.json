@@ -3,6 +3,7 @@
   "version": "0.2.43",
   "type": "module",
   "exports": {
+    "./worn-detail": "./worn-detail.ts",
     ".": "./mod.ts",
     "./mesh": "./mesh.ts",
     "./boxes": "./boxes.ts",
@@ -18,6 +19,9 @@
     "./bits": "./bits.ts"
   },
   "runs": {
+    "./worn-detail": [
+      "browser"
+    ],
     ".": [
       "browser"
     ],

@@ -105,7 +105,11 @@ test('no hero fights what they wear, grown or a child', () => {
           off: offs[i % offs.length],
           trinket: 'ring3',
         }
-        made[`${build} ${weight} ${family}`] = () => hero(b, look, dress)
+        for (let willow of [false, true]) {
+          let style = willow ? 'willow' : 'plain'
+          made[`${build} ${style} ${weight} ${family}`] = () =>
+            hero(b, look, dress, willow)
+        }
       }
     }
     made[`${build} villager`] = () => person(b, look)
