@@ -201,7 +201,6 @@ export let workbenchObject = (
       this.env.BLOBS,
       String(this.ctx.id),
       undefined,
-      undefined,
       clock,
     )
     constructor(...made: ConstructorParameters<Sdk>) {

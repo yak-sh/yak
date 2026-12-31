@@ -70,6 +70,10 @@ export let RECOVERY_HOST = 'workbench-recovery.internal'
 /** Where a container's archives are kept, by its object's id. */
 export let workbenchPrefix = (id: string): string => `workbench/${id}/`
 let prefix = workbenchPrefix
+
+/** Where archives moved out of {@link workbenchPrefix} wait for the bucket's
+ * rule to delete them (workers/yak/README.md, bucket setup). */
+export let trashedPrefix = (id: string): string => `.trash/${prefix(id)}`
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
 let restoreProgress =
   /^workbench restore progress: (extract|drain|scan) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
@@ -151,10 +155,11 @@ export let snapshot = async (
 
 let NO_UPLOAD = 10024
 let HEAD = 'workbench:head'
+// The archives a newer one replaced, oldest first. A save leaves only the last.
+let PREVIOUS = 'workbench:previous'
+// The list kept until 2026-12-31, when each stayed 30 days. No save reads it:
+// what it names goes to the trash with the rest of that backlog (T-10662).
 let REPLACED = 'workbench:replaced'
-
-/** How long an archive a newer one replaced is kept, in days. */
-export let KEEP_DAYS = 30
 
 export let filesystem = (
   box: Box,
@@ -239,10 +244,9 @@ let archived = async (
 }
 
 /** Recoverable workbench files, independent of the container SDK. Archives are
- * immutable. The state holds the current one, which never expires, and those
- * it replaced: a later save deletes each {@link KEEP_DAYS} after it was
- * replaced. A save whose files are as the current archive holds them keeps no
- * other.
+ * immutable. The state names the current one and the one before it, and a save
+ * deletes any older. A save whose files are as the current archive holds them
+ * writes no other.
  * A failed archive or head write leaves the container running. An upload cut
  * off where no `catch` runs (the object reset mid-save) is aborted by the
  * bucket's rule for `workbench/` (workers/yak/README.md, bucket setup). */
@@ -252,7 +256,6 @@ export let recovery = (
   bucket: Archive,
   id: string,
   pause: (ms: number) => Promise<void> = sleep,
-  now: () => number = Date.now,
   clock?: Clock,
 ): Recovery => {
   let { run } = box
@@ -311,27 +314,6 @@ export let recovery = (
       prepared = undefined
       throw error
     })
-  type Replaced = { key: string; at: number }
-  let replaced = async (key: string) => {
-    let list = await state.get<Replaced[]>(REPLACED) ?? []
-    await state.put(REPLACED, [
-      ...list.filter((r) => r.key != key),
-      { key, at: now() },
-    ])
-  }
-  let expired = async (head: string) => {
-    let list = (await state.get<Replaced[]>(REPLACED) ?? [])
-      .filter(({ key }) => key != head)
-    let line = now() - KEEP_DAYS * 86_400_000
-    let old = list.filter(({ at }) => at < line)
-    if (!old.length) return
-    // 500 archives and their receipts are one bucket delete's most.
-    let going = old.slice(0, 500).map(({ key }) => key)
-    await bucket.delete(
-      going.flatMap((key) => [key, key.replace(/\.tar\.gz$/, '.json')]),
-    )
-    await state.put(REPLACED, list.filter(({ key }) => !going.includes(key)))
-  }
   let save = (packed?: () => void) =>
     checkpoint ??= (async () => {
       if (!await box.live()) return
@@ -349,11 +331,19 @@ export let recovery = (
       let receipt = head.key.replace(/\.tar\.gz$/, '.json')
       await patient(() => bucket.put(receipt, JSON.stringify(head)), pause)
       // Listed before the head moves: a cut between the two lists the head
-      // itself, which `expired` never deletes.
-      if (was) await replaced(was.key)
+      // itself, which the next save puts last again.
+      let old = (await state.get<string[]>(PREVIOUS) ?? [])
+        .filter((key) => key != was?.key)
+      if (was) await state.put(PREVIOUS, [...old, was.key])
       await state.put(HEAD, head)
       // The new archive is safe, so what follows never fails the save.
-      await run('saved').then(() => expired(head.key)).catch((error) =>
+      await run('saved').then(async () => {
+        if (!was || !old.length) return
+        await bucket.delete(
+          old.flatMap((key) => [key, key.replace(/\.tar\.gz$/, '.json')]),
+        )
+        await state.put(PREVIOUS, [was.key])
+      }).catch((error) =>
         console.warn('workbench snapshot upkeep failed', String(error))
       )
     })().finally(() => {
@@ -434,15 +424,18 @@ export let recovery = (
     purge: (stop: () => Promise<unknown>) =>
       locked(async () => {
         await stop()
-        let cursor: string | undefined
-        do {
-          let page = await bucket.list({ prefix: prefix(id), cursor })
-          if (page.objects.length) {
-            await bucket.delete(page.objects.map(({ key }) => key))
-          }
-          cursor = page.truncated ? page.cursor : undefined
-        } while (cursor)
+        for (let under of [prefix(id), trashedPrefix(id)]) {
+          let cursor: string | undefined
+          do {
+            let page = await bucket.list({ prefix: under, cursor })
+            if (page.objects.length) {
+              await bucket.delete(page.objects.map(({ key }) => key))
+            }
+            cursor = page.truncated ? page.cursor : undefined
+          } while (cursor)
+        }
         await state.delete(HEAD)
+        await state.delete(PREVIOUS)
         await state.delete(REPLACED)
         prepared = undefined
       }),

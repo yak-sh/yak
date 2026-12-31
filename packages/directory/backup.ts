@@ -58,6 +58,7 @@ export type FilesHost = Classes & {
 }
 
 // Left out: workbench archives, whose current ones are entries of their own;
+// the trash, whose bytes a bucket rule deletes;
 // what a deploy makes again (source maps, the platform's modules); replies
 // kept one day; uploads still under way, whose parts no other account has;
 // stores' eid filters, which a store makes again and a reader does without; and
@@ -65,6 +66,7 @@ export type FilesHost = Classes & {
 // @yaks/selling keeps out of any restorable history.
 let LEFT = [
   /^workbench\/[0-9a-f]{64}\//,
+  /^\.trash\//,
   /^\.source-maps\//,
   /^\.platform-assets\//,
   /^browse-replies\//,
@@ -76,6 +78,7 @@ let LEFT = [
 
 /** Whether a backup leaves out this key of the blob bucket. */
 /// leftOut('.source-maps/yak/ab.json.gz') -> true
+/// leftOut('.trash/workbench/ab/one.tar.gz') -> true
 /// leftOut('.references/scope/group/photo/ab') -> true
 /// leftOut('sha/ab') -> false
 export let leftOut = (key: string): boolean => LEFT.some((at) => at.test(key))

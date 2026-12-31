@@ -657,9 +657,9 @@ key-value store that holds which archive is current, and the bucket. It answers:
 
 - `use(act)`: restore if the container is fresh, then run `act`.
 - `save()`: archive the changed files, unless they are as the current archive
-  holds them. An archive this one replaces is deleted `KEEP_DAYS` (30) later, by
-  a following save. Packing needs room on the container's disk; a save that
-  fails while packing deletes its partial archive.
+  holds them. The archive it replaces is kept, and any older one deleted.
+  Packing needs room on the container's disk; a save that fails while packing
+  deletes its partial archive.
 - `idle(busy, stop)`: save and stop a container with no calls running. A
   workspace call arriving during the save can run once the files are packed and
   sent. The container stays up in that case.

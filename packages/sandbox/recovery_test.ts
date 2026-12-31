@@ -4,7 +4,6 @@ import { SAVING } from './cloudflare.ts'
 import {
   filesystem,
   type Head,
-  KEEP_DAYS,
   recovery,
   RECOVERY_HOST,
   snapshot,
@@ -30,7 +29,6 @@ let fixture = (time?: Clock) => {
   let aborted = 0
   let saving: () => void | Promise<void> = () => {}
   let uploading: () => void | Promise<void> = () => {}
-  let now = 0
   // The files as the current archive holds them.
   let kept = ''
   // What each start-up found in the files, and whether the next one fails.
@@ -165,7 +163,6 @@ let fixture = (time?: Clock) => {
     bucket,
     'person-space',
     pause,
-    () => now,
     time,
   )
   return {
@@ -196,7 +193,6 @@ let fixture = (time?: Clock) => {
     uploading: (upload: () => void | Promise<void>) => {
       uploading = upload
     },
-    days: (n: number) => void (now += n * 86_400_000),
     get awake() {
       return awake
     },
@@ -261,28 +257,43 @@ test('a save with no file changed keeps no other archive', async () => {
   equal(bench.files.get('/workspace/report'), 'one')
 })
 
-test('a replaced archive goes after its days, and the current one never does', async () => {
+test('a save leaves its archive and the one before it', async () => {
   let bench = fixture()
   await bench.prepare()
   let save = async (text: string) => {
     bench.files.set('/workspace/report', text)
     await bench.save()
+    return (bench.state.get('workbench:head') as Head).key
   }
-  await save('one')
-  // The current archive's age is not what counts, only when it was replaced.
-  bench.days(KEEP_DAYS * 3)
-  await save('two')
+  let archives = () =>
+    [...bench.objects.keys()].filter((key) => key.endsWith('.tar.gz'))
+  let one = await save('one')
+  let two = await save('two')
+  equal(archives(), [one, two])
+  let three = await save('three')
+  equal(archives(), [two, three])
   equal(bench.objects.size, 4)
-  bench.days(KEEP_DAYS - 1)
-  await save('three')
-  equal(bench.objects.size, 6)
-  bench.days(2)
-  await save('four')
-  equal(bench.objects.size, 6)
-  bench.days(KEEP_DAYS * 3)
   bench.stop()
   await bench.prepare()
-  equal(bench.files.get('/workspace/report'), 'four')
+  equal(bench.files.get('/workspace/report'), 'three')
+})
+
+test('a save cut before its head moved never costs the current archive', async () => {
+  let bench = fixture()
+  await bench.prepare()
+  bench.files.set('/workspace/report', 'one')
+  await bench.save()
+  bench.files.set('/workspace/report', 'two')
+  await bench.save()
+  let { key } = bench.state.get('workbench:head') as Head
+  // Where such a cut leaves the list: the head itself is on it.
+  let listed = bench.state.get('workbench:previous') as string[]
+  bench.state.set('workbench:previous', [...listed, key])
+  bench.files.set('/workspace/report', 'three')
+  await bench.save()
+  equal(bench.objects.has(key), true)
+  equal(bench.state.get('workbench:previous'), [key])
+  equal(bench.objects.has(listed[0]), false)
 })
 
 test('a container gets ready once per start, after its files are back', async () => {
@@ -590,6 +601,7 @@ test('confirmed purge removes snapshots and receipt after stopping the workbench
   bench.files.set('/workspace/report', 'unique')
   await bench.save()
   bench.objects.set('workbench/another-person/keep', new Uint8Array([1]))
+  bench.objects.set('.trash/workbench/person-space/old', new Uint8Array([1]))
   await bench.purge(() => {
     bench.stop()
     return Promise.resolve()
