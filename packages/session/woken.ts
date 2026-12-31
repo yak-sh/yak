@@ -94,8 +94,28 @@ let dueToKnock = (g: G) =>
     )
   }))`
 
-/** Sessions reached by a wake still to fire, directly or through their topic
- * ({@link attending}). With `session`, only look for a wake it will hear. */
+// Holders of what a noted wake is aimed at: nobody else being there, it knocks
+// them ({@link instead}).
+let holders = async (
+  g: G,
+  due: ReturnType<typeof sub>,
+  session?: Eid,
+): Promise<Eid[]> => {
+  if (!g.vocab.comp(CLAIM)) return []
+  let wakes = await g.read(
+    line`${due}&.wake.note&!wake.brief&.wake.target.claim.session${
+      sub(session ? line`&.wake.target.claim.session=${session}` : line``)
+    } .fields=wake.target`,
+  )
+  if (!wakes.length) return []
+  let held = await g.get(wakes.map((w) => str(comp(w, 'wake').target)), [CLAIM])
+  return held.map((b) => str(comp(b, CLAIM).session))
+    .filter((s) => !session || s == session)
+}
+
+/** Sessions reached by a wake still to fire: aimed at them, at their topic
+ * ({@link attending}) or at what they hold. With `session`, only look for a
+ * wake it will hear. */
 export let awaited = async (g: G, session?: Eid): Promise<Set<Eid>> => {
   if (!g.vocab.comp('wake')) return new Set()
   let due = sub(dueToKnock(g))
@@ -104,7 +124,10 @@ export let awaited = async (g: G, session?: Eid): Promise<Set<Eid>> => {
       sub(session ? line`&.wake.target=${session} .limit=1` : line``)
     } .fields=wake.target`,
   )
-  let reached = new Set(direct.map((w) => str(comp(w, 'wake').target)))
+  let reached = new Set([
+    ...direct.map((w) => str(comp(w, 'wake').target)),
+    ...await holders(g, due, session),
+  ])
   if ((session && reached.has(session)) || !g.vocab.prop(SESSION, 'topic')) {
     return reached
   }

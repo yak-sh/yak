@@ -415,6 +415,22 @@ test('a wake still to fire names the session it reaches as awaited', async () =>
   equal([...await awaited(g)], [])
 })
 
+test('a noted wake on a held task awaits its holder, whom it knocks', async () => {
+  let b = await box(['operator', { operator: true }], ['me', {}])
+  await b.g.apply([
+    { entity: { eid: 'it' }, task: {}, claim: { session: 'me' } },
+    {
+      entity: { eid: 'back' },
+      wake: { at: new Date(SAT).toISOString(), target: 'it', note: BACK },
+    },
+  ], { trusted: true })
+  equal((await awaited(b.g, 'me')).has('me'), true)
+  equal((await fire(b, SAT)).filter((k) => k.body.endsWith(BACK)), [{
+    target: 'me',
+    body: 'No session attends T-1, so its wake comes to you.\n\n' + BACK,
+  }])
+})
+
 test('each morning knocks once, however often the clock ticks', async () => {
   let b = await box(['operator', { operator: true }])
   await fire(b, SAT)

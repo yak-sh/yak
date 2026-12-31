@@ -116,7 +116,7 @@ let fixture = async (mode: string) => {
     writes.push({
       entity: { eid: 'wake' },
       wake: {
-        target: session,
+        target: mode == 'task-wake' ? task : session,
         ...mode == 'brief-wake'
           ? { brief: 'Check the live results in a fresh session.' }
           : { note: 'Check a day of live runs.' },
@@ -362,6 +362,7 @@ test('a session whose calls never close its task is handed back', async () => {
 for (
   let mode of [
     'open-wake',
+    'task-wake',
     'blocked-wake',
     'snoozed-wake',
     'dependency',
