@@ -242,6 +242,22 @@ type Body = {
   obj: THREE.Object3D
   rings?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[]
   fish?: THREE.Mesh
+  /** the others leaping, where a shoal is running */
+  more?: THREE.Mesh[]
+}
+
+// A soft round puff, white and clear toward its edge.
+let puff = () => {
+  let n = 32, px = new Uint8Array(n * n * 4).fill(255)
+  for (let i = 0; i < n * n; i++) {
+    let r = Math.hypot(i % n - 15.5, Math.floor(i / n) - 15.5) / 15.5
+    let k = Math.max(0, 1 - r)
+    px[i * 4 + 3] = 255 * k * k * (3 - 2 * k)
+  }
+  let map = new THREE.DataTexture(px, n, n)
+  map.magFilter = map.minFilter = THREE.LinearFilter
+  map.needsUpdate = true
+  return map
 }
 
 type Drawn = {
@@ -250,6 +266,10 @@ type Drawn = {
   spent: Body | null
   /** whole the last frame it was seen */
   was: boolean | null
+  /** running the last frame it was seen */
+  ran?: boolean
+  /** what rises off a warm spring */
+  steam?: THREE.Sprite[]
   /** struck this recently, 1 just now to 0 */
   shake: number
   /** seconds since it grew back, while it swells */
@@ -273,6 +293,21 @@ export let nodes = (
     depthWrite: false,
   })
   let ringGeo = new THREE.RingGeometry(0.9, 1, 40)
+  let mist: THREE.DataTexture | undefined
+  let steaming = (group: THREE.Group) =>
+    Array.from({ length: 12 }, () => {
+      let s = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: mist ??= puff(),
+          transparent: true,
+          depthWrite: false,
+          opacity: 0,
+        }),
+      )
+      s.renderOrder = 2
+      group.add(s)
+      return s
+    })
   let made = new Map<string, THREE.BufferGeometry>()
   let itemGeo = new Map<
     string,
@@ -369,10 +404,12 @@ export let nodes = (
     if (look.plan == 'shoal') {
       if (!whole) return null
       let obj = new THREE.Group()
-      let rings = [0, 1].map(() => {
+      let rings = (n.running ? [0, 1, 2, 3] : [0, 1]).map(() => {
         let ring = new THREE.Mesh(ringGeo, water.clone())
         ring.rotation.x = -Math.PI / 2
         ring.position.y = LIFT
+        // Drawn after the water, which would otherwise cover it.
+        ring.renderOrder = 1
         obj.add(ring)
         return ring
       })
@@ -380,7 +417,14 @@ export let nodes = (
       fish.visible = false
       fish.scale.setScalar(1.6)
       obj.add(fish)
-      return { obj, rings, fish }
+      let more = (n.running ? [0, 1, 2] : []).map(() => {
+        let m = thing(n.lode.gives)
+        m.visible = false
+        m.scale.setScalar(1.4)
+        obj.add(m)
+        return m
+      })
+      return { obj, rings, fish, more }
     }
     let mesh = new THREE.Mesh(
       geo(`${n.kind}:${whole}:${shape}`, () => modelFor(n, whole, shape)),
@@ -451,7 +495,7 @@ export let nodes = (
 
   return {
     /** Draw this frame's nodes, with the hero at `hero`. */
-    tick: (job: Job, hero: Vec3, dt: number, chunks: ChunkProps[] = EMPTY) => {
+    tick: (job: Job, hero: Vec3, dt: number, chunks: ChunkProps[] = EMPTY, sun = 1) => {
       let t = performance.now() / 1000
       let rebased = shown != chunks
       if (rebased) {
@@ -518,9 +562,11 @@ export let nodes = (
           d.group.position.set(n.at[0] + dx, n.at[1] + dy, n.at[2] + dz)
         }
         d.seen = true
-        if (d.whole?.fish) d.whole.fish.geometry = itemModel(n.lode.gives)
-        let whole = !n.spent
-        if (d.was != whole) {
+        for (let f of d.whole?.fish ? [d.whole.fish, ...d.whole.more ?? []] : []) {
+          f.geometry = itemModel(n.lode.gives)
+        }
+        let whole = !n.spent, ran = !!n.running
+        if (d.was != whole || !!d.ran != ran) {
           // Felled while in sight: a tree topples away from the hero, and
           // anything else is simply gone.
           if (d.was && d.whole && plan == 'tree') {
@@ -534,6 +580,7 @@ export let nodes = (
           // Grown back while in sight: it swells up.
           d.grow = whole && d.was === false ? 0 : SWELL
           d.was = whole
+          d.ran = ran
         }
         // Growing back, and shaking at a stroke.
         d.grow = Math.min(SWELL, d.grow + dt)
@@ -552,13 +599,13 @@ export let nodes = (
         light.show(n, d.group.position, dt, t)
         // A shoal: rings spreading, faster while it is fished, and now and
         // then a fish leaping out.
-        let { rings, fish } = d.whole ?? {}
+        let { rings, fish, more = [] } = d.whole ?? {}
         if (rings && fish) {
           let salt = hashOf(n.eid)
           rings.forEach((ring, i) => {
-            let k = (t * 0.45 * (1 + d.shake * 2) + i / 2 + (salt % 97) / 97) %
-              1
-            ring.scale.setScalar(0.3 + k * 1.4)
+            let k = (t * 0.45 * (1 + d.shake * 2) + i / rings.length +
+              (salt % 97) / 97) % 1
+            ring.scale.setScalar(0.3 + k * (ran ? 2.4 : 1.4))
             ring.material.opacity = 0.55 * (1 - k)
           })
           let leap = ((t + (salt % 11)) % (4 + (salt % 3))) / 0.7
@@ -569,6 +616,38 @@ export let nodes = (
             (leap - 0.5) * 1.2,
           )
           fish.rotation.x = (leap - 0.5) * 2.4
+          more.forEach((m, i) => {
+            let every = 1.7 + i * 0.6
+            let k = ((t + salt % 13 + i * 0.9) % every) / 0.7
+            let way = Math.floor((t + salt % 13 + i * 0.9) / every) * 2.4 + i
+            m.visible = k < 1
+            m.position.set(
+              Math.cos(way) * 0.9 + Math.sin(way) * (k - 0.5),
+              Math.sin(k * Math.PI) * 0.9 - 0.1,
+              Math.sin(way) * 0.9 + Math.cos(way) * (k - 0.5),
+            )
+            m.rotation.set((k - 0.5) * 2.4, way, 0)
+          })
+        }
+        // A warm spring steams the year round, and thickest while it runs: puffs
+        // that rise, spread and thin, leaning the way the air goes.
+        if (n.warm) {
+          let salt = hashOf(n.eid) % 97
+          d.steam ??= steaming(d.group)
+          for (let [i, s] of d.steam.entries()) {
+            let turn = t * (0.13 + i % 3 * 0.02) + i / d.steam.length + salt / 97
+            let k = turn % 1, a = i * 2.4 + Math.floor(turn) * 1.7
+            let r = 0.4 + (i * 0.37 + salt * 0.1) % 1 * 1.3
+            s.position.set(
+              Math.cos(a) * r + k * 0.8,
+              0.25 + k * 2.6,
+              Math.sin(a) * r + Math.sin(t * 0.4 + i) * 0.2,
+            )
+            s.scale.setScalar(0.9 + k * 2)
+            s.material.rotation = a + k * 0.6
+            s.material.opacity = Math.min(1, k * 5) * (1 - k) * (ran ? 0.5 : 0.22)
+            s.material.color.setScalar(0.38 + 0.6 * sun)
+          }
         }
         // A whole seam glints now and then.
         if (w && plan == 'seam' && n.near < 25 && Math.random() < dt * 0.8) {
@@ -664,6 +743,7 @@ export let nodes = (
       for (let [eid, d] of drawn) {
         if (d.seen) continue
         drop(d.whole)
+        for (let s of d.steam ?? []) s.material.dispose()
         scene.remove(d.group)
         drawn.delete(eid)
       }
@@ -680,6 +760,7 @@ export let nodes = (
       shapes.dispose()
       for (let d of drawn.values()) {
         drop(d.whole)
+        for (let s of d.steam ?? []) s.material.dispose()
         scene.remove(d.group)
       }
       for (let f of falling) {
@@ -689,6 +770,7 @@ export let nodes = (
       for (let f of flying) scene.remove(f.obj)
       for (let g of made.values()) g.dispose()
       ringGeo.dispose()
+      mist?.dispose()
       mat.dispose()
       water.dispose()
     },

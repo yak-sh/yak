@@ -96,6 +96,12 @@ export type Home = {
   lvl?: number
   /** placed explicitly, even inside village shelter (spawn.ts) */
   spawned?: boolean
+  /** one of a roaming herd (herd.ts), whose home moves along its way */
+  herd?: boolean
+  /** where a herd animal's home was a quarter of a second ago */
+  was?: Spot
+  /** where a herd animal's owner is looked for, when not at its home */
+  by?: { x: number; z: number }
 }
 
 /** A level's homes, with the dens they grew from. */

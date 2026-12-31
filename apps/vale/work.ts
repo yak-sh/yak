@@ -25,6 +25,7 @@ import {
   nodeLife,
   nodeName,
   nodeRarity,
+  type Node,
   nodesNear,
   yieldOf,
 } from './gather.ts'
@@ -68,6 +69,10 @@ export type Seen = {
   near: number
   rarity: Rarity
   prop?: Prop
+  /** a shoal the fish are gathered at just now (herd.ts) */
+  running?: boolean
+  /** a shoal over a warm spring */
+  warm?: boolean
 }
 
 /** A station near enough to work: which, where, and how far off. */
@@ -169,6 +174,9 @@ let LANDS = 0.33
 let CAST = 520
 // A hero this far from where the work began, in metres, has walked off.
 let STRAY = 0.5
+// How many more fish a cast into a running shoal lands. It is worth twice the
+// xp too.
+let RUN = 2
 // How far round the hero the nodes are seen, on the stage and the map, in
 // metres.
 let SEEN = REACH
@@ -211,6 +219,9 @@ export let working = (
   net: Pick<Net, 'hero' | 'mine' | 'gathered' | 'keep'>,
   /** what stands to be worked around a point */
   standing: typeof nodesNear = nodesNear,
+  /** how a shoal is just now, at a time in ms (herd.ts) */
+  shoal: (n: Node, now: number) => { running?: boolean; warm?: boolean } =
+    () => ({}),
 ) => {
   let job: {
     trade: Trade
@@ -224,6 +235,8 @@ export let working = (
     z: number
     strokes: number
     directive: string | null
+    /** the shoal was running when the line went in */
+    running?: boolean
   } | null = null
   // A recipe the sheet asked to make, or a piece to upgrade, taken up at the
   // next frame.
@@ -279,10 +292,12 @@ export let working = (
     now: number,
     mine: Trades,
     directive: string | null,
+    running = false,
   ): Work => {
     let lvl = mine[n.lode.trade].lvl
-    let count = haulOf(n.eid, now, me, n.kind, lvl, n.rarity)
-    let xp = gatherXp(n.lode.tier, n.rarity, lvl)
+    let count = haulOf(n.eid, now, me, n.kind, lvl, n.rarity) +
+      (running ? RUN : 0)
+    let xp = gatherXp(n.lode.tier, n.rarity, lvl) * (running ? 2 : 1)
     let item = yieldOf(n.eid, n.life, n.lode)
     net.keep({
       entity: { eid: crypto.randomUUID() },
@@ -450,6 +465,7 @@ export let working = (
             near: Math.hypot(n.x - f.body.x, n.z - f.body.z),
             rarity: nodeRarity(n.eid, fall.fell),
             prop: n.prop,
+            ...lode.trade == 'fish' && shoal(n, now),
           }
         },
       )
@@ -545,6 +561,7 @@ export let working = (
             z: f.body.z,
             strokes: 0,
             directive: as?.directive ?? null,
+            running: near.running,
           }
         }
       }
@@ -585,7 +602,7 @@ export let working = (
       // The work under way: a stroke landing, and at the end what it gave.
       let doing: Job['doing'] = null
       if (job && me) {
-        let { trade, at, eid, recipe, piece, directive } = job
+        let { trade, at, eid, recipe, piece, directive, running } = job
         let n = recipe ? null : nodes.find((n) => n.eid == eid) ?? null
         let stroke = STROKE[trade]
         let into = now - job.from
@@ -601,7 +618,9 @@ export let working = (
         }
         if (now >= job.until) {
           job = null
-          if (n) events.push(gather(n, me, now, mine, directive))
+          if (n) {
+            events.push(gather(n, me, now, mine, directive, running))
+          }
           else if (piece) events.push(upgrade(piece, me, now, at, f))
           else if (recipe) {
             events.push(make(recipe, me, now, at, f, mine[trade].lvl))

@@ -129,7 +129,9 @@ export let connect = (
   // A bag watch knows gatherings without their place, including while the
   // next area's watch is loading. Every known gathering spends its node.
   let gathered = c.watch('.gathered', { remote: false })
-  let now = () => c.wire!.now()
+  // How far a draft's visit (visit.ts) has moved this page's clock, in ms.
+  let shift = 0
+  let now = () => c.wire!.now() + shift
   let hero: string | null = null
 
   // A fire-and-forget effect: both local admission and a held server write
@@ -394,6 +396,10 @@ export let connect = (
     client: c,
     store: base.href,
     now,
+    /** Move this page's clock to a time in ms, for a draft's visit. */
+    visit: (at: number) => {
+      shift += at - now()
+    },
     /** Use one shared timestamp from now() for related sites or an event. */
     weatherAt: (x: number, z: number, at = now()) => weatherAt(at / 1000, x, z),
     designs,

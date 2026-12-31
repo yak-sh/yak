@@ -48,6 +48,10 @@ import { BUILD, hero, type Puppet, stature } from './figures.ts'
 import { type Kind } from './fx.ts'
 import { bits, overlay } from '@yaks/stage/fx'
 import { glyphText } from './glyphs.ts'
+import { sunAt } from './day.ts'
+import { shoalAt } from './herd.ts'
+import { tracks } from './tracks.ts'
+import { visitOf } from './visit.ts'
 import {
   capacity,
   marked,
@@ -299,7 +303,8 @@ if (link.searchParams.has(LINK)) {
   history.replaceState(history.state, '', link.href)
 }
 let g = game(net, folk.at)
-let toil = working(net)
+let toil = working(net, undefined, shoalAt)
+let prints = tracks(w.scene, v)
 let walking = withoutSpent(
   fine ? rooted(v) : v,
   (p) => toil.spent(p, net.now()),
@@ -602,12 +607,15 @@ let begin = async (
   try {
     net.choose(eid)
     await Promise.all([net.settle(), stylesReady])
-    if (stored) g.resume(stored)
+    let visit = visitOf(new URL(location.href), net.now())
+    if (visit) net.visit(visit.at)
+    let place = visit?.place ?? stored
+    if (place) g.resume(place)
     stage.prepare(eid, lookOf(eid), g.sheet())
     if (preview) w.scene.remove(preview.root)
     preview = null
     playing = true
-    cam.yaw = 0
+    cam.yaw = visit?.yaw ?? 0
     cam.pitch = resting = innerWidth < innerHeight ? 0.6 : 0.42
     cam.dist = phone ? 11 : 9.5
     // The camera starts behind the hero, wherever they stand.
@@ -1356,7 +1364,14 @@ let loop = frameLoop((t, dt, elapsed) => {
         d ? { swing: d.swing, x: d.at[0], z: d.at[2] } : null,
       )
       h.mic(voice.mic, voice.input, voice.sending)
-      bounty.tick(job, [f.body.x, f.body.y, f.body.z], dt, props)
+      bounty.tick(
+        job,
+        [f.body.x, f.body.y, f.body.z],
+        dt,
+        props,
+        sunAt(net.now() / 1000),
+      )
+      prints.tick(f.body.x, f.body.z, net.now())
       folk.tick(f)
       let found = camp.tick(f)
       explored.tick(f)

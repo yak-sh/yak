@@ -129,6 +129,8 @@ export let rest = (
   seed: number,
   t: number,
   shelter = true,
+  /** where its home was a quarter of a second ago, when that moves */
+  was = home,
 ): Body => {
   let clearRoam = !shelter || openRoam(v, home, roam)
   let clear = ([x, z]: [number, number]): [number, number] => {
@@ -141,7 +143,7 @@ export let rest = (
     }
     return [x, z]
   }
-  let at = (time: number) => {
+  let at = (time: number, home: [number, number]) => {
     let to = beforeFoot(
       v,
       home,
@@ -154,8 +156,8 @@ export let rest = (
       ? to
       : beforeShelter(v, home, to)
   }
-  let [x, z] = at(t / 1000)
-  let [px, pz] = at((t - 250) / 1000)
+  let [x, z] = at(t / 1000, home)
+  let [px, pz] = at((t - 250) / 1000, was)
   let speed = Math.hypot(x - px, z - pz) / 0.25
   return {
     x,
@@ -234,8 +236,9 @@ export let prowl = (
   dt: number,
   quarry: { x: number; z: number } | null,
   shelter = true,
+  was = home,
 ): Body => {
-  let back = rest(v, home, roam, seed, t, shelter)
+  let back = rest(v, home, roam, seed, t, shelter, was)
   let [gx, gz] = quarry ? [quarry.x, quarry.z] : [back.x, back.z]
   let dx = gx - b.x, dz = gz - b.z
   let d = Math.hypot(dx, dz)

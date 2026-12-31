@@ -157,6 +157,29 @@ reach of the next blow, the line to run back along and the time left without
 knowing the owner's skills. `fight{guard}` does the same for a raised guard. The
 drawing only reads the frame; hits are settled in play.ts.
 
+## Herds and fishing grounds
+
+A land with a road and shoals has one herd (herd.ts). Where it walks, the tracks
+it leaves and the shoal it leads to are worked out in each page from the shared
+clock (day.ts) and the weather over each shoal (air.ts `weatherAt`). Nothing of
+it is stored, and no land is worked out until somebody is near.
+
+- A day has four spells. The herd starts and ends each one at the same place on
+  the road, so a season never makes it jump.
+- One shoal of a land runs at a time: in spring the one the last rain fell on, in
+  summer the one in the shallows from first light, in autumn the one in the
+  deepest water, in winter the one over the warm spring. A shoal keeps its eid,
+  its place and its `gathered` rows whichever is running. One that is not running
+  is fished as before.
+- A cast pays what the shoal was when the line went in.
+- A herd animal in a fight keeps `hunt{since}`, and its home is where the herd
+  was then, on whichever page owns it. Afterwards it walks back to the herd.
+
+A private draft link opens at a season and a land (visit.ts):
+`?season=winter&land=mirewood` starts by the herd on the road as it sets out,
+`&spot=shoal` on the bank of the running shoal, and `?season=spring&dry=1` in a
+spell with no rain. The released game ignores them.
+
 ## Deployment
 
 Vale ships source files and `package.json`; the map has no shipped images. The

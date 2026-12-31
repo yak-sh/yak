@@ -2618,6 +2618,10 @@
       "description": "A creature on the hunt, as the page moving it says: the player it is after, and when its bite lands. It winds up until then. The bitten player's page decides the bite when it lands: rolled through, stepped clear of, or taken.",
       "properties": {
         "player": { "type": "string" },
+        "since": {
+          "type": "number",
+          "description": "When the fight of a herd animal began, in ms on the shared clock. Its home stays where the herd was then until the fight ends."
+        },
         "bite": {
           "type": "number",
           "description": "When its bite lands, in ms."

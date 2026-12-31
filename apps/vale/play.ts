@@ -104,6 +104,7 @@ import {
   type Worn,
   wornOf,
 } from './gear.ts'
+import { herding } from './herd.ts'
 import { homesNear } from './homes.ts'
 import { formingNear, lendFigures, spawnedNear } from './spawn.ts'
 import { publish, pulses, replay } from './combat.ts'
@@ -515,7 +516,7 @@ let fight = (b: Bundle | undefined) => {
 }
 let hunt = (b: Bundle | undefined) => {
   let h = comp(b, 'hunt')
-  return { player: str(h.player), bite: num(h.bite) }
+  return { player: str(h.player), bite: num(h.bite), since: num(h.since) }
 }
 let bodyOf = (p: Where, m: ReturnType<typeof motion>): Body => ({
   x: p.x,
@@ -682,6 +683,10 @@ export let game = (
   let bitten = new Map<string, number>()
   let wasDown = new Set<string>()
   let last = new Map<string, Body>()
+  // When the first frame played, and where a herd animal finding its way back
+  // to the herd last got anywhere.
+  let began = 0
+  let strays = new Map<string, { x: number; z: number; at: number }>()
   // The region the hero was in last frame, to tell when they cross into
   // another.
   let was = ''
@@ -1330,6 +1335,11 @@ export let game = (
       let homes = practice?.homes(now) ?? [
         ...homesNear(body.x, body.z, SIGHT),
         ...spawnedNear(spawned, body.x, body.z, SIGHT),
+        // Herds wait until the hero has had a moment to walk.
+        ...herding(body.x, body.z, SIGHT, now, (eid) => {
+          let e = c.ent(eid), hu = hunt(e)
+          return { since: hu.player ? hu.since : 0, at: where(e) }
+        }, now - (began ||= now) > 4000),
       ]
       let forming = formingNear(
         spawned.filter((row) => !falls.has(row.entity.eid)),
@@ -1356,7 +1366,7 @@ export let game = (
         let eid = h.eid
         let e = c.ent(eid)
         let home = { x: h.home[0], z: h.home[1] }
-        let shelter = !h.spawned
+        let shelter = !h.spawned && !h.herd
         let safe = (x: number, z: number) => shelter && sheltered(v, x, z)
         let f = fallOf(falls.get(eid) ?? [], h.respawn ?? Infinity, now)
         let life = f.fell
@@ -1382,10 +1392,10 @@ export let game = (
           ? { ...held }
           : fallen && last.has(eid)
           ? last.get(eid)!
-          : rest(v, h.home, h.roam, h.seed, now, shelter)
+          : rest(v, h.home, h.roam, h.seed, now, shelter, h.was)
         // Who moves it: of the players near its home whose pages play, the
         // first by eid.
-        let owner = ownerOf(spots, home, ACTIVE)
+        let owner = ownerOf(spots, h.by ?? home, ACTIVE)
         // Peers show the individual blow from its sender's combat events.
         if (!fallen && hpNow < wasHp) hitAt.set(eid, now)
         if (owner == me && !fallen) {
@@ -1473,9 +1483,19 @@ export let game = (
               dt,
               qs,
               shelter,
+              h.was,
             )
-            let back = rest(v, h.home, h.roam, h.seed, now, shelter)
-            if (!quarry && !knocked && dist(next, back) < 0.3) {
+            let back = rest(v, h.home, h.roam, h.seed, now, shelter, h.was)
+            // A herd animal that can get no nearer its herd is let go to it.
+            let lost = false
+            if (h.herd) {
+              let s = strays.get(eid)
+              if (quarry || !s || dist(next, s) > 1) {
+                strays.set(eid, { x: next.x, z: next.z, at: now })
+              } else lost = now - s.at > 5000
+            }
+            if (!quarry && !knocked && (lost || dist(next, back) < 0.3)) {
+              strays.delete(eid)
               if (p || hu.player) hush(eid, bundles)
               mb = back
             } else {
@@ -1495,7 +1515,15 @@ export let game = (
           if (quarry != hu.player || bite != hu.bite) {
             bundles.push({
               entity: { eid },
-              hunt: quarry ? { player: quarry, bite } : null,
+              // A herd animal keeps the ground its fight began on, whichever
+              // page owns it, so the season cannot walk it off.
+              hunt: quarry
+                ? {
+                  player: quarry,
+                  bite,
+                  ...h.herd && { since: hu.since || now },
+                }
+                : null,
             })
           }
         }
