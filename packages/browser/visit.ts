@@ -1766,8 +1766,14 @@ let revealed = async (
   }
 }
 
-// The audit and page diagnostics have their own deadlines. A stalled
-// diagnostic retains the completed audit and any earlier reads.
+// A page that draws WebGL on the CPU can hold its thread for most of every
+// frame, and axe-core gives the thread back between its rules. The pictures
+// are taken by now, so the page's own animation loop asks for no more frames.
+let STILL = 'void (globalThis.requestAnimationFrame = () => 0)'
+
+// The page diagnostics and the audit have their own deadlines. The short reads
+// come first, so an audit that stalls or breaks costs none of them, and a
+// stalled read keeps the earlier ones and leaves the audit its whole time.
 let checked = async (
   page: Page,
   axe: Axe | null,
@@ -1781,7 +1787,6 @@ let checked = async (
   inert: boolean,
 ): Promise<Reading> => {
   let read: Reading = { text: '' }
-  let world: Awaited<ReturnType<typeof isolated>> | undefined
   if (scroll && !inert) {
     try {
       let sample = () =>
@@ -1800,6 +1805,69 @@ let checked = async (
       report(e)
     }
   }
+  let stage = 'opening the diagnostics context'
+  let diagnose = async (
+    signal: AbortSignal,
+    context: Awaited<ReturnType<typeof isolated>>,
+  ) => {
+    let ask = async (name: string, expression: string) => {
+      signal.throwIfAborted()
+      stage = name
+      let value = await context.evaluate(expression)
+      signal.throwIfAborted()
+      return value
+    }
+    if (drawn && !inert) {
+      stage = "stopping the page's animation"
+      await evaluate(page, STILL, time, READ)
+      signal.throwIfAborted()
+    }
+    if (axe) {
+      read.fit = await ask(
+        'measuring the page fit',
+        `${FIT}(document, window)`,
+      ) as Fit
+    }
+    read.text = String(
+      await ask('reading visible text', pageText(TEXT)),
+    )
+    if (inert) {
+      read.scripted = await ask(
+        'looking for scripts',
+        SCRIPTED,
+      ) as boolean
+    }
+    if (preview) {
+      let elements = await ask(
+        'reading visible controls',
+        pageElements(),
+      )
+      if (Array.isArray(elements)) read.elements = elements
+    }
+    read.timings = await ask(
+      'reading page timings',
+      timeline(!inert),
+    ) as Timing[]
+  }
+  try {
+    await bounded(
+      time,
+      drawn ? DRAWN_READ : READ,
+      () => `Not a page error: the browser's own read, while ${stage},`,
+      async (signal) => {
+        try {
+          await diagnose(signal, await isolated(page, signal))
+        } catch (e) {
+          // The page navigated, which took this world with its document. Read
+          // the document that replaced it, once.
+          if (signal.aborted || interruption(e) != 'document') throw e
+          await diagnose(signal, await isolated(page, signal))
+        }
+      },
+    )
+  } catch (e) {
+    report(e)
+  }
   if (axe && inert) {
     read.accessibility = {
       incomplete:
@@ -1814,7 +1882,7 @@ let checked = async (
         CHECK,
         () => `Accessibility check while ${stage}`,
         async (signal) => {
-          let context = world = await isolated(page, signal)
+          let context = await isolated(page, signal)
           return await audit(
             {
               evaluate: (expression) => {
@@ -1834,66 +1902,7 @@ let checked = async (
         : interrupted
         ? { interrupted }
         : { failed: message(e) }
-      return read
     }
-  }
-  let stage = 'opening the diagnostics context'
-  let diagnose = async (
-    signal: AbortSignal,
-    context: Awaited<ReturnType<typeof isolated>>,
-  ) => {
-    let evaluate = async (name: string, expression: string) => {
-      signal.throwIfAborted()
-      stage = name
-      let value = await context.evaluate(expression)
-      signal.throwIfAborted()
-      return value
-    }
-    if (axe) {
-      read.fit = await evaluate(
-        'measuring the page fit',
-        `${FIT}(document, window)`,
-      ) as Fit
-    }
-    read.text = String(
-      await evaluate('reading visible text', pageText(TEXT)),
-    )
-    if (inert) {
-      read.scripted = await evaluate(
-        'looking for scripts',
-        SCRIPTED,
-      ) as boolean
-    }
-    if (preview) {
-      let elements = await evaluate(
-        'reading visible controls',
-        pageElements(),
-      )
-      if (Array.isArray(elements)) read.elements = elements
-    }
-    read.timings = await evaluate(
-      'reading page timings',
-      timeline(!inert),
-    ) as Timing[]
-  }
-  try {
-    await bounded(
-      time,
-      drawn ? DRAWN_READ : READ,
-      () => `Not a page error: the browser's own read, while ${stage},`,
-      async (signal) => {
-        try {
-          await diagnose(signal, world ?? await isolated(page, signal))
-        } catch (e) {
-          // The page navigated, which took this world with its document. Read
-          // the document that replaced it, once.
-          if (signal.aborted || interruption(e) != 'document') throw e
-          await diagnose(signal, await isolated(page, signal))
-        }
-      },
-    )
-  } catch (e) {
-    report(e)
   }
   return read
 }

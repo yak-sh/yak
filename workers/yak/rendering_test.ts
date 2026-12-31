@@ -1258,7 +1258,7 @@ for (
       render(bound(p.browsing), { url: 'https://x.invalid/', view })
     )
     assertEquals(result.image, 'png-bytes')
-    assertEquals(result.text, '')
+    assertEquals(result.text, 'Meetings\nAgenda')
     assertEquals(result.accessibility, { interrupted })
     assertStringIncludes(
       report(result.accessibility).toLowerCase(),
@@ -1325,6 +1325,8 @@ test('an axe run that stalls returns an incomplete check with the preview', asyn
   await time.advance(CHECK)
   let { result, reports } = await running
   assertEquals(result.image, 'png-bytes')
+  assertEquals(result.text, 'Meetings\nAgenda')
+  assertEquals(result.fit, WIDE)
   assertStringIncludes(
     report(result.accessibility!),
     'the check was incomplete. Accessibility check while running axe-core',
@@ -1458,6 +1460,38 @@ test('a preview drawn on the CPU gives its page reads longer', async () => {
   assert(DRAWN_READ > READ + 1000)
 })
 
+test("a preview drawn on the CPU stops the page's animation after its picture and before its check", async () => {
+  let time = clock()
+  let win = { requestAnimationFrame: (_: () => void) => 1 }
+  let pictured = false
+  let p = page({
+    webgl: 'load',
+    main: (expression) => {
+      if (!expression.includes('requestAnimationFrame')) return axe(expression)
+      assert(pictured)
+      return new Function('globalThis', `return ${expression}`)(win)
+    },
+    // The page's frames hold its thread for as long as it asks for them.
+    world: (expression) =>
+      expression.includes('axe.run(document') &&
+        win.requestAnimationFrame(() => {})
+        ? new Promise(() => {})
+        : axe(expression),
+  })
+  let { screenshot } = p.p
+  p.p.screenshot = (...args) => (pictured = true, screenshot(...args))
+  let result = await capture(
+    p.browsing,
+    { url: 'https://x.invalid/', view },
+    undefined,
+    time,
+  )
+  assertEquals(result.softwareGL, true)
+  assertEquals(result.text, 'Meetings\nAgenda')
+  assertEquals((result.accessibility as Audit).problems[0].rule, 'image-alt')
+  assertEquals(time.pending(), 0)
+})
+
 for (let gone of [1, 2]) {
   test(`a browse whose page navigates under ${gone} of its reads files no fault`, async () => {
     let p = page()
@@ -1542,13 +1576,17 @@ test('the preview audits the drawn page while its assets and frames are still pe
 })
 
 test('a slow load leaves the check its own time', async () => {
-  let p = page()
   let time = clock()
-  let after = <T>(ms: number, value: () => Promise<T>) =>
+  let after = <T>(ms: number, value: () => T | Promise<T>) =>
     new Promise<T>((done) => time.after(ms, () => done(value())))
-  let { goto, createCDPSession } = p.p
+  let p = page({
+    world: (expression) =>
+      expression.includes('axe.run(document')
+        ? after(CHECK - 1000, () => axe(expression))
+        : axe(expression),
+  })
+  let { goto } = p.p
   p.p.goto = (...args) => after(RENDER - 1000, () => goto(...args))
-  p.p.createCDPSession = () => after(CHECK - 1000, createCDPSession)
   let running = capture(
     p.browsing,
     { url: 'https://x.invalid/', view },
