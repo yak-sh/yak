@@ -13,6 +13,7 @@
 // whose `clock` is the one its versions name.
 
 import type { Comp, Eid } from '@yaks/graph'
+import { TOMBSTONE } from '@yaks/graph/bundle'
 import {
   among,
   and,
@@ -28,6 +29,7 @@ import {
   type Row,
   select,
   type Stmt,
+  sub,
   table,
   val,
   type Version,
@@ -78,7 +80,14 @@ export let grouped = <T>(all: T[], key: (t: T) => string): Map<string, T[]> => {
 }
 
 // One change as the journal recorded it.
-type Op = { id: number; at: number; eid: Eid; comp: string; gone: boolean }
+type Op = {
+  id: number
+  tx: number
+  at: number
+  eid: Eid
+  comp: string
+  gone: boolean
+}
 
 /** One property as one transaction left it. */
 export type Write = {
@@ -95,6 +104,14 @@ export type Telling = {
   values: (versions: Versions, where: Expr) => [number, Patch][]
   /** the same, as the patches they applied */
   patches: (versions: Versions, where: Expr) => Patch[]
+  /** what these transactions wrote to one entity, by transaction, each told as
+   * `patches` tells it alone, and what the entity held before the first of
+   * them: every component where one deletes it, and otherwise those they wrote
+   * and its tombstone. All of it is one read of the versions. */
+  window: (versions: Versions, eid: Eid, txs: number[]) => {
+    patches: Map<number, Patch[]>
+    before: Record<string, Comp>
+  }
   /** what an entity held just before a transaction, by component */
   before: (versions: Versions, eid: Eid, seq: number) => Record<string, Comp>
   /** every property the versions asked for moved, oldest first */
@@ -117,6 +134,7 @@ export let telling = (
     rows(select({
       cols: [
         as(jc('id'), 'id'),
+        as(jc('tx'), 'tx'),
         as(clock, 'at'),
         as(col(spine.eid, 'e'), 'eid'),
         as(jc('component'), 'component'),
@@ -131,6 +149,7 @@ export let telling = (
       order: [jc('tx'), jc('ordinal')],
     })).map((r) => ({
       id: Number(r.id),
+      tx: Number(r.tx),
       at: Number(r.at),
       eid: String(r.eid),
       comp: named.compLabel(String(r.component)),
@@ -141,21 +160,25 @@ export let telling = (
     of({ ...asked, comps: asked.comps?.map(named.kept) })
       .map((v) => ({ ...v, comp: named.compLabel(v.comp) }))
 
-  let values: Telling['values'] = (versions, where) => {
-    let all = ops(where)
-    let wrote = all.filter((o) => !o.gone)
-    let ats = wrote.map((o) => o.at)
-    let held = grouped(
-      wrote.length
-        ? asking(versions, {
-          eids: [...new Set(wrote.map((o) => o.eid))],
-          comps: [...new Set(wrote.map((o) => o.comp))],
-          since: ats.reduce((a, b) => Math.min(a, b)),
-          until: ats.reduce((a, b) => Math.max(a, b)),
-        })
-        : [],
-      (v) => `${v.eid} ${v.comp}`,
-    )
+  // The versions these changes stand between: of the components they wrote, or
+  // of `comps`, or of all the entities held where that is null.
+  let around = (
+    versions: Versions,
+    all: Op[],
+    comps: string[] | null = [...new Set(all.map((o) => o.comp))],
+  ): Version[] => {
+    if (!all.length) return []
+    let ats = all.map((o) => o.at)
+    return asking(versions, {
+      eids: [...new Set(all.map((o) => o.eid))],
+      ...comps ? { comps } : {},
+      since: ats.reduce((a, b) => Math.min(a, b)),
+      until: ats.reduce((a, b) => Math.max(a, b)),
+    })
+  }
+
+  let tell = (all: Op[], vs: Version[]): [number, Patch][] => {
+    let held = grouped(vs, (v) => `${v.eid} ${v.comp}`)
     let steps = grouped(all, (o) => `${o.eid} ${o.comp} ${o.at}`)
     return all.map((o) => {
       let patch = (value: Comp | null): [number, Patch] => [
@@ -171,6 +194,11 @@ export let telling = (
         moved(was?.value ?? {}, (mine.find(after(o.at)) ?? was)?.value ?? {}),
       )
     })
+  }
+
+  let values: Telling['values'] = (versions, where) => {
+    let all = ops(where)
+    return tell(all, around(versions, all.filter((o) => !o.gone)))
   }
 
   // The transaction each of these versions was opened in, by who wrote it:
@@ -227,6 +255,37 @@ export let telling = (
   return {
     values,
     patches: (versions, where) => values(versions, where).map(([, p]) => p),
+    window: (versions, eid, txs) => {
+      let all = ops(and(
+        eq(
+          jc('entity'),
+          sub(select({
+            cols: [col(spine.id, 's')],
+            from: table(spine.table, 's'),
+            where: eq(col(spine.eid, 's'), val(eid)),
+          })),
+        ),
+        among(jc('tx'), array(txs)),
+      ))
+      let comps = new Set(all.map((o) => o.comp)).add(TOMBSTONE)
+      let dies = all.some((o) => o.gone && o.comp == 'entity')
+      let vs = around(versions, all, dies ? null : [...comps])
+      let patches = new Map<number, Patch[]>()
+      let told = tell(all, vs)
+      all.forEach(({ tx }, i) => {
+        let mine = patches.get(tx)
+        if (mine) mine.push(told[i][1])
+        else patches.set(tx, [told[i][1]])
+      })
+      return {
+        patches,
+        before: Object.fromEntries(
+          all.length
+            ? vs.filter(before(all[0].at)).map((v) => [v.comp, v.value])
+            : [],
+        ),
+      }
+    },
     before: (versions, eid, seq) => {
       let [tx] = rows(select({
         cols: [as(clock, 'at')],

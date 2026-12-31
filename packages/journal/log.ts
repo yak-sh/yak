@@ -548,14 +548,18 @@ export let log = (opts: LogOpts): Log => {
       : rebuild(rows(changes(where, [jc('ordinal')])))
   }
 
-  let entryOf = (r: Row, target?: Eid): Entry => ({
+  let entryOf = (
+    r: Row,
+    target?: Eid,
+    told = patches(num(r.id), target),
+  ): Entry => ({
     seq: num(r.id),
     at: String(r.ts),
     by: str(r.actor),
     via: str(r.via),
     note: str(r.trace),
     host: str(r.host),
-    patches: patches(num(r.id), target),
+    patches: told,
   })
 
   /**
@@ -737,12 +741,17 @@ export let log = (opts: LogOpts): Log => {
     }
     return past
   }
+  // A component no longer kept leaves its last version open past a death.
+  let stood = (
+    { [TOMBSTONE]: grave, ...state }: Record<string, Comp>,
+  ): Past => ({
+    state: grave ? {} : state,
+    dead: !!grave,
+  })
   let past = (target: Eid, seq: number): Past => {
     let versions = opts.versions?.()
     if (versions) {
-      let { [TOMBSTONE]: grave, ...state } = tells.before(versions, target, seq)
-      // A component no longer kept leaves its last version open past a death.
-      return { state: grave ? {} : state, dead: !!grave }
+      return stood(tells.before(versions, target, seq))
     }
     return rebuild(rows(changes(
       and(eq(jc('entity'), idOf(target)), lt(jc('tx'), val(seq))),
@@ -860,10 +869,13 @@ export let log = (opts: LogOpts): Log => {
       ...s,
     })
 
-  /** Every transaction that touched one entity, newest first, cut to that
-   * entity. */
-  let entries = (target: Eid, n = 50): Entry[] =>
-    rows(select({
+  // The transactions that touched one entity, newest first, cut to it, and
+  // what it held before the oldest of them.
+  let recent = (
+    target: Eid,
+    n = 50,
+  ): { entries: Entry[]; prior: () => Past } => {
+    let found = rows(select({
       cols: [
         as(jc('tx'), 'id'),
         as(jt('ts'), 'ts'),
@@ -878,7 +890,28 @@ export let log = (opts: LogOpts): Log => {
       group: [jc('tx')],
       order: [desc(jc('tx'))],
       limit: val(n),
-    })).map((r) => entryOf(r, target))
+    }))
+    let versions = opts.versions?.()
+    if (!versions || !found.length) {
+      return {
+        entries: found.map((r) => entryOf(r, target)),
+        prior: () => past(target, num(found.at(-1)?.id)),
+      }
+    }
+    // Told together: apart, each transaction reads every version table it
+    // wrote to again.
+    let told = tells.window(versions, target, found.map((r) => num(r.id)))
+    return {
+      entries: found.map((r) =>
+        entryOf(r, target, told.patches.get(num(r.id)) ?? [])
+      ),
+      prior: () => stood(told.before),
+    }
+  }
+
+  /** Every transaction that touched one entity, newest first, cut to that
+   * entity. */
+  let entries = (target: Eid, n?: number): Entry[] => recent(target, n).entries
 
   /** Every transaction one instrument wrote, newest first, whole — a ledger
    * wants everything a transaction did, not one entity's part of it. */
@@ -912,10 +945,10 @@ export let log = (opts: LogOpts): Log => {
   /** What happened to one entity, oldest first, as Batch values carrying only
    * the movements about that entity — what the `history` tool reports. */
   let history = (target: Eid, n = 50): Batch[] => {
-    let window = entries(target, n).reverse()
-    if (!window.length) return []
-    let prior = past(target, window[0].seq)
-    return window.map((entry) => {
+    let { entries, prior: first } = recent(target, n)
+    if (!entries.length) return []
+    let prior = first()
+    return entries.reverse().map((entry) => {
       let batch = batchOf(entry, () => prior)
       prior = entry.patches.reduce(remember, prior)
       return batch

@@ -249,10 +249,17 @@ export let standsIn = (
   return (name) => names.has(storageName(vocab, name))
 }
 
-/** The components whose table of versions this file holds. */
-export let versionedIn = (driver: Driver, vocab: Vocab): string[] => {
+/** The components whose table of versions this file holds, of `among` where it
+ * is given. */
+export let versionedIn = (
+  driver: Driver,
+  vocab: Vocab,
+  among?: string[],
+): string[] => {
   let stands = standsIn(driver, vocab)
-  return [...covered(vocab)].filter((comp) => stands(beside(comp)))
+  let all = covered(vocab)
+  return (among ? [...new Set(among)].filter((c) => all.has(c)) : [...all])
+    .filter((comp) => stands(beside(comp)))
 }
 
 /** The components whose table of versions an install makes or grows: each

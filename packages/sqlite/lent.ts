@@ -107,12 +107,12 @@ export let versions = (
     let names = new Map(eids ? named(among(col('eid'), array(eids))) : [])
     if (eids && !names.size) return []
     let ids = eids && [...names.keys()]
-    let stand = versionedIn(driver, vocab)
     let reads = standing(driver, vocab, opts())
-    let asked = comps ?? (ids ? worn(driver, vocab, ids) : stand)
+    let asked = comps ?? (ids ? worn(driver, vocab, ids) : undefined)
+    let stand = versionedIn(driver, vocab, asked)
     // A component no longer kept (`journal: false`) has what was kept before;
     // one never kept has none, nor one nobody has written.
-    let found = asked.filter((c) => c != 'archetype' && stand.includes(c))
+    let found = stand.filter((c) => c != 'archetype')
       .flatMap((comp) => {
         let own = (name: string) => col(name, comp)
         return versionsIn(

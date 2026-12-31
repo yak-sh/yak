@@ -110,6 +110,49 @@ test('history over versions lists a create, patches and a death, in order', () =
   equal(tally(f.db, 'journal_field'), 0)
 })
 
+test('a longer history over versions takes no more reads, and says the same', () => {
+  let db = mem()
+  let f = build(db)
+  f.apply(f.page('p1', { title: 'Kickoff' }))
+  f.apply(
+    f.page('p1', { text: 'notes' }),
+    f.page('p1', { title: 'Retro' }, bob),
+  )
+  f.apply(f.page('p1', null))
+  f.apply(f.page('p1', { title: 'Again' }))
+  f.apply({ entity: { eid: 'p1' }, $delete: true })
+  f.apply(f.page('p1', { title: 'Back' }), {
+    entity: { eid: 'p1' },
+    pin: {},
+  })
+  for (let i = 0; i < 8; i++) f.apply(f.page('p1', { title: `Draft ${i}` }))
+  let all = f.j.entries('p1', 99)
+  for (let { seq, patches } of all) equal(patches, f.j.patches(seq, 'p1'))
+  // However far back it starts, a history says the same of each transaction.
+  let whole = f.j.history('p1', 99)
+  for (let n = 1; n <= all.length; n++) {
+    equal(f.j.history('p1', n), whole.slice(-n))
+  }
+  for (let b of whole) {
+    let mine = f.j.at(b.seq)!.deltas.filter((d) => d.target == 'p1')
+    equal(b.deltas, mine)
+  }
+  let query = db.query
+  let reads = 0
+  db.query = (...args: Parameters<typeof query>) => {
+    reads++
+    return query.apply(db, args)
+  }
+  let took = (n: number) => {
+    reads = 0
+    equal(f.j.history('p1', n).length, n)
+    return reads
+  }
+  let few = took(2)
+  equal(few > 0, true)
+  equal(took(8), few)
+})
+
 test('undo over versions restores an edit, a removal and a delete, and redoes', () => {
   let f = build()
   f.apply(f.page('p1', { title: 'Kickoff', text: 'one' }), {
