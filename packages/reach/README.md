@@ -234,9 +234,11 @@ equal(parts.map((p) => p.entities[0].entity.eid), [aliases.$new, aliases.$new])
 ## Rows that moved
 
 An entity that left a graph for another store stays behind under its eid and its
-number, wearing `moved{host, space, app, num}`: the host that holds it now, the
-space and app it is filed under there, and its number there. Links, edges and an
-id like `T-123` still resolve to it. List `@yaks/reach` in a stack to use it:
+number, wearing `moved{host, space, into, app, num}`: the host that holds it
+now, the space and app it is filed under there, that space's entity, and its
+number there. A rename changes a space's address and keeps its entity, so the
+space is opened by `into`. Links, edges and an id like `T-123` still resolve to
+it. List `@yaks/reach` in a stack to use it:
 
 - `@yaks/reach/vocab` declares `moved`, and `carried{}` for the copy in the
   store that took it: work somebody already has in hand.

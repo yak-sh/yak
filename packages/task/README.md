@@ -550,8 +550,8 @@ are about, through a remote the host lends (`@yaks/host/remotes`). `moving`
   and is filed on the space's project with the app as its `domain`, with the
   `requires`, `contains` and `cites` links among the tasks moved.
 - Here, once those read back, each task keeps its eid and number and wears
-  `moved{host, space, app, num}` (@yaks/reach). Its other components and its
-  comments go to the trash.
+  `moved{host, space, into, app, num}` (@yaks/reach). Its other components and
+  its comments go to the trash.
 
 If a component on a task or one of its comments cannot be sent, the task and its
 comments stay in the source store. The result names the task and component.
