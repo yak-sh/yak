@@ -1837,6 +1837,10 @@ Install `yak-unit-worker.conf` as `worker.conf` in `yak-work@.service.d` and
 and hand its claims back (./drain.ts), so systemd must wait longer than that
 before it kills one, whichever roles it serves.
 
+Install `yak-unit-web.conf` as `web.conf` in `yak-web@.service.d`. A stopping
+web lets a model's reply it is streaming finish for up to five minutes after its
+grace (@yaks/api `FINISH`); one with none open stops as soon as before.
+
 Install `yak-unit-failure.conf` as `tracker.conf` in each user unit template's
 drop-in directory (`yak-web@.service.d`, `yak-work@.service.d`,
 `yak-mail@.service.d`, `yak-tracker@.service.d`, and

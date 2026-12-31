@@ -16,7 +16,7 @@
 // The routes say nothing of who may ask. A machine opens them to another host
 // the way it opens any path, such as @yaks/tunnel's `callers.operator`.
 
-import type { Route } from '@yaks/api'
+import { finishes, type Route } from '@yaks/api'
 import { signins } from '@yaks/connections'
 import type { Host } from '@yaks/host'
 import type { Comp } from '@yaks/graph'
@@ -236,10 +236,16 @@ let steps = (
       throw error
     }
   }
+  let step = answering(serve, reporting(host, PATH))
   return [{
     method: 'POST',
     path: PATH,
-    handle: answering(serve, reporting(host, PATH)),
+    // A reply cut once it has shown text ends its turn: the other host never
+    // asks for it again. So a server that is stopping lets it finish.
+    handle: (request) => {
+      finishes(request)
+      return step(request)
+    },
   }, {
     method: 'POST',
     path: ACCOUNT,

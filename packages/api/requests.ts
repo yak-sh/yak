@@ -27,6 +27,13 @@ let readers = new WeakMap<Request, () => void>()
  * as it does a GET, and the drain no longer waits for it. */
 export let reads = (request: Request): void => readers.get(request)?.()
 
+let finishers = new WeakMap<Request, () => void>()
+
+/** A request whose streamed answer is worth waiting for, such as a model's
+ * reply, which nobody can take up where it was cut: the cut at the end of a
+ * grace leaves it streaming, and only the listener's last cut ends it. */
+export let finishes = (request: Request): void => finishers.get(request)?.()
+
 let cuts = new WeakMap<Request, AbortSignal>()
 
 // A caller that hung up hears nothing: 499 only names it in logs. A read the
@@ -45,7 +52,12 @@ export let cutOf = (request: Request): AbortSignal | undefined =>
 /** `inner`, a call a handler makes of its own host to answer `outer`: the
  * listener lets it go, cuts it and waits for it as it does `outer`. */
 export let within = (outer: Request, inner: Request): Request => {
-  for (let kept of [owners, readers, cuts] as WeakMap<Request, unknown>[]) {
+  for (
+    let kept of [owners, readers, finishers, cuts] as WeakMap<
+      Request,
+      unknown
+    >[]
+  ) {
     let held = kept.get(outer)
     if (held) kept.set(inner, held)
   }
@@ -170,6 +182,7 @@ export let requests = (handler: Handler) => {
   let open = new Map<Request, string>()
   let producers = new Map<Promise<unknown>, Request>()
   let outputs = new Map<Request, AbortController>()
+  let finishing = new WeakSet<Request>()
   let producing = (request: Request) =>
     [...producers.values()].includes(request)
   let bodies = new Set<Promise<void>>()
@@ -264,6 +277,7 @@ export let requests = (handler: Handler) => {
         gone.resolve(closing())
       }
       cuts.set(request, cut.signal)
+      finishers.set(request, () => void finishing.add(request))
       readers.set(request, () => {
         read = true
         leave()
@@ -294,11 +308,13 @@ export let requests = (handler: Handler) => {
       return Promise.race([answered, gone.promise])
     },
     /** Cut what may be cut, for `reason`: what a cut read rejects with, so
-     * whoever catches it can tell whose doing it was. */
-    cancel: (reason?: unknown) => {
+     * whoever catches it can tell whose doing it was. An answer that
+     * `finishes` is left until the `last` cut. */
+    cancel: (reason?: unknown, last = false) => {
       cut.abort(reason)
       for (let [request, quiet] of outputs) {
-        if (!producing(request)) quiet.abort(reason)
+        if (producing(request) || !last && finishing.has(request)) continue
+        quiet.abort(reason)
       }
     },
     drain: async () => {

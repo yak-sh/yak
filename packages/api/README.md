@@ -938,8 +938,11 @@ Stopping, it takes no new connection, closes its sockets and lets the requests
 in flight finish for `grace` seconds (`GRACE`, 10). After that it cancels `GET`,
 `HEAD` and `OPTIONS` reads, cuts every answer still streaming that no admitted
 write is producing (an MCP call's event stream), and waits for admitted writes
-before returning. A read or an answer that never ends cannot hold the process.
-`share` lets a second server started the same way listen on the port at once
+before returning. A read or an answer that never ends cannot hold the process. A
+route whose streamed answer cannot be taken up where it was cut, such as a
+model's reply, calls `finishes(request)`: that answer goes on for up to five
+minutes more (`FINISH`), so a supervisor has to wait longer than that. `share`
+lets a second server started the same way listen on the port at once
 (SO_REUSEPORT; Deno needs `--unstable-net`, which this repository's deno.json
 turns on), and `ready` names a file it writes its pid to once listening: a
 replacement answers before the server it replaces stops, the way `yak restart`

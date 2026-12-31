@@ -44,6 +44,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import type { Runner } from '@yaks/tools'
 import { CallError } from '@yaks/tools/errors'
+import { type Clock, system } from '@yaks/fp'
 import {
   denoListen,
   denoReady,
@@ -62,6 +63,11 @@ export { HOSTNAME, PORT, served } from './address.ts'
  * and cutting streamed answers. Admitted writes drain even after this grace
  * expires. */
 export let GRACE = 10
+
+/** How long after that grace an answer that `finishes` (./requests.ts), such
+ * as a model's reply, may go on (ms). A supervisor has to wait longer than
+ * both before it kills the server. */
+export let FINISH = 300_000
 
 /** What this tool needs from the host that composed it: the request handler to
  * answer with, the duties it takes over while it is up, and the config
@@ -186,6 +192,7 @@ export let runs = (
   host: Serving,
   options: { token?: string; hosts?: string[]; listeners?: Endpoint[] } = {},
   listen: Listen = denoListen,
+  clock: Clock = system,
 ): Runs => ({
   serve: async (call): Promise<Bundle[]> => {
     let handler = host.handler
@@ -318,6 +325,10 @@ export let runs = (
       void server.shutdown()
       clearTimeout(timer)
       active.cancel(host.stopping.reason)
+      let last = clock.after(
+        FINISH,
+        () => active.cancel(host.stopping.reason, true),
+      )
       let phase = 'request cleanup'
       let waiting = setTimeout(() =>
         console.error(
@@ -330,6 +341,7 @@ export let runs = (
         await server.finished
       } finally {
         clearTimeout(waiting)
+        last()
       }
       await unready?.()
       host.served?.()

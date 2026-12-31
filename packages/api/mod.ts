@@ -97,7 +97,7 @@ export { firstImport } from './import.ts'
 export { published } from './publish.ts'
 export { readBody, writeBytes, writeSize } from './body.ts'
 export { applyBatches } from './batches.ts'
-export { cutOf, reads, within } from './requests.ts'
+export { cutOf, finishes, reads, within } from './requests.ts'
 export {
   fault,
   faults,

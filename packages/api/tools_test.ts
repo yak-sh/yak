@@ -1,10 +1,10 @@
 /// <reference lib="deno.ns" />
-import { equal, test, tick } from '@yaks/testing'
+import { clock, equal, test, tick } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { Bundle, Graph } from '@yaks/graph'
-import { entering, runs, type Serving } from './tools.ts'
+import { entering, FINISH, runs, type Serving } from './tools.ts'
 import { denoUpgrade, type Incoming, type Listen } from './deno.ts'
-import { cutOf, reads } from './requests.ts'
+import { cutOf, finishes, reads } from './requests.ts'
 
 test('a host that composed no handler has nothing to serve', async () => {
   await assertRejects(
@@ -237,6 +237,61 @@ test("a call cut at the end of the grace is given the host's reason for stopping
   equal((await answer).status, 503)
   await work
   equal(cut?.reason === stopping.signal.reason, true)
+})
+
+// Two replies that finish: one ends on its own after the grace, the other never
+// does, and the server stops without it once its time is up.
+test('a stopping server lets a reply that finishes go on, for a bounded time', async () => {
+  let time = clock()
+  let stopping = new AbortController()
+  let finished = Promise.withResolvers<void>()
+  let bound = Promise.withResolvers<Incoming>()
+  let outs: ReadableStreamDefaultController<Uint8Array>[] = []
+  let host = {
+    config: {},
+    stopping: stopping.signal,
+    duties: () => Promise.resolve(),
+    handler: (request: Request) => {
+      finishes(request)
+      return new Response(
+        new ReadableStream({ start: (out) => void outs.push(out) }),
+      )
+    },
+  } as unknown as Serving
+  let bodies: Promise<string>[] = []
+  let listen: Listen = (_opts, handle) => {
+    bound.resolve(handle)
+    return {
+      finished: finished.promise,
+      // As a listener does, it ends once every reply it is sending has.
+      shutdown: () => Promise.all(bodies).then(() => finished.resolve()),
+    }
+  }
+  let stopped = false
+  let work = Promise.resolve(
+    runs(host, {}, listen, time).serve(
+      { entity: { eid: 'serve' }, call: { to: 'serve', args: { grace: 0 } } },
+      {} as Graph,
+    ),
+  ).then(() => stopped = true)
+  let handle = await bound.promise
+  for (let path of ['ends', 'hangs']) {
+    let answer = await handle(
+      new Request(`http://box/${path}`, { method: 'POST' }),
+      { remoteAddr: { hostname: '127.0.0.1', port: 1 } },
+    )
+    bodies.push(answer.text())
+  }
+  stopping.abort()
+  await tick()
+  outs[0].enqueue(new TextEncoder().encode('the rest'))
+  outs[0].close()
+  equal(await bodies[0], 'the rest')
+  await time.advance(FINISH - 1)
+  equal(stopped, false)
+  await time.advance(1)
+  await work
+  equal(await bodies[1], '')
 })
 
 test("a listener's marked request still upgrades to a socket that answers", async () => {

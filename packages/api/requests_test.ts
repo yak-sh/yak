@@ -2,7 +2,7 @@
 // Request owners end before their reader closes; admitted writes keep going.
 import { equal, ok, test } from '@yaks/testing'
 import { requested, served } from './request.ts'
-import { cutOf, reads, requests } from './requests.ts'
+import { cutOf, finishes, reads, requests } from './requests.ts'
 import { faults, refuse } from './refuse.ts'
 
 let read = (() => {
@@ -189,6 +189,26 @@ test("a write's request is told of the cut, a read's is not", async () => {
   await active.handle(new Request('http://test/mcp', { method: 'POST' }))
   active.cancel()
   equal(told.map((signal) => signal?.aborted), [undefined, true])
+})
+
+test('an answer said to finish streams past the cut, until the last one', async () => {
+  let ended: string[] = []
+  let active = requests((request) => {
+    let name = new URL(request.url).pathname
+    if (name == '/step') finishes(request)
+    return new Response(
+      new ReadableStream({ cancel: () => void ended.push(name) }),
+    )
+  })
+  for (let name of ['/events', '/step']) {
+    await active.handle(new Request(`http://test${name}`, { method: 'POST' }))
+  }
+  active.cancel()
+  await active.drain()
+  equal([ended, active.open().map((r) => r.path)], [['/events'], ['/step']])
+  active.cancel(undefined, true)
+  await active.drain()
+  equal([ended, active.open()], [['/events', '/step'], []])
 })
 
 test('shutdown surfaces an unexpected response cancellation failure', async () => {
