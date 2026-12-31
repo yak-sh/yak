@@ -20,7 +20,10 @@ export type Timing = Record<Phase, number> & {
 export type Report = (phase: Phase | 'hits' | 'misses', value: number) => void
 
 /** Start a phase only when someone is listening; finish it even on failure. */
-export let phase = (report: Report | undefined, name: Phase) => {
+export let phase = <Name extends string>(
+  report: ((name: Name, ms: number) => void) | undefined,
+  name: Name,
+) => {
   let at = report ? performance.now() : 0
   let finished = false
   return () => {

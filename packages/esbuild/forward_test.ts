@@ -175,3 +175,83 @@ test('a lost container connection retries the same compile once', async () => {
   equal(await answer.text(), 'Container suddenly disconnected, try again')
   equal(failed.jobs.length, 2)
 })
+
+test('a slow compiler answer logs only fixed timing metrics without reading the body', async () => {
+  let now = 0
+  let logs: unknown[] = []
+  let answer = await forwarded(job(), (_req, retry) => {
+    now += 20_000
+    return Promise.resolve(
+      retry
+        ? new Response('compiled', {
+          headers: {
+            'server-timing':
+              'compiler_unknown;dur=9, compiler_container;dur=1234, ' +
+              'compiler_registry;dur=12.5;desc="private", compiler_package;dur=1000',
+          },
+        })
+        : new Response('replaced', { status: REPLACED }),
+    )
+  }, { now: () => now, slow: (details) => logs.push(details) })
+  equal(logs, [{
+    status: 200,
+    retry: 20_000,
+    call: 20_000,
+    stages: { container: 1234, registry: 12.5, package: 1000 },
+  }])
+  equal(await answer.text(), 'compiled')
+  equal(
+    answer.headers.get('server-timing')?.includes(
+      'compiler_retry;dur=20000.000',
+    ),
+    true,
+  )
+  await forwarded(job(), () => Promise.resolve(new Response()), {
+    now: () => now,
+    slow: (details) => logs.push(details),
+  })
+  equal(logs.length, 1)
+})
+
+test('the container times package and pack answers without changing their sealed bodies', async () => {
+  let serve = serving()
+  let post = (body: unknown) =>
+    serve(
+      new Request('http://compiler/', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    )
+  let pkg = await post({
+    package: {
+      name: 'kit',
+      version: '1.0.0',
+      toolkit: {
+        version: '1.0.0',
+        files: {
+          'package.json': '{"type":"module","main":"index.js"}',
+          'index.js': 'export let n = 1',
+        },
+      },
+    },
+    origin: 'https://yaks.app',
+  })
+  equal(pkg.status, 200)
+  equal(
+    /compiler_package_modules;dur=\d/.test(pkg.headers.get('server-timing')!),
+    true,
+  )
+  equal(/compiler_package;dur=\d/.test(pkg.headers.get('server-timing')!), true)
+  let text = (bytes: Uint8Array | null) => new TextDecoder().decode(bytes!)
+  equal(typeof JSON.parse(text(await opened(pkg))).entries.kit, 'string')
+
+  let pack = await post({
+    pack: { roots: ['index.js'], modules: { 'index.js': 'export let n = 1' } },
+  })
+  equal(pack.status, 200)
+  equal(/compiler_pack;dur=\d/.test(pack.headers.get('server-timing')!), true)
+  equal(
+    typeof JSON.parse(text(await opened(pack))).entries['index.js'],
+    'string',
+  )
+})

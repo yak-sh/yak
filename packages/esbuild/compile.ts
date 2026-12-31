@@ -31,7 +31,13 @@ import {
   shared,
   unexported,
 } from './shared.ts'
-import { header, phase, type Report, type Timing } from './timing.ts'
+import {
+  header,
+  phase,
+  type Report,
+  timed as timedAnswer,
+  type Timing,
+} from './timing.ts'
 import { type Shelves, timed } from './shelf.ts'
 import { homes, REGISTRY } from './home.ts'
 import {
@@ -78,17 +84,30 @@ export type PackageJob = {
  * home its modules name is filled from, by its SHA-256 (./home.ts). */
 export type CompiledPackage = Compiled & { tarballs: Record<string, string> }
 
+type PackageReport = (
+  name: 'install' | 'registry' | 'shelf' | 'package_modules',
+  ms: number,
+) => void
+
 /** Compile one package version on its own (./package.ts): nothing it
  * imports is installed, since every import of another package stays bare.
  * A toolkit package's resources are kept beside its modules, under its
  * package's name; an npm package's are served from its home on `origin`. */
 export let compilePackage = async (
   { package: { name, version, toolkit, subpath }, origin }: PackageJob,
-  { get = fetch, shelves }: { get?: typeof fetch; shelves?: Shelves } = {},
+  { get = fetch, shelves, report }: {
+    get?: typeof fetch
+    shelves?: Shelves
+    report?: PackageReport
+  } = {},
 ): Promise<CompiledPackage> => {
   let key = packageKey(name, version, subpath)
   let fs = new npm.Files()
   let root = `node_modules/${name}/`
+  let modules = (options: Parameters<typeof packageModules>[3]) => {
+    let building = phase(report, 'package_modules')
+    return packageModules(fs, name, key, options).finally(building)
+  }
   if (toolkit) {
     if (toolkit.version != version) {
       throw new Error(`${name} is at ${toolkit.version} here, not ${version}`)
@@ -103,7 +122,7 @@ export let compilePackage = async (
         ]),
       ),
     )
-    let built = await packageModules(fs, name, key, {
+    let built = await modules({
       moved: (path) => urlOf(`./${base}/${path.slice(root.length)}`),
       subpath,
     })
@@ -115,15 +134,18 @@ export let compilePackage = async (
   if (!valid(version)) {
     throw new Error(`${name}@${version} is not an exact version`)
   }
+  let shelf = shelves && timed(shelves, report && ((ms) => report('shelf', ms)))
+  let installing = phase(report, 'install')
   let { warnings } = await npm.install(fs, { [name]: version }, get, REGISTRY, {
-    shelf: shelves?.packages,
+    shelf: shelf?.packages,
+    report: report && ((ms) => report('registry', ms)),
     alone: true,
-  })
+  }).finally(installing)
   if (fs.read(`${root}package.json`) == null) {
     throw new Error(warnings.join('; ') || `${key} did not install`)
   }
   let home = homes((n) => fs.tarball(n), origin)
-  let built = await packageModules(fs, name, key, {
+  let built = await modules({
     moved: home.moved,
     subpath,
   })
@@ -551,8 +573,20 @@ let answered = async (
   if (req.method != 'POST') return new Response('POST a job', { status: 405 })
   let began = performance.now()
   let job = await req.json() as Job | PackageJob | PackJob
-  if ('package' in job) return await packageAnswer(job, shelves)
-  if ('pack' in job) return await packAnswer(job)
+  if ('package' in job) {
+    let stages: Record<string, number> = {}
+    let answer = await packageAnswer(job, shelves, (name, ms) => {
+      stages[name] = (stages[name] ?? 0) + ms
+    })
+    return timedAnswer(answer, {
+      ...stages,
+      package: performance.now() - began,
+    })
+  }
+  if ('pack' in job) {
+    let answer = await packAnswer(job)
+    return timedAnswer(answer, { pack: performance.now() - began })
+  }
   if (!('ask' in job)) {
     return new Response('the compiler knows no such job', { status: UNKNOWN })
   }
@@ -588,9 +622,13 @@ let answered = async (
 
 // A package job's answer: the compiled package, or what stopped it, as a
 // line, with 422.
-let packageAnswer = async (job: PackageJob, shelves?: Shelves) => {
+let packageAnswer = async (
+  job: PackageJob,
+  shelves: Shelves | undefined,
+  report: PackageReport,
+) => {
   try {
-    return Response.json(await compilePackage(job, { shelves }))
+    return Response.json(await compilePackage(job, { shelves, report }))
   } catch (e) {
     if (e instanceof Stopped) {
       return new Response(e.message, { status: REPLACED })
