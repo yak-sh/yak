@@ -377,3 +377,46 @@ test(
   },
   { skip: !supported },
 )
+
+test(
+  'a complete backup deletes only nights 30 days in the trash',
+  async () => {
+    let f = await fixture()
+    try {
+      await sqlite(
+        `${f.data}/yak.db`,
+        'create table entity(body); insert into entity values(1);',
+      )
+      let night = async (path: string, days: number) => {
+        await Deno.mkdir(`${f.remote}/${path}`, { recursive: true })
+        let file = `${f.remote}/${path}/counts`
+        await Deno.writeTextFile(file, path)
+        let then = new Date(Date.now() - days * 86_400_000)
+        await Deno.utime(file, then, then)
+      }
+      await night('trash/snapshots/2026-01-01T000000Z', 31)
+      await night('trash/snapshots/2026-01-02T000000Z', 29)
+      await night('snapshots/2026-01-03T000000Z', 40)
+      // A night is its files: a bucket has no empty directories to leave.
+      let names = (path: string) =>
+        [...Deno.readDirSync(`${f.remote}/${path}`)].map((e) => e.name)
+          .filter((n) =>
+            [...Deno.readDirSync(`${f.remote}/${path}/${n}`)].length
+          )
+          .sort()
+
+      let failed = await f.run([], 101)
+      assert(!failed.success)
+      assertEquals(names('trash/snapshots').length, 2)
+
+      let backup = await f.run([], 1_000_000)
+      assert(backup.success, text(backup.stderr))
+      assertEquals(names('trash/snapshots'), ['2026-01-02T000000Z'])
+      assertEquals(names('snapshots').length, 2)
+      assert(names('snapshots').includes('2026-01-03T000000Z'))
+    } finally {
+      await f.close()
+    }
+  },
+  { skip: !supported },
+)

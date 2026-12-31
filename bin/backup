@@ -1,10 +1,11 @@
 #!/bin/bash
 # Back up the yak data dir (~/.yak or $YAK_DATA) to R2, keeping the newest
-# seven nights active there and older nights in trash. Set
-# YAK_BACKUP_KEEP_EXISTING=1 for a hand run that must not move any night.
-# Bucket lifecycle expiry and multipart abort rules must be disabled: an old
-# snapshot cannot be regenerated from the changing live graph. Accepted parts
-# remain available for recovery after an interrupted transfer.
+# seven nights active there and older nights in trash for 30 days more. Set
+# YAK_BACKUP_KEEP_EXISTING=1 for a hand run that must not move or delete any
+# night. Bucket lifecycle expiry must stay disabled: only a run that completed
+# its own night deletes an old one, so nights stop expiring when backups stop
+# completing. Multipart abort rules must be disabled too: accepted parts remain
+# available for recovery after an interrupted transfer.
 #
 # A **night** is one run's prefix in the bucket, snapshots/<UTC time>/:
 #   yak.db.zst, tracker.db.zst  each database page for page, as one read
@@ -102,6 +103,8 @@ PATH="${sqlite%/*}:$PATH"
 data="${YAK_DATA:-$HOME/.yak}"
 remote="${YAK_BACKUP_REMOTE:-r2:yak-graph-backups}"
 keep=7
+# How long a night stays in the trash after it is moved there.
+trashed=30d
 # KiB the live graph keeps free to grow into, whatever a night writes.
 reserve=${YAK_BACKUP_RESERVE:-5242880}
 databases="yak.db tracker.db"
@@ -500,8 +503,8 @@ backup() {
   cat "$work/yak.db.counts" "$work/tracker.db.counts" > "$work/counts"
   rclone copyto "$work/counts" "$remote/snapshots/$night/counts"
 
-  # Only a complete night moves older and partial nights into trash. The
-  # trash is never purged by a backup; restore accepts trash/<night>.
+  # Only a complete night moves older and partial nights into trash, and
+  # deletes what has been there for $trashed. restore accepts trash/<night>.
   begin "list nights"
   nights=$(completed)
   kept=$(printf '%s\n' "$nights" | tail -n "$keep")
@@ -517,6 +520,12 @@ backup() {
     begin "trash nights"
     rclone move --delete-empty-src-dirs "$remote/snapshots" \
       "$remote/trash/snapshots" "$@"
+    # The server's time is when a file was moved here; the time rclone keeps
+    # beside it is when the night was made. The listing starts at the root,
+    # which exists before the first night is trashed.
+    begin "expire trash"
+    rclone delete --use-server-modtime --min-age "$trashed" \
+      --include "/trash/snapshots/**" "$remote"
   fi
 
   n=$(awk -F "$tab" '$1 == "yak.db" && $2 == "entity" { print $3 }' \
