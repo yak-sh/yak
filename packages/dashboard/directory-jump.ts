@@ -34,7 +34,6 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
   return apps.flatMap((app) => {
     let actions = appActions(app.slug, {
       at,
-      editor: true,
       manage: can('operator') ? `${aboutPath(space.slug, app.slug)}#app` : null,
       visits: can('visits')
         ? `${managePath('visits', space.slug)}#visits-${app.slug}`
@@ -46,12 +45,9 @@ let appLinks = ({ space, role, apps }: Visible, host: Host): Destination[] => {
         href: versionPath(space.slug, app.slug, app.version),
       }
     }
-    let first = app.version || app.publishing?.length
-      ? 'open'
-      : actions.edit
-      ? 'edit'
-      : 'data'
-    let subtitle = first == 'open' ? name(space) : `Draft in ${name(space)}`
+    let live = app.version || app.publishing?.length
+    let first = !live && actions.edit ? 'edit' : 'open'
+    let subtitle = live ? name(space) : `Draft in ${name(space)}`
     return Object.entries(actions).flatMap(([key, action]) =>
       !action?.href || key == 'open' && first != 'open' ? [] : [{
         title: key == first ? name(app) : `${action.label} · ${name(app)}`,

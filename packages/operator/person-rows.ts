@@ -557,7 +557,6 @@ export let personReads = <E extends Host & ViewsEnv>(
     generatedIcon: a.generatedIcon,
     home: a.home || undefined,
     access: a.access,
-    chat: a.chat,
     gallery: host.gallery(a) || undefined,
     installed: !!a.installed || undefined,
     visits: a.meter?.visits || undefined,

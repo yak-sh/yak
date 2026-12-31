@@ -69,9 +69,8 @@ export let spaceSaves = <E extends ManageEnv>(
         : answered(req, env, { say: 'Saved.' })
     }
     let form = await req.formData().catch(() => new FormData())
-    if (view == 'apps' && (form.has('renameApp') || form.has('chatApp'))) {
-      let chat = form.has('chatApp')
-      let eid = String(form.get(chat ? 'chatApp' : 'renameApp') ?? '')
+    if (view == 'apps' && (form.has('renameApp'))) {
+      let eid = String(form.get('renameApp') ?? '')
       let title = String(form.get('title') ?? '').trim()
       let { app } = await dir.target(space.eid, who.person, eid)
       if (!app) {
@@ -86,13 +85,11 @@ export let spaceSaves = <E extends ManageEnv>(
         await host.pageTool(env, dir, who.person)('app_set', {
           space: space.slug,
           app: app.eid,
-          ...chat ? { chat: String(form.get('chat') ?? '') } : { title },
+          title,
         })
         let name = app.title || app.slug
         return answered(req, env, {
-          say: chat
-            ? `Saved Operator chat settings for ${name}.`
-            : `${name} is now called ${title}.`,
+          say: `${name} is now called ${title}.`,
         })
       } catch (error) {
         if (!(error instanceof CallError)) throw error

@@ -111,8 +111,8 @@ test('a private app and its data are visible to its readers and absent from publ
 
   let links = await ledgerLinks(guest.cookie)
   let paths = links.map(({ href }) => new URL(href).pathname)
-  assertEquals(paths.sort(), ['/ledger/', '/ledger/_web/data'])
-  let data = new URL(links.find((d) => d.href.endsWith('/_web/data'))!.href)
+  assertEquals(paths, ['/ledger/'])
+  let data = new URL('_web/data', links[0].href)
   let response = await k.at(data.host, data.pathname, {
     headers: { cookie: guest.cookie },
   })

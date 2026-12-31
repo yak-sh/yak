@@ -5,10 +5,12 @@ description: "Embedded Operator Chat (yaks.app). Add the space's Operator or a n
 
 # Embedded Operator Chat
 
-In **Manage → Apps**, a space owner opens the app’s **⋯ → Operator chat** and
-chooses **Signed-in people** or **Anyone, including guests**. Chat starts
-**Off**. The same setting is `app_set(app, chat: 'signed-in')`, `'anyone'` or
-`'off'`. People still need [access to the app](./sharing.md#access-settings).
+Chat starts off. A space owner asks for it, and their Operator or assistant
+turns it on with `app_set(app, chat: 'signed-in')` for signed-in people or
+`'anyone'` to include guests; `'off'` turns it off. Chat uses the space’s model
+budget, so the Operator asks the owner to approve when someone else’s words led
+to the request. People still need
+[access to the app](./sharing.md#access-settings).
 
 Try the conversation in the live app. Preview links cannot open a visitor’s
 chat.

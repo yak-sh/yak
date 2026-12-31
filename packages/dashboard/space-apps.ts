@@ -52,7 +52,6 @@ export type Named = Stamp & { name?: string }
 export type Listed = MarkedApp & {
   home?: boolean
   access?: string | null
-  chat?: ChatAccess
   /** how it stands with the gallery, said to its owner */
   gallery?: string
   /** whether it was installed from the gallery */
@@ -145,6 +144,3 @@ export let writersOf = (apps: Listed[]): Writers =>
       )
     ),
   )
-
-export { CHAT } from '@yaks/platform/directory-types'
-export type { ChatAccess } from '@yaks/platform/directory-types'

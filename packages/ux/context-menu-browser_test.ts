@@ -168,6 +168,21 @@ test('a card in another space names its own Operator and keeps destructive actio
   equal(askTarget($('a')), undefined)
 })
 
+test('a menu whose own action leads to the Operator offers no second Ask', () => {
+  let { $, menu } = page(h(MoreMenu, {
+    id: 'menu-recipes',
+    label: 'Actions',
+    actions: { edit: { label: 'Edit', href: '/operator', asks: true } },
+    entity: { eid: 'recipes', title: 'Recipes' },
+  }))
+  $('body').setAttribute('data-operator-name', 'Robin')
+  menu.showPopover()
+  equal(
+    [...menu.querySelectorAll('[role=menuitem]')].map((el) => el.textContent),
+    ['Edit'],
+  )
+})
+
 test('an item’s menu draws what can be offered, the losing one last', () => {
   let { menu } = page()
   equal(
@@ -300,6 +315,40 @@ test('a press on an item does it and closes the menu', async () => {
     send($('a'), 'contextmenu', { clientX: 10, clientY: 10 })
     equal(send(menu.querySelector('[popovertarget]')!, 'click'), true)
     equal([state().shown, opened()], [false, true])
+  } finally {
+    if (prior) Object.defineProperty(navigator, 'clipboard', prior)
+    else delete (navigator as { clipboard?: unknown }).clipboard
+  }
+})
+
+test('Share with no share sheet copies the link and says so, or says it could not', async () => {
+  let prior = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  let link = 'https://jo.yaks.app/recipes/'
+  try {
+    for (let works of [true, false]) {
+      let copied: string[] = []
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: (s: string) =>
+            works
+              ? Promise.resolve(void copied.push(s))
+              : Promise.reject(new Error('refused')),
+        },
+        configurable: true,
+      })
+      let { $, menu, send } = page(h(MoreMenu, {
+        id: 'menu-recipes',
+        label: 'Recipes',
+        actions: { share: { label: 'Share', share: '/recipes/' } },
+      }))
+      send(menu.querySelector('[data-share]')!, 'click')
+      await new Promise((done) => setTimeout(done))
+      equal(copied, works ? [link] : [])
+      equal(
+        $('.Toast[role=status]').textContent,
+        works ? 'Link copied.' : `The link could not be copied: ${link}`,
+      )
+    }
   } finally {
     if (prior) Object.defineProperty(navigator, 'clipboard', prior)
     else delete (navigator as { clipboard?: unknown }).clipboard

@@ -61,15 +61,14 @@ test('an app made, renamed or trashed elsewhere redraws the list without a reloa
   equal(names(root), ['Ark'])
 })
 
-test('the app row and its Open and Edit data actions stay in this tab', () => {
+test('the app row opens its app in this tab', () => {
   let { root } = bound(apps(1))
   let at = 'https://ada.yaks.app/kite'
   let opening = (href: string) =>
     [...root.querySelectorAll(`a[href="${href}"]`)].map((a) =>
       a.getAttribute('target')
     )
-  equal(opening(`${at}/`), ['_self', '_self'])
-  equal(opening(`${at}/_web/data`), ['_self'])
+  equal(opening(`${at}/`), ['_self'])
   equal(
     root.querySelector('.Rows_Open')?.getAttribute('data-warm'),
     `${at}/_web/warm`,

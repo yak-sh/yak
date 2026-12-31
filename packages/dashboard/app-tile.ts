@@ -4,7 +4,7 @@
 // says where it lives and when it last changed, and who changed it where that
 // was not the person looking, such as an agent writing for them.
 // A repair update leads that same line so it never shifts the rows below.
-// Glyphs show who may use the app and whether it is the homepage.
+// The line also says who may use the app and whether it is the homepage.
 // Open the menu with ⋯, a right-click or a long press
 // (@yaks/ux/context-menu). What can be done with an app is `appActions`, the
 // one list its menu and its own link are drawn from, wherever an
@@ -13,8 +13,8 @@
 // Page context: `at`, the space's own address, on a page that is not there;
 // `host`, the space's own host, said before the app's path;
 // `icon`, the picture to wear for a viewer the app's own would be
-// refused to (a private app, before they are in); `editor`, a ⋯ and its data
-// editor for someone who may open it; `manage`, where it is edited;
+// refused to (a private app, before they are in); `editor`, a ⋯ for
+// someone who may open it; `manage`, where it is edited;
 // `rename` and `trash`, the dialogs that rename it and move it to the trash
 // on this page; `visits`, where its visits are
 // counted; `made` and `deployed`, when it was made and last deployed, and by
@@ -28,7 +28,6 @@ import { type ComponentRenderer, render } from '@yaks/react'
 import { define, type Registry } from '@yaks/render'
 import { loadVocab, type Vocab } from '@yaks/vocab'
 import { once } from '@yaks/fp'
-import { Icon } from '@yaks/ui/Icon'
 import { Rows } from '@yaks/ui/Rows'
 import { WARM } from '@yaks/ui/navigate'
 import { Time } from '@yaks/ui/Time'
@@ -39,39 +38,17 @@ import {
   MoreMenu,
 } from '@yaks/ux/context-menu'
 import { createElement as h } from 'react'
-import type { IconNode } from 'lucide'
-// @ts-types="@yaks/ui/lucide"
-import Globe from 'lucide/dist/esm/icons/globe.mjs'
-// @ts-types="@yaks/ui/lucide"
-import House from 'lucide/dist/esm/icons/house.mjs'
-// @ts-types="@yaks/ui/lucide"
-import Lock from 'lucide/dist/esm/icons/lock.mjs'
-// @ts-types="@yaks/ui/lucide"
-import Pencil from 'lucide/dist/esm/icons/pencil.mjs'
 import { appMarkImage, appWarmAt, type MarkedApp } from '@yaks/platform/routes'
 import { appActions, type AppAround, appMenuId } from './app-actions.ts'
 import type { Stamp, Writers } from './stamps.ts'
 
-// Who may use an app, as a glyph and the words its tooltip says.
-let ACCESS = {
-  public: [
-    Globe,
-    'Public: anyone can open it, and its members change its data',
-  ],
-  open: [
-    Pencil,
-    'Open: anyone with the link can open it and change its data',
-  ],
-  private: [Lock, 'Private: only people let in can open it'],
-} as const
-
-// A glyph that stands for a word: said to a screen reader and in a tooltip.
-let glyph = (of: IconNode, words: string) =>
-  h(
-    Rows.Signal,
-    { role: 'img', 'aria-label': words, 'data-tip': words },
-    h(Icon, { of }),
-  )
+// Who may use an app, in words.
+let ACCESS: Record<string, string> = {
+  public: 'Anyone with the link',
+  open: 'Anyone with the link can edit',
+  friends: 'Members and friends',
+  private: 'Members only',
+}
 
 export { appActions, type AppAround, appMenuId }
 
@@ -87,17 +64,20 @@ export let app: ComponentRenderer = {
     }
     let title = (b.doc as { title?: string } | undefined)?.title || a.slug
     let at = `${ctx.at ?? ''}/${a.slug}`
-    // The space's host, which its homepage opens at.
-    let space = ctx.host || (ctx.at ? new URL(String(ctx.at)).host : '')
     let changed = (ctx.deployed ?? ctx.made) as Stamp | null | undefined
     let names = (ctx.writers ?? new Map()) as Writers
     let by = changed?.by && changed.by != ctx.me
       ? names.get(changed.by)
       : undefined
-    let access = ACCESS[a.access as keyof typeof ACCESS]
+    let access = ACCESS[a.access ?? '']
     let actions = appActions(a.slug, ctx as AppAround)
     let menu = appMenuId(b.entity.eid)
-    let offer = { id: menu, label: title, actions }
+    // The row opens the app, so its menu offers the rest.
+    let offer = {
+      id: menu,
+      label: title,
+      actions: { ...actions, open: undefined },
+    }
     // The app keeps its row as its name, activity and position change.
     let sift = {
       'data-key': b.entity.eid,
@@ -134,7 +114,10 @@ export let app: ComponentRenderer = {
           null,
           ctx.repair ? h('span', { role: 'status' }, String(ctx.repair)) : null,
           ctx.repair ? ' · ' : null,
+          // Said before the address, which a narrow row cuts off.
+          access ? `${access} · ` : null,
           `${ctx.host ?? ''}/${a.slug}`,
+          b.home ? ' · Homepage' : null,
           changed
             ? [
               ' · changed ',
@@ -148,19 +131,6 @@ export let app: ComponentRenderer = {
       h(
         Rows.Actions,
         { mod: 'compact' },
-        b.home
-          ? glyph(
-            House,
-            `The homepage: it opens at ${space || 'the space’s address'}`,
-          )
-          : ctx.manage || access
-          ? h(Rows.Signal, null)
-          : null,
-        access
-          ? glyph(access[0], access[1])
-          : ctx.manage
-          ? h(Rows.Signal, null)
-          : null,
         ctx.editor
           ? h(MoreMenu, { ...offer, triggerLabel: `More for ${title}` })
           : h(ActionMenu, offer),

@@ -306,7 +306,6 @@ test('an app’s menu is not drawn with the side, but as its link wants it', () 
         ['Open', 'https://ada.yaks.app/notes/'],
         ['Edit', link.getAttribute('href')],
         ['Share', 'https://ada.yaks.app/notes/'],
-        ['Copy link', 'https://ada.yaks.app/notes/'],
       ],
     )
   } finally {

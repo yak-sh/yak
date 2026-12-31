@@ -34,10 +34,6 @@ let links = (root: Element) =>
     a.textContent,
     a.getAttribute('href'),
   ])
-let said = (root: Element) =>
-  [...root.querySelectorAll('[role=img]')].map((m) =>
-    m.getAttribute('data-tip')
-  )
 let bundle = {
   entity: { eid: 'app-1' },
   app: { slug: 'recipes', access: 'private' },
@@ -75,9 +71,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
   assertEquals(served.querySelector('.Rows_Open')?.textContent, 'Recipes')
   assertEquals(links(served), [
     ['Recipes', 'https://ada.yaks.app/recipes/'],
-    ['Open', 'https://ada.yaks.app/recipes/'],
     ['Edit', '/ada/operator?app=recipes#app'],
-    ['Edit data', 'https://ada.yaks.app/recipes/_web/data'],
     ['Visits', '/manage/ada/visits#visits-recipes'],
   ])
   assertEquals(
@@ -90,7 +84,7 @@ test('app Tile resolves by component and draws the same row served and mounted',
   )
   assertEquals(
     served.querySelector('.Rows_Main .Rows_Meta')?.textContent,
-    '/recipes · waiting for the gallery',
+    'Members only · /recipes · Homepage · waiting for the gallery',
   )
 
   let Entity = entity({ registry, vocab: vocab(), store: () => bundle })
@@ -103,7 +97,6 @@ test('app Tile resolves by component and draws the same row served and mounted',
     manage: '/ada/operator?app=recipes#app',
     trash: 'trash-app-app-1',
     rename: 'rename-app-app-1',
-    chat: 'chat-app-app-1',
     visits: '/manage/ada/visits#visits-recipes',
   }))
   try {
@@ -113,28 +106,27 @@ test('app Tile resolves by component and draws the same row served and mounted',
   }
 })
 
-test('app Tile says who may use it and whether it is the homepage, as glyphs with words', () => {
+test('app Tile says in words who may use it and whether it is the homepage', () => {
   let words = {
-    public: 'Public: anyone can open it, and its members change its data',
-    open: 'Open: anyone with the link can open it and change its data',
-    private: 'Private: only people let in can open it',
+    public: 'Anyone with the link',
+    open: 'Anyone with the link can edit',
+    friends: 'Members and friends',
+    private: 'Members only',
   }
   for (let home of [false, true]) {
-    for (let access of [null, 'public', 'open', 'private'] as const) {
+    for (
+      let access of [null, 'public', 'open', 'friends', 'private'] as const
+    ) {
       let root = one({ title: '', home, access }, {
         at: 'https://ada.yaks.app',
       })
       assertEquals(root.querySelector('.Rows_Open')?.textContent, 'recipes')
       assertEquals(
-        said(root),
-        [
-          home ? 'The homepage: it opens at ada.yaks.app' : null,
-          access ? words[access] : null,
-        ].filter(Boolean),
+        root.querySelector('.Rows_Main .Rows_Meta')?.textContent,
+        [access && words[access], '/recipes', home && 'Homepage']
+          .filter(Boolean).join(' · '),
       )
-      for (let m of root.querySelectorAll('[role=img]')) {
-        assertEquals(m.getAttribute('aria-label'), m.getAttribute('data-tip'))
-      }
+      assertEquals(root.querySelector('[role=img]'), null)
     }
   }
 })
@@ -174,7 +166,7 @@ test('app Tile says when it last changed, by whom where that was not the viewer,
   assert(one({}, { editor: true }).querySelector('.Menu_More'))
 })
 
-test('app Tile’s right-click menu, ⋯ and own link are one list of actions', () => {
+test('app Tile’s right-click menu, ⋯ and own link offer each action once', () => {
   let root = one({}, {
     at: 'https://ada.yaks.app',
     manage: '/ada/operator?app=recipes#app',
@@ -187,16 +179,16 @@ test('app Tile’s right-click menu, ⋯ and own link are one list of actions', 
         i.getAttribute('data-share'),
     ]),
     [
-      ['Open', 'https://ada.yaks.app/recipes/'],
       ['Edit', '/ada/operator?app=recipes#app'],
       ['Share', 'https://ada.yaks.app/recipes/'],
-      ['Copy link', 'https://ada.yaks.app/recipes/'],
     ],
   )
   assertEquals(
     root.querySelector('.Rows_Open')?.getAttribute('href'),
-    menu.querySelector('a')?.getAttribute('href'),
+    'https://ada.yaks.app/recipes/',
   )
+  // Edit leads to the Operator, so the menu offers no second Ask.
+  assertEquals(menu.hasAttribute('data-menu-entity'), false)
 })
 
 test('app Tile escapes every label and attribute once', () => {

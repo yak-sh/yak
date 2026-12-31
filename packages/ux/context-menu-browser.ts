@@ -5,7 +5,7 @@
  * pointer or under the item; its ⋯ opens it under the ⋯. The arrow keys, Home
  * and End walk the open menu's items; Escape, Tab, a press elsewhere or a
  * press on an item closes it, and the focus goes back to what opened it. An
- * item that copies or shares does so here.
+ * item that copies or shares does so here, and a copied link says so.
  *
  * A right-click on a selection, a field or an item with nothing to offer
  * is left to the browser. So is a finger held on a link within an item, which gives the
@@ -18,6 +18,7 @@
  */
 import { place, placeAt } from '@yaks/ui/placement'
 import { menuButton } from '@yaks/ui/menus-browser'
+import { leave } from '@yaks/ui/motion'
 import {
   HOLD,
   ITEM,
@@ -149,9 +150,35 @@ let browsers = (el: Element, item: Element) => {
   )
 }
 
+// Say `words` in a corner for a moment (@yaks/ui `Toast`), clear of the dock.
+let toast = (doc: Document, words: string, after: After) => {
+  let region = doc.createElement('div')
+  region.className = 'Toast'
+  region.setAttribute('role', 'status')
+  region.style.setProperty('--toast-offset', '5rem')
+  doc.body.append(region)
+  let item = doc.createElement('div')
+  item.className = 'Toast_Item Surface Surface-raised'
+  item.textContent = words
+  region.append(item)
+  after(4000, () => void leave(item).then(() => region.remove()))
+}
+
+// Put a link on the clipboard and say whether it is there.
+let copyLink = async (doc: Document, url: string, after: After) => {
+  let words = 'Link copied.'
+  try {
+    await navigator.clipboard.writeText(url)
+  } catch {
+    // No clipboard, or the person's browser refused it.
+    words = `The link could not be copied: ${url}`
+  }
+  toast(doc, words, after)
+}
+
 // Hand `url` to the share sheet, or put it on the clipboard where there is
 // none (a desktop browser) or the sheet was refused.
-let share = async (url: string) => {
+let share = async (doc: Document, url: string, after: After) => {
   if (navigator.share) {
     try {
       return await navigator.share({ url })
@@ -159,7 +186,7 @@ let share = async (url: string) => {
       if ((e as DOMException).name == 'AbortError') return
     }
   }
-  await navigator.clipboard?.writeText(url)
+  await copyLink(doc, url, after)
 }
 
 /** Run `then` in `ms`; the answer cancels it. */
@@ -303,8 +330,8 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     if (!pressed || !menu) return
     let { copy, link: copied, share: link } = pressed.dataset
     if (copy != null) void navigator.clipboard?.writeText(copy)
-    if (copied != null) void navigator.clipboard?.writeText(whole(copied))
-    if (link != null) void share(whole(link))
+    if (copied != null) void copyLink(doc, whole(copied), after)
+    if (link != null) void share(doc, whole(link), after)
     // The menu closes, and a dialog it opens takes its place: opened by the
     // press itself, the dialog would hold the menu open under it, its
     // invoker's popover.

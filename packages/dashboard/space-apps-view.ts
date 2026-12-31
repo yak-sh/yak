@@ -23,7 +23,6 @@ import {
   dialog,
   empty,
   firstAsk,
-  labeled,
   option,
   pasteLink,
   state,
@@ -31,7 +30,7 @@ import {
 import { managePath } from '@yaks/platform/routes'
 import { aboutPath } from './space-switch.ts'
 import { PLATFORM_STORE } from '@yaks/platform/names'
-import { CHAT, type Listed, type ListedApp, writersOf } from './space-apps.ts'
+import { type Listed, type ListedApp, writersOf } from './space-apps.ts'
 import type { El } from '@yaks/ui/parts'
 
 /** What the Apps page says beside the rows: whose and which space's it is,
@@ -196,40 +195,6 @@ let rename = (app: Listed) => {
   )
 }
 
-let chatId = (app: Listed) => `chat-app-${app.eid}`
-
-let chat = (app: Listed) => {
-  let id = chatId(app)
-  return dialog(
-    id,
-    `Operator chat in ${named(app)}`,
-    'Chat uses the space’s model budget. Visitors can only use chat if they can open this app.',
-    (cancel) =>
-      h(
-        Form,
-        { method: 'post' },
-        h(Form.Hidden, { name: 'chatApp', value: app.eid }),
-        labeled(
-          `${id}-access`,
-          'Who can chat',
-          h(
-            Select,
-            { id: `${id}-access`, name: 'chat' },
-            Object.entries(CHAT).map(([value, label]) =>
-              option(value, label, value == (app.chat ?? 'off'))
-            ),
-          ),
-        ),
-        h(
-          Form.Actions,
-          null,
-          h(Button, cancel, 'Cancel'),
-          h(Button, { type: 'submit', mod: 'go' }, 'Save'),
-        ),
-      ),
-  )
-}
-
 let trashed = ({ app, say }: NonNullable<AppsView['undoTrash']>) =>
   h(Card, {
     as: 'form',
@@ -271,7 +236,7 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
             editor: true,
             manage: `${aboutPath(slug, a.slug)}#app`,
             ...canManage(view, a)
-              ? { trash: trashId(a), rename: renameId(a), chat: chatId(a) }
+              ? { trash: trashId(a), rename: renameId(a) }
               : {},
             visits: `${managePath('visits', slug)}#visits-${a.slug}`,
             made: a.made,
@@ -289,7 +254,6 @@ let listed = (view: AppsView, { apps, order }: AppsRows) => {
     shown.filter((a) => canManage(view, a)).map((a) => [
       confirmTrash(a),
       rename(a),
-      chat(a),
     ]),
   ]
 }

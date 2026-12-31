@@ -85,6 +85,8 @@ export type Action = {
   share?: string
   /** Data attributes, without their `data-`, the page's script answers. */
   data?: Record<string, string>
+  /** It leads to the Operator with this item, so its menu adds no Ask. */
+  asks?: boolean
   /** It loses something: drawn last, after a rule, in the danger ink. */
   danger?: boolean
   icon?: IconNode
@@ -149,6 +151,7 @@ let usePopup = ({ id, label, actions, entity, operator }: Offer) => {
   let eid = useContext(Rendered)
   entity ??= eid ? { eid, title: label } : undefined
   let [safe, danger] = offered(actions)
+  if (safe.some((a) => a.asks)) entity = undefined
   if (!safe.length && !danger.length && !entity) return null
   let item = (a: Action) =>
     h(

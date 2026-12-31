@@ -24,6 +24,7 @@ export let drawn = (b: Bundle, view: string, ctx: Context = {}) =>
 
 /** What a page around a tile says about it (@yaks/dashboard/app-tile). */
 export type Around = AppAround & {
+  editor?: boolean
   host?: string
   icon?: string
   made?: Stamp | null
