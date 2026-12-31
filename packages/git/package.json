@@ -14,6 +14,7 @@
     "./push": "./push.ts",
     "./host": "./host.ts",
     "./land": "./land.ts",
+    "./behind": "./behind.ts",
     "./prepare": "./prepare.ts",
     "./hold": "./hold.ts",
     "./tools": "./tools.ts",

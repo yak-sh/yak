@@ -1,0 +1,176 @@
+// `said_about`: what people said before about a part of the code or a screen,
+// for whoever is about to ask for a change to it. A path or a name is followed
+// through its lines' history, as an edit to them is (./before.ts). Plain words
+// find the lines that show them, and what was said nearest them in meaning.
+import { behind, type Span } from '@yaks/git/behind'
+import { type Run, run } from '@yaks/git/land'
+import type { Bundle, Graph } from '@yaks/graph'
+import type { Meaning } from '@yaks/host'
+import { QUOTED, screens } from '@yaks/memory/earlier'
+import { CallError } from '@yaks/tools/errors'
+import { newest, settled, settledSaid } from './settled.ts'
+
+/** The part asked about, named one way. */
+export type Part = {
+  path?: string
+  lines?: string
+  name?: string
+  words?: string
+}
+
+/** What the answer is read with. */
+export type Asking = {
+  git?: Run
+  person?: string
+  meaning?: Meaning
+}
+
+// How many places a name or a text is followed from, and how many of the
+// person's words are added by meaning.
+let PLACES = 12
+let NEAR = 6
+
+type Hit = { path: string; line: number; text: string }
+
+let hits = (out: string): Hit[] =>
+  out.split('\n').flatMap((row) => {
+    let m = /^HEAD:(.+?):(\d+):(.*)$/.exec(row)
+    return m ? [{ path: m[1], line: Number(m[2]), text: m[3] }] : []
+  })
+
+let escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/**
+ * Whether a line defines `name`: a declaration, a property or a CSS class.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(defines('let STANDING: Record<', 'STANDING'), true)
+ * equal(defines('.Card_Link:hover {', 'Card_Link'), true)
+ * equal(defines('  status(...STANDING[c])', 'STANDING'), false)
+ * ```
+ */
+export let defines = (text: string, name: string): boolean => {
+  let n = escaped(name)
+  return new RegExp(
+    `\\b(let|const|var|function|class|type|interface|enum)\\s+${n}(?![\\w$])` +
+      `|^\\s*\\.${n}(?![\\w-]).*[{,]\\s*$|^\\s*['"]?${n}['"]?\\s*[:(]`,
+  ).test(text)
+}
+
+/**
+ * The last line of what starts at `from` (counted from 1): the line before the
+ * next one as shallow as it that does not close it.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * equal(endOf(['let a = {', '  b: 1,', '}', 'let c = 2'], 1), 3)
+ * equal(endOf(['let a = 1', 'let c = 2'], 1), 1)
+ * ```
+ */
+export let endOf = (lines: string[], from: number): number => {
+  let deep = (s: string) => s.length - s.trimStart().length
+  let start = deep(lines[from - 1] ?? '')
+  let end = from
+  for (let i = from; i < lines.length; i++) {
+    let line = lines[i]
+    if (!line.trim()) continue
+    if (deep(line) <= start && !/^\s*[}\])>]/.test(line)) break
+    end = i + 1
+  }
+  return end
+}
+
+let spansAt = async (git: Run, root: string, found: Hit[]): Promise<Span[]> =>
+  await Promise.all(
+    found.slice(0, PLACES).map(async ({ path, line }) => {
+      let file = await git(['show', `HEAD:${path}`], root)
+      return {
+        path,
+        from: line,
+        to: file.ok ? endOf(file.out.split('\n'), line) : line,
+      }
+    }),
+  )
+
+let commitsOf = async (git: Run, root: string, part: Part) => {
+  let { path, lines, name, words } = part
+  if (path && lines) {
+    let m = /^(\d+)(?:\s*[-,:]\s*(\d+))?$/.exec(lines.trim())
+    if (!m) throw new CallError('lines', 'Give lines as 280 or 280-300.')
+    let from = Number(m[1]), to = Number(m[2] ?? m[1])
+    return await behind(git, root, 'HEAD', [{ path, from, to }])
+  }
+  if (path) {
+    let log = await git(
+      ['log', '--follow', '--format=%H', 'HEAD', '--', path],
+      root,
+    )
+    return log.ok ? log.out.split('\n').filter(Boolean) : []
+  }
+  let grep = async (args: string[]) =>
+    hits((await git(['grep', '-n', '-I', ...args, 'HEAD', '--'], root)).out)
+  if (name) {
+    let found = (await grep(['-w', '-F', '-e', name]))
+      .filter((h) => defines(h.text, name))
+    return await behind(git, root, 'HEAD', await spansAt(git, root, found))
+  }
+  // Text on a screen is in the source as written; a description is not, and
+  // finds nothing here.
+  let shown = (await grep(['-F', '-e', words!])).slice(0, PLACES)
+  return await behind(
+    git,
+    root,
+    'HEAD',
+    shown.map(({ path, line }) => ({ path, from: line, to: line })),
+  )
+}
+
+// What the graph's person said nearest `words` in meaning.
+let nearest = async (
+  g: Graph,
+  words: string,
+  { person, meaning }: Asking,
+): Promise<Bundle[]> => {
+  if (!person || !meaning) return []
+  let by = (await g.address([person])).get(person) ?? person
+  let [within] = await screens(g, by)
+  let near = (await meaning(words, { within, limit: NEAR, excerpts: false }))
+    .filter((h) => h.similarity >= QUOTED).map((h) => h.entity)
+  if (!near.length) return []
+  return (await g.get(near)).filter((b) =>
+    (b.created as { by?: string } | undefined)?.by == by
+  )
+}
+
+/** What people said about `part`, asked from the checkout at `cwd`. */
+export let about = async (
+  g: Graph,
+  cwd: string,
+  part: Part,
+  asking: Asking = {},
+): Promise<string> => {
+  let { git = run } = asking
+  let { path, name, words } = part
+  if ([path, name, words].filter(Boolean).length != 1) {
+    throw new CallError('part', 'Name the part one way: path, name or words.')
+  }
+  let top = cwd ? await git(['rev-parse', '--show-toplevel'], cwd) : undefined
+  if (!top?.ok && !words) {
+    throw new CallError('cwd', `${cwd || 'This call'} is in no checkout`)
+  }
+  let [lines, near] = await Promise.all([
+    top?.ok
+      ? commitsOf(git, top.out.trim(), part).then((shas) => settled(g, shas))
+      : [],
+    words ? nearest(g, words, asking) : [],
+  ])
+  let said = [
+    ...new Map([...lines, ...near].map((b) => [b.entity.eid, b])).values(),
+  ]
+  let what = path
+    ? `${path}${part.lines ? ` lines ${part.lines}` : ''}`
+    : name ?? `"${words}"`
+  return await settledSaid(g, newest(said), what) ||
+    `Nothing found that a person said about ${what}.`
+}

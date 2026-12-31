@@ -442,6 +442,21 @@
       "positional": [
         "id"
       ]
+    },
+    "words_cited": {
+      "effect": true,
+      "created": [
+        "doc",
+        "commit"
+      ],
+      "changed": [
+        "doc.body",
+        "commit.message"
+      ],
+      "target": ".task|.commit|.comment.target.task",
+      "merge": true,
+      "option": "cites",
+      "description": "cite what the config's person said where a task, a commit or a comment on a task names them and quotes them: a cites edge from the task or commit to the transcript entry, comment or memory holding exactly those words. A quote found nowhere cites nothing"
     }
   },
   "kinds": {

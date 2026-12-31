@@ -87,6 +87,42 @@ let beside = (answer: object, text: string): object => {
   }
 }
 
+// The tools of Claude Code and Codex that can leave files changed.
+let CHANGES = /^(Edit|MultiEdit|Write|NotebookEdit|Bash|apply_patch|shell)$/
+
+// Which line of work an event came from: a subagent's context is its own.
+let contextOf = (event: Record<string, unknown>): string =>
+  `${event.session_id ?? ''} ${event.agent_id ?? ''}`.trim()
+
+// What was said before about the lines a tool call's checkout has replaced
+// (./before.ts). A harness that gave up on the answer is told again next time.
+let prior = async (
+  host: Recalling,
+  event: Record<string, unknown>,
+  reaches: () => Promise<boolean>,
+): Promise<string> => {
+  let name = event.hook_event_name, context = contextOf(event)
+  let fresh = name == 'SessionStart' && event.source != 'resume'
+  let changes = name == 'PostToolUse' && CHANGES.test(String(event.tool_name))
+  if (!context || !changes && !fresh) return ''
+  let { beforeIn } = await import('./before.ts')
+  let before = beforeIn(host.graph, {
+    report: (error) =>
+      host.report?.(error, { tags: { step: 'words before', door: PATH } }),
+  })
+  if (fresh) return before.forget(context), ''
+  let file = (event.tool_input as { file_path?: unknown } | undefined)
+    ?.file_path
+  let cwd = typeof file == 'string' && file.startsWith('/')
+    ? file.slice(0, file.lastIndexOf('/')) || '/'
+    : event.cwd
+  if (typeof cwd != 'string' || !cwd) return ''
+  let text = await before.said(cwd, () => ({ context }))
+  if (!text || await reaches()) return text
+  before.forget(context)
+  return ''
+}
+
 // What the warming recall asks: any words a recall ranks, so it reads every
 // screen a prompt's does.
 let WARM = 'warm the recall screens before the first prompt'
@@ -244,12 +280,14 @@ export let routes = (
             : {},
         )
       }
+      let said = await prior(host, event, () => open(request))
       let edge = await lifecycle(host, request, event)
       if (edge) return edge
       if (await hear(host.graph, hook)) return Response.json({})
       let cost = await costs(host.graph, event)
       let owed = await heard(host, hook as Hook, () => open(request))
-      return Response.json(cost ? beside(owed, cost) : owed)
+      let more = [cost, said].filter(Boolean).join('\n\n')
+      return Response.json(more ? beside(owed, more) : owed)
     },
   }]
 }

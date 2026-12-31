@@ -3,7 +3,8 @@
   "nouns": {
     "claim": "A claim is the lock that lets one session work an entity.",
     "hooks": "Hooks are the lifecycle steps each session runs.",
-    "session": "A session is an agent working in this graph."
+    "session": "A session is an agent working in this graph.",
+    "said": "What people said before about a part of the code or a screen."
   },
   "$vocabulary": {
     "https://yak.sh/vocab/core": true,
@@ -2894,6 +2895,40 @@
           "description": "the instructions' text"
         }
       }
+    },
+    "said_about": {
+      "tool": true,
+      "noun": "said",
+      "verb": "about",
+      "title": "Read what was said about a part",
+      "description": "What people said before about a part of the code or a screen, in their own words, newest first. Read it before asking for a change to that part, drawing a mockup of it or editing it. Name the part one way: path, with lines for only those lines; name, a component, function, constant or CSS class; or words, such as the text on the screen or \"the connection card's status\". A path or name follows those lines' Git history, through moves, to its commits, their tasks and the words those cite. Words also finds what was said nearest them in meaning.",
+      "input": {
+        "cwd": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "absolute working directory of your checkout; the CLI supplies its own"
+        },
+        "path": {
+          "type": "string",
+          "description": "a file, from the repository's root"
+        },
+        "lines": {
+          "type": "string",
+          "description": "the lines of path to ask about, such as 280-300"
+        },
+        "name": {
+          "type": "string",
+          "description": "the name the code gives the part, such as STANDING or Card_Link"
+        },
+        "words": {
+          "type": "string",
+          "description": "the part in plain words, or the text it shows"
+        }
+      },
+      "readOnly": true,
+      "positional": [
+        "words"
+      ]
     }
   },
   "kinds": {

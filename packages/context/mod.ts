@@ -44,4 +44,5 @@ export {
   outputBody,
   outputValue,
   outputView,
+  TEXT_LIMIT,
 } from './output.ts'

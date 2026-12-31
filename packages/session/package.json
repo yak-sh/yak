@@ -19,6 +19,7 @@
     "./conversation-data": "./conversation-data.ts",
     "./lines": "./lines.ts",
     "./peek": "./peek.ts",
+    "./before": "./before.ts",
     "./talk": "./talk.ts",
     "./inspect": "./inspect.ts",
     "./scrub": "./scrub.ts",

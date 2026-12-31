@@ -1951,6 +1951,11 @@ and a subagent's with nothing. The first event, a subagent's too, marks the
 session `hooked{}`, and from then on the bus says nothing beside a tool reply to
 it, since a tool call cannot say which context made it.
 
+After a tool that can change files, the door also says what a person said before
+about the lines the checkout has replaced
+(["Words behind changed lines"](#words-behind-changed-lines)), to a subagent as
+to the session itself.
+
 A Stop HTTP hook posts the end of each turn to the same door. A line owed then,
 such as a person's comment written while the agent wrote its last answer, blocks
 the stop (`decision: "block"`) with the lines as its reason, which the harness
@@ -1980,6 +1985,34 @@ project) is one line.
 
 A listened line counts as heard once printed, so the command's output goes
 straight to the harness, never to a file another loop watches.
+
+## Words behind changed lines
+
+An agent changing code is told what a person already said about it. After a
+command or a file write, `beforeIn(g).said(cwd, listener)` from
+`@yaks/session/before` asks Git which lines the checkout has replaced since it
+left its base, follows each line's history to the commits that wrote it
+(`@yaks/git/behind`), and reads the words those commits and their tasks cite.
+The native runner's file tools (@yaks/harness) and the hook door both add its
+answer to theirs.
+
+- Only a person's own words are said, whole, newest first, with the date and id.
+- Each is said once per context. A compacted context hears it again, and one
+  that already holds the words does not.
+- It changes nothing and refuses nothing. A call waits 400 ms at most. A longer
+  history is read on, and what it finds comes with a later call.
+
+`said_about` reads the same thing before a change is asked for. It takes a
+`path` with optional `lines`, a `name` in the code, or plain `words`, which also
+find what the config's person said nearest them in meaning:
+
+```sh
+yak said about --name STANDING
+yak said about "the connection card's status"
+```
+
+The words are found through `cites` edges. `words_cited`
+([@yaks/memory](../memory/README.md)) writes them for work that quotes a person.
 
 ## The Claude Code plugin
 

@@ -5770,6 +5770,12 @@ importers:
       '@yaks/doc':
         specifier: 0.2.43
         version: link:../doc
+      '@yaks/edge':
+        specifier: 0.2.43
+        version: link:../edge
+      '@yaks/effects':
+        specifier: 0.2.43
+        version: link:../effects
       '@yaks/fp':
         specifier: 0.2.43
         version: link:../fp

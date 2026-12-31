@@ -371,6 +371,17 @@ match(around, { content: { body: /use grams, never cups/ } })
 `memory_save` and `memory_recall` as a connector directory still lists them,
 over a `Reach` the host lends. They go at the next listing.
 
+## Citing what work quotes
+
+With `{"use": "@yaks/memory", "with": {"cites": true}}`, the effect
+`words_cited` reads each task, commit and comment on a task as it is written.
+Where the text names the config's `person` and quotes them, it writes a `cites`
+edge from the task or commit to the entry, comment or memory holding those exact
+words. A comment cites for its task. A quote under six words counts only within
+two days of being said, since a short label is often quoted from somewhere else.
+`quotedIn(text)` lists what a text quotes, and `citing(g, row, person)` returns
+the edges a row owes.
+
 ## Exports
 
 | import                 | has                                                                                                                                                                                     |
@@ -380,6 +391,7 @@ over a `Reach` the host lends. They go at the next listing.
 | `@yaks/memory/tools`   | `runs(host, options)`, the tool implementations                                                                                                                                         |
 | `@yaks/memory/earlier` | `earlier`, `bearing`, `ownWords` (below)                                                                                                                                                |
 | `@yaks/memory/graph`   | `reply(host)` and `preload(host)` (below)                                                                                                                                               |
+| `@yaks/memory/effects` | `effects(host)`, the code behind `words_cited`, and `citing` (above)                                                                                                                    |
 | `@yaks/memory/views`   | `inspectViews()`, how [@yaks/inspect](../inspect/README.md) draws a belief                                                                                                              |
 | `@yaks/memory/inspect` | the inspector components themselves                                                                                                                                                     |
 

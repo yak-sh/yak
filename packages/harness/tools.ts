@@ -43,6 +43,8 @@ import type {
 import { core } from '@yaks/mcp/tools'
 import { inputSchemaOf } from '@yaks/tools/schema'
 import { argsOf } from '@yaks/graph'
+import { words } from '@yaks/memory'
+import { TEXT_LIMIT } from '@yaks/context'
 import { workspaceTools } from '@yaks/machine/tools'
 import { sessionHome, targetFor, type Workspaces } from '@yaks/machine/targets'
 import {
@@ -172,6 +174,36 @@ export let graphTools = (
   }))
 }
 
+// Whether words stand in a transcript line, however it was wrapped or quoted.
+let flat = (s: unknown) => String(s ?? '').replace(/[\s>]+/g, ' ').trim()
+
+/** What was said before about the lines a session's checkout has replaced
+ * (@yaks/session ./before.ts), less what its model has in front of it. */
+let priorTo = async (
+  g: Graph,
+  args: Comp,
+  ctx: ToolContext,
+  room: number,
+  report?: (error: unknown) => unknown,
+): Promise<string> => {
+  let cwd = typeof args.cwd == 'string'
+    ? args.cwd
+    : await placeOf(g, ctx.session)
+  if (!cwd) return ''
+  let { beforeIn } = await import('@yaks/session/before')
+  return await beforeIn(g, { report }).said(cwd, async () => {
+    let entries = await ctx.entries()
+    let cut = entries.findLastIndex((b) => b.checkpoint)
+    let standing = entries.slice(cut + 1)
+      .map((b) => flat((b.content as Comp | undefined)?.body)).join('\n')
+    return {
+      context: `${ctx.session} ${entries[cut]?.entity.eid ?? ''}`.trim(),
+      holds: (said) => standing.includes(flat(words(said))),
+      room,
+    }
+  })
+}
+
 /** The skill loader (./skills.ts `skillRead`) through the graph runner, so
  * each load is attributed to the session that asked. */
 export let skillTools = (
@@ -179,6 +211,9 @@ export let skillTools = (
   reply?: Reply,
   readable?: Host['readable'],
 ): Tool[] => graphTools(g, { reply, readable, tools: [skillRead] })
+
+// The machine tools that can leave a checkout's files changed.
+let CHANGES = new Set(['shell', 'write', 'wait'])
 
 /** The machine, delegation, and the graph, with one wait for all three targets
  * and one stop for a process or a session.
@@ -199,6 +234,8 @@ export let harnessTools = (
       reply?: Reply
       /** how a graph tool's answer is drawn (the harness's `readable`) */
       readable?: Host['readable']
+      /** hears a failure to read what was said before */
+      report?: (error: unknown) => unknown
     }
     & ChildLimits = {},
 ): Tool[] => {
@@ -219,7 +256,21 @@ export let harnessTools = (
       ...tool,
       run: async (args, ctx) => {
         await home(args, ctx)
-        return tool.run(args, ctx)
+        let answer = await tool.run(args, ctx)
+        if (!ctx || !CHANGES.has(tool.name)) return answer
+        // An answer past TEXT_LIMIT is trimmed, so words that would take it
+        // there wait for the next call.
+        let room = TEXT_LIMIT -
+          new TextEncoder().encode(String(answer)).length
+        if (room <= 0) return answer
+        // It only informs: the call is done, and its answer stands without it.
+        let said = await priorTo(g, args, ctx, room, opts.report).catch(
+          async (error) => {
+            await opts.report?.(error)
+            return ''
+          },
+        )
+        return said ? `${answer}\n\n${said}` : answer
       },
     }
   })

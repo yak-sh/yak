@@ -189,6 +189,7 @@ export let here = async (
           artifacts: h.artifacts,
           reply: h.reply,
           readable: h.readable,
+          report: (error) => report(error, { phase: 'words before' }),
         }),
         ...skillTools(h.g, h.reply, h.readable),
       ],

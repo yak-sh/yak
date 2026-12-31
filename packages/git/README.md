@@ -50,6 +50,8 @@ Entry points:
 - `@yaks/git/service`: while a process is up, takes back the idle worktrees that
   hold nothing, in every repository the graph knows.
 - `@yaks/git/land`: the filesystem-based branch landing operation.
+- `@yaks/git/behind`: the lines a checkout has replaced since it left its base,
+  and every commit that wrote them, through renames and moves.
 - `@yaks/git/app-source`: an app's source as Git objects, written and read
   through what a host lends.
 - `@yaks/git/app-history`: who held each path under `apps/`, and rewriting a

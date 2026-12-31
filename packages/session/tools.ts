@@ -293,7 +293,12 @@ let talk = (host: Lending, name: string): Runs[string] => async (call, graph) =>
 /** What these tools take from their host. */
 export type Lending =
   & Pick<Host, 'vocab'>
-  & Partial<Pick<Host, 'load' | 'me' | 'stopping' | 'tailText' | 'workspaces'>>
+  & Partial<
+    Pick<
+      Host,
+      'load' | 'me' | 'meaning' | 'stopping' | 'tailText' | 'workspaces'
+    >
+  >
   & {
     config?: { db?: string; port?: number; hostname?: string; person?: string }
     clock?: Pick<Clock, 'now'>
@@ -377,6 +382,8 @@ export let runs = (host: Lending, options: Options = {}): Runs => ({
   },
 
   session_listen: machine(host, 'session_listen'),
+
+  said_about: machine(host, 'said_about'),
 
   claim_release: (call): Bundle[] => [{
     entity: { eid: str(argsOf(call).target) },

@@ -2,7 +2,7 @@
 // harness's transcript and settings files, and the process that listens for
 // it. ./tools.ts finds them through its host (`load`), so a host with no
 // machine under it, a Worker, loads that facet without reaching any of this.
-import type { Bundle } from '@yaks/graph'
+import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf, who } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { identityEid } from '@yaks/graph/identity'
@@ -25,7 +25,9 @@ let service = () => import('./service.ts')
 let str = (v: unknown): string => v == null ? '' : String(v)
 
 /** The implementations of the tools that need a machine, by name. */
-export let runs = (host: Pick<Lending, 'config' | 'stopping'>): Runs => ({
+export let runs = (
+  host: Pick<Lending, 'config' | 'meaning' | 'stopping'>,
+): Runs => ({
   // The harness writes the call before it runs it, and the duty may not have
   // read it yet: the transcript is read to its end first.
   session_manage: async (call, graph): Promise<Bundle[]> => {
@@ -49,6 +51,25 @@ export let runs = (host: Pick<Lending, 'config' | 'stopping'>): Runs => ({
     return [{
       entity: { eid: '$said' },
       content: { body },
+      output: { source: call.entity.eid },
+    }]
+  },
+
+  said_about: async (call, graph): Promise<Bundle[]> => {
+    let args = argsOf(call)
+    let { about } = await import('./about.ts')
+    let one = (v: unknown) => str(v).trim() || undefined
+    let cwd = str(args.cwd) || str((call.process as Comp | undefined)?.cwd)
+    return [{
+      entity: { eid: '$said' },
+      content: {
+        body: await about(graph, cwd, {
+          path: one(args.path),
+          lines: one(args.lines),
+          name: one(args.name),
+          words: one(args.words),
+        }, { person: host.config?.person, meaning: host.meaning }),
+      },
       output: { source: call.entity.eid },
     }]
   },
