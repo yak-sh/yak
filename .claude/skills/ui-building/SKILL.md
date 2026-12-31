@@ -43,9 +43,9 @@ to reading receipts", with no control beside it.
 
 ## Looking at it
 
-Try to break the UI while building it. Shape fixtures around the longest
-titles and names you see in live data, include older rows, and scroll through
-a crowded view. Try each state the change can show, including empty, slow
+Try to break the UI while building it. Make up fixtures with
+very long titles and names, include older rows, and scroll through a crowded
+view. Try each state the change can show, including empty, slow
 loading, and failure. Look at those states yourself in each changed browser
 page from your checkout before landing, on a narrow 390 px phone and at
 1280 px. Fix what looks wrong and look again.
