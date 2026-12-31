@@ -362,6 +362,34 @@ for (let source of ['box', 'yaks.app']) {
     equal(JSON.parse(said(empty)), { source, rows: [] })
   })
 }
+test('a box tracker that is down is a refusal naming it, and any other failure stays its own', async () => {
+  let show = async (error: Error): Promise<unknown> => {
+    try {
+      await runs(
+        {},
+        { box: 'http://box.test' },
+        (() => Promise.reject(error)) as typeof fetch,
+      ).bug_show({
+        entity: { eid: ids[4] },
+        call: { args: { bug: ids[4], source: 'box' } },
+      }, box)
+    } catch (thrown) {
+      return thrown
+    }
+  }
+  let down = await show(
+    new TypeError('fetch failed', {
+      cause: Object.assign(new Error('connect'), { code: 'ECONNREFUSED' }),
+    }),
+  )
+  ok(down instanceof CallError)
+  equal(
+    (down as Error).message,
+    'http://box.test did not answer /query; try again',
+  )
+  let broken = new TypeError('bad header')
+  equal(await show(broken), broken)
+})
 test('remote reads refuse box numbers and invalid limits explicitly', async () => {
   ok(
     (await ask('bug_show', { source: 'yaks.app', bug: 'B-1' })).some((b) =>

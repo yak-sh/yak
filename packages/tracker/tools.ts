@@ -21,6 +21,7 @@ import {
   stringify,
   want,
 } from '@yaks/query'
+import { unreachable } from '@yaks/process/http'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 import { said as saying } from '@yaks/tools'
@@ -96,6 +97,10 @@ export let wire = (
         ...via ? { 'x-via': via } : {},
       },
       body: JSON.stringify(body),
+    }).catch((error) => {
+      // The box tracker is down or restarting, which its own unit reports.
+      if (!unreachable(error)) throw error
+      throw new CallError('box', `${url} did not answer ${path}; try again`)
     })
     let said = await response.json().catch(() => null) as
       | { message?: string; error?: string; count?: number }
