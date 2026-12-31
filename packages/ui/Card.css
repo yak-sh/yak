@@ -136,6 +136,7 @@ h1.Card_Title {
   gap: var(--half-gap);
   min-width: 0;
 }
+.Card_Actions[hidden],
 .Card_Head > .Card_Actions:empty {
   display: none;
 }
