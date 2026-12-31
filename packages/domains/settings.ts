@@ -14,7 +14,7 @@ export let connectAsk = (
     ? `Connect ${domain.trim()} to this space. It is in my connected ${account} account, so set it up there for me.`
     : nameservers
     ? `Connect ${domain.trim()} to this space`
-    : `Connect ${domain.trim()} to this space without changing its nameservers. If you can’t add the records for me, show me which ones to add at my current DNS provider.`
+    : `Connect ${domain.trim()} to this space without changing its nameservers. If you can’t add them for me, show me the records to add at my current DNS provider.`
 
 /** A pending bare domain whose owner keeps DNS at their current provider. */
 export let pendingRecords = (to?: string | null): string =>
