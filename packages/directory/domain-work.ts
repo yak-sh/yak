@@ -47,6 +47,7 @@ import {
   renewingAt,
 } from './domains.ts'
 import { attachOwned, graphOf, zonePorts } from './domain-zone.ts'
+import { standby } from './standby.ts'
 import { sweeping, type Swept } from '@yaks/domains/sweep'
 import { kept } from '@yaks/domains/zone'
 import { CallError } from '@yaks/tools/errors'
@@ -251,7 +252,13 @@ let working = (env: DomainsHost): Work => {
     // Each connected domain, hourly: its site put on its zone once the
     // nameservers have changed, and a zone left pending 25 days put away
     // with the hostnames its setup wrote, its space's owners told.
+    // The copy of the platform's own zone (./standby.ts) is kept beside them.
     keep_domain_zones: async () => {
+      try {
+        await standby(env)
+      } catch (error) {
+        caught(error, { request: 'keep a copy of our own zone' })
+      }
       let rows = await graph.read(line`.domain_zone&?trashed&?created`)
       if (!rows.length) return
       let tell = async (

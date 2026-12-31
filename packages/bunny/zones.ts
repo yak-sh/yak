@@ -58,6 +58,9 @@ type ZoneRow = {
   Records?: Row[] | null
 }
 
+/** Bunny's own nameservers, whose addresses a host's own names lead to. */
+export let NAMESERVERS: [string, string] = ['kiki.bunny.net', 'coco.bunny.net']
+
 /** What Bunny refused, with its status and its name for the reason. */
 export class Refused extends Error {
   override name = 'Refused'

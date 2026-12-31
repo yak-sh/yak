@@ -15,6 +15,7 @@
     "./doh": "./doh.ts",
     "./zone": "./zone.ts",
     "./theirs": "./theirs.ts",
+    "./mirror": "./mirror.ts",
     "./erasure": "./erasure.ts",
     "./pages": "./pages.ts",
     "./email-view": "./email-view.ts",

@@ -24,6 +24,8 @@ export type DomainSettings = Host & Resolving & {
   /** the zone custom hostnames are made on, and the token that edits them */
   CF_ZONE?: string
   CF_HOSTNAMES_TOKEN?: string
+  /** a token that edits that zone's DNS */
+  CF_DNS_TOKEN?: string
   /** the account names are bought on, and its registrar's token */
   CF_ACCOUNT?: string
   CF_REGISTRAR_TOKEN?: string

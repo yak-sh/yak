@@ -419,6 +419,14 @@ What it exports:
 `./zone`'s `checked` then makes the changes, and its `stands` answers `agree`
 while the owner has not agreed and `placing` until the site answers.
 
+## Keeping a copy of a zone at another provider (`./mirror`)
+
+`mirrored(to, name, records)` brings a second provider's zone for a domain to
+exactly `records`, making it where there is none. If the first provider is lost,
+naming the second's nameservers at the registrar brings the domain back. Once
+the domain uses the copy it is never written, and an empty list of records is
+refused rather than emptying it. yaks.app keeps its own zone this way.
+
 ## Connecting a domain by its nameservers (`./zone`)
 
 A domain someone already owns is connected the way a bought one is: yaks.app
