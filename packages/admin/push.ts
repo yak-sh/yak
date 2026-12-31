@@ -120,6 +120,9 @@ export type Saved = Carried & { inGit?: boolean }
  * platform hashes it already merged, newest first. */
 export type Checkout = {
   earlier: (path: string) => AsyncIterable<string | { sha: string }>
+  /** Whether git ignores the file, so a checkout can lack it without its
+   * source having dropped it. */
+  ignores?: (path: string) => Promise<boolean>
   /** Save the merge and optionally report the saved bytes and Git status. */
   write?: (files: Carried[]) => Promise<Saved[] | void>
 }
@@ -451,7 +454,8 @@ let carriedBytes = async (
 // them there: the source dropped it. Equal bytes sent to another path or app
 // say nothing about this one. Any other file was added on the platform: its
 // text is carried into git, and a file with no text to carry is left in the
-// app. A release from git also leaves a file git never held at that path.
+// app. A release from git also leaves a file git never held at that path, and
+// every push leaves one git ignores.
 let lacked = async (
   ask: Ask,
   at: Record<string, string>,
@@ -461,6 +465,7 @@ let lacked = async (
   sent: Sent | undefined,
   release: boolean,
 ): Promise<Merged | 'delete' | 'leave'> => {
+  if (await checkout.ignores?.(path)) return 'leave'
   let known = false
   for await (let prior of checkout.earlier(path)) {
     known = true

@@ -1350,9 +1350,10 @@ test('a release over an icon git had replaces it and hands git nothing', async (
 // that holds `live` beside the one file git has.
 let releasing = async (
   live: File[],
-  { before = [], git = {}, review = false }: {
+  { before = [], git = {}, ignored = [], review = false }: {
     before?: { app: string; files: File[] }[]
     git?: Record<string, string[]>
+    ignored?: string[]
     review?: boolean
   } = {},
 ) => {
@@ -1369,6 +1370,7 @@ let releasing = async (
       sent,
       review,
       checkout: {
+        ignores: (path) => Promise.resolve(ignored.includes(path)),
         earlier: async function* (path) {
           yield* git[path] ?? []
         },
@@ -1410,6 +1412,15 @@ test('a release leaves a live file git never held that it cannot carry', async (
     held: ['draft.ts', 'empty.txt', 'index.html', 'model.glb'],
     wrote: [],
   })
+})
+
+test('a push leaves a file git ignores that the checkout lacks', async () => {
+  let art = { path: 'art/back.svg', content: '<svg/>' }
+  let before = [{ app: 'app', files: [art] }]
+  equal(
+    await releasing([art], { before, ignored: [art.path], review: true }),
+    { held: ['art/back.svg', 'index.html'], wrote: [] },
+  )
 })
 
 test('a file the source dropped is deleted', async () => {

@@ -763,7 +763,7 @@ Pictures, fonts and sounds other than `icon.png` are released like any file, so
 an installed copy carries them, but a push leaves one the directory lacks as the
 app holds it rather than deleting it. A checkout without their bytes
 (apps/.gitignore keeps them out of git) pushes the rest, and the release keeps
-them.
+them. The same holds for any other file git ignores.
 
 ```sh
 yak admin push apps/mail --space reviewer --as reviewer --message "Send one reminder per appointment"

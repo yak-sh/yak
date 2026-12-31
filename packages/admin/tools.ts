@@ -1531,6 +1531,8 @@ export let runs = (
             files,
             check,
             checkout: {
+              ignores: async (path) =>
+                !!source && await source.path(path) == null,
               earlier: async function* (path) {
                 if (source) {
                   let file = await source.path(path)
