@@ -1221,6 +1221,12 @@ test('a pass link lets a guest into one album of a private app', async () => {
     headers: { cookie: guest },
   })
   await left.body?.cancel()
+  // A browser replaces a cookie only at the path it was set at.
+  let pathOf = (res: Response) =>
+    res.headers.getSetCookie().filter((c) => c.startsWith('yak_pass='))
+      .map((c) => /Path=([^;]*)/.exec(c)?.[1])
+  assertEquals(pathOf(left), pathOf(replying))
+  assertEquals(pathOf(left).length, 1)
   let after = left.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
   assertEquals(await write(after, say(ours, 'here')), 401)
 })
