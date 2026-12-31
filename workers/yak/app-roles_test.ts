@@ -256,9 +256,9 @@ test('the People page saves roles and can restore a removed assignment', async (
       email: first.email,
       roles,
     })
-  equal(await pick('coach'), { status: 200, said: 'Saved roles.' })
+  equal(await pick('coach'), { status: 200, said: 'Saved role.' })
   equal(await read(first, line), [playerA])
-  equal(await pick('coach,scheduler'), { status: 200, said: 'Saved roles.' })
+  equal(await pick('coach,scheduler'), { status: 200, said: 'Saved role.' })
   equal(await read(first, line), [playerA, practiceB].sort())
 })
 

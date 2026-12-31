@@ -275,10 +275,10 @@ app.
 
 ### App roles and abilities
 
-On the People page, open **Roles** next to a person and select all the roles
-they should have on that app. You can also select several roles when sending an
-invitation to one app. An app's Operator can make the same assignments with
-`member_roles(app, email, roles)` or invite someone with
+On the People page, choose **Change role** in a person's menu and pick the role
+they should have on one app, or on all the apps they were given. To give someone
+several roles on one app, ask the space's Operator, which uses
+`member_roles(app, email, roles)`, or invites them with
 `member_add(email, app, roles)`.
 
 Use `role_set(app, name, title, body, level, abilities, reviewer?)` to define a
@@ -364,6 +364,21 @@ stranger. Nobody is invited and the live app's roles do not change:
     })
 
 Leave out `role(...)` for a role the live app already defines.
+
+### Letting another space's Operator in
+
+    operator_admit(space, operator?, role?, why?, remove?)
+
+A space's Operator works only in its own space until an owner of another space
+lets it in. When its work needs another space, the Operator calls
+`operator_admit(space, why)` and the person approves one sentence, such as "Let
+Hazel, Bakery's Operator, make changes in Catering to fix the spring menu".
+Anyone who can edit the Operator's own space can then ask it to work in the
+other one. Pass `role: 'viewer'` to let it only read. From a connected
+assistant, name the space whose Operator is let in as `operator`.
+
+The People page lists each Operator let in, with **Remove** in its menu.
+`operator_admit(space, operator, remove: true)` does the same.
 
 ### Invitation emails
 

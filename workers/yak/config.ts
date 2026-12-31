@@ -603,6 +603,7 @@ export let connector: Config = {
         'operator_read',
         'operator_remove',
         'operator_settle',
+        'operator_admit',
         'operator_stop',
         'operator_retry',
         'screen_pair',

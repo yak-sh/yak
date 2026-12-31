@@ -671,24 +671,6 @@
     white-space: nowrap;
   }
 
-  /* A member's menu sends the same forms as the buttons it replaces. */
-  .People_Actions > .Menu_More {
-    display: none;
-  }
-  @container rows (max-width: 40rem) {
-    .People_Actions > .Button,
-    .People_Actions > .Rows_Form > .Button {
-      display: none;
-    }
-    .People_Actions > .Menu_More {
-      display: grid;
-    }
-  }
-  .People_Role {
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   /* An invitation not yet taken, in a person's row. */
   .People_Waiting {
     color: var(--negative);

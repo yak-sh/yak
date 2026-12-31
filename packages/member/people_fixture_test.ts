@@ -20,7 +20,7 @@ import {
   type Watched,
 } from './people-view.ts'
 import { drawnRows } from '@yaks/dashboard/page-graph'
-import { appRows, spaceRows } from '@yaks/dashboard/side-rows'
+import { appRows } from '@yaks/dashboard/side-rows'
 
 export let ADA = 'person-ada'
 export let SPACE = { eid: 'space-gift', slug: 'gift', title: 'Gift shop' }
@@ -53,19 +53,15 @@ export let watched = (
     holders?: Holder[]
     admitted?: Admitted[]
     friends?: string[]
-    spaces?: { eid: string; slug: string; title: string }[]
+    apps?: { eid: string; slug: string; title: string }[]
   } = {},
 ): Watched => ({
   holders: holderRows(ADA, SPACE.eid, at.holders ?? roster()),
   admitted: admittedRows(ADA, SPACE.eid, at.admitted ?? []),
-  apps: appRows(ADA, SPACE.eid, [{ ...DIARY, source: null }]),
-  spaces: spaceRows(
+  apps: appRows(
     ADA,
-    (at.spaces ?? [{ ...SPACE, title: 'Gift shop' }]).map((s) => ({
-      ...s,
-      owner: true,
-      own: s.eid == SPACE.eid,
-    })),
+    SPACE.eid,
+    (at.apps ?? [DIARY]).map((a) => ({ ...a, source: null })),
   ),
   friends: invitableRows(
     ADA,

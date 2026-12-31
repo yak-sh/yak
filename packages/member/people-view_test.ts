@@ -1,13 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { contentsHidden } from '@yaks/ui/container'
-import {
-  DIARY,
-  holder,
-  page,
-  roster,
-  SPACE,
-  watched,
-} from './people_fixture_test.ts'
+import { DIARY, holder, page, roster, watched } from './people_fixture_test.ts'
 
 // The buttons beside a row, or the items of its menu.
 let buttons = (li: Element) =>
@@ -43,21 +36,23 @@ test('the People page lists members and app guests with their available actions'
   equal(cards(root).slice(1), [
     [
       'Members · every app',
-      'ada | Change role | Remove',
-      'bo | Change role | Remove',
-      'cy | Send again | Withdraw',
+      'ada',
+      'bo',
+      'cy | Send again',
     ],
-    ['Diary · app-only access', 'ann | Roles | Remove'],
+    ['Access to some apps', 'ann'],
   ])
-  // Each row's menu offers what its buttons do, each sending the same form or
-  // opening the same dialog.
+  // The rest is in each row's menu, and what takes something away asks first.
   let rows = [...root.querySelectorAll('li[data-context-menu]')]
-  equal(rows.map(menu), rows.map(buttons))
+  equal(rows.map(menu), [
+    ['Change role', 'Remove'],
+    ['Change role', 'Remove'],
+    ['Withdraw'],
+    ['Change role', 'Remove'],
+  ])
   equal(
-    [...rows.at(-1)!.querySelectorAll('.Rows_Status .Chip')].map((r) =>
-      r.textContent
-    ),
-    ['Editor', 'retired (removed)'],
+    rows.at(-1)!.querySelector('.Rows_Meta')?.textContent,
+    'Editor and retired (removed) of Diary',
   )
   for (let item of root.querySelectorAll('[role=menuitem]')) {
     let to = item.getAttribute('form') ?? item.getAttribute('popovertarget')
@@ -114,41 +109,58 @@ test('an invitation may name a friend, or an address, and one app', () => {
   )
 })
 
-test('an Operator let in is listed with a Remove, and only spaces not already in are offered', () => {
-  let spaces = [
-    { ...SPACE, title: 'Gift shop' },
-    { eid: 'space-farm', slug: 'farm', title: 'Farm' },
-    { eid: 'space-bake', slug: 'bake', title: '' },
-  ]
+test('someone given several apps is one row, and one role or removal may cover them all', () => {
+  let apps = ['Diary', 'Garden', 'Notes'].map((title) => ({
+    eid: `app-${title}`,
+    slug: title.toLowerCase(),
+    title,
+  }))
   let { root } = page(watched({
-    spaces,
+    apps,
+    holders: roster(
+      ...apps.map((a) => holder('ann', 'viewer', 'grant', a.eid)),
+      holder('bo', 'viewer', 'grant', apps[0].eid),
+      holder('bo', 'editor', 'grant', apps[1].eid),
+    ),
+  }))
+  equal(cards(root).at(-1), ['Access to some apps', 'ann', 'bo'])
+  let [, ann, bo] = [...root.querySelectorAll('li[data-context-menu]')]
+  equal(ann.querySelector('.Rows_Meta')?.textContent, 'Viewer of 3 apps')
+  equal(
+    bo.querySelector('.Rows_Meta')?.textContent,
+    'Viewer of Diary, Editor of Garden',
+  )
+  let offered = (act: string) =>
+    [...ann.querySelectorAll(`[data-people=${act}] [name=app] option`)].map((
+      o,
+    ) => [o.getAttribute('value'), o.textContent])
+  let choices = [
+    ['diary,garden,notes', 'All 3 apps'],
+    ['diary', 'Diary'],
+    ['garden', 'Garden'],
+    ['notes', 'Notes'],
+  ]
+  equal(offered('memberRoles'), choices)
+  equal(offered('memberRemove'), choices)
+})
+
+test('an Operator let in is a sentence with Remove in its menu, and none is offered', () => {
+  let { root } = page(watched({
     admitted: [{
       operator: 'space-farm',
+      name: 'Hawthorn',
       slug: 'farm',
       title: 'Farm',
-      role: 'viewer',
+      role: 'editor',
     }],
   }))
-  let operators = cards(root).find((c) => c[0] == 'Operators from other spaces')
-  equal(operators, [
+  equal(cards(root).at(-1), [
     'Operators from other spaces',
-    'Farm’s Operator | Remove',
+    'Hawthorn, Farm’s Operator, can make changes here',
   ])
+  equal(menu([...root.querySelectorAll('li')].at(-1)!), ['Remove'])
   equal(
-    [...root.querySelectorAll('[name=operator] option')].map((o) => [
-      o.getAttribute('value'),
-      o.textContent,
-    ]),
-    [['space-bake', 'bake']],
-  )
-  let alone = page(watched({ spaces: [spaces[0]] })).root
-  equal(
-    cards(alone).some((c) => c[0] == 'Operators from other spaces'),
+    cards(page().root).some((c) => c[0] == 'Operators from other spaces'),
     false,
-  )
-  let offering = page(watched({ spaces: spaces.slice(0, 2) })).root
-  equal(
-    cards(offering).find((c) => c[0] == 'Operators from other spaces'),
-    ['Operators from other spaces'],
   )
 })

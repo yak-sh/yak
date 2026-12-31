@@ -33,7 +33,6 @@ import {
   accepted,
   connector,
   kernel,
-  pressPeople,
   seed,
   signIn,
   spaceAct,
@@ -680,11 +679,11 @@ test('a dashboard page reads the directory in one trip', async () => {
     email: guest.email,
     app: 'one',
   })
-  let let_in = await pressPeople(k, them, slug, 'operatorAdmit', {
-    operator: (await k.dir.space(other))!.eid,
+  await agent.tool('operator_admit', {
+    space: slug,
+    operator: other,
     role: 'viewer',
   })
-  assertEquals(let_in, { status: 200, said: 'Saved.' })
   let timing = async (path: string) => {
     await k.settled()
     let page = await k.at('yaks.app', path, { headers: { cookie } })

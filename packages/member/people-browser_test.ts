@@ -295,10 +295,6 @@ test('each row button writes its act, naming the row', async () => {
       holder('cy', 'viewer', 'invite'),
       holder('ann', 'editor', 'grant', DIARY.eid),
     ),
-    spaces: [
-      { ...SPACE, title: 'Gift shop' },
-      { eid: 'space-farm', slug: 'farm', title: 'Farm' },
-    ],
     admitted: [{
       operator: 'space-bake',
       slug: 'bake',
@@ -310,7 +306,6 @@ test('each row button writes its act, naming the row', async () => {
     let act of [
       'inviteAgain',
       'memberRemove',
-      'operatorAdmit',
       'operatorOut',
     ]
   ) {
@@ -333,11 +328,6 @@ test('each row button writes its act, naming the row', async () => {
         space: SPACE.eid,
         email: 'ann@example.com',
         app: DIARY.slug,
-      }],
-      ['operatorAdmit', {
-        space: SPACE.eid,
-        operator: 'space-farm',
-        role: 'editor',
       }],
       ['operatorOut', { space: SPACE.eid, operator: 'space-bake' }],
     ],

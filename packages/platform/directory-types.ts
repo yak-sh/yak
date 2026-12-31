@@ -851,9 +851,12 @@ export type Holder = {
   link?: string
 }
 
-/** The People page draws all of a guest's app roles in one row. */
-export let memberId = (p: Pick<Holder, 'on' | 'person' | 'held'>): string =>
-  `member-${p.on}-${p.held}-${p.person}`
+/** The People page's row for one place held in `space`: everything a person
+ * holds on its apps is one row. */
+export let memberId = (
+  p: Pick<Holder, 'on' | 'person' | 'held'>,
+  space: string,
+): string => `member-${p.on == space ? space : 'apps'}-${p.held}-${p.person}`
 
 /** A release an agent put out: of which app and its version, when, by whom
  * (`by`, the actor's eid) and what they are called, and whether that was the

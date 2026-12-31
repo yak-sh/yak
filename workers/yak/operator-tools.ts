@@ -10,6 +10,8 @@ import {
   storeRemove,
   storeSettle,
 } from './build-door.ts'
+import { asCaller, vouched } from '@yaks/platform/caller'
+import { operatorDirectory } from './operator-context.ts'
 import { type Args, type Ctx, inSpace } from './tool.ts'
 
 export let operatorsHost = (
@@ -50,6 +52,17 @@ export let operatorsHost = (
     open: (space, who) => storeOpen(ctx.env, space, who),
     settle: (space, who, ids, reason) =>
       storeSettle(ctx.env, space, who, ids, reason),
+    // An Operator's directory hides the spaces that have not let it in; one
+    // held to its own space (`local`) asks for no other.
+    get letting() {
+      let scope = ctx.operatorScope?.local ? undefined : ctx.operatorScope
+      return {
+        person: ctx.person,
+        dir: scope ? operatorDirectory(ctx.env)() : ctx.dir,
+        home: scope?.space,
+        as: vouched(asCaller(ctx, 'owner')),
+      }
+    },
     link: call && activityLink
       ? (space, open) => activityLink(call, space, open)
       : undefined,

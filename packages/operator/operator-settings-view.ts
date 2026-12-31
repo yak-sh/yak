@@ -95,7 +95,7 @@ let setting = (
 
 /** Where else the Operator works and what it may do there, one sentence for
  * all of it: the spaces it changes things in, then those it only looks at.
- * Each space's owner sets that on its People page. */
+ * Each space's owner lets it in there (operator_admit). */
 export let elsewhere = (beyond: Elsewhere[]): ReactNode | null => {
   if (!beyond.length) return null
   let named = (rs: Elsewhere[]) =>

@@ -22,6 +22,13 @@ import {
   listedUnder,
 } from './operator-filing.ts'
 import { operatorStop } from './operator-stop.ts'
+import {
+  letIn,
+  letOut,
+  type Letting,
+  lettingIn,
+  lettingOut,
+} from './operator-beyond.ts'
 
 /** What a host lends to ask Operators as one person. */
 export type Operating = {
@@ -54,6 +61,9 @@ export type Operating = {
     ids: string[],
     reason: string,
   ) => Promise<Open[]>
+  /** which Operators work in the caller's spaces, theirs to decide, and the
+   * headers its writes go as */
+  letting: Letting & { as: Record<string, string> }
   /** show what this call opened in the caller's own conversation */
   link?: (space: string, open: unknown) => void
   /** hears the space an answer is about */
@@ -318,6 +328,27 @@ export let runs = (
           }
           return { settled: await host.settle(space, who, ids, reason) }
         }),
+      )
+    },
+    operator_admit: async (call) => {
+      let args = argsOf(call)
+      if (host.remote === false) {
+        throw refuse('access', 'A reply cannot let an Operator into a space.')
+      }
+      let who = host.letting
+      if (args.remove === true) {
+        let { space, operator } = await lettingOut(who, args)
+        await letOut(who.dir, space, operator.eid, who.as)
+        return saying(
+          `${operator.slug}'s Operator no longer works in ${space.slug}`,
+        )
+      }
+      let { space, operator, role } = await lettingIn(who, args)
+      await letIn(who.dir, space, operator, role, who.person, who.as)
+      return saying(
+        `${operator.slug}'s Operator can now ${
+          role == 'viewer' ? 'read' : 'make changes'
+        } in ${space.slug}`,
       )
     },
     operator_stop: (call) => {

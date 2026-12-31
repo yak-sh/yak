@@ -12,6 +12,8 @@ import { RELAYED } from './operator-trust.ts'
 import { type Spend, spending } from '@yaks/connections'
 import { type Routed } from './operator-route.ts'
 import { allows, type Need, type Role } from '@yaks/platform/directory-types'
+import { possessive } from '@yaks/text'
+import type { Entrant } from './operator-beyond.ts'
 import { refuse, text } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
 
@@ -42,6 +44,9 @@ export type Turn = {
   known: Known
   /** The address an app transfer names, including when given by friend ID. */
   transferEmail?: (args: Args) => Promise<string>
+  /** the Operator and the space an operator_admit names, refused where the
+   * person may not let it in (operator-beyond.ts `lettingIn`) */
+  admitting?: (args: Args) => Promise<Entrant>
   /** who outside the space would call out through a connection given to
    * an app (@yaks/connections/connection-reads `outsiders`): none, and it is given without
    * asking; null where the connection is not the space's own */
@@ -240,6 +245,27 @@ export let ESCALATING: Record<
   screen_pair: (a) =>
     `Let the screen showing ${a.code} show your drafts as you write them, ` +
     'in every space',
+  // An Operator works in another space only on its owner's yes, which names
+  // everyone who could then have it work there.
+  operator_admit: async (a, { admitting }) => {
+    if (a.remove === true) return
+    if (!admitting) throw new Error('Operator admission lookup is missing')
+    let { space, operator, role, others } = await admitting(a)
+    let [home, there] = [operator, space].map((s) => s.title || s.slug)
+    let why = purpose(a.why)
+    return {
+      say:
+        `Let ${operator.operator}, ${possessive(home)} Operator, ${
+          role == 'viewer' ? 'see everything' : 'make changes'
+        } in ${there}${why && ` ${why}`}` +
+        (others ? `, whenever anyone who can edit ${home} asks` : ''),
+      always: true,
+      ...why ? {} : {
+        lacking: `Say in why what the Operator needs to do in ${there}, as ` +
+          'the person will read it: "to fix the spring menu".',
+      },
+    }
+  },
   service_connect: (a) => `Connect the service ${a.service} to ${a.app}`,
   // An app is given a connection only on the person's yes (T-12937): the
   // agent building it asks, and no page offers it. Where people outside the

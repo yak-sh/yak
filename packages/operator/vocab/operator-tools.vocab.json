@@ -17,7 +17,7 @@
         "done": "Asked your space's Operator",
         "icon": "chat"
       },
-      "description": "Give this space's operator a request or a design to implement. It reads and writes this space's apps with the same tools your agent uses, including rows and deployments, and charges model use to the space's budget. The operator on your own space is your personal assistant: it also reaches your other spaces, with your role in each. An owner of a space may let another space's operator work there too, from its People page. Returns the private task and session ids, its answer, the model that answered, and model cost in dollars. After 25 seconds of work it returns progress while the task continues; use operator_read with task for its eventual answer. Cost is recorded use so far. Pass task, the task or session id, to continue an earlier request; operator_read reads its work. Changes to live apps are prepared as drafts for review; ask the Operator to release a draft when ready. Only members who write may ask. Each chat is a fork of the person's own conversation with their operator, and once it settles it leaves a notice there that they see, so a test or a timing check of the operator runs in a space kept for testing, never through a person's conversation. The Operator weighs the space's budget when choosing Astra for design. A standing choice set by the space owner takes precedence. Machine-only uses your machine without a hosted fallback. Design run on Astra is hosted and spends the space's budget. Select the space that owns the app. This mode is available to platform admins with an owned tunnel. In the yak CLI, use --as to select the tunnel owner's saved account.",
+      "description": "Give this space's operator a request or a design to implement. It reads and writes this space's apps with the same tools your agent uses, including rows and deployments, and charges model use to the space's budget. The operator on your own space is your personal assistant: it also reaches your other spaces, with your role in each. An owner of a space may let another space's operator work there too, with operator_admit. Returns the private task and session ids, its answer, the model that answered, and model cost in dollars. After 25 seconds of work it returns progress while the task continues; use operator_read with task for its eventual answer. Cost is recorded use so far. Pass task, the task or session id, to continue an earlier request; operator_read reads its work. Changes to live apps are prepared as drafts for review; ask the Operator to release a draft when ready. Only members who write may ask. Each chat is a fork of the person's own conversation with their operator, and once it settles it leaves a notice there that they see, so a test or a timing check of the operator runs in a space kept for testing, never through a person's conversation. The Operator weighs the space's budget when choosing Astra for design. A standing choice set by the space owner takes precedence. Machine-only uses your machine without a hosted fallback. Design run on Astra is hosted and spends the space's budget. Select the space that owns the app. This mode is available to platform admins with an owned tunnel. In the yak CLI, use --as to select the tunnel owner's saved account.",
       "input": {
         "space": {
           "type": "string"
@@ -498,6 +498,51 @@
           "description": "Why each no longer waits, said to whoever opens it. Needed with ids."
         }
       }
+    },
+    "operator_admit": {
+      "tool": true,
+      "asks": [
+        "Let the bakery's Operator fix the menu in my catering space too."
+      ],
+      "role": "self",
+      "destructive": true,
+      "idempotent": true,
+      "title": "Let an Operator into another space",
+      "step": {
+        "doing": "Asking to work in %{space}…",
+        "done": "Asked to work in %{space}",
+        "icon": "ask"
+      },
+      "description": "Let one space's Operator work in another space the person owns, or take it back out. An Operator works only in its own space until the owner of another lets it in. When you are an Operator and the work needs a space you cannot open, call this with that space and why: the person is asked to approve one sentence, and you can work there once they do. Anyone who can edit the Operator's own space can then ask it to work in the other one. role editor (the default) makes changes there, and viewer only reads. Calling it again changes the role. remove: true takes the Operator back out, without asking; the owner can also remove it on the space's People page. Only an owner of the space can let an Operator in, and only one from a space they can edit. Documentation: https://yaks.app/docs/sharing.",
+      "input": {
+        "space": {
+          "type": "string",
+          "description": "The space to work in, by slug or eid. The person must own it."
+        },
+        "operator": {
+          "type": "string",
+          "description": "The space whose Operator is let in, by slug or eid. An Operator leaves this out to ask for itself."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "editor",
+            "viewer"
+          ],
+          "description": "editor (the default) makes changes there, viewer only reads."
+        },
+        "why": {
+          "type": "string",
+          "description": "What the Operator needs to do there, as the person will read it: \"to fix the spring menu\". Needed when an Operator asks."
+        },
+        "remove": {
+          "type": "boolean",
+          "description": "true to take the Operator back out of the space."
+        }
+      },
+      "required": [
+        "space"
+      ]
     },
     "operator_stop": {
       "tool": true,

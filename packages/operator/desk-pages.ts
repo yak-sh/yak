@@ -435,7 +435,6 @@ let peoplePage = (at: DeskPage) => {
         holders: rows,
         admitted: rows,
         apps: rows,
-        spaces: rows,
         friends: rows,
       }),
     ),

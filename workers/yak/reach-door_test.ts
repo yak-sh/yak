@@ -884,13 +884,11 @@ test('a tab reads who is in a space its person owns, and invites and takes peopl
   let operators = async () =>
     admittedOf(await rowsOf(ada, admitted(adas.eid)))
       .map((o) => `${o.slug} ${o.role}`)
-  equal(
-    await pressIn(ada, 'adas', 'operatorAdmit', {
-      operator: own.eid,
-      role: 'viewer',
-    }),
-    { status: 200, said: 'Saved.' },
-  )
+  await connector(k, ada.cookie).tool('operator_admit', {
+    space: 'adas',
+    operator: own.slug,
+    role: 'viewer',
+  })
   equal(await operators(), [`${own.slug} viewer`])
   equal(
     await pressIn(ada, 'adas', 'operatorOut', { operator: own.eid }),

@@ -165,9 +165,9 @@ test('the People page invites, changes roles and takes people off the way member
     let l = await letter(k, ana.email, '/invite?t=')
     assertStringIncludes(l.body, '> have a look')
     let listed = await page()
-    assertStringIncludes(listed, 'Notes · app-only access')
+    assertStringIncludes(listed, 'Access to some apps')
     assertStringIncludes(listed, ana.email)
-    assertStringIncludes(listed, '>Viewer</')
+    assertStringIncludes(listed, 'Viewer of Notes')
 
     // Withdrawn from its row, the invitation is gone from the page.
     let gone = await press('memberRemove', { email: ana.email, app: 'notes' })
@@ -178,7 +178,7 @@ test('the People page invites, changes roles and takes people off the way member
     let bo = await signIn(k)
     await press('memberAdd', { email: bo.email })
     await accepted(k, bo.email, bo.cookie)
-    assertStringIncludes(await page(), `aria-label="Remove ${bo.email}"`)
+    assertStringIncludes(await page(), bo.email)
     // Their role changes from their row, as member_add changes it.
     assertEquals(
       await press('memberRoles', { email: bo.email, roles: 'viewer' }),

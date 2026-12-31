@@ -6,7 +6,7 @@
  *   one place somebody holds or is offered in the space or one of its apps
  *   (a seat, a grant, an invitation not yet accepted), with what to call
  *   them, in the page's order. `place` is the row holding it.
- * - `operatorAdmission{space, operator, slug, title, role}`: the Operator of another
+ * - `operatorAdmission{space, operator, name, slug, title, role}`: the Operator of another
  *   space let in to work here, and what it may do.
  * - `invitable{space, person, name, email, rank}`: each of the person's confirmed friends,
  *   whom an invitation may name by picking them, by name.
@@ -14,8 +14,7 @@
  * The directory answers each as a read of the person, the first two only for
  * a space they own (yaks.app's side.ts `personRows`): who is in a space, and
  * whom the owner invited, is the owner's alone. The page also draws from the
- * side's rows (./side-rows.ts): the space's apps, and the spaces whose
- * Operators may be let in.
+ * side's rows (./side-rows.ts): the space's apps.
  *
  * The owner changes them through the page graph, each row an act the door
  * does as them with the tool their assistant calls (yaks.app's
@@ -26,8 +25,9 @@
  * without one their role in the space, `memberRemove{space, email, app}` takes them off or withdraws an
  * invitation, `inviteAgain{space, invite}` sends its letter again,
  * `linkRemove{space, invite}` withdraws an invite link, and
- * `operatorAdmit{space, operator, role}` and `operatorOut{space, operator}`
- * let another space's Operator in and take it back out.
+ * `operatorOut{space, operator}` takes another space's Operator back out. An
+ * `app` may name several, their slugs joined by commas, and `invite` several
+ * invitations.
  *
  * @module
  */
@@ -95,6 +95,8 @@ export let invitableTo = (
 /** Another space's Operator let in to work here. */
 export type Admitted = {
   operator: string
+  /** what it is called */
+  name?: string
   slug: string
   title: string
   role: Role
@@ -145,7 +147,6 @@ export let PEOPLE_ACTS = [
   'memberRemove',
   'inviteAgain',
   'linkRemove',
-  'operatorAdmit',
   'operatorOut',
 ] as const
 
@@ -174,7 +175,6 @@ let FIELDS: Record<PeopleAct, [string, string, ...string[]]> = {
   memberRemove: ['remove', 'email', 'app'],
   inviteAgain: ['again', 'invite'],
   linkRemove: ['unlink', 'invite'],
-  operatorAdmit: ['operator', 'operator', 'role'],
   operatorOut: ['unreach', 'operator'],
 }
 
@@ -213,7 +213,7 @@ export let peopleFields = (
     : { [target]: get(field) }
   for (let name of optional) {
     let value = get(name)
-    if (value || name == 'roles' && get('app-roles')) fields[name] = value
+    if (value) fields[name] = value
   }
   return fields
 }

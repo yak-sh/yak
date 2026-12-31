@@ -1,5 +1,5 @@
-// A space's owner lets another space's Operator work there from the People
-// page, and that Operator then reaches it with the role given, for whoever may
+// A space's owner lets another space's Operator work there (operator_admit),
+// and that Operator then reaches it with the role given, for whoever may
 // ask it at home (operator-beyond.ts, T-136179).
 import { test } from '@yaks/testing'
 import { possessive } from '@yaks/text'
@@ -134,10 +134,16 @@ let reach = async (person = bea) => {
 
 let before = await reach()
 let offered = await (await page(people)).text()
-let letIn = await press('operatorAdmit', {
-  operator: shopSpace.eid,
-  role: 'viewer',
-})
+// The shop's Operator asks for itself, as `person`, for a space its own
+// directory hides from it.
+let admitting = async (person: string, args: Record<string, unknown> = {}) =>
+  await call(
+    await operatorContext(env, { person }, shopSpace),
+    'operator_admit',
+    { space: books, role: 'viewer', why: 'to tidy the list', ...args },
+  ).then(({ text }) => text, (e: Error) => e.message)
+let uninvited = await admitting(bea)
+let letIn = await admitting(ada.person)
 let listed = parseHTML(await (await page(people)).text()).document
 let during = await reach()
 // Within one request, the spaces the Operator reaches come with their apps:
@@ -202,10 +208,7 @@ test('a personal Operator receives the space it just created', async () => {
 
 // Someone with no seat in the shop, talking with its Operator.
 let outsider = await reach(crypto.randomUUID())
-let stranger = await press('operatorAdmit', {
-  operator: 'nobody-here',
-  role: 'editor',
-})
+let stranger = await admitting(ada.person, { operator: 'nobody-here' })
 let { eid } = shopSpace
 let out = await press('operatorOut', { operator: eid })
 let after = await reach()
@@ -279,21 +282,21 @@ test("a lowered or removed owner's Operators keep no reach beyond their seat", (
 test("a space's Operator reaches no other space until that space lets it in", () => {
   assertEquals(before.there, null)
   assertEquals(before.apps, [])
-  assertStringIncludes(
-    parseHTML(offered).document.body.textContent!,
-    'Operator to admit to',
-  )
-  assertStringIncludes(offered, `value="${shopSpace.eid}"`)
+  // Refused, it is told how to ask.
+  assertStringIncludes(before.writes, 'operator_admit')
+  // The page offers no Operator to let in: one asks.
+  assert(!offered.includes('Operators from other spaces'))
 })
 
-test('let in from the People page, it works there with the role given, for a writer at home with no seat there', () => {
-  assertEquals(letIn, { status: 200, said: 'Saved.' })
+test('let in by the owner, it works there with the role given, for a writer at home with no seat there', () => {
+  assertEquals(letIn, "shop's Operator can now read in books")
   let row = listed.querySelector('[data-people=operatorOut]')!.closest('li')!
   assertEquals(
     row.querySelector('.Rows_Name')?.textContent,
-    `${possessive(shop)} Operator`,
+    `${shopSpace.operator}, ${
+      possessive(shop)
+    } Operator, can see everything here`,
   )
-  assertEquals(row.querySelector('.Rows_Meta')?.textContent, 'only looks')
   assertEquals(during.there, books)
   assertEquals(during.role, 'viewer')
   assertEquals(during.apps, ['list'])
@@ -313,8 +316,9 @@ test('someone with no seat at home reaches nothing the Operator was let into', (
   assertStringIncludes(outsider.writes, 'so it cannot open')
 })
 
-test('only a space its owner sits in is let in, and Remove takes it back out', () => {
-  assertEquals(stranger, { status: 404, said: 'You are in no such space.' })
+test('only an owner lets one in, from a space they edit, and Remove takes it back out', () => {
+  assertStringIncludes(uninvited, 'Only an owner of books')
+  assertStringIncludes(stranger, 'name a space you can edit')
   assertEquals(out, { status: 200, said: 'Removed.' })
   assertEquals(after.there, null)
 })

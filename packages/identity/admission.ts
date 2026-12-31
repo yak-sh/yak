@@ -87,6 +87,16 @@ export type Entered = {
 // A list a refusal names the caller's next choice from.
 let listed = (names: string[]) => [...names].sort().join(', ')
 
+// How a space's Operator asks its person to let it into another of theirs.
+let asksIn = (ctx: Pick<Admitting, 'who'>, space: Space) =>
+  ctx.who?.agent == 'operator'
+    ? words(
+      ` If the person owns ${space.slug}, ask them to let you work there with `,
+      call('operator_admit', { space: space.slug, why: '<what for>' }),
+      '.',
+    )
+    : ''
+
 /** The refusal of a space the caller holds no seat in, naming the account
  * the call carried and the spaces it does hold, so the next call names one of
  * them or is made as the account that holds the seat. It says nothing of the
@@ -138,6 +148,7 @@ export let notMember = async (
         role: write == 'owner' ? 'owner' : write ? 'editor' : 'viewer',
       }),
       '. Accept the invitation, then retry the original call.',
+      asksIn(ctx, space),
     ),
   )
 }
@@ -894,6 +905,7 @@ export let admissionOf = <C extends Admitting>(
           appList(),
           ` lists every space it opens. To open ${space.slug}, `,
           'connect with a credential that reaches it.',
+          asksIn(ctx, space),
         ),
       )
     }

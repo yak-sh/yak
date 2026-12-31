@@ -1,10 +1,10 @@
 /**
  * A space's People page (`/manage/<space>/people`), drawn from rows
  * (./people-rows.ts): the way to invite someone, then who is a member of the
- * whole space and who is invited to it, the Operators of the owner's other
- * spaces working here, and a list for each app anybody is a guest of or
- * invited to. Beside each person an owner can resend an invitation,
- * withdraw it, or remove a member. The server draws it for the first paint, and the
+ * whole space and who is invited to it, the Operators of other spaces let in
+ * to work here, and one row for each person given or offered some of its apps.
+ * An owner sends an invitation again from its row; changing a role, removing
+ * someone and withdrawing an invitation are in the row's menu. The server draws it for the first paint, and the
  * browser draws it again as the rows move (./people-browser.ts).
  *
  * Each form is a plain post to the page's address too, named by
@@ -25,14 +25,12 @@ import {
 import { sendable } from '@yaks/mail/addr'
 import { type Token, TokenPicker } from '@yaks/ux/token-picker'
 import {
-  type Action,
   actionProps,
   type Actions,
   menuOf,
   MoreMenu,
 } from '@yaks/ux/context-menu'
 import {
-  Chip,
   type El,
   type Making,
   More,
@@ -71,12 +69,7 @@ import { type Holder, memberId } from '@yaks/platform/directory-types'
 import { inviteLink, inviteScan } from './invite-view.ts'
 import { shares } from './sharing.ts'
 import { texted } from './referral.ts'
-import {
-  appsOf,
-  pickedOf,
-  SIDE_SPACES,
-  sideApps,
-} from '@yaks/dashboard/side-rows'
+import { appsOf, sideApps } from '@yaks/dashboard/side-rows'
 import {
   dialog,
   heading,
@@ -108,22 +101,18 @@ export type PeopleApp = {
   roles?: AppRole[]
 }
 
-/** A space whose Operator the owner may let in. */
-export type PeopleSpace = { eid: string; slug: string; title: string }
-
 /** The rows the page is drawn from: who holds a place, the Operators let in,
- * the space's apps, the spaces the owner may work in, and their friends. */
+ * the space's apps, and the owner's friends. */
 export type PeopleRows = {
   holders: Holder[]
   admitted: Admitted[]
   apps: PeopleApp[]
-  spaces: PeopleSpace[]
   friends: Invitable[]
 }
 
 /** The rows of each line the page watches. */
 export type Watched = Record<
-  'holders' | 'admitted' | 'apps' | 'spaces' | 'friends',
+  'holders' | 'admitted' | 'apps' | 'friends',
   Bundle[]
 >
 
@@ -132,7 +121,6 @@ export let peopleLines = (view: PeopleView): Record<keyof Watched, string> => ({
   holders: holders(view.space.eid),
   admitted: admitted(view.space.eid),
   apps: sideApps(view.space.eid),
-  spaces: SIDE_SPACES,
   friends: invitable(view.space.eid),
 })
 
@@ -145,11 +133,6 @@ export let peopleRows = (view: PeopleView, rows: Watched): PeopleRows => ({
     slug,
     title,
     roles: appRolesOf(rows.holders).filter((r) => r.app == eid),
-  })),
-  spaces: pickedOf(rows.spaces).map(({ eid, slug, title }) => ({
-    eid,
-    slug,
-    title,
   })),
   friends: invitableOf(rows.friends),
 })
@@ -230,10 +213,34 @@ let Sharing = ({ at, app, link, phone, note }: {
 // A role someone may be given, and what it lets them do, in a line.
 type RoleOffer = { name: string; title: string; body?: string }
 
-let defaults: RoleOffer[] = [
-  { name: 'editor', title: 'Editor', body: 'Read and edit all app rows.' },
-  { name: 'viewer', title: 'Viewer', body: 'Read all app rows.' },
-  { name: 'owner', title: 'Owner', body: 'Manage app data and access.' },
+// The roles every app has, and what each lets someone do on `on`.
+let defaults = (on: string): RoleOffer[] => [
+  {
+    name: 'editor',
+    title: 'Editor',
+    body: `Sees and changes everything in ${on}.`,
+  },
+  {
+    name: 'viewer',
+    title: 'Viewer',
+    body: `Sees everything in ${on} and changes nothing.`,
+  },
+  {
+    name: 'owner',
+    title: 'Owner',
+    body: `Changes everything in ${on} and who can open it.`,
+  },
+]
+
+// An app's roles, its own before the ones every app has.
+let appRoles = (app: PeopleApp): RoleOffer[] => [
+  ...app.roles?.map(({ name, title, body, reviewer }) => ({
+    name,
+    title,
+    body: [body, reviewer && `${reviewer} will review code proposals.`]
+      .filter(Boolean).join(' '),
+  })) ?? [],
+  ...defaults(named(app)),
 ]
 
 // What a seat in the whole space lets someone do, by role.
@@ -256,38 +263,20 @@ let seats = (space: string): RoleOffer[] => [
   },
 ]
 
-let askRoles = (space: string, app: PeopleApp, label: string) =>
-  h(
-    'a',
-    {
-      href: managePath('operator', space) + '?' +
-        new URLSearchParams({ app: app.slug }),
-    },
-    label,
-  )
-
-// Roles as pills under their legend, and under them what the chosen ones
-// let someone do: one role of the whole space, or any of an app's (`many`).
-let RolePills = ({ id, legend, name, offers, chosen, many, children }: {
+// Roles as pills, one of them picked, and under them what it lets someone do.
+// Holding several roles on one app is member_roles', an agent's.
+let RolePills = ({ id, name, offers, chosen }: {
   id: string
-  legend: string
   name: string
   offers: RoleOffer[]
-  chosen: string[]
-  many?: boolean
-  children?: Kids
+  chosen?: string
 }) => {
   let [picked, pick] = useState(chosen)
-  let toggle = (role: string, on: boolean) =>
-    pick((was) =>
-      !many ? [role] : on ? [...was, role] : was.filter((r) => r != role)
-    )
-  let said = offers.filter((o) => o.body && picked.includes(o.name))
+  let said = offers.find((o) => o.name == picked)?.body
   return h(
     Form.Field,
     { as: 'fieldset' },
-    h(Form.Label, { as: 'legend' }, legend),
-    children,
+    h(Form.Label, { as: 'legend' }, 'Role'),
     h(
       Pills,
       null,
@@ -296,57 +285,20 @@ let RolePills = ({ id, legend, name, offers, chosen, many, children }: {
           Pills.Item,
           { key: o.name },
           h(Pills.Input, {
-            type: many ? 'checkbox' : 'radio',
+            type: 'radio',
             name,
             id: `${id}-${o.name}`,
             value: o.name,
-            defaultChecked: chosen.includes(o.name),
-            onChange: (e: { currentTarget: HTMLInputElement }) =>
-              toggle(o.name, e.currentTarget.checked),
+            defaultChecked: o.name == chosen,
+            onChange: () => pick(o.name),
           }),
           o.title,
         )
       ),
     ),
-    said.length
-      ? h(
-        Form.Hint,
-        { 'aria-live': 'polite' },
-        said.map((o) => many ? `${o.title}: ${o.body}` : o.body).join(' '),
-      )
-      : null,
+    said ? h(Form.Hint, { 'aria-live': 'polite' }, said) : null,
   )
 }
-
-// An app's roles, its own before the defaults, any of them chosen.
-let roleChecks = (
-  app: PeopleApp,
-  id: string,
-  selected: string[],
-  hint?: Kids,
-) =>
-  h(
-    RolePills,
-    {
-      key: `${id}-${app.eid}`,
-      id,
-      legend: `Roles in ${named(app)}`,
-      name: 'roles',
-      offers: [
-        ...app.roles?.map(({ name, title, body, reviewer }) => ({
-          name,
-          title,
-          body: [body, reviewer && `${reviewer} will review code proposals.`]
-            .filter(Boolean).join(' '),
-        })) ?? [],
-        ...defaults,
-      ],
-      chosen: selected,
-      many: true,
-    },
-    hidden('app-roles', '1'),
-    hint ? h(Form.Hint, null, hint) : null,
-  )
 
 // Inviting someone (member_add): a friend or their address, the whole space
 // or one app, what they may do there, and a note for the letter if the owner
@@ -451,27 +403,14 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
           ? `Only ${named(choosing)}.`
           : 'Every app, the Operator and Tasks.',
       ),
-      choosing
-        ? roleChecks(
-          choosing,
-          `invite-${choosing.eid}`,
-          draft.roles?.split(',') ?? ['editor'],
-          choosing.roles?.length
-            ? 'Roles add together. For limited editing, select the custom role and clear Editor.'
-            : askRoles(
-              at.space.slug,
-              choosing,
-              'Ask your Operator to define a custom app role',
-            ),
-        )
-        : h(RolePills, {
-          key: 'space',
-          id: 'invite-role',
-          legend: 'Role',
-          name: 'role',
-          offers: seats(named(at.space)),
-          chosen: [draft.role || 'editor'],
-        }),
+      h(RolePills, {
+        key: choosing?.eid ?? 'space',
+        id: `invite-${choosing?.eid ?? 'role'}`,
+        name: choosing ? 'roles' : 'role',
+        offers: choosing ? appRoles(choosing) : seats(named(at.space)),
+        chosen: (choosing ? draft.roles?.split(',')[0] : draft.role) ||
+          'editor',
+      }),
       h(
         Form.Actions,
         null,
@@ -512,9 +451,37 @@ let Inviting = memo(({ at, friends, held, apps, sendInvites }: {
   )
 })
 
+/** What somebody holds or is offered on one app: its roles, and the row
+ * naming the first of them. */
+type Held = { app: PeopleApp; roles: string[]; place: string }
+
+let AND = new Intl.ListFormat('en')
+
+let titleOf = (app: PeopleApp, role: string) =>
+  appRoles(app).find((r) => r.name == role)?.title ?? `${role} (removed)`
+
+// What someone may do on the apps they hold: "Viewer of 12 apps".
+let access = (held: Held[]) =>
+  [...Map.groupBy(
+    held,
+    ({ app, roles }) => AND.format(roles.map((r) => titleOf(app, r))),
+  )].map(([roles, on]) =>
+    `${roles} of ${
+      on.length > 2
+        ? `${on.length} apps`
+        : AND.format(on.map((one) => named(one.app)))
+    }`
+  ).join(', ')
+
+// What a member is changed and removed by: their address, or the number they
+// sign in with.
+let addressed = (p: Holder) => p.email ?? p.phone
+
+let called = (p: Holder) => p.name || addressed(p) || 'Someone'
+
 // An invitation's state comes first so even a long address leaves it visible.
-let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
-  let name = p.name || p.email || 'Someone'
+let holding = (p: Holder, held?: Held[]) => {
+  let name = called(p)
   let email = p.email != name ? p.email : null
   let waiting = p.held == 'invite' || p.held == 'link'
   let reached = email ?? (p.phone != name ? p.phone : undefined)
@@ -534,10 +501,11 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
       Rows.Main,
       { key: 'main' },
       h(Rows.Name, null, name),
+      held ? h(Rows.Meta, { mod: 'wrap' }, access(held)) : null,
       waiting || reached
         ? h(
           Rows.Meta,
-          { 'data-tip': reached },
+          { 'data-tip': reached, mod: waiting ? 'wrap' : undefined },
           waiting && h(
             'span',
             { className: 'People_Waiting' },
@@ -553,22 +521,7 @@ let holding = (p: Holder, roles?: string[], app?: PeopleApp) => {
         )
         : null,
     ),
-    h(
-      Rows.Status,
-      { key: 'roles' },
-      roles
-        ? roles.map((role) => {
-          let title = [...app?.roles ?? [], ...defaults].find((r) =>
-            r.name == role
-          )?.title ?? `${role} (removed)`
-          return h(Chip, {
-            key: role,
-            className: 'People_Role',
-            'data-tip': title,
-          }, title)
-        })
-        : h(Rows.Meta, null, p.role),
-    ),
+    held ? null : h(Rows.Status, { key: 'roles' }, h(Rows.Meta, null, p.role)),
   ]
 }
 
@@ -581,165 +534,217 @@ let ids = (p: Holder) => ({
   link: `member-link-${p.place}`,
 })
 
-// What a member is changed and removed by: their address, or the number they
-// sign in with.
-let addressed = (p: Holder) => p.email ?? p.phone
-
-/** What an owner can do with one person on their People page, declared once:
- * the row's buttons and its menu (a right-click, a long press: @yaks/ux
- * context-menu) are drawn from it. Change their role, in the space or `app`;
- * send their invitation again; remove them or withdraw it. */
-export let memberActions = (p: Holder, app?: PeopleApp): Actions => {
-  let waits = p.held == 'invite'
+/** What an owner can do with one person from their row's menu (a right-click,
+ * a long press or its ⋯: @yaks/ux context-menu): change their role, or, asked
+ * first, remove them or withdraw their invitation. */
+export let memberActions = (p: Holder): Actions => {
+  let waits = p.held == 'invite' || p.held == 'link'
   let id = ids(p)
-  if (p.held == 'link') {
-    return {
-      link: { label: 'Invite link', opens: id.link },
-      off: { label: 'Withdraw', submits: id.off, danger: true },
-    }
-  }
+  let reached = !!addressed(p)
   return {
-    role: addressed(p) && !waits
-      ? { label: app ? 'Roles' : 'Change role', opens: id.role }
+    role: reached && !waits
+      ? { label: 'Change role', opens: id.role }
       : undefined,
-    again: waits ? { label: 'Send again', submits: id.again } : undefined,
-    off: addressed(p) && !(app && p.held == 'seat')
+    off: reached || p.held == 'link'
       ? {
         label: waits ? 'Withdraw' : 'Remove',
-        submits: id.off,
+        opens: id.off,
         danger: true,
       }
       : undefined,
   }
 }
 
-// A row's button: the action's own form, what it carries, and what it says
-// of what came of it; its menu sends the same form.
-let pressing = (
-  at: PeopleView,
-  act: PeopleAct,
-  fields: Kids,
-  a: Action,
-  id: string,
-  aria: string,
-) =>
-  acting(
-    at,
-    act,
-    { as: Rows.Form, id },
-    fields,
-    h(Button, { ...actionProps(a), 'aria-label': aria }, a.label),
-    said('', false, 'side'),
-  )
-
-// The dialog that changes their role: one role of the whole space, as the
-// invitation offers them, or any of `app`'s.
-let roleDialog = (
-  at: PeopleView,
-  p: Holder,
-  roles: string[] | undefined,
-  app?: PeopleApp,
-) => {
-  let id = ids(p).role
-  let them = p.name || addressed(p)!
-  return dialog(
+// Which of the apps someone holds a form is for: the only one, or one or all
+// of them, picked. Its value is the slugs, joined.
+let AppsField = ({ id, held, choose }: {
+  id: string
+  held: Held[]
+  choose?: (slugs: string) => void
+}) => {
+  let all = held.map((one) => one.app.slug).join(',')
+  return held.length == 1 ? hidden('app', all) : labeled(
     id,
-    app
-      ? `${possessive(them)} roles in ${named(app)}`
-      : `${possessive(them)} role`,
-    app
-      ? 'Roles add together. Clearing every app role restores a space member’s space role and removes a guest’s app access.'
-      : `What ${them} may do in ${named(at.space)}.`,
-    (cancel) =>
-      acting(
-        at,
-        'memberRoles',
-        {},
-        hidden('member-roles', addressed(p)),
-        hidden('app', app?.slug),
-        app ? roleChecks(app, id, roles ?? []) : h(RolePills, {
-          id,
-          legend: 'Role',
-          name: 'roles',
-          offers: seats(named(at.space)),
-          chosen: [p.role],
-        }),
-        h(
-          Form.Actions,
-          null,
-          h(Button, cancel, 'Cancel'),
-          send('Save'),
-        ),
-        said(),
-      ),
+    'App',
+    h(
+      Select,
+      {
+        id,
+        name: 'app',
+        onChange: (event: { currentTarget: HTMLSelectElement }) =>
+          choose?.(event.currentTarget.value),
+      },
+      option(all, `All ${held.length} apps`, true),
+      held.map(({ app }) => option(app.slug, named(app), false)),
+    ),
   )
 }
 
-// One person's row: who they are, and what can be done with them, as buttons
-// beside them and as their menu, with the dialog that changes their role.
-let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
+// Picking someone's role: in the whole space, or on the apps they hold.
+let RoleForm = ({ at, p, held, cancel }: {
   at: PeopleView
-  app?: PeopleApp
-  roles?: string[]
+  p: Holder
+  held?: Held[]
+  cancel: Record<string, string>
+}) => {
+  let id = ids(p).role
+  let [slug, choose] = useState('')
+  let one = held?.length == 1
+    ? held[0]
+    : held?.find(({ app }) => app.slug == slug)
+  let now = one
+    ? one.roles
+    : held
+    ? [...new Set(held.flatMap(({ roles }) => roles))]
+    : [p.role]
+  return acting(
+    at,
+    'memberRoles',
+    {},
+    hidden('member-roles', addressed(p)),
+    held ? h(AppsField, { id: `${id}-app`, held, choose }) : null,
+    h(RolePills, {
+      key: one?.app.eid ?? 'all',
+      id,
+      name: 'roles',
+      offers: one
+        ? appRoles(one.app)
+        : held
+        ? defaults(`these ${held.length} apps`)
+        : seats(named(at.space)),
+      chosen: now.length == 1 ? now[0] : undefined,
+    }),
+    one && now.length > 1
+      ? h(
+        Form.Hint,
+        null,
+        `${called(p)} is ${
+          AND.format(now.map((role) => titleOf(one.app, role)))
+        } here. The role you pick replaces them.`,
+      )
+      : null,
+    h(Form.Actions, null, h(Button, cancel, 'Cancel'), send('Save')),
+    said(),
+  )
+}
+
+// A question asked before something is taken away, and the button that does it.
+let confirming = (
+  at: PeopleView,
+  act: PeopleAct,
+  id: string,
+  title: string,
+  says: string,
+  does: string,
+  ...fields: Kids[]
+) =>
+  dialog(id, title, says, (cancel) =>
+    acting(
+      at,
+      act,
+      {},
+      ...fields,
+      h(
+        Form.Actions,
+        null,
+        h(Button, cancel, 'Cancel'),
+        h(Button, { mod: ['go', 'danger'], type: 'submit' }, does),
+      ),
+      said(),
+    ))
+
+// What taking someone off asks first: what they lose, and what they keep.
+let removing = (at: PeopleView, p: Holder, held?: Held[], seated?: string) => {
+  let id = ids(p).off
+  let them = called(p)
+  if (p.held == 'link') {
+    return confirming(
+      at,
+      'linkRemove',
+      id,
+      `Withdraw the invite link for ${them}?`,
+      'The link will stop working.',
+      'Withdraw',
+      hidden('unlink', p.place),
+    )
+  }
+  let waits = p.held == 'invite'
+  return confirming(
+    at,
+    'memberRemove',
+    id,
+    waits ? `Withdraw the invitation to ${them}?` : `Remove ${them}?`,
+    waits
+      ? 'The link in the email will stop working.'
+      : seated
+      ? `${them} will go back to being ${
+        /^[aeiou]/i.test(seated) ? 'an' : 'a'
+      } ${seated} there, as in the rest of ${named(at.space)}.`
+      : `${them} will no longer be able to open ${
+        !held
+          ? named(at.space)
+          : held.length == 1
+          ? named(held[0].app)
+          : 'the apps you pick'
+      }.`,
+    waits ? 'Withdraw' : 'Remove',
+    hidden('remove', addressed(p)),
+    held ? h(AppsField, { id: `${id}-app`, held }) : null,
+  )
+}
+
+// One person's row: who they are and what they may do, with sending an
+// invitation again or its link beside them, and the rest in their menu.
+let HolderRow = memo(({ at, given, seated, ...p }: Holder & {
+  at: PeopleView
+  /** what they hold on some apps, rather than a place in the space */
+  given?: Held[]
+  /** their role in the whole space, where they have one beside these apps */
+  seated?: string
 }) => {
   let them = p.email ?? p.name
   let id = ids(p)
-  let actions = memberActions(p, app)
-  let { role, again, off, link } = actions
-  let enabled = role || again || off || link
+  let actions = memberActions(p)
+  let again = p.held == 'invite'
+  let menu = actions.role || actions.off
+  let app = given?.[0].app
   return h(
     Rows.Item,
     {
       as: 'li',
-      id: app && p.held == 'seat' ? undefined : memberId(p),
-      ...enabled && menuOf(id.menu),
+      id: memberId(p, at.space.eid),
+      ...menu && menuOf(id.menu),
       'data-search-text': [
         p.name,
         p.email,
         p.phone,
-        app?.title,
-        app?.slug,
         p.role,
-        ...roles ?? [],
         p.held,
+        ...given?.flatMap((
+          { app, roles },
+        ) => [app.title, app.slug, ...roles]) ??
+          [],
       ].join(' '),
     },
-    holding(p, roles, app),
-    enabled && h(
+    holding(p, given),
+    (menu || again) && h(
       Rows.Actions,
-      { mod: ['feedback', 'compact'], className: 'People_Actions' },
-      role && h(Button, {
-        ...actionProps(role),
-        'aria-label': `Change ${possessive(p.name || addressed(p)!)} ${
-          app ? 'roles' : 'role'
-        }`,
-      }, role.label),
-      again && pressing(
+      { mod: ['feedback', 'compact'] },
+      again && acting(
         at,
         'inviteAgain',
-        hidden('again', p.place),
-        again,
-        id.again,
-        `Send the invitation to ${them} again`,
+        { as: Rows.Form, id: id.again },
+        hidden('again', given?.map((one) => one.place).join(',') ?? p.place),
+        h(Button, {
+          ...actionProps({ label: 'Send again', submits: id.again }),
+          'aria-label': `Send the invitation to ${them} again`,
+        }, 'Send again'),
+        said('', false, 'side'),
       ),
-      link && h(Button, {
-        ...actionProps(link),
+      p.link && h(Button, {
+        ...actionProps({ label: 'Invite link', opens: id.link }),
         'aria-label': `Show the invite link for ${them}`,
-      }, link.label),
-      off && pressing(
-        at,
-        link ? 'linkRemove' : 'memberRemove',
-        link
-          ? hidden('unlink', p.place)
-          : [hidden('remove', addressed(p)), hidden('app', app?.slug)],
-        off,
-        id.off,
-        p.held == 'link'
-          ? `Withdraw the invite link for ${them}`
-          : p.held == 'invite'
-          ? `Withdraw the invitation to ${them}`
-          : `Remove ${them}`,
-      ),
+      }, 'Invite link'),
       h(MoreMenu, {
         id: id.menu,
         entity: { eid: p.place, title: p.name || them, space: at.space.slug },
@@ -747,7 +752,21 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
         actions,
       }),
     ),
-    role ? roleDialog(at, p, roles, app) : null,
+    actions.role
+      ? dialog(
+        id.role,
+        `${possessive(called(p))} role`,
+        `What ${called(p)} may do in ${
+          !given
+            ? named(at.space)
+            : given.length == 1
+            ? named(app!)
+            : 'the apps you pick'
+        }.`,
+        (cancel) => h(RoleForm, { at, p, held: given, cancel }),
+      )
+      : null,
+    actions.off ? removing(at, p, given, seated) : null,
     p.link
       ? dialog(
         id.link,
@@ -759,141 +778,88 @@ let HolderRow = memo(({ at, app, roles, ...p }: Holder & {
   )
 })
 
-// One row per person and invitation state, with a chip for each assignment.
-let list = (
-  at: PeopleView,
-  key: string,
-  title: string,
-  all: Holder[],
-  app?: PeopleApp,
-) => {
-  let groups = app
-    ? [...Map.groupBy(all, (p) => `${p.person}:${p.held}`).values()]
-    : all.map((p) => [p])
-  if (!groups.length && !app?.roles?.length) return null
-  return h(
-    Card,
-    { key, title, 'data-members': '' },
-    groups.length
-      ? h(
-        Rows,
-        { as: 'ul', 'aria-label': title },
-        groups.map(([p, ...more]) =>
-          h(HolderRow, {
-            ...p,
-            key: app ? `${p.person}:${p.held}` : p.place,
-            at,
-            app,
-            roles: app
-              ? [
-                ...new Set(
-                  [p, ...more].flatMap((holder) => holder.role.split(', '))
-                    .filter(Boolean),
-                ),
-              ]
-              : undefined,
-          })
-        ),
-      )
-      : null,
-    app?.roles?.length
-      ? h(
-        Rows.Note,
-        null,
-        `${named(app)} roles: ${
-          app.roles.map((role) => role.title).join(', ')
-        }. `,
-        askRoles(
-          at.space.slug,
-          app,
-          'Ask your Operator to change app roles',
-        ),
-      )
-      : null,
+let list = (key: string, title: string, rows: El[]) =>
+  rows.length
+    ? h(
+      Card,
+      { key, title, 'data-members': '' },
+      h(Rows, { as: 'ul', 'aria-label': title }, rows),
+    )
+    : null
+
+// Everyone given or offered some of the apps, a row each, with what they hold
+// on every one.
+let onApps = (at: PeopleView, { apps, holders }: PeopleRows) => {
+  let byEid = new Map(apps.map((a) => [a.eid, a]))
+  let given = holders.filter((p) => byEid.has(p.on))
+  return [...Map.groupBy(given, (p) => memberId(p, at.space.eid))].map((
+    [key, all],
+  ) =>
+    h(HolderRow, {
+      ...all[0],
+      key,
+      at,
+      given: [...Map.groupBy(all, (p) => p.on)].map(([on, some]) => ({
+        app: byEid.get(on)!,
+        roles: [
+          ...new Set(some.flatMap((p) => p.role.split(', ')).filter(Boolean)),
+        ],
+        place: some[0].place,
+      })),
+      seated: holders.find((p) =>
+        p.on == at.space.eid && p.held == 'seat' && p.person == all[0].person
+      )?.role,
+    })
   )
 }
 
-let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) =>
-  h(
+// Another space's Operator let in to work here (operator-beyond.ts): said in
+// a sentence, with Remove in its menu. Its own Operator asks to be let in
+// (operator_admit), so nothing here offers one.
+let OperatorRow = memo(({ at, ...o }: Admitted & { at: PeopleView }) => {
+  let id = `operator-out-${o.operator}`
+  let whose = `${possessive(named(o))} Operator`
+  let name = o.name || whose
+  let menu = `operator-menu-${o.operator}`
+  return h(
     Rows.Item,
     {
       as: 'li',
-      'data-search-text': `${named(o)} ${o.slug} Operator ${o.role}`,
+      ...menuOf(menu),
+      'data-search-text': `${name} ${named(o)} ${o.slug} Operator ${o.role}`,
     },
     h(
       Rows.Main,
       null,
-      h(Rows.Name, null, `${possessive(named(o))} Operator`),
-      h(Rows.Meta, null, o.role == 'viewer' ? 'only looks' : 'changes things'),
+      h(
+        Rows.Name,
+        { mod: 'wrap' },
+        `${o.name ? `${o.name}, ${whose},` : whose} can ${
+          o.role == 'viewer' ? 'see everything' : 'make changes'
+        } here`,
+      ),
     ),
     h(
       Rows.Actions,
       { mod: ['feedback', 'compact'] },
-      pressing(
-        at,
-        'operatorOut',
-        hidden('unreach', o.operator),
-        { label: 'Remove' },
-        `operator-out-${o.operator}`,
-        `Remove ${possessive(named(o))} Operator`,
-      ),
+      h(MoreMenu, {
+        id: menu,
+        entity: { eid: o.operator, title: name, space: at.space.slug },
+        label: `What to do with ${name}`,
+        actions: { off: { label: 'Remove', opens: id, danger: true } },
+      }),
+    ),
+    confirming(
+      at,
+      'operatorOut',
+      id,
+      `Remove ${name}?`,
+      `${name} will no longer be able to work in ${named(at.space)}.`,
+      'Remove',
+      hidden('unreach', o.operator),
     ),
   )
-)
-
-// The Operators of other spaces working here (operator-beyond.ts): each with
-// what it may do and a Remove, then the owner's other spaces whose Operator
-// they may let in.
-let operating = (at: PeopleView, rows: PeopleRows) => {
-  let ins = rows.admitted
-  let offered = rows.spaces.filter((s) =>
-    s.eid != at.space.eid && !ins.some((o) => o.operator == s.eid)
-  )
-  let items = ins.map((o) =>
-    h(OperatorRow, {
-      ...o,
-      key: o.operator,
-      at,
-    })
-  )
-  let form = offered.length
-    ? acting(
-      at,
-      'operatorAdmit',
-      {},
-      labeled(
-        'operator-space',
-        `Operator to admit to ${named(at.space)}`,
-        h(
-          Select,
-          { id: 'operator-space', name: 'operator' },
-          offered.map((s, i) => option(s.eid, named(s), i == 0)),
-        ),
-        `Anyone with access to the selected Operator can ask the Operator to work in ${
-          named(at.space)
-        }.`,
-      ),
-      labeled(
-        'operator-role',
-        'Role',
-        h(
-          Select,
-          { id: 'operator-role', name: 'role' },
-          option('editor', 'Editor · make changes', true),
-          option('viewer', 'Viewer · read only', false),
-        ),
-      ),
-      h(Form.Actions, null, send('Admit Operator')),
-      said(),
-    )
-    : null
-  return h(
-    Card,
-    { key: 'operators', title: 'Operators from other spaces' },
-    h(Rows, { as: 'ul' }, items),
-    form,
-  )
-}
+})
 
 /** The People page of `at.space`, drawn from `rows`. */
 export let peopleView = (
@@ -924,31 +890,29 @@ export let peopleView = (
       held: rows.holders,
       apps: rows.apps,
     }),
-    list(at, at.space.eid, 'Members · every app', [
-      ...on(at.space.eid, 'seat'),
-      ...on(at.space.eid, 'invite'),
-      ...on(at.space.eid, 'link'),
-    ]),
-    operating(at, rows),
-    rows.apps.map((a) =>
-      list(
-        at,
-        a.eid,
-        `${a.title || a.slug} · app-only access`,
-        [
-          ...on(a.eid, 'grant'),
-          ...on(a.eid, 'invite'),
-          ...on(a.eid, 'link'),
-          ...a.roles?.length
-            ? on(at.space.eid, 'seat').filter((p) =>
-              p.role != 'owner' &&
-              !on(a.eid, 'grant').some((g) => g.person == p.person)
-            ).map((p) => ({ ...p, role: '' }))
-            : [],
-        ],
-        a,
-      )
+    list(
+      at.space.eid,
+      'Members · every app',
+      [
+        ...on(at.space.eid, 'seat'),
+        ...on(at.space.eid, 'invite'),
+        ...on(at.space.eid, 'link'),
+      ].map((p) => h(HolderRow, { ...p, key: p.place, at })),
     ),
+    rows.admitted.length
+      ? h(
+        Card,
+        { key: 'operators', title: 'Operators from other spaces' },
+        h(
+          Rows,
+          { as: 'ul' },
+          rows.admitted.map((o) =>
+            h(OperatorRow, { ...o, key: o.operator, at })
+          ),
+        ),
+      )
+      : null,
+    list('apps', 'Access to some apps', onApps(at, rows)),
   ]
 }
 

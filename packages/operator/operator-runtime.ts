@@ -135,7 +135,7 @@ import type { Handlers } from '@yaks/effects'
 import { expiring } from '@yaks/fp'
 import { sharing } from '@yaks/workerd/shared'
 import type { Role, Space } from '@yaks/platform/directory-types'
-import { readingReach } from './operator-beyond.ts'
+import { lettingIn, readingReach } from './operator-beyond.ts'
 import { seenBy } from './operator-access.ts'
 import type { AppRows } from './operator-part-text.ts'
 import { writes } from '@yaks/member'
@@ -713,6 +713,7 @@ export let runtime = <
     'about',
     'operator_remove',
     'operator_settle',
+    'operator_admit',
     'operator_stop',
     'operator_retry',
     'library_add',
@@ -2685,6 +2686,11 @@ export let runtime = <
               ...came,
               place: space.title || space.slug,
               ...appConnections(ctx),
+              admitting: (args) =>
+                lettingIn(
+                  { person: ctx.person!, dir: whole, home: space.eid },
+                  args,
+                ),
             },
             needed,
           ))

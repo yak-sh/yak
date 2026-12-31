@@ -1,7 +1,7 @@
 // What a space's owner writes to its People page through the tab's page graph
 // (@yaks/member/people-rows), done here as them: an invitation sent, sent
-// again or withdrawn, someone's role changed, someone taken off, and another space's Operator let in
-// or taken back out. Each is the tool their assistant calls, or what that
+// again or withdrawn, someone's role changed, someone taken off, and another
+// space's Operator taken back out. Each is the tool their assistant calls, or what that
 // tool does, called as them, so the page and the assistant do each one way.
 // The answer is the act with what it came to in `said`; a refusal says why,
 // and the page says it under the form.
@@ -9,7 +9,7 @@ import { sentence } from '@yaks/dashboard/page-parts'
 import type { Bundle } from '@yaks/graph'
 import { vouched, type Who } from '@yaks/platform/caller'
 import type { Directory } from '@yaks/platform/directory-client'
-import type { Role, Space } from '@yaks/platform/directory-types'
+import type { Space } from '@yaks/platform/directory-types'
 import { CallError } from '@yaks/tools/errors'
 import { PEOPLE_ACTS, type PeopleAct } from './people-rows.ts'
 
@@ -21,6 +21,8 @@ export let ownedBy = async (
 ): Promise<Space | undefined> =>
   (await dir.seatedIn(person, [eid], 'owner')).find((s) => !s.space.trashed)
     ?.space
+
+let listed = (all = '') => all.split(',').filter(Boolean)
 
 type Said = Record<string, string | undefined> & { space: string }
 
@@ -59,15 +61,7 @@ export type PeopleHost<E> = {
     who: Who & { person: string },
     invite: string,
   ) => Promise<{ say: string } | null | undefined>
-  /** lets another space's Operator in */
-  letIn: (
-    dir: Directory,
-    space: Space,
-    other: Space,
-    role: Role,
-    person: string,
-    headers: Record<string, string>,
-  ) => Promise<unknown>
+  /** takes another space's Operator back out */
   letOut: (
     dir: Directory,
     space: Space,
@@ -118,9 +112,7 @@ export let peopleApplyOf = <E>(host: PeopleHost<E>): PeopleApply<E> => {
             : { email: asked.email },
           ...asked.app ? { app: asked.app } : {},
           ...asked.role ? { role: asked.role } : {},
-          ...asked.roles != null
-            ? { roles: asked.roles.split(',').filter(Boolean) }
-            : {},
+          ...asked.roles != null ? { roles: listed(asked.roles) } : {},
           ...asked.note ? { note: asked.note } : {},
         })
         let done = out.value as { invited?: boolean; link?: string } | undefined
@@ -134,17 +126,21 @@ export let peopleApplyOf = <E>(host: PeopleHost<E>): PeopleApply<E> => {
             : 'Saved.',
         )
       } else if (act == 'memberRoles' && asked.app) {
-        await tool('member_roles', {
-          space: space.slug,
-          email: asked.email,
-          app: asked.app,
-          roles: (asked.roles ?? '').split(',').filter(Boolean),
-        })
-        said = 'Saved roles.'
+        let roles = listed(asked.roles)
+        if (!roles.length) throw new CallError('arguments', 'Choose a role.')
+        for (let app of listed(asked.app)) {
+          await tool('member_roles', {
+            space: space.slug,
+            email: asked.email,
+            app,
+            roles,
+          })
+        }
+        said = 'Saved role.'
       } else if (act == 'memberRoles') {
         // A seat holds one role, changed as their assistant changes it: the
         // space's last owner is kept (directory.ts `changeMember`).
-        let [role] = (asked.roles ?? '').split(',').filter(Boolean)
+        let [role] = listed(asked.roles)
         if (!role) throw new CallError('arguments', 'Choose a role.')
         let out = await tool('member_add', {
           space: space.slug,
@@ -153,27 +149,24 @@ export let peopleApplyOf = <E>(host: PeopleHost<E>): PeopleApply<E> => {
         })
         said = told(out, 'Saved role.')
       } else if (act == 'memberRemove') {
-        let out = await tool('member_remove', {
-          space: space.slug,
-          email: asked.email,
-          ...asked.app ? { app: asked.app } : {},
-        })
-        said = told(out, 'Removed.')
+        said = 'Removed.'
+        for (let app of asked.app ? listed(asked.app) : [undefined]) {
+          let out = await tool('member_remove', {
+            space: space.slug,
+            email: asked.email,
+            ...app ? { app } : {},
+          })
+          said = told(out, 'Removed.')
+        }
       } else if (act == 'inviteAgain') {
-        let no = await host.again(env, dir, space, who, asked.invite!)
-        if (no) throw new CallError('arguments', no.say)
+        for (let invite of listed(asked.invite)) {
+          let no = await host.again(env, dir, space, who, invite)
+          if (no) throw new CallError('arguments', no.say)
+        }
         said = 'Sent again.'
       } else if (act == 'linkRemove') {
         await tool('member_remove', { space: space.slug, invite: asked.invite })
         said = 'Withdrawn.'
-      } else if (act == 'operatorAdmit') {
-        // Only a space the owner sits in is let in.
-        let other = (await dir.seated(person))
-          .find((s) => s.space.eid == asked.operator)?.space
-        if (!other) throw new CallError('missing', 'You are in no such space.')
-        let role = (asked.role ?? 'editor') as Role
-        await plainly(host.letIn(dir, space, other, role, person, headers))
-        said = 'Saved.'
       } else {
         await plainly(host.letOut(dir, space, asked.operator!, headers))
         said = 'Removed.'

@@ -1063,7 +1063,7 @@
       "$id": "urn:uuid:009b4c88-deed-4a60-aae3-afd9995b49cb",
       "component": true,
       "type": "object",
-      "description": "Another space's Operator let into this one: the Operator of `operator` works in `space` with `role`, for whoever may ask it there. A space's owner writes it on its People page, and `by` is who.",
+      "description": "Another space's Operator let into this one: the Operator of `operator` works in `space` with `role`, for whoever may ask it there. Its owner lets it in with operator_admit, and `by` is who.",
       "kind": true,
       "before": [
         "doc"

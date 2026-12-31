@@ -683,6 +683,7 @@ export let personReads = <E extends Host & ViewsEnv>(
       eid,
       (await dir.admits(walk)).map((r) => ({
         operator: r.space.eid,
+        name: r.space.operator,
         slug: r.space.slug,
         title: r.space.title,
         role: r.role,

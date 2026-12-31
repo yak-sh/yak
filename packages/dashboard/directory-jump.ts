@@ -96,16 +96,22 @@ export let directoryDestinations = (
         })
       }
       if (place.role != 'owner') return links
-      let members = [space, ...apps].flatMap((on) => {
-        let rows = roster.get(on.eid) ?? []
-        return [...Map.groupBy(rows, memberId)].map(([id, [p]]) => ({
+      let places = [space, ...apps]
+      let rows = places.flatMap((on) => roster.get(on.eid) ?? [])
+      let members = [...Map.groupBy(rows, (p) => memberId(p, space.eid))].map((
+        [id, held],
+      ) => {
+        let [p] = held
+        let on = places.filter((at) => held.some((one) => one.on == at.eid))
+        return {
           title: p.name || p.email || 'Someone',
           href: `${managePath('people', space.slug)}#${id}`,
           group: 'People',
           space: location(space),
-          subtitle: name(on),
-          keywords: [p.email, p.held, space.slug, space.title].join(' '),
-        }))
+          subtitle: on.length > 1 ? `${on.length} apps` : name(on[0]),
+          keywords: [p.email, p.held, space.slug, space.title, ...on.map(name)]
+            .join(' '),
+        }
       })
       return [...links, ...members]
     }),

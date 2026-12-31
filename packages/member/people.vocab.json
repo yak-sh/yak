@@ -89,6 +89,10 @@
           "$id": "urn:uuid:52d471a9-7493-4bd6-8618-037eadfebdbc",
           "type": "string"
         },
+        "name": {
+          "$id": "urn:uuid:34efd50e-f3e6-4141-93ea-741d0bcdb9b5",
+          "type": "string"
+        },
         "slug": {
           "$id": "urn:uuid:c19657df-d7be-4a02-af65-01aab15f2495",
           "type": "string"
@@ -270,33 +274,6 @@
       "required": [
         "space",
         "invite"
-      ]
-    },
-    "operatorAdmit": {
-      "$id": "urn:uuid:12bbec40-aa71-4ba1-8454-cc1644918873",
-      "component": true,
-      "type": "object",
-      "properties": {
-        "space": {
-          "$id": "urn:uuid:0e4a7691-a83e-484b-9936-fdd88937038f",
-          "type": "string"
-        },
-        "operator": {
-          "$id": "urn:uuid:a383edb4-082c-4ea6-8aa5-9867690fae93",
-          "type": "string"
-        },
-        "role": {
-          "$id": "urn:uuid:12ab6598-1ac0-4474-b22a-87e2b98a387d",
-          "type": "string"
-        },
-        "said": {
-          "$id": "urn:uuid:585484d6-0175-4bac-b437-7ac2c10cf1b3",
-          "type": "string"
-        }
-      },
-      "required": [
-        "space",
-        "operator"
       ]
     },
     "operatorOut": {
