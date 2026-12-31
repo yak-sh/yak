@@ -94,6 +94,12 @@ export type ReleaseDoor<E> = (
   worker: (req: Request) => Promise<Response | null>,
 ) => Promise<Response | null>
 
+// Why a page a private app's worker gave a stranger loads without one of its
+// files: the platform asked the worker for the file, and it answered 404.
+let passedOn = (path: string) =>
+  `this app is private: its worker answered 404 for ${path}, and ` +
+  'assets.public in its Wrangler config does not list it'
+
 /** An app's release doors, over what `host` lends. */
 export let releaseDoors = <E extends ReleaseDoorEnv>(
   host: ReleaseDoorHost<E>,
@@ -161,7 +167,10 @@ async (asked, dir, c, mount, worker) => {
     if (own && own.status != 200 && own.status != 404) return own
     if (own?.status != 200) {
       await own?.body?.cancel()
-      return refuse('not_a_reader')
+      return refuse(
+        'not_a_reader',
+        own ? passedOn(fingerprint.path) : undefined,
+      )
     }
     let other = await otherThanAsset(
       own,
@@ -239,7 +248,10 @@ async (asked, dir, c, mount, worker) => {
       }
       if (own && own.status != 404) return own
       await own?.body?.cancel()
-      return refuse('not_a_reader')
+      return refuse(
+        'not_a_reader',
+        own && source == app.source ? passedOn(versioned.path) : undefined,
+      )
     }
     if (mayUse && source != app.source && !await dir.released(app, source)) {
       return json(404, 'no_such_file')

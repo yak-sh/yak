@@ -284,29 +284,40 @@
   // The page's own fetch, from before the wrapper below.
   let plain = globalThis.fetch
 
-  // What refused a file asked for again: its status, and the headers that say
-  // who answered. Cloudflare's edge, a proxy or an extension can refuse a file
-  // before any Worker sees the request, and then only the page saw the answer.
+  // What refused a file asked for again: its status, the headers that say who
+  // answered, and the sentence a JSON refusal gives as its reason. Cloudflare's
+  // edge, a proxy or an extension can refuse a file before any Worker sees the
+  // request, and then only the page saw the answer.
   let SAYS = ['server', 'cf-ray', 'cf-mitigated', 'content-type', 'via']
-  let refusal = (r) => ({
-    status: r.status,
-    ...r.redirected ? { redirected: r.url } : {},
-    ...Object.fromEntries(
-      SAYS.flatMap((name) => {
-        let value = r.headers.get(name)
-        return value == null ? [] : [[name, value.slice(0, 200)]]
-      }),
-    ),
-    userAgent: navigator.userAgent,
-  })
+  let reason = (r) => {
+    if (/json/.test(r.headers.get('content-type') ?? '')) {
+      return r.json().then((b) => b?.error?.message, () => undefined)
+    }
+    r.body?.cancel()
+  }
+  let refusal = async (r) => {
+    let message = await reason(r)
+    return {
+      status: r.status,
+      ...typeof message == 'string' ? { message: message.slice(0, 300) } : {},
+      ...r.redirected ? { redirected: r.url } : {},
+      ...Object.fromEntries(
+        SAYS.flatMap((name) => {
+          let value = r.headers.get(name)
+          return value == null ? [] : [[name, value.slice(0, 200)]]
+        }),
+      ),
+      userAgent: navigator.userAgent,
+    }
+  }
 
   // The refusal of a file that is not there, or null where it is, asked of the
-  // server and not the cache. Only the answer's head is waited for; its body is
-  // let go.
+  // server and not the cache. A file's bytes are let go.
   let gone = (url) =>
     plain(url, { cache: 'no-store' }).then((r) => {
+      if (!r.ok && !r.headers.has('x-yak-filed')) return refusal(r)
       r.body?.cancel()
-      return r.ok || r.headers.has('x-yak-filed') ? null : refusal(r)
+      return null
     })
 
   // A load can fail with the file in place: Safari stops every load of a page
@@ -343,10 +354,7 @@
     if (seen.has(url.href) || seen.size >= GRAPH) return null
     seen.add(url.href)
     let r = await plain(url.href, { cache: 'no-store' })
-    if (!r.ok) {
-      r.body?.cancel()
-      return { url, answer: refusal(r) }
-    }
+    if (!r.ok) return { url, answer: await refusal(r) }
     for (let [, name] of (await r.text()).matchAll(IMPORTS)) {
       let dead = unloadable(name)
       if (dead) return { url: dead }

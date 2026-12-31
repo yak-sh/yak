@@ -319,7 +319,13 @@ test('a private release serves its public assets without dispatching', async () 
       'private, max-age=31536000, immutable',
     )
     equal((await get(kit, { method: 'HEAD' })).status, 200)
-    equal((await get(owner)).status, 401)
+    let refused = await get(owner)
+    equal(refused.status, 401)
+    equal(
+      (await refused.json()).error.message,
+      'this app is private: its worker answered 404 for /owner.css, and ' +
+        'assets.public in its Wrangler config does not list it',
+    )
     // A module that resolves paths as it runs keeps its release's address,
     // where a public one is anyone's too.
     let release = app.source!.slice(app.source!.lastIndexOf('/') + 1)

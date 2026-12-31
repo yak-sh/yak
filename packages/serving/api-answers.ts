@@ -27,7 +27,9 @@ export type Asked<E> = {
   space: Space
   app: App
   who: Who
-  refuse: (what?: string) => Promise<Response>
+  /** the refusal `what` names, saying `says` where its own sentence would
+   * leave out why */
+  refuse: (what?: string, says?: string) => Promise<Response>
   json: (status: number, code: string, says?: string) => Response
 }
 
@@ -208,13 +210,17 @@ export let apiAsk = <E extends Host>(
   app,
   who,
   json,
-  refuse: async (what = 'not_a_writer') =>
+  refuse: async (what = 'not_a_writer', says) =>
     who.person
-      ? json(403, what, await refusedSaid(dir, space, app, who.person, what))
+      ? json(
+        403,
+        what,
+        says ?? await refusedSaid(dir, space, app, who.person, what),
+      )
       : json(
         401,
         what,
-        SAYS[what],
+        says ?? SAYS[what],
         appSignIn(req, env, app, true),
       ),
 })

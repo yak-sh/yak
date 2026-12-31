@@ -451,6 +451,20 @@ test('a refused file is reported with the answer that refused it', async () => {
   equal((await p.bodies()).map((b) => b.cause), [asked, asked])
 })
 
+test("a refused file's report carries the reason its server gave", async () => {
+  let message = 'its worker answered 404 for /site.css'
+  let p = page({
+    [file]: Promise.resolve(
+      Response.json({ error: { code: 'not_a_reader', message } }, {
+        status: 401,
+      }),
+    ),
+  })
+  await p.heard.get('error')!({ target: link })
+  let [{ cause }] = await p.bodies()
+  equal(JSON.parse(cause.replace('Asked again: ', '')).message, message)
+})
+
 test('a module that cannot be asked about is not reported', async () =>
   equal(await module({}), { asked: [entry], said: [] }))
 

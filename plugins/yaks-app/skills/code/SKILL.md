@@ -648,6 +648,19 @@ scripts a page loads are the exception: the compiled modules and packs its HTML
 names with `?v=` load for anyone, so a page your worker returns runs without
 your worker serving its scripts.
 
+The stylesheets, pictures, fonts and data files that page loads are not an
+exception. For a stranger, the platform asks your worker for each one at its own
+path (`/theme.css`), and a 404 there leaves the file refused with 401
+`not_a_reader`. List the files anyone may read in `assets.public`, or have the
+worker return them from `env.FILES` after its own check:
+
+```json
+{ "assets": { "public": ["theme.css", "art/"] } }
+```
+
+You and the app's other members can read every file, so check a guest page
+signed out.
+
 Everything said above of `env.STORE` applies to `env.APP` too. It takes a path,
 not a URL. The grant naming your store is refused by every other store. Your
 code never sees the grant: the platform mints it per request and the binding
