@@ -39,8 +39,9 @@ An app's name there is that app's address, and any other name (`clerk@`,
 minutes after that first email, and `app_list` says each app's addresses once it
 is set up. A free space has only the addresses at yaks.app. A space that leaves
 its paid plan keeps receiving at its subdomain. A domain attached to the space
-or an app takes mail the same way (<https://yaks.app/docs/domains.md>, "Mail at
-the domain").
+or an app takes mail the same way once an owner turns receiving on for it, and
+sends once sending is turned on (`domain_mail`;
+<https://yaks.app/docs/domains.md>, "Mail at the domain").
 
 Case does not matter (`Ada.Cookbook@Yaks.App` is the same mailbox). Underscores
 cannot be used in an address, at yaks.app or upstream, so an app whose slug has

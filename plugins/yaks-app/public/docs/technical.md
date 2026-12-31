@@ -134,7 +134,8 @@ A space, or one app in it, can use a domain you own in addition to
 does: your front page at `/` and each app at `/appname/`. On an app, that app
 answers at the root of the domain. You connect it by changing its nameservers at
 the company you bought it from. yaks.app then writes the records and serves it
-over HTTPS, and your email keeps working.
+over HTTPS, and your email keeps working. Sending email from the domain and
+receiving it on yaks.app are separate choices, both off until you turn them on.
 
 Or keep your own DNS and set the records listed on the **Domains** page. If the
 name already shows a site, leave its record alone until that page lists the new
@@ -252,9 +253,11 @@ These limits apply to every plan:
 
 ## Current limitations
 
-- **App email uses yaks.app addresses.** An app sends and receives at
-  `<space>.<app>@yaks.app` — the space's front page at `<space>@yaks.app` — and
-  a custom domain cannot receive app mail, even when it serves the app pages.
+- **App email uses yaks.app addresses until you turn on email for a domain.** An
+  app sends and receives at `<space>.<app>@yaks.app`, and the space's front page
+  at `<space>@yaks.app`. Connecting a custom domain sets up its website only.
+  Sending from the domain and receiving at it are each turned on under **Email**
+  on the **Domains** page.
 - **Images are resized to set widths only.** An upload's address with `?width=`
   answers a smaller WebP copy at 240, 360, 480, 640, 960, 1280, 1600 or 2048
   pixels, optionally cropped
