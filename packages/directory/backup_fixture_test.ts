@@ -42,9 +42,10 @@ export let fixture = (physical = false) => {
   table('app', ['entity', 'space', 'slug', 'store'], [[
     2,
     1,
-    'renamed-app',
+    null,
     'moved-store',
   ], [5, 1, 'deleted', 'erased-store']])
+  table('former', ['entity', 'slug'], [[2, 'renamed-app']])
   table('demo', ['entity', 'store'], [[2, 'sample-store']])
   table('visit', ['entity', 'store', 'adopted'], [[3, 'visitor-store', null], [
     4,

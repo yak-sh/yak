@@ -16,6 +16,7 @@ type Row = Record<string, Value>
 let columns = {
   space: ['entity', 'slug'],
   app: ['entity', 'space', 'slug', 'store'],
+  former: ['entity', 'slug'],
   demo: ['entity', 'store'],
   visit: ['entity', 'store', 'adopted'],
   edge: ['entity', 'to'],
@@ -26,7 +27,11 @@ type Table = keyof typeof columns
 export let inventoryWords: Vocab = loadVocab([
   { $defs: { space: platformDoc.$defs!.space, app: platformDoc.$defs!.app } },
   {
-    $defs: { demo: directory.$defs.demo, visit: directory.$defs.visit },
+    $defs: {
+      demo: directory.$defs.demo,
+      visit: directory.$defs.visit,
+      former: directory.$defs.former,
+    },
   } as VocabDoc,
   edgeDoc,
 ])
@@ -65,6 +70,7 @@ export let inventoryReading = (): InventoryReading => {
   let rows = {
     space: new Map<string, Row>(),
     app: new Map<string, Row>(),
+    former: new Map<string, Row>(),
     demo: new Map<string, Row>(),
     visit: new Map<string, Row>(),
     edge: new Map<string, Row>(),
@@ -120,6 +126,9 @@ export let inventoryReading = (): InventoryReading => {
       if (!complete) throw new Error('directory backup has no closing line')
       let eid = (key: string) => text(rows.entity.get(key) ?? {}, 'eid')
       let live = (key: string) => !rows.tombstone.has(key)
+      // One in the trash has given up its slug and keeps it in `former`.
+      let slug = (row: Row, key: string) =>
+        text(row.slug ? row : rows.former.get(key) ?? {}, 'slug')
       let stores: StoreAddress[] = []
       let address = new Map<string, { app: string; space: string }>()
       for (let key of rows.space.keys()) {
@@ -136,10 +145,11 @@ export let inventoryReading = (): InventoryReading => {
         stores.push({
           kind: 'app',
           ...ids,
-          handle: storeName({ slug: text(space, 'slug') }, {
-            slug: text(app, 'slug'),
-            store: typeof app.store == 'string' ? app.store : null,
-          }),
+          handle: typeof app.store == 'string' && app.store
+            ? app.store
+            : storeName({ slug: slug(space, spaceKey) }, {
+              slug: slug(app, key),
+            }),
         })
         let demo = rows.demo.get(key)
         if (demo) {

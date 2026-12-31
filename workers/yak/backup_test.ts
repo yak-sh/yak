@@ -55,6 +55,23 @@ test("the directory's own schema is copied, and names every store", async () => 
     }],
   })
   let app = (await dir.app(space, 'notes'))!
+  // Two in the trash, which have no slug; one is older than store handles.
+  let kept = crypto.randomUUID(), older = crypto.randomUUID()
+  for (
+    let [eid, slug, store] of [[kept, 'kept', 'backup/kept.1'], [
+      older,
+      'older',
+    ]]
+  ) {
+    await dir.stamp({
+      entities: [{
+        entity: { eid },
+        app: { version: 1, space: space.eid, access: 'public', store },
+        former: { slug },
+        trashed: {},
+      }],
+    })
+  }
   await p.settled()
   let response = await objectBackup(p.states.get(PLATFORM_OBJECT)!.storage, {
     op: 'copy',
@@ -74,6 +91,8 @@ test("the directory's own schema is copied, and names every store", async () => 
       space: space.eid,
       handle: 'backup/notes.123456',
     },
+    { kind: 'app', app: kept, space: space.eid, handle: 'backup/kept.1' },
+    { kind: 'app', app: older, space: space.eid, handle: 'backup/older' },
   ])
 })
 
