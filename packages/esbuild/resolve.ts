@@ -107,36 +107,34 @@ export let resolved = async (
 ): Promise<{ pins: Record<string, string>; warnings: string[] }> => {
   let pins: Record<string, string> = {}
   let warnings: string[] = []
-  let pending = new Map<string, Promise<void>>()
+  let asking = new Set<string>()
   let ask = <T>(
     url: string,
     read: (response: Response) => Promise<T>,
     init?: RequestInit,
   ) => through(get, url, read, init)
-  let one = (name: string, range: string): Promise<void> => {
-    let running = pending.get(name)
-    if (running) return running
-    let work = (async () => {
-      try {
-        let meta = await metadata(ask, documentAt(registry, name), name)
-        let version = resolve(range, meta)
-        let release = version ? meta.versions[version] : undefined
-        if (!version || !release) {
-          warnings.push(`no version of ${name} satisfies ${range}`)
-          return
-        }
-        pins[name] = version
-        await Promise.all(
-          Object.entries(release.dependencies ?? {}).map(([dep, r]) =>
-            one(dep, r)
-          ),
-        )
-      } catch (e) {
-        warnings.push(`could not resolve ${name}: ${(e as Error).message}`)
+  // Whoever names a package first waits for it, so the roots wait for all of
+  // them. Nobody else does: two that need each other would wait forever.
+  let one = async (name: string, range: string): Promise<void> => {
+    if (asking.has(name)) return
+    asking.add(name)
+    try {
+      let meta = await metadata(ask, documentAt(registry, name), name)
+      let version = resolve(range, meta)
+      let release = version ? meta.versions[version] : undefined
+      if (!version || !release) {
+        warnings.push(`no version of ${name} satisfies ${range}`)
+        return
       }
-    })()
-    pending.set(name, work)
-    return work
+      pins[name] = version
+      await Promise.all(
+        Object.entries(release.dependencies ?? {}).map(([dep, r]) =>
+          one(dep, r)
+        ),
+      )
+    } catch (e) {
+      warnings.push(`could not resolve ${name}: ${(e as Error).message}`)
+    }
   }
   await Promise.all(
     Object.entries(want).map(([name, range]) => one(name, range)),
