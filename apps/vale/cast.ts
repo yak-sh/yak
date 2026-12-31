@@ -28,6 +28,8 @@ import {
   type Build,
   CHILD,
   type Dress,
+  carryPose,
+  freePerson,
   hero,
   person,
   type Puppet,
@@ -375,16 +377,26 @@ export let cast = (
       if (!o.geometry.userData.shared) o.geometry.dispose()
       if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose()
     })
+    freePerson(fig)
   }
   let actor = (key: string, make: () => Puppet, look = ''): Actor => {
     let a = actors.get(key)
-    if (a && a.look != look) {
-      gone(a.fig)
-      a = undefined
-    }
-    if (!a) {
+    if (!a || a.look != look) {
       let fig = make()
       fig.root.rotation.order = 'YXZ'
+      if (a) {
+        let old = a.fig
+        fig.root.position.copy(old.root.position)
+        fig.root.quaternion.copy(old.root.quaternion)
+        fig.root.visible = old.root.visible
+        carryPose(old, fig)
+        a.fig = fig
+        a.look = look
+        a.seen = true
+        scene.add(fig.root)
+        gone(old)
+        return a
+      }
       scene.add(fig.root)
       a = {
         fig,
@@ -549,6 +561,7 @@ export let cast = (
           hand: f.swing >= 0 ? f.hand : 'main',
           hurt: Math.max(0, 1 - (now - mine.hurtAt) / 250),
           down: f.down,
+          converse: !!f.talk && !f.foe && !work,
           look: mine.eye,
         },
         t,
@@ -733,7 +746,9 @@ export let cast = (
       for (let g of f.givers) {
         let a = actor(
           g.id,
-          () => person(g.build == 'child' ? CHILD : build, g.look, g.staff),
+          () => person(g.build == 'child' ? CHILD : build, g.look, g.staff, undefined,
+            g.id == 'pip' ? 'cheerful' : 'calm'),
+          JSON.stringify([g.look.tint, g.look.hair, g.look.skin, g.build, g.staff]),
         )
         // A villager faces the way they walk, and turns their head to look
         // at the hero they heed.
@@ -752,7 +767,7 @@ export let cast = (
           { x: a.x, z: a.z, walk: g.walk, heed: g.heed },
           dt,
         )
-        play(a, { look: neck(a.gaze.eye, a.yaw) }, t, dt)
+        play(a, { look: neck(a.gaze.eye, a.yaw), converse: !!g.heed?.talk }, t, dt)
         let mark = g.mark == '!'
           ? '<span class=Mark>!</span>'
           : g.mark == '?'

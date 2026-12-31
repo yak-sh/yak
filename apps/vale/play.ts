@@ -982,6 +982,8 @@ export let game = (
     },
     /** hand a finished quest in: what it asked for goes, the gift comes */
     handIn: (q: Quest): Event[] => {
+      // Pip’s slime quest is completed by the server, with its reward.
+      if (q.id == 'pip-slimes') return []
       let me = net.hero, s = sheet
       if (!me || !s) return []
       let now = net.now()

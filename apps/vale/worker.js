@@ -2,6 +2,7 @@
 // page only reads the state it writes, so closing every page changes nothing.
 import { companionTick } from './companion-tick.ts'
 import { writer } from './chat.ts'
+import { claimPip } from './pip-reward.js'
 import { LODES } from './gather.ts'
 import { destinationOf } from './teleport.ts'
 import { installBuildingDesigns, installThemeDesigns, vale } from './terrain.ts'
@@ -555,6 +556,9 @@ export let workerOf = (v) => {
       let path = new URL(req.url).pathname
       if (req.method == 'POST' && path.endsWith('/villager/retire')) {
         return retire(req, env)
+      }
+      if (req.method == 'POST' && path.endsWith('/quest/pip')) {
+        return claimPip(req, env.STORE)
       }
       if (req.method == 'POST' && path.endsWith('/deal/check')) {
         return dealCheck(req, env)

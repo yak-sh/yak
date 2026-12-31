@@ -36,6 +36,23 @@
   overscroll-behavior: contain;
 }
 
+.Talk_Portrait {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: var(--radius-big);
+  background: #36473e;
+}
+
+.Talk_Reward, .Talk_Gift {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.Talk_Reward { flex-wrap: wrap; gap: 0.5em 0.75em; }
+.Talk_Gift .Sprite { width: 1.55em; height: 1.55em; }
+
 .Talk_Acts {
   display: flex;
   flex-wrap: wrap;

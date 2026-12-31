@@ -40,8 +40,20 @@ import { flash, soft } from '@yaks/voxel/three'
 import { LAND } from './strike.ts'
 
 /** Mossvale's hero poses extend the values consumed by a stage puppet. */
-export type Act = VoxelAct & { pose?: Pose; hand?: Hand }
+export type Act = VoxelAct & { pose?: Pose; hand?: Hand; converse?: boolean }
 export type Puppet = VoxelPuppet<Act>
+
+// Procedural people keep their step phase even when an outfit is re-cut.
+let steps = new WeakMap<Puppet, { phase: number }>()
+export let carryPose = (from: Puppet, to: Puppet) => {
+  let was = steps.get(from), next = steps.get(to)
+  if (was && next) next.phase = was.phase
+}
+
+// A person owns its material; creature rigs may share theirs.
+export let freePerson = (f: Puppet) => {
+  if (steps.has(f)) f.material.dispose()
+}
 
 // Stitch a figure's parts into the one mesh it is drawn as.
 let sewn = (f: Puppet): Puppet => {
@@ -238,6 +250,7 @@ export let person = (
   look: { tint: string; hair: string; skin: string },
   staff = false,
   dress?: Dress,
+  face: 'calm' | 'cheerful' = 'calm',
 ): Puppet => {
   let m = soft({ speckle: 0.06 })
   let tint = new THREE.Color(look.tint).getHex()
@@ -305,6 +318,11 @@ export let person = (
       [[-0.23, 0.02, -0.16], [0.46, 0.07, 0.32], belt],
       [[-0.05, 0.025, 0.16], [0.1, 0.06, 0.01], 0xe7c35a],
       [[-0.15, 0.33, 0.12], [0.3, 0.1, 0.05], shade(tint, 0.8)],
+      ...(!weight('body') ? [
+        [[-0.012, 0.1, 0.15], [0.024, 0.23, 0.012], shade(tint, 0.75)],
+        [[0.095, 0.175, 0.151], [0.072, 0.067, 0.019], shade(tint, 0.83)],
+        [[-0.048, 0.032, 0.17], [0.096, 0.012, 0.009], 0xf5d785],
+      ] as Box[] : []),
       ...(COATS[weight('body')]?.(
         tone(worn('body')),
         tone(worn('body'), 1),
@@ -384,7 +402,16 @@ export let person = (
       [[0.06, 0.12, 0.195], [0.08, 0.11, 0.02], 0x2b2733],
       [[-0.12, 0.19, 0.2], [0.03, 0.03, 0.02], 0xffffff],
       [[0.08, 0.19, 0.2], [0.03, 0.03, 0.02], 0xffffff],
-      [[-0.05, 0.05, 0.195], [0.1, 0.03, 0.02], shade(skin, 0.8)],
+      [[-0.025, 0.103, 0.199], [0.05, 0.037, 0.026], shade(skin, 0.91)],
+      ...(face == 'cheerful' ? [
+        [[-0.068, 0.059, 0.2], [0.136, 0.03, 0.019], 0x743c3e],
+        [[-0.047, 0.042, 0.2], [0.094, 0.02, 0.019], 0x743c3e],
+        [[-0.043, 0.073, 0.215], [0.086, 0.013, 0.009], 0xffedce],
+        [[-0.18, 0.088, 0.201], [0.044, 0.027, 0.012], shade(skin, 0.77)],
+        [[0.136, 0.088, 0.201], [0.044, 0.027, 0.012], shade(skin, 0.77)],
+      ] as Box[] : [
+        [[-0.047, 0.061, 0.2], [0.094, 0.019, 0.014], shade(skin, 0.73)],
+      ] as Box[]),
       ...(HATS[weight('head')]?.(
         tone(worn('head')),
         tone(worn('head'), 1),
@@ -492,16 +519,16 @@ export let person = (
       torso.rotation.x = 0.12 * up
     },
   }
-  let phase = 0
-  return sewn({
+  let step = { phase: 0 }
+  let figure = sewn({
     root,
     material: m,
     height: stature(b) + 0.24,
     animate: (a, dt) => {
       // Shorter legs step quicker to keep up.
-      phase += dt * (2 + a.speed * 1.5 / b.hips)
+      step.phase += dt * (2 + a.speed * 1.5 / b.hips)
       let amp = Math.min(1, a.speed / 4.5) * 0.85
-      let s = Math.sin(phase), c = Math.cos(phase)
+      let s = Math.sin(step.phase), c = Math.cos(step.phase)
       stride(legL, s, c, amp)
       stride(legR, -s, -c, amp)
       armL.rotation.set(-s * amp * 0.8, 0, -0.08)
@@ -542,6 +569,13 @@ export let person = (
         toward(torso, 0.4, k)
         toward(head, 0.3, k)
       }
+      // A small nod and one free-hand gesture, never laid over a combat pose.
+      if (a.converse && a.swing < 0 && !a.air && a.roll < 0 && !a.down) {
+        let k = (1 - amp) * Math.max(0, Math.sin(a.t * 2.4)) ** 2
+        head.rotation.x -= 0.13 * k
+        armL.rotation.x -= 0.25 * k
+        foreL.rotation.x -= 0.48 * k
+      }
       body.rotation.y = 0
       let pose = POSES[a.pose ?? 'swing']
       if (a.swing >= 0) pose ? pose(a.swing) : swing(a.swing, a.hand)
@@ -552,6 +586,8 @@ export let person = (
       flash(m, a.hurt * 0.7)
     },
   })
+  steps.set(figure, step)
+  return figure
 }
 
 /** A hero in a player's colours, in what they wear. */

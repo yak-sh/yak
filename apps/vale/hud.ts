@@ -89,7 +89,8 @@ import { type PageState, pageState } from './page-state.ts'
 import { type Rarity, tint } from './rarity.ts'
 import { icon } from './sprites.ts'
 import { labels } from '@yaks/game'
-import { said } from './stock.ts'
+import { questXp } from './quests.ts'
+import { said, type Goods } from './stock.ts'
 import { mark, part } from './tile.ts'
 import { TRADES } from './trades.ts'
 import type { Mic } from './voicebox.ts'
@@ -107,6 +108,7 @@ let raw = (html: string) =>
 export type Talk =
   & {
     name: string
+    portrait?: (canvas: HTMLCanvasElement | null) => void
     /** a line still shown when the villager has a quest on offer */
     note?: string | null
     /** another page the villager invites this hero to visit */
@@ -119,6 +121,7 @@ export type Talk =
   & (
     | { quest: Quest | null; state: string; have: number; greets: string }
     | { offer: View }
+    | { awarded: Goods; xp: number; title: string }
     | { player: true; message: string; invite: boolean }
   )
 
@@ -143,6 +146,13 @@ export let talkView = (
     h(Body, {}, lines.map((l) => h(Body.Paragraph, { key: l }, l)))
   let aside = (words: string) =>
     h(Body, { mod: 'short' }, h(Body.Paragraph, {}, words))
+  let reward = (goods: Goods, xp?: number) =>
+    h('div', { class: 'Talk_Reward' },
+      h('span', {}, 'Reward:'),
+      xp !== undefined && h('span', {}, `${xp} xp`),
+      ...goods.map((g) => h('span', { class: 'Talk_Gift', key: g.kind },
+        raw(icon(g.kind)), said([g]))),
+    )
   let answer = (does: keyof Answers | 'close', words: string) =>
     h(Button, {
       key: does,
@@ -157,6 +167,8 @@ export let talkView = (
   if ('player' in t) {
     words = [say(t.message)]
     if (t.invite) acts = [answer('invite', 'Invite to party')]
+  } else if ('awarded' in t) {
+    words = [part(t.title, say('Quest complete.'), reward(t.awarded, t.xp))]
   } else if ('offer' in t) {
     let v = t.offer
     words = [part(
@@ -168,7 +180,7 @@ export let talkView = (
           }`
         ).join(', '),
       ),
-      aside(`Reward: ${said(v.give)}`),
+      reward(v.give),
     )]
     acts = [answer('accept', 'I’ll do it'), answer('refuse', 'No thanks')]
   } else {
@@ -178,11 +190,7 @@ export let talkView = (
       words = [part(
         q.title,
         say(q.body),
-        aside(
-          `Reward: ${q.xp} xp${
-            q.gift ? `, ${ITEMS[q.gift]?.name ?? q.gift}` : ''
-          }`,
-        ),
+        reward(q.gift ? [{ kind: q.gift, n: 1 }] : [], questXp(q)),
       )]
       acts = [answer('accept', 'I’ll do it')]
     } else if (t.have >= q.count) {
@@ -208,7 +216,10 @@ export let talkView = (
   }
   return [
     h(Badge, { mod: 'label', class: 'Talk_Who' }, t.name),
-    h('div', { class: 'Talk_Body' }, words),
+    h('div', { class: 'Talk_Body' },
+      t.portrait && h('canvas', { class: 'Talk_Portrait', ref: t.portrait, 'aria-hidden': 'true' }),
+      words,
+    ),
     h(
       'div',
       { class: 'Talk_Acts' },

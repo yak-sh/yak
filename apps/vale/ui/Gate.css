@@ -50,7 +50,7 @@
 .Gate_Note {
   margin: 1rem 0 0;
   font-size: 0.85rem;
-  color: var(--faint);
+  color: var(--ink);
 
   & .Gate_Link {
     color: var(--deep);

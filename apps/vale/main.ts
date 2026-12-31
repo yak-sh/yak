@@ -73,7 +73,7 @@ import { partybox } from './partybox.ts'
 import { byKey } from './panel.ts'
 import { character } from './character.ts'
 import { anyLook, anyName } from './make.ts'
-import { portrait } from './portrait.ts'
+import { dialoguePortraits, portrait } from './portrait.ts'
 import { listen } from './input.ts'
 import type { ControlsState } from '@yaks/game/controls'
 import { loading } from '@yaks/game/loading'
@@ -1017,6 +1017,7 @@ let worked = (e: Work) => {
 
 let greeted = new Map<string, boolean>()
 let talkingPeer: string | null = null
+let likenesses = dialoguePortraits(renderer, BUILD)
 let offerTalk = (giver: NonNullable<Frame['talk']>, offer: View) => {
   talkingPeer = null
   h.panels.deal.close()
@@ -1026,6 +1027,7 @@ let offerTalk = (giver: NonNullable<Frame['talk']>, offer: View) => {
       name: giver.name,
       hears: !!folk.near(),
       looks: folk.looks(giver.id),
+      portrait: likenesses.of(giver),
     },
     {
       accept: () => chooseDeal('agree', offer),
@@ -1070,6 +1072,7 @@ let talkTo = async () => {
         : null,
       hears: !!folk.near(),
       looks: folk.looks(giver.id),
+      portrait: likenesses.of(giver),
     },
     {
       accept: () => {
@@ -1080,6 +1083,26 @@ let talkTo = async () => {
       },
       hand: () => {
         if (!next) return
+        if (next.quest.id == 'pip-slimes') {
+          void fetch(new URL('quest/pip', document.baseURI), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ player }),
+          }).then(async (response) => {
+            let awarded = await response.json()
+            if (!response.ok) throw new Error(awarded.error)
+            if (net.hero != player) return
+            sound.quest()
+            if (!h.talking) h.talk({
+              name: giver.name,
+              portrait: likenesses.of(giver),
+              awarded: awarded.goods,
+              xp: awarded.xp,
+              title: next.quest.title,
+            })
+          }).catch((error) => h.toast(error instanceof Error ? error.message : 'Pip’s reward could not be saved.'))
+          return
+        }
         for (let e of g.handIn(next.quest)) react(e, target)
         folk.news(
           next.quest.giver,
@@ -1619,6 +1642,7 @@ let loop = frameLoop((t, dt, elapsed) => {
   glow.tick(dt, camera)
   marks.tick()
   if (paint(t, playing ? frameRate : 30)) {
+    likenesses.draw()
     renderer.render(w.scene, camera)
     if (fine) {
       if (painted) frames.frame(t - painted)
