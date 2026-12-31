@@ -20,6 +20,7 @@ let fixture = (time?: Clock) => {
   let ready = false
   let archive = new Uint8Array()
   let restoreFailure = false
+  let restoreFailures = 0
   let writeFailure = false
   let failures = new Map<Stage, { left: number; message: string }>()
   let waits: number[] = []
@@ -66,7 +67,10 @@ let fixture = (time?: Clock) => {
       return { size: archive.length, parts: [await reply.json()] }
     },
     restore: (name: string, size: number) => {
-      if (restoreFailure) return Promise.reject(new Error('restore failed'))
+      if (restoreFailure || restoreFailures > 0) {
+        restoreFailures = Math.max(0, restoreFailures - 1)
+        return Promise.reject(new Error('restore failed'))
+      }
       restores++
       let content = objects.get(`workbench/person-space/${name}`)!
       equal(content.length, size)
@@ -128,7 +132,17 @@ let fixture = (time?: Clock) => {
         return Promise.resolve({ partNumber, etag: String(partNumber) })
       },
     }),
-    get: () => Promise.resolve(null),
+    get: (key: string) => {
+      let content = objects.get(key)
+      return Promise.resolve(
+        content
+          ? {
+            body: new Blob([content.slice().buffer as ArrayBuffer]).stream(),
+            size: content.length,
+          }
+          : null,
+      )
+    },
     put: (key: string, content: string) => {
       let error = fault('put')
       if (error) return Promise.reject(error)
@@ -205,6 +219,9 @@ let fixture = (time?: Clock) => {
     failRestore: (fail: boolean) => {
       restoreFailure = fail
     },
+    failRestores: (count: number) => {
+      restoreFailures = count
+    },
     failWrite: (fail: boolean) => {
       writeFailure = fail
     },
@@ -274,7 +291,7 @@ test('a save leaves its archive and the one before it', async () => {
   equal(archives(), [two, three])
   equal(bench.objects.size, 4)
   let held = await bench.held()
-  equal([held.head?.key, held.previous], [three, [two]])
+  equal([held.head?.files.at(-1)?.key, held.previous], [three, [two]])
   bench.stop()
   await bench.prepare()
   equal(bench.files.get('/workspace/report'), 'three')
@@ -294,8 +311,89 @@ test('a save cut before its head moved never costs the current archive', async (
   bench.files.set('/workspace/report', 'three')
   await bench.save()
   equal(bench.objects.has(key), true)
-  equal(bench.state.get('workbench:previous'), [key])
+  equal(
+    (bench.state.get('workbench:previous') as { key: string }[]).map((
+      { key },
+    ) => key),
+    [key],
+  )
   equal(bench.objects.has(listed[0]), false)
+})
+
+test('a v2 snapshot restores its ordered archives before the container is ready', async () => {
+  let bench = fixture()
+  let first = '11111111-1111-4111-8111-111111111111.tar.gz'
+  let second = '22222222-2222-4222-8222-222222222222.tar.gz'
+  let key = (name: string) => `workbench/person-space/${name}`
+  let firstBytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'base']]),
+  )
+  let secondBytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'increment']]),
+  )
+  bench.objects.set(key(first), firstBytes)
+  bench.objects.set(key(second), secondBytes)
+  bench.state.set('workbench:head', {
+    version: 2,
+    at: new Date().toISOString(),
+    files: [
+      { key: key(first), size: firstBytes.length },
+      { key: key(second), size: secondBytes.length },
+    ],
+  })
+  await bench.prepare()
+  equal(bench.restores, 2)
+  equal(bench.files.get('/workspace/report'), 'increment')
+  equal(bench.started, ['increment'])
+})
+
+test('a v2 manifest address reads its ordered immutable archives', async () => {
+  let bench = fixture()
+  let archive = '33333333-3333-4333-8333-333333333333.tar.gz'
+  let archiveKey = `workbench/person-space/${archive}`
+  let archiveBytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'manifest']]),
+  )
+  bench.objects.set(archiveKey, archiveBytes)
+  let manifestKey =
+    'workbench/person-space/44444444-4444-4444-8444-444444444444.snapshot.json'
+  let manifestBytes = new TextEncoder().encode(JSON.stringify({
+    version: 2,
+    at: new Date().toISOString(),
+    files: [{ key: archiveKey, size: archiveBytes.length }],
+  }))
+  bench.objects.set(manifestKey, manifestBytes)
+  bench.state.set('workbench:head', {
+    version: 2,
+    key: manifestKey,
+    size: manifestBytes.length,
+    at: new Date().toISOString(),
+  })
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'manifest')
+})
+
+test('an invalid archive in a chain fails before opening any archive', async () => {
+  let bench = fixture()
+  let name = '11111111-1111-4111-8111-111111111111.tar.gz'
+  let bytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'base']]),
+  )
+  bench.objects.set(`workbench/person-space/${name}`, bytes)
+  bench.state.set('workbench:head', {
+    version: 2,
+    at: new Date().toISOString(),
+    files: [
+      { key: `workbench/person-space/${name}`, size: bytes.length },
+      {
+        key: 'workbench/other/22222222-2222-4222-8222-222222222222.tar.gz',
+        size: 5,
+      },
+    ],
+  })
+  await throws(bench.prepare, 'workbench snapshot key is invalid')
+  equal(bench.restores, 0)
+  equal(bench.discards, 1)
 })
 
 test('a container gets ready once per start, after its files are back', async () => {
@@ -324,6 +422,34 @@ test('a failed recovery retries before allowing workspace access', async () => {
   bench.failRestore(false)
   await bench.prepare()
   equal(bench.files.get('/workspace/report'), 'unique')
+})
+
+test('a failed chain restore discards partial files and retries on an empty disk', async () => {
+  let bench = fixture()
+  let first = '11111111-1111-4111-8111-111111111111.tar.gz'
+  let second = '22222222-2222-4222-8222-222222222222.tar.gz'
+  let key = (name: string) => `workbench/person-space/${name}`
+  let firstBytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'base']]),
+  )
+  let secondBytes = new TextEncoder().encode(
+    JSON.stringify([['/workspace/report', 'final']]),
+  )
+  bench.objects.set(key(first), firstBytes)
+  bench.objects.set(key(second), secondBytes)
+  bench.state.set('workbench:head', {
+    version: 2,
+    at: new Date().toISOString(),
+    files: [
+      { key: key(first), size: firstBytes.length },
+      { key: key(second), size: secondBytes.length },
+    ],
+  })
+  bench.failRestores(1)
+  await throws(bench.prepare, 'restore failed')
+  equal([bench.discards, bench.awake], [1, false])
+  await bench.prepare()
+  equal(bench.files.get('/workspace/report'), 'final')
 })
 
 test('failed head persistence leaves unique bytes live and a durable recovery receipt', async () => {
@@ -754,7 +880,7 @@ let hosted = () => {
       save: async () => {
         parts.clear()
         let name = `${crypto.randomUUID()}.tar.gz`
-        let sent = await fs.save(name, 'an+upload')
+        let sent = await fs.save(name, 'an+upload', '', crypto.randomUUID())
         let joined = await new Blob(
           sent.parts.map(({ partNumber, etag }) => {
             equal(etag, `tag ${partNumber}`)

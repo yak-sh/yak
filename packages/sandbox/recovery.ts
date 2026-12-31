@@ -3,11 +3,21 @@ import { type Clock, resolvers, sleep, within } from '@yaks/fp'
 import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
 
-/** A container's current archive. */
-export type Head = { key: string; size: number; at: string }
-/** The archives a container's object names: its current one, and any kept from
- * before it. */
-export type Held = { head?: Head; previous: string[] }
+/** A single immutable archive in a saved snapshot. */
+export type SnapshotFile = { key: string; size: number }
+/** One-or-more ordered archives, newest state after applying the final item. */
+export type Snapshot = { files: SnapshotFile[]; at: string }
+/** A v2 manifest reference; `.snapshot.json` cannot be paired with an archive by legacy readers. */
+export type SnapshotReceipt = {
+  version: 2
+  key: string
+  size: number
+  at: string
+}
+/** Older full-archive representation, still read as a one-file snapshot. */
+export type Head = SnapshotFile & { at: string }
+/** Current and previous archive dependencies, oldest first per snapshot. */
+export type Held = { head?: Snapshot; previous: string[] }
 type Part = { partNumber: number; etag: string }
 type Sent = { size: number; parts: Part[] }
 type State = {
@@ -16,6 +26,9 @@ type State = {
   delete(key: string): Promise<unknown>
 }
 type Archive = {
+  get(
+    key: string,
+  ): Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>
   createMultipartUpload(key: string): Promise<{
     uploadId: string
     complete(parts: Part[]): Promise<{ size: number }>
@@ -49,8 +62,15 @@ type Filesystem = Ready & {
   start?(): Promise<void>
   run(mode: string, ...args: string[]): Promise<string>
   /** Pack the changed files and send them as parts of a multipart upload. */
-  save(name: string, upload: string): Promise<Sent>
+  save(
+    name: string,
+    upload: string,
+    expectedIdentity: string,
+    candidateIdentity: string,
+  ): Promise<Sent>
   restore(name: string, size: number): Promise<string>
+  restored?(identity: string): Promise<string>
+  commit?(identity: string): Promise<string>
   /** Drop the container and its disk without saving. */
   discard?(): Promise<void>
 }
@@ -80,6 +100,8 @@ let prefix = workbenchPrefix
  * rule to delete them (workers/yak/README.md, bucket setup). */
 export let trashedPrefix = (id: string): string => `.trash/${prefix(id)}`
 let archiveName = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tar\.gz$/
+let manifestName =
+  /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.snapshot\.json$/
 let restoreProgress =
   /^workbench restore progress: (extract|drain|scan) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
 
@@ -204,15 +226,24 @@ export let filesystem = (
     ready: box.ready,
     discard: box.discard,
     run,
-    save: async (name: string, upload: string) =>
+    save: async (
+      name: string,
+      upload: string,
+      expectedIdentity: string,
+      candidateIdentity: string,
+    ) =>
       JSON.parse(
         await run(
           'save',
           `${origin}/${name}?upload=${encodeURIComponent(upload)}`,
+          expectedIdentity,
+          candidateIdentity,
         ),
       ),
     restore: (name: string, size: number) =>
       run('restore', `${origin}/${name}`, String(size)),
+    restored: (identity: string) => run('restore-finalize', identity),
+    commit: (identity: string) => run('commit', identity),
   }
 }
 
@@ -222,13 +253,15 @@ let archived = async (
   id: string,
   pause: (ms: number) => Promise<void>,
   packed?: () => void,
+  identity = crypto.randomUUID(),
+  expectedIdentity = '',
 ): Promise<Head> => {
   let name = crypto.randomUUID() + '.tar.gz'
   let key = prefix(id) + name
   let upload = await bucket.createMultipartUpload(key)
   let size: number
   try {
-    let sent = await box.save(name, upload.uploadId)
+    let sent = await box.save(name, upload.uploadId, expectedIdentity, identity)
     packed?.()
     size = (await upload.complete(sent.parts)).size
     if (size != sent.size) throw new Error('workbench snapshot is incomplete')
@@ -280,18 +313,123 @@ export let recovery = (
     wanted = undefined
     return result
   }
-  let restored = async (woke: number) => {
-    let head = await state.get<Head>(HEAD)
-    if (head) {
-      let name = head.key.slice(prefix(id).length)
-      if (!head.key.startsWith(prefix(id)) || !archiveName.test(name)) {
+  let snapshotOf = async (): Promise<Snapshot | undefined> => {
+    let value = await state.get<unknown>(HEAD)
+    if (value === undefined) return
+    if (!value || typeof value != 'object') {
+      throw new Error('workbench snapshot reference is invalid')
+    }
+    let row = value as Record<string, unknown>
+    if (
+      typeof row.key == 'string' &&
+      row.key.startsWith(prefix(id)) &&
+      manifestName.test(row.key.slice(prefix(id).length)) &&
+      typeof row.size == 'number' &&
+      Number.isSafeInteger(row.size) && row.size > 0
+    ) {
+      let body = await bucket.get(row.key)
+      if (!body) throw new Error('workbench snapshot manifest is missing')
+      if (body.size != row.size) {
+        throw new Error('workbench snapshot manifest size is invalid')
+      }
+      let manifest: unknown
+      try {
+        manifest = JSON.parse(
+          new TextDecoder().decode(await new Response(body.body).arrayBuffer()),
+        )
+      } catch {
+        throw new Error('workbench snapshot manifest is invalid')
+      }
+      if (!manifest || typeof manifest != 'object') {
+        throw new Error('workbench snapshot manifest is invalid')
+      }
+      let doc = manifest as Record<string, unknown>
+      if (
+        doc.version != 2 || !Array.isArray(doc.files) ||
+        typeof doc.at != 'string'
+      ) {
+        throw new Error('workbench snapshot manifest is invalid')
+      }
+      return { files: checkedFiles(doc.files as SnapshotFile[]), at: doc.at }
+    }
+    if (
+      typeof row.key == 'string' && typeof row.size == 'number' &&
+      typeof row.at == 'string' &&
+      Object.keys(row).sort().join(',') == 'at,key,size'
+    ) {
+      return {
+        files: checkedFiles([{ key: row.key, size: row.size }]),
+        at: row.at,
+      }
+    }
+    if (
+      row.version == 2 && Array.isArray(row.files) &&
+      typeof row.at == 'string' &&
+      Object.keys(row).sort().join(',') == 'at,files,version'
+    ) {
+      return { files: checkedFiles(row.files as SnapshotFile[]), at: row.at }
+    }
+    throw new Error('workbench snapshot reference is invalid')
+  }
+  let checkedFiles = (files: SnapshotFile[]): SnapshotFile[] => {
+    if (!files.length) throw new Error('workbench snapshot has no archives')
+    let seen = new Set<string>()
+    for (let item of files) {
+      if (
+        !item || Object.keys(item).sort().join(',') != 'key,size' ||
+        typeof item.key != 'string' ||
+        !item.key.startsWith(prefix(id)) ||
+        !archiveName.test(item.key.slice(prefix(id).length)) ||
+        !Number.isSafeInteger(item.size) || item.size <= 0 || seen.has(item.key)
+      ) {
         throw new Error('workbench snapshot key is invalid')
       }
+      seen.add(item.key)
+    }
+    return files
+  }
+  let retainedFiles = (value: unknown): SnapshotFile[] => {
+    if (!Array.isArray(value)) {
+      throw new Error('workbench previous snapshot reference is invalid')
+    }
+    let files: SnapshotFile[] = []
+    let seen = new Set<string>()
+    for (let item of value) {
+      let file: SnapshotFile
+      if (typeof item == 'string') {
+        file = { key: item, size: 1 }
+      } else if (item && typeof item == 'object') {
+        let checked = checkedFiles([item as SnapshotFile])
+        file = checked[0]
+      } else {
+        throw new Error('workbench previous snapshot reference is invalid')
+      }
+      if (
+        !file.key.startsWith(prefix(id)) ||
+        !archiveName.test(file.key.slice(prefix(id).length))
+      ) {
+        throw new Error('workbench previous snapshot reference is invalid')
+      }
+      if (!seen.has(file.key)) files.push(file)
+      seen.add(file.key)
+    }
+    return files
+  }
+  let restored = async (woke: number) => {
+    let snapshot = await snapshotOf()
+    if (snapshot) {
+      let files = checkedFiles(snapshot.files)
       let started = Date.now()
-      let phases = await box.restore(name, head.size)
+      let phases = ''
+      for (let item of files) {
+        let name = item.key.slice(prefix(id).length)
+        phases += await box.restore(name, item.size)
+      }
+      await box.restored?.(
+        files.at(-1)!.key.slice(prefix(id).length, -'.tar.gz'.length),
+      )
       console.info('workbench restored', {
-        bytes: head.size,
-        // Starting the container and scanning its image, before the restore.
+        bytes: files.reduce((total, item) => total + item.size, 0),
         started: started - woke,
         ms: Date.now() - started,
         phases,
@@ -319,16 +457,18 @@ export let recovery = (
       prepared = undefined
       throw error
     })
-  let save = (packed?: () => void) =>
+  let save = (packed?: () => void, expectedIdentity = '') =>
     checkpoint ??= (async () => {
       if (!await box.live()) return
       await prepare()
-      let was = await state.get<Head>(HEAD)
+      let was = await state.get<unknown>(HEAD)
       if (was && await run('changed') == 'unchanged') return
       // The files can be packed afresh. Each attempt owns a separate upload,
       // so a lost completion response cannot make a retry overwrite an archive.
+      let identity = crypto.randomUUID()
       let head = await patient(
-        () => archived(box, bucket, id, pause, packed),
+        () =>
+          archived(box, bucket, id, pause, packed, identity, expectedIdentity),
         pause,
         3,
         1000,
@@ -337,17 +477,26 @@ export let recovery = (
       await patient(() => bucket.put(receipt, JSON.stringify(head)), pause)
       // Listed before the head moves: a cut between the two lists the head
       // itself, which the next save puts last again.
-      let old = (await state.get<string[]>(PREVIOUS) ?? [])
-        .filter((key) => key != was?.key)
-      if (was) await state.put(PREVIOUS, [...old, was.key])
+      let prior = was ? await snapshotOf() : undefined
+      let old = retainedFiles((await state.get<unknown>(PREVIOUS)) ?? [])
+      let currentFiles = prior?.files ?? []
+      let oldFiles = old.filter((file) =>
+        !currentFiles.some((held) => held.key == file.key)
+      )
+      let nextPrevious = [...oldFiles, ...currentFiles]
+      if (was) await state.put(PREVIOUS, nextPrevious)
       await state.put(HEAD, head)
+      await box.commit?.(identity)
       // The new archive is safe, so what follows never fails the save.
       await run('saved').then(async () => {
-        if (!was || !old.length) return
+        if (!was || !oldFiles.length) return
+        let currentKeys = new Set(currentFiles.map(({ key }) => key))
         await bucket.delete(
-          old.flatMap((key) => [key, key.replace(/\.tar\.gz$/, '.json')]),
+          oldFiles.filter(({ key }) => !currentKeys.has(key)).flatMap((
+            { key },
+          ) => [key, key.replace(/\.tar\.gz$/, '.json')]),
         )
-        await state.put(PREVIOUS, [was.key])
+        await state.put(PREVIOUS, currentFiles)
       }).catch((error) =>
         console.warn('workbench snapshot upkeep failed', String(error))
       )
@@ -455,8 +604,9 @@ export let recovery = (
         prepared = undefined
       }),
     held: async () => ({
-      head: await state.get<Head>(HEAD),
-      previous: await state.get<string[]>(PREVIOUS) ?? [],
+      head: await snapshotOf(),
+      previous: retainedFiles((await state.get<unknown>(PREVIOUS)) ?? [])
+        .map(({ key }) => key),
     }),
     reset: () => {
       prepared = undefined
