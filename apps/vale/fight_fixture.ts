@@ -7,6 +7,7 @@ import { seedDesigns } from './designs_fixture.ts'
 import { useFigures } from './figure.ts'
 import { rows as figures } from './figures_fixture.ts'
 import type { Intent } from './input.ts'
+import { memos } from './memos.ts'
 import type { Pair } from './moves.ts'
 import type { Bundle, Net } from './net.ts'
 import { type Event, type Frame, game } from './play.ts'
@@ -33,7 +34,10 @@ export let still: Intent = {
 export let KIND = 'recipe-beast'
 export let install = (over = {}) => {
   seedDesigns()
+  // Only the creatures a test places: no dens, and no fishing grounds another
+  // file worked out, which would bring a herd (herd.ts) into the fight.
   useDens([])
+  memos.forage.drop()
   useBeasts([...beasts, {
     entity: { eid: KIND },
     beast_design: { name: 'Post' },
