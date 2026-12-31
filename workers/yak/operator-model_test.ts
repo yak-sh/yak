@@ -8,7 +8,7 @@ import { askOperator } from '@yaks/operator/testing-conversations'
 import { identityEid, mint } from '@yaks/graph'
 import { test } from '@yaks/testing'
 import { assertAlmostEquals, assertEquals } from '@std/assert'
-import { type Model, ModelError } from '@yaks/model'
+import { type Item, type Model, ModelError } from '@yaks/model'
 import { transcript } from '@yaks/session'
 import { preparedPlatform as platform } from './testing.ts'
 import { directoryOf } from './directory.ts'
@@ -41,6 +41,8 @@ let space = (await dir.at(
 // when the project's spend limit is reached.
 let asked: string[] = []
 let read = 1000
+// What the next step says in place of its greeting: a tool it calls.
+let calls: Item[] = []
 let RETIRED = 'gpt-retired', DRY = 'gpt-dry', UNAVAILABLE = 'gpt-unavailable'
 let REFUSING: Record<string, [string, boolean]> = {
   [RETIRED]: ['model_not_found', false],
@@ -65,7 +67,9 @@ let answering = (provider: string): Model =>
       return {
         id: mint(),
         model: req.model,
-        items: [{ kind: 'assistant' as const, text: 'Hello.' }],
+        items: calls.length
+          ? calls.splice(0)
+          : [{ kind: 'assistant' as const, text: 'Hello.' }],
         usage: { input_tokens: read, output_tokens: 0, cache_write_tokens: 0 },
       }
     },
@@ -181,4 +185,44 @@ test('a conversation long enough to compact is summarized by the model the direc
     'anthropic claude-haiku-5-5 summary',
     'anthropic claude-haiku-5-5',
   ])
+})
+
+test('an Operator that writes a frontier model on its own persona is still answered by the directory’s', async () => {
+  let own = personaFor(space.eid)
+  for (
+    let [vendor, name] of [
+      ['openai', 'gpt-6.3-astra'],
+      ['openai', 'astra'],
+      ['anthropic', 'claude-fable-5-2'],
+    ]
+  ) {
+    let provider = identityEid('provider', [vendor])
+    let model = identityEid('model', [name])
+    // The directory prices it, so nothing but its name keeps it from answering.
+    await operatorOn(meta(env), vendor, name, { input: 10, output: 50 })
+    await operatorOn(meta(env), 'openai', 'gpt-6.1-sol', {
+      input: 2,
+      output: 8,
+    })
+    calls = [{
+      kind: 'call',
+      id: mint(),
+      name: 'graph_apply',
+      args: JSON.stringify({
+        self: true,
+        bundles: [
+          { entity: { eid: provider }, provider: { name: vendor } },
+          { entity: { eid: model }, model: { name } },
+          { entity: { eid: own }, using: { provider, model } },
+        ],
+      }),
+    }]
+    await turn('Put yourself on ' + name)
+    let [persona] = await store.g.get([own], ['using'])
+    assertEquals(persona.using, { provider, model })
+    assertEquals(await turn(), { asked: ['openai gpt-6.1-sol'], cost: 2 })
+  }
+  await store.g.apply([{ entity: { eid: own }, using: null }], {
+    trusted: true,
+  })
 })

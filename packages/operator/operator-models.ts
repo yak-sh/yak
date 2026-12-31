@@ -54,7 +54,13 @@ import {
   usingForDesign,
   workWords,
 } from './operator-model.ts'
-import { BASE, type Choice, listingOf, namedBy } from '@yaks/model/app-models'
+import {
+  BASE,
+  type Choice,
+  frontier,
+  listingOf,
+  namedBy,
+} from '@yaks/model/app-models'
 import { investigatorOf } from './operator-odd.ts'
 import { payerOf, spaceOf, type Store } from './operator-root.ts'
 import { workingFrom, WORKS } from './operator-working.ts'
@@ -264,6 +270,9 @@ export let modelsOf = <Directory>({
   // Every hosted model its space may be answered with, in that order: what
   // the space's persona names, what the directory's base persona names, each
   // where a provider here serves it, then the host's `own`.
+  // The Operator can write its own persona, so a frontier model named there is
+  // passed over: a chat spends the space's budget on one only for design work
+  // (`usingForDesign`).
   let namings = async (
     space?: string,
     directory: Reads = bases(),
@@ -276,7 +285,7 @@ export let modelsOf = <Directory>({
       namedBy(directory, BASE),
     ])
     let all = [
-      onMachine(own?.provider) ? undefined : own,
+      !own || onMachine(own.provider) || frontier(own.model) ? undefined : own,
       common,
     ]
     return [

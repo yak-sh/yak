@@ -30,6 +30,21 @@ export let modelFamily = (name: unknown): ModelFamily | undefined =>
 
 export let familyProvider = (family: ModelFamily): string => families[family][0]
 
+/**
+ * Whether a hosted model is of the frontier grade (`model.grade`), by its name:
+ * a family, a release of it or a dated snapshot.
+ *
+ * ```ts
+ * import { frontier } from '@yaks/model/app-models'
+ * import { equal } from '@yaks/testing'
+ *
+ * let names = ['astra', 'gpt-6.3-astra', 'claude-fable-5-2', 'gpt-6.2-sol']
+ * equal(names.map(frontier), [true, true, true, false])
+ * ```
+ */
+export let frontier = (name: string): boolean =>
+  /(^|-)(astra|fable)(-|$)/.test(name)
+
 /** Whether a family's releases answer with text, images or video. */
 export let familyOutput = (family: ModelFamily): 'text' | 'image' | 'video' =>
   families[family][2]
