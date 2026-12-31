@@ -45,16 +45,24 @@ export type Bits = {
 }
 
 /** A pool of little cubes: `lit` ones are shaded like the world, the others
- * glow. */
-export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
+ * glow. Glowing bits add their light to what is behind them, so over bright
+ * ground they turn white; `solid` ones keep their own colour there, and only
+ * their halos add light. */
+export let bits = (
+  scene: THREE.Scene,
+  lit: boolean,
+  most = 500,
+  { solid = false }: { solid?: boolean } = {},
+): Bits => {
   let material = lit
     ? new THREE.MeshLambertMaterial({ color: 0xffffff })
     : new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      blending: THREE.AdditiveBlending,
+      blending: solid ? THREE.NormalBlending : THREE.AdditiveBlending,
       depthWrite: false,
       fog: false,
+      toneMapped: !solid,
     })
   let mesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(1, 1, 1),

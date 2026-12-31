@@ -252,8 +252,9 @@ trees.dispose()
 
 `bits` (`/fx`) is a pool of little cubes that fly and fall, `airOf` (`/air`)
 keeps weather drifting round a point, `flames` (`/flames`) burns the fires in
-sight, and `halo` (`/halo`) is the soft glow texture. The app supplies colors,
-textures and motion.
+sight, and `halo` (`/halo`) is the soft glow texture. Glowing bits whiten over
+bright ground; `bits(scene, false, 100, { solid: true })` keeps their colors.
+The app supplies colors, textures and motion.
 
 ```ts
 import { airOf } from '@yaks/stage/air'

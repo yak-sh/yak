@@ -55,3 +55,16 @@ test('flames emitted singly vary, and can go without a halo', () => {
   b.tick(0.01)
   equal([tongues.count, halos.count], [6, 0])
 })
+
+test('solid bits keep their colour while their halos still add light', () => {
+  let blends = (solid: boolean) => {
+    let scene = new THREE.Scene()
+    bits(scene, false, 4, { solid })
+    return scene.children.map((o) =>
+      ((o as THREE.InstancedMesh).material as THREE.Material).blending
+    )
+  }
+  let add = THREE.AdditiveBlending, own = THREE.NormalBlending
+  equal(blends(false), [add, add, add])
+  equal(blends(true), [own, own, add])
+})
