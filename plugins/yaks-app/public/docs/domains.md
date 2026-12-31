@@ -54,7 +54,8 @@ response suggests it.
 - **Keep their own DNS** with `domain_attach`. The person adds each record
   themselves. That works for a name below a domain (`www.example.com`,
   `shop.example.com`), and for a bare domain (`example.com`, with nothing in
-  front) only where its DNS provider takes a record there.
+  front) that sends its visitors to its `www`
+  ([The bare domain](#the-bare-domain)).
 
 Back to the map: <https://yaks.app/docs.md>
 
@@ -347,20 +348,20 @@ pending", are for a person who keeps managing their own DNS: they add the
 records where that DNS is. Use this path for customer domains.
 
 - `domain_attach(app?, hostname, to?)` lists the site and ownership TXT records.
-  It sets up the website only and turns on no email. If the DNS provider does
-  not take a site record at a bare domain, the tool only saves the attachment
-  and its setup step. It does not provision the web address. With `app`, the
-  domain is attached to that app; without it, to the space. With `to`, another
-  domain already attached to the same place, this one sends every visitor there
-  once both are live, instead of serving the place itself. Attaching an attached
-  domain again sets `to`, retries the setup of email already on, and restores an
-  attachment from the trash, as Restore on the space's **Trash** page does. Only
-  an owner may attach a domain.
+  It sets up the website only and turns on no email. For a bare domain, attach
+  its `www` first, then the bare domain with `to` naming that `www`
+  ([The bare domain](#the-bare-domain)). With `app`, the domain is attached to
+  that app; without it, to the space. With `to`, another domain already attached
+  to the same place, this one sends every visitor there once both are live,
+  instead of serving the place itself. Attaching an attached domain again sets
+  `to`, retries the setup of email already on, and restores an attachment from
+  the trash, as Restore on the space's **Trash** page does. Only an owner may
+  attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   web records have been found (see "Provisioning status" below), and which of
-  its mail records have arrived. While a bare domain waits, the answer gives the
-  nameserver change first, and lists records only where its DNS provider takes
-  one there. Omit `hostname` to list every domain in the space.
+  its mail records have arrived. For a bare domain that sends visitors to its
+  `www`, it lists each record as it is ready to add. Omit `hostname` to list
+  every domain in the space.
 - `domain_mail(hostname, send?, receive?)` turns sending from a domain, or
   receiving at it, on or off (see "Mail at the domain" below).
 - `domain_detach(hostname)` — moves the attachment to the trash. The name and
@@ -378,14 +379,14 @@ one of them, attach the other with `to`:
 visitor to the bare domain on to `https://www.example.com`, path and query kept,
 with a permanent redirect, once both are live; until `www.example.com` serves,
 `example.com` shows the place itself. Detaching `www.example.com` makes
-`example.com` serve the place again. Where its DNS provider takes no record at
-`example.com`, none is asked for: it goes on showing what it showed before, and
-does not forward through yaks.app. Use `www.example.com` as the site address.
+`example.com` serve the place again. The records `example.com` needs are in
+[The bare domain](#the-bare-domain).
 
 ## DNS records: site and ownership
 
-A name below a domain needs these records. So does a bare domain whose DNS
-provider takes a record there; any other bare domain is asked for none.
+A name below a domain needs these records. A bare domain sent to its `www` has
+records of its own ([The bare domain](#the-bare-domain)), except where its DNS
+is at Cloudflare, which uses these.
 
 The **site record** directs traffic to yaks.app. `domain_attach` and
 `domain_status` answer it with its type, name and value:
@@ -483,10 +484,9 @@ one step, or two when they open different places. A bare domain's step stays
 open until it is live. For a customer domain, the step asks the Operator which
 records to add at the current DNS provider. No record appears in the step. The
 records to add are on Domains, under **Set it up myself** on the domain's row: a
-name below a domain has them, and a bare domain only where its DNS provider
-takes one there. A domain bought on yaks.app has no step, since its records are
-written for the buyer, and neither does a name under one, whose DNS yaks.app
-holds.
+name below a domain has them, and so does a bare domain sent to its `www`. A
+domain bought on yaks.app has no step, since its records are written for the
+buyer, and neither does a name under one, whose DNS yaks.app holds.
 
 On Domains, **Use a domain you own** has a field for a domain's name and, once a
 Porkbun account is connected, a list of the domains in it. What the person types
@@ -513,15 +513,32 @@ your own words. Three things go wrong often enough to say:
 
 ## The bare domain
 
-Some DNS providers also take a record at the bare domain. For one of those, both
-tools list its records, and so does **Set it up myself** on its row in Domains,
-for a person who asks to keep their DNS. Everywhere else no record is listed,
-and don't suggest one: a record there by hand can delete what the name already
-has, its mail's among them.
+A person who keeps their DNS can use the bare domain at any provider. Attach the
+`www` first, then the bare domain sent on to it:
 
-If the DNS provider does not take a site record at the bare domain, serve at
-`www`: `domain_attach(app, hostname: 'www.example.com')`. The bare domain goes
-on showing what it showed before.
+1. `domain_attach(app, hostname: 'www.example.com')`
+2. `domain_attach(app, hostname: 'example.com', to: 'www.example.com')`
+
+The bare domain then needs up to three records, which `domain_attach`,
+`domain_status` and **Set it up myself** on its row in Domains list as each is
+ready:
+
+- **A security record**, a `CNAME` whose name starts `_acme-challenge`. It
+  appears a few minutes after attaching, and lets the bare domain open securely.
+  Call `domain_status` again to get it.
+- **An `A` and an `AAAA` record** at the bare domain. If it already shows a
+  site, these appear only once the security record is found and working, so the
+  old site stays up until then. They replace the `A` and `AAAA` records there
+  now; an old one left beside them keeps the domain from going live.
+
+Every other record stays as it is, `MX` and `TXT` at the bare domain included,
+so email is not affected. Give only the records the tools list: a `CNAME` added
+by hand at the bare domain can delete what the name already has, its mail's
+among them.
+
+Where the bare domain's DNS is at Cloudflare, the tools list a site record and
+an ownership record instead. Attached without `to`, a bare domain has records
+only where its DNS provider takes a site record there.
 
 ## Provisioning status
 

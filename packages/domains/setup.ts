@@ -98,6 +98,10 @@ export let leaveBe = (platform: string, name: string): string =>
   `Leave the record for ${name} as it is for now. Its last change appears ` +
   `here once ${platform} is ready to show your site there.`
 
+/** What its owner reads while a record is still being prepared. */
+export let moreSoon = (name: string): string =>
+  `One more record for ${name} appears here in a few minutes.`
+
 /** The one sentence a record's setup step gives: the change to make where its
  * name already holds another value (`now`), else what the record is for.
  * An address is held by a record of another type, which this one replaces. `r`
@@ -113,7 +117,7 @@ export let lineOf = (
       'Where there is a Proxy status setting, choose DNS only.'
     : now
     ? `Change the record for ${plain(r.name)} from ${now} to ${r.value}.`
-    : r.name.startsWith('_acme-challenge.')
+    : /^_acme-challenge[._]/.test(r.name)
     ? `Lets ${platform} make ${name} secure before it moves.`
     : purposeOf(platform, name, r.type)
 
@@ -266,13 +270,15 @@ export let mailUses = (
 export let toAdd = (
   platform: string,
   name: string,
-  { web, mail, held, bare }: {
+  { web, mail, held, coming, bare }: {
     web: (Rec & { found?: boolean; now?: string })[]
     mail?: {
       name: string
       records: (Rec & { priority?: number; arrived?: boolean })[]
     } | null
     held?: boolean
+    /** whether another record is still being prepared */
+    coming?: boolean
     bare?: string
   },
 ): { records?: ToAdd[]; hint?: string; mail?: string } => {
@@ -289,9 +295,13 @@ export let toAdd = (
     purpose: mailPurposeOf(platform, mail!.name, r),
   }))
   let records = [...site, ...sent]
+  let hint = [
+    ...held ? [leaveBe(platform, name)] : [],
+    ...coming ? [moreSoon(name)] : [],
+  ].join(' ')
   return {
     ...records.length ? { records } : {},
-    ...held ? { hint: leaveBe(platform, name) } : {},
+    ...hint ? { hint } : {},
     ...mail && !mail.records.length
       ? {
         mail:
@@ -310,10 +320,10 @@ export type Sought = { type: string; name?: string; found?: boolean }
 // it show their site.
 let called = (r: Sought) =>
   `The ${
-    r.type != 'TXT'
-      ? 'site'
-      : r.name?.startsWith('_acme-challenge.')
+    /^_acme-challenge[._]/.test(r.name ?? '')
       ? 'security'
+      : r.type != 'TXT'
+      ? 'site'
       : 'ownership'
   } record`
 

@@ -69,8 +69,8 @@ it; your tools say where each is.
 
 For a customer’s domain, keep their current DNS provider. Use `domain_attach`
 and `domain_status` to give them the exact records to add there as they become
-available. If the provider cannot take a site record at the bare domain, use
-`www` instead and leave the bare domain and existing mail alone. Do not use
+available. For a bare domain, attach its `www` first, then the bare domain with
+`to` naming that `www`, and leave its existing mail alone. Do not use
 `domain_connect` or tell them to change nameservers, even if a tool answer
 suggests it. Connecting a domain sets up its website only. Sending email from it
 and receiving at it are the person's separate choices: turn on the one they ask

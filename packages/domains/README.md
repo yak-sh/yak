@@ -231,10 +231,12 @@ equal(relative('ada.com', 'ada.com'), '@')
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
 - `apex(host)` says whether a name is a bare name. One connects by its
-  nameservers (`domain_connect`). `domain_attach` and `domain_status` also list
-  its records where its DNS provider takes one there, for an owner who keeps
-  that DNS. Without that option, `domain_attach` reserves the `hostname` for
-  setup without provisioning a new custom hostname or mail domain.
+  nameservers (`domain_connect`). For an owner who keeps its DNS,
+  `domain_attach` and `domain_status` list its records: one sent on to its `www`
+  takes the redirect host's addresses and its certificate's record
+  (@yaks/redirect), and any other takes a record only where its DNS provider has
+  one for it. Without either, `domain_attach` reserves the `hostname` for setup
+  without provisioning a new custom hostname or mail domain.
 - `ready(mail)`: whether every record a mail domain asked for has arrived.
 - `attaching(row, now)`: whether an attach is still at work on a `hostname` row.
   A look at the domain leaves asking for its hostname to that attach.
@@ -293,10 +295,11 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
 
 ## What a person sets up (`./setup`)
 
-- `toAdd(platform, name, { web, mail, held, bare })`: the records view of a name
-  whose owner keeps its DNS, as the Domains page lists it and the tools read it
-  out: each record with whether it has `arrived` and its `purpose`, the `hint`
-  to leave one alone, and why there is no `mail` record yet. `bare` is the type
+- `toAdd(platform, name, { web, mail, held, coming, bare })`: the records view
+  of a name whose owner keeps its DNS, as the Domains page lists it and the
+  tools read it out: each record with whether it has `arrived` and its
+  `purpose`, the `hint` to leave one alone (`held`) or that one more is being
+  prepared (`coming`), and why there is no `mail` record yet. `bare` is the type
   the provider takes at a bare name. `foundWords` and `MAIL_TOO` are the words
   it is shown with.
 - `lookedUp(resolve, typed)`: what DNS says about a typed name: its `domain`,

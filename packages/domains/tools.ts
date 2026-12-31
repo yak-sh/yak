@@ -202,7 +202,8 @@ let dmarc = (mail: MailDomain) =>
 let byHand = async (
   p: Pick<Opened<Named, Named, unknown>, 'platform' | 'bareType'>,
   name: string,
-  { live, mail, m, look }: {
+  { to, live, mail, m, look }: {
+    to: string | null
     live: boolean
     mail: MailDomain | null
     m: Mail | null
@@ -213,13 +214,14 @@ let byHand = async (
     ? { name: mail.name, records: m.records }
     : null
   if (live && !mailing) return null
-  let type = live ? undefined : await p.bareType(name)
+  let type = live ? undefined : await p.bareType(name, to)
   if (!type && !mailing) return null
   let now = type ? await look() : null
   let view = toAdd(p.platform, name, {
     web: now?.records ?? [],
     mail: mailing,
     held: !!type && (!now || !!now.held),
+    coming: !!now?.coming,
     bare: type,
   })
   return view.records || view.hint || view.mail
@@ -862,7 +864,7 @@ export let runs = <
     ) => {
       let view = bought || zoned || !look
         ? null
-        : await byHand(p, name, { live, mail, m, look })
+        : await byHand(p, name, { to, live, mail, m, look })
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
       return saying([
         `${name} is attached to ${place(space, app)}. ${stands}`,
@@ -891,18 +893,33 @@ export let runs = <
     })
     // The nameserver path reserves the name and its destination, without
     // buying a custom hostname. Email already on for it keeps its records.
+    // One sent on by the redirect host has records to add, and no custom
+    // hostname either.
+    let type = apex(name) && !bought && !zoned
+      ? await p.bareType(name, to)
+      : undefined
+    let sent = type == 'A' && !mine?.verified &&
+      !(mine?.stage == 'active' && mine.verification == null)
     if (
-      apex(name) && !bought && !(mine && established(mine)) &&
-      (zoned || !await p.bareType(name))
+      apex(name) && !bought &&
+      (sent || !(mine && established(mine)) && (zoned || !type))
     ) {
-      await p.apply([staged(mine?.eid ?? mint())])
+      let eid = mine?.eid ?? mint()
+      await p.apply([staged(eid)])
       let mail = mine?.mail ?? null
+      let row = sent && (await p.hosts()).find((h) => h.eid == eid)
+      let now = row
+        ? await p.refresh(row, null).catch(failing(p, 'domain_attach'))
+        : null
+      let live = now?.stage == 'active'
       return await bare(
-        to ? unpointed(name, to) : bareServing(name, app, to, false, reached),
-        false,
+        to && !sent
+          ? unpointed(name, to)
+          : bareServing(name, app, to, live, reached),
+        live,
         mail,
         mail ? await p.mail.read(mail) : null,
-        () => Promise.resolve(null),
+        () => Promise.resolve(now),
       )
     }
     if (mine) {
@@ -1167,6 +1184,7 @@ export let runs = <
       let m = bare && !ours && row.mail ? await p.mail.read(row.mail) : null
       let view = bare && !ours
         ? await byHand(p, row.name, {
+          to: row.to,
           live,
           mail: row.mail,
           m,

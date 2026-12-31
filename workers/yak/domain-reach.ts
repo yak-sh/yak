@@ -86,13 +86,17 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
         (await ctx.dir.domainOrders(space))
           .some((o) => o.order.name == name && !o.refused),
       platform: platformHost(env),
-      bareType: (name) => bareType(env, name),
+      bareType: (name, to) => bareType(env, name, to),
       custom: (host) => customOf(env, host),
       provision: async (host) =>
         provision(env, host, await methodFor(env, host)),
       challenge: (custom) => custom.ownership_verification ?? {},
       refresh: async (row, custom) => {
-        let { stage, records, held, gone } = await refresh(env, row, custom)
+        let { stage, records, held, coming, gone } = await refresh(
+          env,
+          row,
+          custom,
+        )
         return {
           read: gone ? null : reading(
             records,
@@ -102,6 +106,7 @@ export let domainReach = (ctx: Ctx): Reach<Space, App, Custom, Hostname> => ({
           stage,
           records,
           held,
+          coming,
         }
       },
       mail: env.mail,

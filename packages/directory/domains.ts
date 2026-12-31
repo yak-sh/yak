@@ -257,14 +257,23 @@ export let methodFor = async (
 
 /** The type of record the DNS provider of the bare name `name` takes at it
  * (@yaks/domains/dns-hosts `bare`), or undefined where it takes none, is not
- * known, or DNS cannot say who it is. */
+ * known, or DNS cannot say who it is. One sent on to its own www (`to`) takes
+ * the address of the host that sends it (`A`), which every provider has.
+ * Cloudflare's own DNS keeps its record: it is the one provider whose flattened
+ * names Cloudflare serves. */
 export let bareType = async (
-  env: Resolving,
+  env: DomainsHost,
   name: string,
+  to?: string | null,
 ): Promise<DnsHost['bare'] | undefined> => {
   let where = await zoneOf(env, name)
     .catch((e) => report(e, 'look up nameservers', name))
-  return where ? dnsHostOf(where.ns)?.bare : undefined
+  if (!where) return undefined
+  let host = dnsHostOf(where.ns)
+  return to == `www.${name}` && redirectsOf(env).length &&
+      host?.name != 'cloudflare'
+    ? 'A'
+    : host?.bare
 }
 
 /** How a hostname stands: its stage, the records to set now, whether its site
@@ -276,6 +285,8 @@ export type Look = {
   /** The ownership challenge the hostname is held to after this look. */
   verification?: Partial<Rec> | null
   held?: boolean
+  /** Whether another record is still being prepared. */
+  coming?: boolean
   ready?: boolean
   /** The attachment was gone by the time this look was kept. */
   gone?: boolean
@@ -313,9 +324,9 @@ let standing = async (
 let sought = (
   env: DomainsHost,
   row: Hostname,
-  now: { records: Rec[] } | null,
+  now: Pick<Look, 'records' | 'coming'> | null,
 ) =>
-  now?.records.length
+  now?.coming || now?.records.length
     ? now.records
     : records(row.name, env, row.verification).filter((r) => r.type == 'TXT')
 
@@ -420,7 +431,8 @@ export let redirectsOf = (env: DomainsHost): string[] =>
 
 // How a bare name stands that a host of ours sends on, or null for any other:
 // it serves once DNS answers that host's address, and Cloudflare is never asked
-// for it. One not there yet waits where its zone's provider has such a host.
+// for it. One not there yet waits where its zone's provider has such a host, and
+// one whose owner keeps its DNS is given the records to add (`handed`).
 let onward = async (env: DomainsHost, row: Hostname): Promise<Look | null> => {
   let addresses = redirectsOf(env)
   if (!row.to || !apex(row.name) || !addresses.length) return null
@@ -431,25 +443,117 @@ let onward = async (env: DomainsHost, row: Hostname): Promise<Look | null> => {
   let stage: HostStage = 'active'
   if (!there || !row.verified) {
     let [claim] = await env.read(line`.domain_zone.name=${row.name}&!trashed`)
-    let { provider } = (claim?.domain_zone ?? {}) as { provider?: string }
+    if (!claim) return await handed(env, row, addresses, reply)
+    let { provider } = claim.domain_zone as { provider?: string }
     if (!provider) return null
     // A lookup that failed says nothing of where the name points.
     stage = [0, 3].includes(reply.Status) || !row.stage ? 'pending' : row.stage
   }
-  if (stage != row.stage) {
+  await staged(env, row, stage)
+  return { stage, records: [] }
+}
+
+// Keep the stage a look found, unless the row moved meanwhile.
+let staged = async (env: DomainsHost, row: Hostname, stage: HostStage) => {
+  if (stage == row.stage) return
+  await env.stamp({
+    entities: [{
+      entity: { eid: row.eid },
+      hostname: { stage, at: new Date().toISOString() },
+      $was: {
+        hostname: { name: token(row.name), stage: token(row.stage) },
+      },
+    }],
+  }).catch((e) => {
+    if (!(e instanceof Stale)) throw e
+  })
+}
+
+// How a bare name sent on to its own www stands where its owner adds the
+// records: the one its certificate needs, then the redirect host's addresses. A
+// name that shows a site keeps it until the certificate is ready, as in
+// `refresh`. Null for a name that keeps a custom hostname instead. It never
+// counts as `verified`: these records are the same whichever space asks for
+// them, and its www proves whose the site is.
+let handed = async (
+  env: DomainsHost,
+  row: Hostname,
+  addresses: string[],
+  a: Reply,
+): Promise<Look | null> => {
+  if (row.to != `www.${row.name}`) return null
+  let [kept] = await env.read(
+    line`.entity.eid=${row.eid}&?redirect_certificate`,
+  )
+  let certificate = kept?.redirect_certificate as
+    | {
+      record?: { type: string; name: string; content: string } | null
+      ready?: string | null
+    }
+    | undefined
+  if (!certificate) {
+    if (vouchedFor(row) || await bareType(env, row.name, row.to) != 'A') {
+      return null
+    }
+    // This puts it on that host's list (./redirects.ts), which answers with the
+    // certificate's record.
     await env.stamp({
-      entities: [{
-        entity: { eid: row.eid },
-        hostname: { stage, at: new Date().toISOString() },
-        $was: {
-          hostname: { name: token(row.name), stage: token(row.stage) },
-        },
-      }],
-    }).catch((e) => {
-      if (!(e instanceof Stale)) throw e
+      entities: [{ entity: { eid: row.eid }, redirect_certificate: {} }],
     })
   }
-  return { stage, records: [] }
+  let { record, ready } = certificate ?? {}
+  let [aaaa, proof] = await Promise.all([
+    lookup(env, row.name, 'AAAA'),
+    record ? lookup(env, record.name, 'CNAME') : null,
+  ])
+  let at = (reply: Reply, type: number) =>
+    (reply.Answer ?? []).filter((r) => r.type == type).map((r) => r.data)
+  let v4 = at(a, 1), v6 = at(aaaa, 28)
+  let foreign = (all: string[]) => all.find((ip) => !addresses.includes(ip))
+  // An old address left beside ours still takes some of the visitors. A
+  // provider that takes no AAAA record is no reason to wait.
+  let here = v4.length > 0 && !foreign(v4) && !foreign(v6)
+  let known = [a, aaaa].every((r) => [0, 3].includes(r.Status))
+  let stage: HostStage = here && ready
+    ? 'active'
+    : known || !row.stage
+    ? 'pending'
+    : row.stage as HostStage
+  await staged(env, row, stage)
+  if (stage == 'active') {
+    return { stage, records: [], verification: row.verification }
+  }
+  let held = !ready && !!(foreign(v4) ?? foreign(v6))
+  let bare = (s: string) => s.toLowerCase().replace(/[.]$/, '')
+  return {
+    stage,
+    verification: row.verification,
+    held,
+    coming: !record && !ready,
+    records: [
+      ...record
+        ? [{
+          type: record.type,
+          name: record.name,
+          value: record.content,
+          found: at(proof!, 5).some((n) => bare(n) == bare(record.content)),
+        }]
+        : [],
+      ...held ? [] : addresses.map((value) => {
+        let [type, all] = value.includes(':')
+          ? ['AAAA', v6] as const
+          : ['A', v4] as const
+        let now = foreign(all)
+        return {
+          type,
+          name: row.name,
+          value,
+          found: all.includes(value) && !now,
+          ...now ? { now } : {},
+        }
+      }),
+    ],
+  }
 }
 
 // Every look at a domain that is not serving advances it: a visitor's, the
@@ -853,7 +957,10 @@ let statusOf = async (
   // DNS is asked who a bare name's provider is only while its site may have a
   // record left to add. The records of its email go at any provider.
   let type = bare && !bought && !live
-    ? await recall(`bare:${host.name}`, () => bareType(env, host.name))
+    ? await recall(
+      `bare:${host.name}:${host.to}`,
+      () => bareType(env, host.name, host.to),
+    )
     : undefined
   return {
     stage: live ? 'active' : 'pending',
@@ -868,6 +975,7 @@ let statusOf = async (
         ? { name: host.mail!.name, records: mail.records }
         : null,
       held: !live && (!bare || !!type) && (!now || !!now.held),
+      coming: !live && !!now?.coming,
       bare: type,
     }),
   }

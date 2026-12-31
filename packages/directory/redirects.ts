@@ -16,14 +16,22 @@ let same = async (a: string, b: string): Promise<boolean> => {
 }
 
 /** The names sent on: the bare names of connected domains whose DNS provider
- * can only send them on, once their DNS is shown to be ours. */
+ * can only send them on, once their DNS is shown to be ours, and those whose
+ * owner adds the records by hand (`redirect_certificate`, ./domains.ts). The
+ * latter are here before anyone has shown the domain is theirs, since the
+ * certificate's record comes of being listed: a name is only ever sent to its
+ * own www, and gets no certificate until its DNS holds that record. */
 export let redirectsHeld = async (
   env: Pick<DomainsHost, 'read'>,
 ): Promise<Record<string, string>> => {
   let names = (await env.read(line`.domain_zone.provider&!trashed`))
     .map((b) => (b.domain_zone as { name: string }).name)
-  if (!names.length) return {}
-  let rows = await env.read(line`.hostname.name=${names}&.verified&!trashed`)
+  let rows = (await Promise.all([
+    names.length
+      ? env.read(line`.hostname.name=${names}&.verified&!trashed`)
+      : [],
+    env.read(line`.redirect_certificate&.hostname&!trashed`),
+  ])).flat()
   return Object.fromEntries(
     rows.map((b) => b.hostname as { name: string; to?: string | null })
       .filter((h) => h.to == `www.${h.name}`)

@@ -165,6 +165,8 @@ export type Reading = {
   stage: string
   records: (Line & { found?: boolean })[]
   held?: boolean
+  /** whether another record is still being prepared */
+  coming?: boolean
 }
 
 /** The account a domain's owner keeps it in at another provider, as the host
@@ -228,8 +230,10 @@ export type Opened<
   /** the platform's own domain name, which a record's line names */
   platform: string
   /** the type of record the DNS provider of the bare name `name` takes at it
-   * (./dns-hosts `bare`), or undefined where it takes none or is not known */
-  bareType: (name: string) => Promise<string | undefined>
+   * (./dns-hosts `bare`), or undefined where it takes none or is not known.
+   * `A` is one sent on to its www (`to`) by the host's own redirect host, which
+   * needs no custom hostname */
+  bareType: (name: string, to?: string | null) => Promise<string | undefined>
   custom: (host: string) => Promise<K | null>
   provision: (host: string) => Promise<K>
   /** the ownership challenge `k` was given */

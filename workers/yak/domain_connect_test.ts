@@ -669,6 +669,62 @@ let certificate = async (name: string, ready: boolean) => {
   equal(r.status, 204)
 }
 
+test('a bare domain whose owner keeps its DNS lists our records as each is ready, and goes live on them', async () => {
+  let was = env.REDIRECT_KEY
+  Object.assign(env, {
+    REDIRECT_ADDRESSES: '198.51.100.9,2001:db8::9',
+    REDIRECT_KEY: 'r-key',
+  })
+  try {
+    let name = `${unique('keeps-dns')}.org`
+    let www = `www.${name}`
+    k.dns.ns(name, 'dns1.namecheaphosting.com.')
+    k.dns.a(name, '203.0.113.7')
+    let ask = (tool: string, more = {}) =>
+      ours.tool(tool, { space: mine, hostname: name, ...more })
+    await ask('domain_attach', { hostname: www })
+    let first = await ask('domain_attach', { to: www })
+    ok(first.includes('appears here in a few minutes'), first)
+    ok(!first.includes('_cf-custom-hostname'), first)
+    equal(k.cloudflare.attached(name), false)
+    let r = await k.at('yaks.app', '/api/redirects', {
+      headers: { authorization: 'Bearer r-key' },
+    })
+    equal((await r.json())[name], www)
+
+    // The old site stays until the certificate works.
+    await certificate(name, false)
+    let proof = `_acme-challenge_x.${name}`
+    let waiting = await ask('domain_status')
+    ok(waiting.includes(`CNAME  ${proof}  →  proof.test  — Not found`), waiting)
+    ok(!waiting.includes('198.51.100.9'), waiting)
+    k.dns.cname(proof, 'proof.test.')
+    await certificate(name, true)
+    let moving = await ask('domain_status')
+    ok(moving.includes('proof.test  — Found'), moving)
+    ok(
+      moving.includes(`Replace the A record for ${name} (203.0.113.7)`),
+      moving,
+    )
+    ok(moving.includes(`AAAA  ${name}  →  2001:db8::9`), moving)
+
+    // An old address beside ours is not done.
+    k.dns.a(name, '198.51.100.9', '203.0.113.7')
+    ok(!(await ask('domain_status')).includes('— live.'))
+    k.dns.a(name, '198.51.100.9')
+    let live = await ask('domain_status')
+    ok(live.includes('— live.'), live)
+    equal(k.cloudflare.attached(name), false)
+    // Attaching it again asks Cloudflare for nothing either.
+    await ask('domain_attach', { to: www })
+    equal(k.cloudflare.attached(name), false)
+  } finally {
+    delete env.REDIRECT_ADDRESSES
+    if (was) env.REDIRECT_KEY = was
+    else delete env.REDIRECT_KEY
+  }
+})
+
 // Connecting while new domains go to Bunny, under our own nameserver names.
 let atBunny = async (run: () => Promise<void>) => {
   let settings = {
