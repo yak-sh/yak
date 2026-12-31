@@ -14,17 +14,17 @@
 //
 // The Gemini API's own Live models (gemini-live-1, gemini-live-duplex-1) are
 // in gemini.ts; gemini-live-1 talks in the same wording (`liveTalker`).
-import {
-  type Cue,
-  type Format,
-  type Provider,
-  type Raw,
-  type Said,
-  type Setup,
-  SpeechError,
-  type Talker,
-  type Voice,
+import type {
+  Cue,
+  Format,
+  Provider,
+  Raw,
+  Said,
+  Setup,
+  Talker,
+  Voice,
 } from './mod.ts'
+import { SpeechError } from './error.ts'
 import { base64, recoded, unbase64, wav } from './audio.ts'
 
 // The prebuilt voices every model here speaks in, as Google describes each.
