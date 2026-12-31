@@ -64,3 +64,9 @@ export let airOf = (
     },
   }
 }
+
+export {
+  type WeatherSpecks,
+  weatherSpecks,
+  type WeatherStrength,
+} from './weather.ts'

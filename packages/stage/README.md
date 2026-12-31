@@ -292,6 +292,21 @@ weather.tick(here, 0.1, 'snow')
 equal(halo(), halo()) // one shared texture
 ```
 
+`weatherSpecks(scene, phone)` from `/air` draws rain streaks, snow and dust in a
+single point field without creating particles as the view moves. Pass
+`tick(focus, secondsElapsed, { rain, snow, dust })` with strengths from 0 to 1.
+Clear air skips the draw, and phones use fewer points.
+
+```ts
+import { weatherSpecks } from '@yaks/stage/air'
+import * as THREE from 'three'
+
+let scene = new THREE.Scene()
+let weather = weatherSpecks(scene, true)
+weather.tick(new THREE.Vector3(), 1 / 30, { rain: 0.6, snow: 0, dust: 0 })
+weather.dispose()
+```
+
 `flares(scene, lamps)`, from `/flares`, lights what is around a spell or a blow
 for a moment. Its lamps stay in the scene unlit, so make it with the scene and
 no flare compiles a shader later. The brightest flares get the lamps.
