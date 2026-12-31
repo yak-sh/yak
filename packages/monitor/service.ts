@@ -37,17 +37,26 @@ let sample = (output: Uint8Array): Sample => {
   return value as Sample
 }
 
+let timedOut = (error: unknown) =>
+  error instanceof DOMException && error.name == 'TimeoutError'
+
 let collect = async (options: Options, since: string, signal: AbortSignal) => {
   let [program, ...args] = options.command
+  let limit = options.timeout ?? 20_000
+  let late = AbortSignal.timeout(limit)
   let output = await command(program, {
     args: [...args, since],
     stdout: 'piped',
     stderr: 'piped',
-    signal: AbortSignal.any([
-      signal,
-      AbortSignal.timeout(options.timeout ?? 20_000),
-    ]),
-  }).output()
+    signal: AbortSignal.any([signal, late]),
+  }).output().catch((error) => {
+    // The child rejects with a bare AbortError, whichever signal ended it.
+    if (signal.aborted || !late.aborted) throw error
+    throw new DOMException(
+      `Monitor command gave no sample within ${limit} ms`,
+      'TimeoutError',
+    )
+  })
   if (!output.success) {
     let detail = new TextDecoder().decode(output.stderr).trim().slice(0, 1000)
     throw new Error(`Monitor command exited ${output.code}: ${detail}`)
@@ -64,6 +73,7 @@ export let service = async (
   let graph = host.graph
   let eid = monitorEid(options.name)
   let failed: string | undefined
+  let late = false
   while (!signal.aborted) {
     let step = 'read'
     try {
@@ -81,14 +91,19 @@ export let service = async (
         async () => await operatorOf(graph, options.notify) ?? options.notify,
       )
       failed = undefined
+      late = false
     } catch (error) {
       if (signal.aborted) return
-      if (step != failed) {
+      // One late sample is a busy machine, and the next resumes from the same
+      // cursor. Two in a row leave the installation unwatched.
+      let lone = timedOut(error) && !late
+      late = timedOut(error)
+      if (!lone && step != failed) {
         let tags = { package: '@yaks/monitor', monitor: options.name, step }
         if (host.report) await host.report(error, { tags })
         else console.error(tags, error)
       }
-      failed = step
+      if (!lone) failed = step
     }
     await sleep(options.every ?? 120_000, signal)
   }

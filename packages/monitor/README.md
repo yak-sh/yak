@@ -100,4 +100,6 @@ Run the `@yaks/monitor` service role with one configured collector.
 
 A collector or graph failure goes to the host's
 [reporter](../host/README.md#failure-reporting), and a later sample retries from
-the last successful cursor.
+the last successful cursor. A collector that runs past `timeout` is reported
+when the next sample is late too: one late sample loses nothing, since the next
+covers the same events.
