@@ -14,8 +14,7 @@
 // @ts-types="npm:@types/three@^0.186.0"
 import { adopt, usedRegions } from '@yaks/voxel/ground'
 import * as THREE from 'three'
-import { AIRS } from './air.ts'
-import { airOf } from '@yaks/stage/air'
+import { weatherAir, weatherLook } from './air.ts'
 import { loop, ripples, skyOf } from '@yaks/stage/sky'
 import { modelKey } from './props.ts'
 import type { Glow } from './buildings/kit.ts'
@@ -526,13 +525,20 @@ export let world = (
   // their baked light, so this does not grow with the village.
   let nearby = new THREE.PointLight(0xffb45c, 0, 7, 1.8)
   scene.add(nearby)
-  let drift = airOf(scene, AIRS)
+  let drift = weatherAir(scene)
+  let stormTint = new THREE.Color(0xa8b9d2)
+  let dustTint = new THREE.Color(0xe4bb92)
   // How far each roof, and the floors under it, have faded.
   let fades = new Map<string, { cut: Cut; k: number }>()
   let leans = new THREE.Color(0xffffff), lean = 0
   // The look at the focus: each of the two regions' own, blended.
-  let looks = () => {
+  let looks = (t?: number, dt = 0) => {
     let b = blend(focus.x, focus.z)
+    // Prewarming terrain has no frame time: set the region look only.
+    let mix = t == undefined ? { rain: 0, snow: 0, dust: 0 }
+      : weatherLook(t, focus.x, focus.z, b)
+    let wet = mix.rain + mix.snow
+    let shade = 0.3 * wet + 0.16 * mix.dust
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let under = row?.under(focus.x, focus.z) ?? 0
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
@@ -552,7 +558,10 @@ export let world = (
     ;(['deep', 'shallow', 'sheen'] as const).forEach((u, i) =>
       waterMat.uniforms[u].value.set(wb[i]).lerp(new THREE.Color(wa[i]), b.t)
     )
-    return b.t > 0.5 ? la.air : lb.air
+    leans.lerp(stormTint, wet * 0.65).lerp(dustTint, mix.dust * 0.65)
+    lean = 1 - (1 - lean) * (1 - shade)
+    if (t != undefined) drift(focus, dt, b.t > 0.5 ? la.air : lb.air, mix)
+    return shade
   }
 
   let w: World = {
@@ -661,12 +670,11 @@ export let world = (
       halo.dispose()
     },
     tick: (t, dt) => {
-      let air = looks()
+      let shade = looks(t, dt)
       chunks.tick()
       kindle()
       let d = day(t)
       w.day = d
-      drift.tick(focus, dt, air)
       let { dir, color, lux, dark } = sky.tick(d, focus, {
         color: leans,
         k: lean,
@@ -676,6 +684,7 @@ export let world = (
         sky.sun.color.lerp(GOLD, under * 0.6)
         sky.sun.intensity *= 1 + under * 0.35
       }
+      sky.sun.intensity *= 1 - shade
       if (blades) {
         breeze(blades, t)
         night(blades, dark)
@@ -721,7 +730,7 @@ export let world = (
       )
       waterMat.uniforms.time.value = loop(t)
       waterMat.uniforms.sunDir.value.copy(dir)
-      waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(lux / 2.7)
+      waterMat.uniforms.sunColor.value.copy(color).multiplyScalar(lux * (1 - shade) / 2.7)
       fire.intensity = hearth
         ? 14 + 26 * dark +
           Math.sin(t * 9) * 2 + Math.sin(t * 23) * 1.2

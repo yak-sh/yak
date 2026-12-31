@@ -6,7 +6,12 @@
 // `high` metres up), and how they move: flung out at `speed`, `up` at the
 // start (down if less than nothing), pulled down by `fall`, gone after `life`
 // seconds. None of it is state.
-import type { Air } from '@yaks/stage/air'
+import { type Air, airOf } from '@yaks/stage/air'
+import type * as THREE from 'three'
+import { lerp, smooth } from '@yaks/game'
+import { seasonAt, type Season } from './day.ts'
+import { type Level, levelOf } from './levels.ts'
+import { blend } from './regions.ts'
 
 let air = (
   color: number,
@@ -184,4 +189,112 @@ export let AIRS: Record<string, Air> = {
     life: 1.5,
     size: 0.05,
   }),
+}
+
+export type WeatherKind = 'rain' | 'snow' | 'dust'
+export type LocalWeather = {
+  land: string
+  season: Season
+  kind: WeatherKind
+  strength: number
+}
+export type WeatherBlend = Record<WeatherKind, number>
+let kinds: WeatherKind[] = ['rain', 'snow', 'dust']
+let cold = new Set(['snowmoor', 'rimewood', 'snowpines', 'icefield', 'highsnow'])
+let dry = new Set([
+  'saltflat', 'dustpan', 'golddunes', 'greatdunes', 'buttes', 'tombdunes',
+  'emberash', 'cinderflats', 'ashfield', 'scorch',
+])
+let climate = (lv?: Level) => {
+  let wild = lv?.wild ?? '', air = lv?.look?.air
+  return air == 'snow' || air == 'blizzard' || cold.has(wild) ? 'cold'
+    : air == 'dust' || air == 'heat' || air == 'ash' || dry.has(wild) ? 'dry'
+    : air == 'rain' ? 'wet' : 'temperate'
+}
+let ease = (d: number) => d * d * (3 - 2 * d)
+let corner = (x: number, z: number) => {
+  let h = Math.imul(x, 0x9e3779b1) ^ Math.imul(z, 0x85ebca77) ^ 0xa93b7431
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
+  return ((h ^ (h >>> 16)) >>> 0) / 0x100000000
+}
+
+/** Continuous seeded showers advect east and south over the ground. Four
+ * lattice values per sample; no growing weather table or stored storms. */
+let shower = (seconds: number, x: number, z: number) => {
+  let u = (x - seconds * 1.8) / 160, v = (z - seconds * 0.75) / 160
+  let i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j)
+  return lerp(
+    lerp(corner(i, j), corner(i + 1, j), a),
+    lerp(corner(i, j + 1), corner(i + 1, j + 1), a),
+    b,
+  )
+}
+let intensity = (front: number, c: ReturnType<typeof climate>) =>
+  smooth(c == 'wet' ? 0.46 : c == 'dry' ? 0.58 : 0.52, 0.83, front)
+let kindOf = (c: ReturnType<typeof climate>, winter: boolean): WeatherKind =>
+  c == 'dry' ? 'dust' : c == 'cold' || c == 'temperate' && winter ? 'snow' : 'rain'
+
+/** Gameplay/T-12551: sample an actual site in world metres and an absolute
+ * shared time in seconds. The site's own region decides its kind; strength
+ * is 0 (clear) to 1. Use one timestamp for related samples. */
+export let weatherAt = (seconds: number, x: number, z: number): LocalWeather => {
+  let { a: land } = blend(x, z), c = climate(levelOf(land))
+  let { season } = seasonAt(seconds)
+  return {
+    land, season, kind: kindOf(c, season == 'winter'),
+    strength: intensity(shower(seconds, x, z), c),
+  }
+}
+
+/** Visual only: blend the two region profiles using the terrain's weights.
+ * Temperate precipitation also eases into and out of winter. */
+export let weatherLook = (
+  seconds: number,
+  x: number,
+  z: number,
+  region = blend(x, z),
+): WeatherBlend => {
+  let { index, within } = seasonAt(seconds), front = shower(seconds, x, z)
+  let flurry = index == 3
+    ? smooth(-0.025, 0.025, within) * (1 - smooth(0.975, 1.025, within))
+    : index == 2 ? smooth(0.975, 1.025, within)
+    : index == 0 ? 1 - smooth(-0.025, 0.025, within) : 0
+  let out = { rain: 0, snow: 0, dust: 0 }
+  let add = (land: string, weight: number) => {
+    if (!land || weight <= 0) return
+    let c = climate(levelOf(land)), n = weight * intensity(front, c)
+    if (c == 'temperate') {
+      out.snow += n * flurry
+      out.rain += n * (1 - flurry)
+    } else out[kindOf(c, false)] += n
+  }
+  add(region.a, region.t)
+  add(region.b, 1 - region.t)
+  return out
+}
+
+let weatherNames = new Set(['rain', 'snow', 'blizzard', 'dust'])
+/** Use the existing stage air pools. Size each at full rate once, then feed
+ * its blended rate without rebuilding the pool. Keep other local ambience. */
+export let weatherAir = (scene: THREE.Scene) => {
+  let old = airOf(scene, AIRS)
+  let active = kinds.map((kind) => {
+    let shape = { ...AIRS[kind] }, limit = shape.rate
+    let pool = airOf(scene, { [kind]: shape }), started = false
+    return (at: THREE.Vector3, dt: number, strength: number) => {
+      if (!started) {
+        if (strength <= 0) return
+        pool.tick(at, 0, kind)
+        started = true
+      }
+      shape.rate = limit * strength
+      pool.tick(at, dt, kind)
+    }
+  })
+  return (at: THREE.Vector3, dt: number, ambient: string | undefined, mix: WeatherBlend) => {
+    if (!(dt > 0) || !Number.isFinite(dt)) return
+    old.tick(at, dt, ambient && !weatherNames.has(ambient) ? ambient : undefined)
+    for (let i = 0; i < kinds.length; i++) active[i](at, dt, mix[kinds[i]])
+  }
 }

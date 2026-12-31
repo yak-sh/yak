@@ -32,6 +32,7 @@ import { SPAWN_FAILURES, SPAWN_KINDS, useSpawnKinds } from './spawn.ts'
 import { groupOf } from './party-state.ts'
 import type { Tools } from './slash.ts'
 import { SIZE } from './levels.ts'
+import { weatherAt } from './air.ts'
 import { type Look, lookOf } from './make.ts'
 import { type Place, placeOf as savedPlace } from './place.ts'
 import { type Get, once as read } from './once.ts'
@@ -393,6 +394,8 @@ export let connect = (
     client: c,
     store: base.href,
     now,
+    /** Use one shared timestamp from now() for related sites or an event. */
+    weatherAt: (x: number, z: number, at = now()) => weatherAt(at / 1000, x, z),
     designs,
     /** Keep the world rows and moving players near this point. */
     follow,
