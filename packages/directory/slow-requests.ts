@@ -36,8 +36,8 @@
 // on its own, as the directory serving fence. So is the bucket's word on
 // whether a restore is owed, which every start asks (the store's start): live,
 // the reads behind a start after a restore waited 1,137 and 1,061 ms on two
-// bucket reads (bug 73244693, 2026-12-25 21:48-21:49 UTC). A bucket that does
-// not answer in time is filed as `read directory restore`. So is the time a
+// bucket reads (bug 73244693, 2026-12-25 21:48-21:49 UTC). A bucket that
+// never answers is filed as `read directory restore`. So is the time a
 // write's turn stood free, held by nobody, while the storage confirmed the
 // write before it: the next writer takes its turn on its own 10 ms timer, and
 // that timer did not fire until the confirmation came. Live, two writes waited

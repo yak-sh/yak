@@ -1818,7 +1818,9 @@ the restore (@yaks/directory/directory-rewind) carries the revision across:
 
 Every start of the directory asks the bucket whether a restore is owed this. If
 the bucket fails or takes over 1.5 seconds, the directory takes a new fence
-instead, which is above every revision given out too, and reports it.
+instead, which is above every revision given out too. It reports a read that
+fails, one still unanswered 30 seconds later, and a late answer that says the
+directory should have stayed shut.
 
 The path is tested in memory (directory-rewind_test.ts, directory-fence_test.ts)
 and was run on Cloudflare on 2026-12-25, on staging's directory (about 2,000

@@ -14,6 +14,7 @@ import { clock, equal, ok, test, throws } from '@yaks/testing'
 import {
   CARRIED_WAIT,
   directoryRewind,
+  LATE_WAIT,
   type RestoreMark,
 } from './directory-rewind.ts'
 
@@ -57,6 +58,7 @@ let platform = () => {
       clock: time,
     })
   let failures: string[] = []
+  let works: Promise<void>[] = []
   let moves = { fail: false }
   let start = (from: Pick<typeof bucket, 'get'> = bucket) =>
     directoryRewind({
@@ -91,7 +93,7 @@ let platform = () => {
         file = structuredClone(files.get(bookmark)!)
         return Promise.resolve(new Response())
       },
-      behind: () => {},
+      behind: (work) => void works.push(work),
       failed: (_, request) => void failures.push(request),
     })
   // A write, as the directory commits one.
@@ -102,12 +104,14 @@ let platform = () => {
   }
   return {
     time,
+    bucket,
     held,
     kept,
     copy,
     regional,
     authority,
     failures,
+    behind: () => Promise.all(works),
     moves,
     start,
     write,
@@ -175,10 +179,44 @@ test('a start the bucket does not answer takes a revision above every one given'
   await settling
   let { revision } = p.file()
   ok(revision > ahead)
+  equal(p.failures, [])
+  await p.time.advance(LATE_WAIT)
+  await p.behind()
   equal(p.failures, ['read directory restore'])
   // The start after it finds the restore, and never goes back.
   await p.start().settle()
   equal([p.file().revision, p.file().mark?.id], [revision, ID])
+})
+
+test('a late answer is reported only when the start needed it', async () => {
+  let late = async (
+    answer: (p: ReturnType<typeof platform>) => Promise<void> | void,
+  ) => {
+    let p = platform()
+    let stood = p.write()
+    let go = Promise.withResolvers<void>()
+    let settling = p.start({
+      get: async (...args) => {
+        await go.promise
+        await answer(p)
+        return await p.bucket.get(...args)
+      },
+    }).settle()
+    await p.time.advance(CARRIED_WAIT)
+    await settling
+    ok(p.file().revision > stood)
+    go.resolve()
+    await p.behind()
+    return p.failures
+  }
+  equal(await late(() => {}), [])
+  equal(await late((p) => p.kept.close(ID)), ['read directory restore'])
+  equal(
+    await late(() => {
+      throw new Error('denied')
+    }),
+    ['read directory restore'],
+  )
 })
 
 test('the way back restores the rows a restore lost, above both', async () => {

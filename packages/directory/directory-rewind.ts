@@ -11,7 +11,9 @@
 //
 // Every start of the directory asks the bucket whether a restore is owed this.
 // A bucket that does not answer cannot keep the directory down: it takes a new
-// fence instead, which the copy grants above everything it granted before.
+// fence instead, which the copy grants above everything it granted before. The
+// answer is still heard behind the requests, and reported if it never comes, is
+// an error, or says the directory should have stayed shut.
 import { Refused } from '@yaks/graph/errors'
 import { minted } from '@yaks/graph'
 import type { Bookmarked } from '@yaks/durable-object/bookmarks'
@@ -61,6 +63,10 @@ export type RewindHost = {
 
 /** How long a start waits for the bucket before it takes a fence instead. */
 export let CARRIED_WAIT = 1_500
+
+/** How long the bucket's answer is still listened for once a start has taken
+ * a fence without it. */
+export let LATE_WAIT = 30_000
 
 type Carried = { held: Handoff; given?: Given }
 
@@ -118,6 +124,18 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
   let waited: Promise<Looked | null> | undefined
   let answered = () => waited ??= within(look(), CARRIED_WAIT, clock)
 
+  let unread = (error: unknown) => host.failed(error, 'read directory restore')
+  // A slow answer the fence already covered is no failure.
+  let late = async () => {
+    let answer = await within(look(), LATE_WAIT, clock)
+    if (!answer) {
+      unread(new Error('The bucket did not say whether the directory moved'))
+    } else if ('error' in answer) unread(answer.error)
+    else if (answer.carried?.held.closed) {
+      unread(new Error('The directory answered before it was reconciled'))
+    }
+  }
+
   let kept = (key: string) => loadObject(bucket, key, undefined, clock)
   let restoreOf = (object: Loaded | null): DirectoryRestore | null =>
     object ? JSON.parse(new TextDecoder().decode(object.bytes)) : null
@@ -130,11 +148,8 @@ export let directoryRewind = (host: RewindHost): DirectoryRewind => {
     settle: async () => {
       let answer = await answered()
       if (!answer || 'error' in answer) {
-        host.failed(
-          answer?.error ??
-            new Error('The bucket did not say whether the directory moved'),
-          'read directory restore',
-        )
+        if (answer) unread(answer.error)
+        else host.behind(late())
         await host.fence((revision) => host.stand({ revision }))
         return
       }
