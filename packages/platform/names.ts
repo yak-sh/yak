@@ -186,7 +186,8 @@ export let TAB_PERSON = 'x-yak-tab-person'
 // doors that mint an address check it (workers/yak directory.ts `RESERVED`,
 // which adds the payment provider's name); an address already held keeps
 // working. `yak` is the platform's own space, and `origin` and `saas` its
-// custom-hostname origin. `sha` and `git` are the platform's own key prefixes
+// custom-hostname origin. `ns1` and `ns2` are the nameservers of domains whose
+// DNS we hold. `sha` and `git` are the platform's own key prefixes
 // in the files bucket: a space's files are kept under its slug, so a space by
 // either name would share storage with the platform's.
 export let RESERVED: Set<string> = new Set([
@@ -218,6 +219,8 @@ export let RESERVED: Set<string> = new Set([
   'mx',
   'no-reply',
   'noreply',
+  'ns1',
+  'ns2',
   'oauth',
   'official',
   'origin',
