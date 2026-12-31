@@ -79,7 +79,10 @@ export let dnsRecord = (domain: string, value: unknown): Rec => {
   ) {
     throw refuse('arguments', `Give a DNS type and a name in ${domain}.`)
   }
-  if (type == 'SOA' || type == 'NS' && name == domain) {
+  if (
+    ['SOA', 'TYPE6'].includes(type) ||
+    ['NS', 'TYPE2'].includes(type) && name == domain
+  ) {
     throw refuse(
       'arguments',
       'Change the domain’s nameservers at its registrar.',
@@ -110,6 +113,25 @@ export let dnsRecord = (domain: string, value: unknown): Rec => {
       throw refuse('arguments', `Give a full target hostname for ${type}.`)
     }
     if (!content) content = '.'
+  }
+  if (type == 'SRV') {
+    let [priority, weight, port, target, extra] = content.split(/\s+/)
+    if (
+      extra || !target ||
+      ![priority, weight, port].every((n) =>
+        /^\d{1,5}$/.test(n) && Number(n) <= 65535
+      )
+    ) {
+      throw refuse(
+        'arguments',
+        'An SRV value contains priority, weight, port, and target.',
+      )
+    }
+  }
+  if (
+    type == 'CAA' && !/^\d{1,3} [a-z0-9]+ (?:"[^"\r\n]*"|\S+)$/i.test(content)
+  ) {
+    throw refuse('arguments', 'A CAA value contains flags, tag, and value.')
   }
   let priority = r.priority ?? 0
   if (
@@ -318,8 +340,8 @@ export let dnsPreview = async (
 }
 
 /** Apply only from an authenticated owner’s confirmation, never from the
- * tool. Re-read provider state before writing; record what the provider held
- * after the attempt, even if a multi-record request was only partly applied. */
+ * tool. Re-read provider state before writing. If a provider refuses part
+ * of the change, attempt to restore the earlier records before returning. */
 export let dnsApply = async (p: DnsPorts, id: string): Promise<void> => {
   let entry = await dnsAudit(p.graph, p.zone, id)
   if (!entry) {

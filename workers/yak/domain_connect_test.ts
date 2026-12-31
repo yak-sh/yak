@@ -955,8 +955,8 @@ test('a DNS preview from Domains is applied only by the signed-in owner and can 
   let link = json.find((b) => b.editDomainDns)?.editDomainDns?.dns.review
   ok(link, JSON.stringify(json))
   let path = new URL(link!).pathname
-  let press = (method: string, cookie: string) =>
-    k.at(k.host, path, {
+  let press = (method: string, cookie: string, target = path) =>
+    k.at(k.host, target, {
       method,
       redirect: 'manual',
       headers: {
@@ -991,5 +991,8 @@ test('a DNS preview from Domains is applied only by the signed-in owner and can 
     hostname: domain,
     undo: changes[0].id,
   })
-  ok(reverse.value?.review)
+  let undoPath = new URL(String(reverse.value?.review)).pathname
+  equal(contains(), true)
+  equal((await press('POST', cookie, undoPath)).status, 200)
+  equal(contains(), false)
 })
