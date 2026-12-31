@@ -1,6 +1,7 @@
 // The platform admin's pages (@yaks/admin/admin-door), over this Worker's
 // directory, sign-in, Operators, analytics and support contracts.
 import { adminDoor } from '@yaks/admin/admin-door'
+import { checkAnswer, peerAnswer } from '@yaks/admin/secret-check'
 import { adminWho } from './asking.ts'
 import { builderOf, storeInspect } from './build-door.ts'
 import { directory, fetch, stamping } from './directory.ts'
@@ -49,3 +50,38 @@ export let { answer, funnelDoor } = adminDoor<Env>({
   connectionsRow: async (...asked) =>
     (await import('./connections.ts')).connectionsRow(...asked),
 })
+
+// The secrets the check reads by default: the ones a mistake in mode or
+// sameness would cost most (T-12609).
+let SECRETS = [
+  'STRIPE_KEY',
+  'STRIPE_PUBLISHABLE_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_CONNECT_WEBHOOK_SECRET',
+  'SESSION_SECRET',
+  'VAULT_KEY',
+  'RESEND_WEBHOOK_SECRET',
+]
+
+/** The owner's secret check (@yaks/admin/secret-check), against the Worker's
+ * settings as its platform keys overlay them. */
+export let secretDoor = async (req: Request, env: Env): Promise<Response> => {
+  let dir = directory(bound(env.DIRECTORY, fetch, env))
+  let meta = await dir.platform()
+  return checkAnswer(req, await keyed(env) as never, {
+    who: async (req) =>
+      meta
+        ? await adminWho(env, req, (person) => dir.role(meta, person))
+        : { person: null, role: null },
+    write: stamping(env),
+    names: SECRETS,
+    peers: env.APEX == 'yaks.fyi' ? ['yaks.app'] : ['yaks.fyi'],
+  })
+}
+
+/** The peer's side of the check: only the default names, rate-limited. */
+export let secretPeerDoor = async (
+  req: Request,
+  env: Env,
+): Promise<Response> =>
+  peerAnswer(req, await keyed(env) as never, SECRETS, env.SIGNIN_RATE)

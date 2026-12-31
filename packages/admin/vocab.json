@@ -943,6 +943,29 @@
         "where"
       ]
     },
+    "admin_secret_check": {
+      "tool": true,
+      "noun": "admin",
+      "verb": "secret-check",
+      "title": "Check whether yaks.app's secrets are set, live mode and distinct",
+      "description": "Asks the kernel Worker, inside it, about its own secrets by name: whether each is set, what its prefix says it is (a Stripe secret, restricted or publishable key, live or test, or a webhook secret, whose prefix carries no mode), which two of them hold the same value, and with `peer` which hold the same value on the other deployment (yaks.fyi beside yaks.app). Values are compared by HMAC under a fresh nonce inside the Workers; no value, hash or prefix is returned, logged or stored. Names default to the Stripe keys and webhook secrets, SESSION_SECRET, VAULT_KEY and RESEND_WEBHOOK_SECRET. Each check is recorded as an admin_action `secret_check` before it answers. The selected account must own the yak space.\n\n  yak admin secret-check --as admin\n  yak admin secret-check --peer yaks.fyi --as admin\n  yak admin secret-check --names STRIPE_KEY,STRIPE_WEBHOOK_SECRET --as admin",
+      "input": {
+        "names": {
+          "type": "string",
+          "description": "secret names to check, comma-separated; the default list when omitted"
+        },
+        "peer": {
+          "type": "string",
+          "description": "the other deployment's apex to compare the same names with: yaks.fyi from yaks.app"
+        },
+        "as": {
+          "type": "string",
+          "description": "a saved yaks.app account, matched by its email address or the part before @. Space permissions come from the selected account’s membership. Defaults to your own email, then the oldest saved account"
+        }
+      },
+      "readOnly": true,
+      "openWorld": true
+    },
     "admin_uses": {
       "tool": true,
       "noun": "admin",

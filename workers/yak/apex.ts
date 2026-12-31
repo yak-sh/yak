@@ -552,6 +552,16 @@ export let routes = (env: Env): Passing[] => {
       '/api/funnel',
       async (req) => (await import('./admin.ts')).funnelDoor(req, env),
     ),
+    // Whether the Worker's secrets are set, their Stripe mode and which hold
+    // one value, here and on the peer deployment (@yaks/admin/secret-check).
+    ...on(
+      '/api/secret-check',
+      async (req) => (await import('./admin.ts')).secretDoor(req, env),
+    ),
+    ...on(
+      '/api/secret-check/peer',
+      async (req) => (await import('./admin.ts')).secretPeerDoor(req, env),
+    ),
     ...on(
       '*',
       (req, path) =>

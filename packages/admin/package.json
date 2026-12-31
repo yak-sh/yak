@@ -28,6 +28,7 @@
     "./store-rules": "./store-rules.ts",
     "./sweep-stores": "./sweep-stores.ts",
     "./sweep-doors": "./sweep-doors.ts",
+    "./secret-check": "./secret-check.ts",
     "./rates": "./rates.ts",
     "./calls": "./calls.ts",
     "./look": "./look.ts"

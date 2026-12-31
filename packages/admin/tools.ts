@@ -18,6 +18,7 @@ import { Interrupted } from '@yaks/tools/errors'
 import { measured } from '@yaks/tools/measurements'
 import { said, told } from '@yaks/tools/result'
 import { valued } from '@yaks/tools/value'
+import { secretLines } from './secret-check.ts'
 import type { Host } from '@yaks/host'
 import { person } from '@yaks/cli/host'
 import { CHECKS_ACCOUNT } from '@yaks/cli/account-forward'
@@ -65,6 +66,7 @@ import {
   renewing,
   rpc,
   saidBy,
+  secretCheck,
   setCalls,
   setComp,
   setFreeSpaces,
@@ -1378,6 +1380,17 @@ export let runs = (
           limit: typeof a.limit == 'number' ? a.limit : undefined,
         }),
       })]
+    }),
+
+    admin_secret_check: verb(async (call) => {
+      let a = argsOf(call)
+      let at = await acting(a)
+      let asked = Object.fromEntries(
+        (['names', 'peer'] as const).flatMap((k) =>
+          word(a, k) ? [[k, word(a, k)!]] : []
+        ),
+      )
+      return [said(call, secretLines(await secretCheck(at.bearer, asked)))]
     }),
 
     admin_uses: verb(async (call) => {

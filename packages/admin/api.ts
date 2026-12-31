@@ -1558,6 +1558,17 @@ export let storeSchema = async (
  * on it without a seat in its space. Read from the directory and the store's
  * `uses`: no row, and no home's word list. An owner of the `yak` space is
  * answered. */
+/** What the kernel Worker says of its own secrets (@yaks/admin/secret-check),
+ * never a value. */
+export let secretCheck = (
+  session: string,
+  asked: { names?: string; peer?: string },
+): Promise<import('./secret-check.ts').Report> =>
+  said(sent(
+    apex(`/api/secret-check?${new URLSearchParams(asked)}`),
+    session,
+  ))
+
 export let USES = '/api/uses'
 
 export type Uses = {
