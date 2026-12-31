@@ -244,6 +244,10 @@ let fnv = (s: string): string => {
 export let seal = ({ rows }: Pick<History, 'rows'>): string =>
   fnv(rows.map((b) => b.entity.eid).join(' '))
 
+// A sealed token in a link (`?t=`) acts for whoever holds it, such as one that
+// approves an act, so a writer reads the link without it.
+let unsealed = (s: string) => s.replace(/([?&]t=)[\w.~%-]{16,}/g, '$1[omitted]')
+
 /** One history as a writer reads it: each message's time, direction,
  * channel, id, sender, subject and words, oldest first. */
 export let told = (
@@ -251,24 +255,33 @@ export let told = (
   id: (b: Bundle) => string = (b) => b.entity.eid,
 ): string =>
   rows.map((b) => {
-    let c = CHANNELS.find((c) => comp(b, c.message))!
-    let from = str(comp(b, c.message)?.from)
+    // Neither a letter nor a text is an alert, which a source read whole.
+    let c = CHANNELS.find((c) => comp(b, c.message))
+    let worn = c && comp(b, c.message)
+    let from = str(worn?.from)
     let doc = comp(b, 'doc')
     let head = [
       when(b).slice(0, 16).replace('T', ' '),
       fromThem(b, reach) ? 'from them' : 'to them',
-      `${c.noun} ${id(b)}`,
+      `${c?.noun ?? 'alert'} ${id(b)}`,
       from && `from ${from}`,
-      comp(b, c.message)?.cut && 'went cut to fit',
+      worn?.cut && 'went cut to fit',
       str(doc?.title),
     ].filter(Boolean).join(' · ')
-    return `${head}\n${str(doc?.body).trim()}`
+    return `${head}\n${unsealed(str(doc?.body)).trim()}`
   }).join('\n\n')
 
 /** Whether a writer has read this history: there is nothing in it, or they
  * handed back its {@link seal}. */
 export let seen = (history: Pick<History, 'rows'>, said: unknown): boolean =>
   !history.rows.length || str(said) == seal(history)
+
+/** What a send tool's `seen` parameter says. */
+export let SEEN: { type: string; description: string } = {
+  type: 'string',
+  description:
+    'Leave it out at first: the first call returns everything this person was sent in the last week (or their last 10 messages), on every channel, with their replies, and sends nothing. Read it, change or drop your message if it repeats something or crowds them, then call again with the seen mark it gave.',
+}
 
 /** What a send path answers instead of sending until the writer has read the
  * person's history: how to send it, the history, and the draft. The mark

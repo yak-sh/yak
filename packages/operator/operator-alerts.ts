@@ -5,6 +5,7 @@
 import { mentions, parse } from '@yaks/markdown/structural'
 import { appLink } from '@yaks/dashboard/app-link'
 import type { Tool } from '@yaks/session'
+import { SEEN } from './operator-sent.ts'
 import { CallError } from '@yaks/tools/errors'
 
 /** What a notification says: its words, its subject line, what it is
@@ -17,14 +18,19 @@ export type Notice = {
   from?: string
   /** what the notice is for: the same key is the same notice */
   key?: string
+  /** the mark of the history its writer read (@yaks/mail/sent) */
+  seen?: string
 }
 
 /** How a host keeps a notification for the person its Operator works for:
  * the notification's eid, and how it reaches them (a way, `updates` alone,
- * or that it waits on a contact's confirmation). */
+ * or that it waits on a contact's confirmation). Words alone are what the
+ * person was already sent, for the writer to read first: nothing was kept. */
 export type Notifying = (
   notice: Notice,
-) => Promise<{ notification: string; reaches: string; already?: true }>
+) => Promise<
+  string | { notification: string; reaches: string; already?: true }
+>
 
 /** What a turn's `notification_send` is for, when not the person the Operator
  * works for: an app being repaired, which the notice is about, or whoever is
@@ -68,6 +74,7 @@ export let notificationSend = (
           ? 'What they need to do, in one sentence.'
           : 'One plain line to them in your own voice, standing on its own, with a Markdown link to the thing it tells of: "Your [recipe page](…) prints again."',
       },
+      seen: SEEN,
       ...only ? {} : {
         key: {
           type: 'string',
@@ -88,16 +95,16 @@ export let notificationSend = (
     let about = only && only != 'chat' ? only.repair : args.about
     let key = String(args.key ?? '').trim()
     if (!words) throw new CallError('arguments', 'Say what to tell them.')
-    return JSON.stringify(
-      await notify({
-        words,
-        ...subject ? { subject } : {},
-        ...about ? { about: String(about) } : {},
-        ...key ? { key } : {},
-        ...context?.session ? { via: context.session } : {},
-        ...context?.call ? { from: context.call.entity.eid } : {},
-      }),
-    )
+    let kept = await notify({
+      words,
+      ...subject ? { subject } : {},
+      ...about ? { about: String(about) } : {},
+      ...key ? { key } : {},
+      ...context?.session ? { via: context.session } : {},
+      ...context?.call ? { from: context.call.entity.eid } : {},
+      ...args.seen ? { seen: String(args.seen) } : {},
+    })
+    return typeof kept == 'string' ? kept : JSON.stringify(kept)
   },
 })
 

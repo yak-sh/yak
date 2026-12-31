@@ -617,7 +617,13 @@ export type Host<
     space: Pick<Space, 'eid'>,
   ) => Promise<unknown>
   googleTold: (env: Env, ctx: Ctx, space: Space) => Promise<string>
-  googleTools: (env: Env, ctx: Ctx, space: Space) => Promise<Tool[]>
+  /** `heard`: where else the people Gmail writes to were written to */
+  googleTools: (
+    env: Env,
+    ctx: Ctx,
+    space: Space,
+    heard?: import('@yaks/mail/sent').Source[],
+  ) => Promise<Tool[]>
   apiCall: (
     env: Env,
     space: Pick<Space, 'eid' | 'slug'>,

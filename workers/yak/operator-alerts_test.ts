@@ -1,3 +1,4 @@
+import { markOf } from '@yaks/mail/sent'
 import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
 import { assertEquals, assertMatch, assertStringIncludes } from '@std/assert'
@@ -107,16 +108,20 @@ env.BUILDER = service.binding
 let { store } = service
 let ctx = await operatorContext(env, held, space, () => dir)
 let notify = notificationSend(ctx, space, store)
+// As its writer sends one: shown what they were sent, it calls again with the
+// history's seen mark.
+let notified = async (args: Record<string, unknown>) => {
+  let first = await notify.run(args)
+  let seen = markOf(first)
+  return JSON.parse(String(seen ? await notify.run({ ...args, seen }) : first))
+}
 let told = async (text: string, about?: string, subject?: string) => {
-  let said = JSON.parse(
-    String(
-      await notify.run({
-        text,
-        ...about ? { about } : {},
-        ...subject ? { subject } : {},
-      }),
-    ),
-  ) as {
+  let args = {
+    text,
+    ...about ? { about } : {},
+    ...subject ? { subject } : {},
+  }
+  let said = await notified(args) as {
     notification: string
     reaches: string
   }
@@ -769,7 +774,7 @@ test('a phone app is pushed what the Operator tells them, and its loss is told',
 })
 
 let keyed = async (key: string, text: string) =>
-  JSON.parse(String(await notify.run({ text, subject: 'Feedback', key }))) as {
+  await notified({ text, subject: 'Feedback', key }) as {
     notification: string
     reaches: string
     already?: true
@@ -786,9 +791,10 @@ test('a notice with a key already sent is the same notification, not sent again'
 })
 
 test('the Operator dismisses an Update it told them, which stays in their archive, and leaves a question', async () => {
-  let { notification: told } = JSON.parse(
-    String(await notify.run({ subject: 'Tidy', text: 'An old notice.' })),
-  ) as { notification: string }
+  let { notification: told } = await notified({
+    subject: 'Tidy',
+    text: 'An old notice.',
+  }) as { notification: string }
   let asked = crypto.randomUUID(), missing = crypto.randomUUID()
   await store.g.apply([{
     entity: { eid: asked },

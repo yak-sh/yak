@@ -1,3 +1,4 @@
+import { markOf } from '@yaks/mail/sent'
 import { line } from '@yaks/query'
 import { clock, test } from '@yaks/testing'
 import type { Clock } from '@yaks/fp'
@@ -123,14 +124,14 @@ let setup = async (name: string, email?: string, time?: Clock) => {
   }
   let notify = async (words: string) => {
     let tool = notificationSend(ctx, space, store)
-    let out = JSON.parse(
-      String(
-        await tool.run(
-          { text: words },
-          { session } as Parameters<Tool['run']>[1],
-        ),
-      ),
-    )
+    let run = (seen?: string) =>
+      tool.run(
+        { text: words, seen },
+        { session } as Parameters<Tool['run']>[1],
+      )
+    let first = await run()
+    let seen = markOf(first)
+    let out = JSON.parse(String(seen ? await run(seen) : first))
     await alert(env, store, out.notification)
     return out
   }

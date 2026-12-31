@@ -9,6 +9,7 @@
     "./whereabouts": "./whereabouts.ts",
     "./tab": "./tab.ts",
     "./alerts": "./alerts.ts",
+    "./sent": "./sent.ts",
     "./views": "./views.ts",
     "./ui": "./ui.ts"
   },

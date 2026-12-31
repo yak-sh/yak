@@ -3513,6 +3513,7 @@
             "npm:@yaks/mail@0.2.43",
             "npm:@yaks/member@0.2.43",
             "npm:@yaks/model@0.2.43",
+            "npm:@yaks/notify@0.2.43",
             "npm:@yaks/operator@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/persona@0.2.43",

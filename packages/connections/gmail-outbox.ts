@@ -12,6 +12,7 @@ import {
 } from '@yaks/host/senders'
 import { deliveryProgress, withdraw } from '@yaks/mail/delivery'
 import { GMAIL, gmailSend } from '@yaks/mail/gmail'
+import { review, SEEN, seen, sentTo, type Source } from '@yaks/mail/sent'
 import { line, sub } from '@yaks/query'
 import type { Tool } from '@yaks/session'
 import { EID } from '@yaks/tools/arguments'
@@ -68,6 +69,8 @@ type Outbox = {
   send: (letter: Letter, source?: string) => Promise<Receipt>
   status: (id: string, unsend?: boolean) => Promise<Receipt>
   recover: (source: string) => Promise<Receipt | undefined>
+  /** the letters this writer sent any of `addresses` from this space */
+  earlier: (addresses: string[]) => Source
 }
 
 /** One conversation's view of an authorized connection. A replay of the
@@ -128,8 +131,24 @@ let gmailOutbox = (
     }
     return receipt(row)
   }
+  // A letter keeps its recipients as one line, so each is looked for within.
+  let earlier = (addresses: string[]): Source => ({
+    read: () => [],
+    messages: async () => {
+      if (!writer) return []
+      let rows = await Promise.all(
+        addresses.map((a) =>
+          ctx.graph.read(
+            line`.gmail_outbox.space=${space} .gmail_outbox.writer=${writer} (.mail.to~=${a}|.mail.cc~=${a}) !deliver.withdrawn *`,
+          )
+        ),
+      )
+      return rows.flat()
+    },
+  })
   return {
     status,
+    earlier,
     recover: async (source: string) => {
       let row = await read(idFor(source))
       return row && receipt(row)
@@ -187,7 +206,13 @@ let list = (v: unknown) =>
 export let gmailTools = (
   ctx: Ctx,
   scope: Scope,
-  sending?: { connection: Bundle; sign: (text: string) => Promise<string> },
+  sending?: {
+    connection: Bundle
+    sign: (text: string) => Promise<string>
+    /** where else its recipients were written to: given, the first call shows
+     * its writer what they were sent (@yaks/mail/sent) and sends nothing */
+    heard?: Source[]
+  },
 ): Tool[] => {
   let outbox = gmailOutbox(ctx, scope, sending?.connection)
   let check = (unsend: boolean): Tool => ({
@@ -235,6 +260,7 @@ export let gmailTools = (
           type: 'string',
           description: 'What it says, in plain text. It is signed for you.',
         },
+        ...sending.heard ? { seen: SEEN } : {},
       },
       required: ['to', 'subject', 'text'],
     },
@@ -249,6 +275,16 @@ export let gmailTools = (
         throw new CallError('arguments', 'Give the email addresses it goes to.')
       }
       if (!text) throw new CallError('arguments', 'Say what the email says.')
+      if (sending.heard) {
+        let all = [...to, ...cc]
+        let history = await sentTo([outbox.earlier(all), ...sending.heard], all)
+        if (!seen(history, args.seen)) {
+          return review(
+            history,
+            `to ${all.join(', ')} · ${subject}\n\n${text}`,
+          )
+        }
+      }
       return JSON.stringify(
         await outbox.send({
           to,

@@ -157,6 +157,7 @@ equal(subjectOf('x'.repeat(80)).length, 60)
 | `@yaks/notify/whereabouts` | [whereabouts](#whereabouts)                        |
 | `@yaks/notify/tab`         | a page's tab, said                                 |
 | `@yaks/notify/alerts`      | [alerts](#alerts)                                  |
+| `@yaks/notify/sent`        | `alertsTo`: the alerts no letter or text records   |
 
 `markAttention(graph, actor, target, mark)` reuses the actor and target's
 subscription, or makes one, keeps its watch or mute mode, and returns patches

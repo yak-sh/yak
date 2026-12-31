@@ -3,6 +3,7 @@ import type { Host } from '@yaks/host'
 import type { Correspondence } from '@yaks/host/senders'
 import { ADMIN } from '@yaks/platform/bots'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { alertsTo } from '@yaks/notify/sent'
 import { joined, line, sub } from '@yaks/query'
 import { account } from './account.ts'
 import { operatorGraph, storeQuery } from './api.ts'
@@ -45,9 +46,14 @@ async (addresses) => {
   ]
   return {
     handles,
-    sources: slugs.map((slug) => ({
-      read: (q: unknown) => operator(slug, String(q)),
-    })),
+    sources: slugs.flatMap((slug) => {
+      let read = (q: unknown) => operator(slug, String(q))
+      return [{ read }, {
+        read: () => [],
+        messages: () =>
+          alertsTo(read, [...people.map((p) => p.entity.eid), ...handles]),
+      }]
+    }),
   }
 }
 

@@ -1,12 +1,18 @@
 /** The portable mail sender capability: a composed message and its receipt.
  * Hosts own sender construction, credentials, metering and lifetime. */
 
-import type { Graph } from '@yaks/graph'
+import type { Bundle, Graph } from '@yaks/graph'
 
 /** Another graph's correspondence, discovered by address or phone number. */
 export type Correspondence = (
   addresses: string[],
-) => Promise<{ handles: string[]; sources: Pick<Graph, 'read'>[] }>
+) => Promise<{
+  handles: string[]
+  sources: (Pick<Graph, 'read'> & {
+    /** the whole messages, from a source that already picked them */
+    messages?: () => Promise<Bundle[]>
+  })[]
+}>
 
 /** One message, composed and ready to leave. */
 export type Message = {

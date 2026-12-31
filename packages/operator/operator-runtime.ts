@@ -182,7 +182,7 @@ import { itemAt } from '@yaks/session/intake'
 import { answeringAt, escalate, escalationAnswer } from './operator-escalate.ts'
 import { investigatorOf, oddReport } from './operator-odd.ts'
 import { rootAt, spaceOf, withholdsIn } from './operator-root.ts'
-import { textStatus } from './operator-sent.ts'
+import { SEEN, textStatus, untold } from './operator-sent.ts'
 import { placeSet } from '@yaks/friends/located'
 import { nameSet } from '@yaks/directory/named'
 import { privateIn, roomsOf, spaceRooms } from './operator-rooms.ts'
@@ -284,6 +284,8 @@ export type Roster = {
   trials?: Trials
   /** the tools code_mode's scripts may not call (@yaks/connector/code-tools) */
   unscripted?: Set<string>
+  /** false where an unverified turn cannot read private correspondence */
+  privateHistory?: boolean
   record?: { app: string; space: string }
   wakes?: Wakes
   // The person's servers, when the step already asked for them.
@@ -1044,6 +1046,7 @@ export let runtime = <
       remote: allowRemote = member,
       unscripted,
       record,
+      privateHistory,
       wakes: { carries, ...lentWakes } = {},
     }: Roster,
   ): Promise<Tool[]> => {
@@ -1574,8 +1577,16 @@ export let runtime = <
           return {
             ...tool,
             description: t.description + ASKING,
-            parameters: { ...parameters, properties: rest },
-            run: async (args, context) => {
+            parameters: { ...parameters, properties: { ...rest, seen: SEEN } },
+            run: async ({ seen, ...args }, context) => {
+              // Not whole, it is refused below before anybody is asked.
+              let held = !args.question ? undefined : await untold(
+                work,
+                { dir: ctx.dir, person: ctx.person!, privateHistory },
+                seen,
+                String(args.question),
+              )
+              if (held) return held
               let files = await shownFiles(
                 ctx.env,
                 await ctx.dir.at(space),
@@ -2413,13 +2424,20 @@ export let runtime = <
           }),
           // Their chat beside the app alerts nobody, so once they leave it
           // this is how they hear.
-          notificationSend(ctx, space, store, 'chat'),
+          // The space's people can read this chat, so it shows what the space
+          // sent them and none of their platform mail.
+          notificationSend(
+            { ...ctx, privateHistory: false },
+            space,
+            store,
+            'chat',
+          ),
         ]
       }
       let filesAt = sessionFiles(store, space, row)
       reached('working', space)
       // Only a writer's authenticated channels can reach personal accounts.
-      let accounts = googleTools(env, here, space)
+      let accounts = googleTools(env, here, space, [store.g])
       accounts.catch(() => {})
       let persona = await spacePersona(space)
       if (persona.length) await g.apply(persona, { trusted: true })
@@ -2461,6 +2479,7 @@ export let runtime = <
           appReach: apps,
           remote,
           trials,
+          privateHistory: messaging.privateHistory,
           // The roster is listed before the turn's other tools are, so each is
           // found when a call asks for it.
           wakes: {
@@ -2597,7 +2616,7 @@ export let runtime = <
         // model says it has no way to tell them (T-8018).
         {
           ...notificationSend(
-            ctx,
+            messaging,
             space,
             store,
             recovery?.app ? { repair: recovery.app } : undefined,

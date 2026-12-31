@@ -55,7 +55,8 @@ let open = operatorSources(
 test('the directory supplies the email and one Operator history per member space', async () => {
   let { handles, sources } = await open([phone])
   equal(handles, [email, phone])
-  equal(sources.length, 1)
+  // Its letters and texts, then its alerts.
+  equal(sources.length, 2)
   equal(
     (await sentTo([box, ...sources], handles)).rows.map((b) => b.entity.eid),
     [

@@ -9,7 +9,8 @@ import { type Clock, system } from '@yaks/fp'
 import type { Graph, Storage } from '@yaks/graph'
 import type { Assembly } from '@yaks/host/assembly'
 import { prefixes } from '@yaks/id'
-import type { Listed, Model, Request } from '@yaks/model'
+import { markOf } from '@yaks/mail/sent'
+import type { Item, Listed, Model, Request } from '@yaks/model'
 import { sessionDerived } from '@yaks/session/status'
 import { storage as sqlite } from '@yaks/sqlite'
 import { open } from '@yaks/sqlite/db'
@@ -76,6 +77,25 @@ export let operatorMemories = (plan: Assembly): OperatorMemory => {
   }
 }
 
+// A writer shown what its person was already sent (@yaks/mail/sent) makes the
+// same call again with the history's seen mark. Only the newest results count.
+let resent = ({ items }: Pick<Request, 'items'>): Item[] | undefined => {
+  let newest = items.slice(items.findLastIndex((i) => i.kind != 'result') + 1)
+  let again = newest.flatMap((r): Item[] => {
+    let seen = r.kind == 'result' ? markOf(r.output) : undefined
+    let made = seen && r.kind == 'result' &&
+      items.findLast((i) => i.kind == 'call' && i.id == r.id)
+    return made && made.kind == 'call'
+      ? [{
+        ...made,
+        id: crypto.randomUUID(),
+        args: JSON.stringify({ ...JSON.parse(made.args), seen }),
+      }]
+      : []
+  })
+  return again.length ? again : undefined
+}
+
 /** A test's Operator model, answered by whatever `answer` is when it is asked:
  * one Operator per store, its script changed between requests. */
 export let operatorModel = (
@@ -89,7 +109,10 @@ export let operatorModel = (
   let name = 'test-model'
   let price = { input: 1, output: 0 }
   let model: Model = async (req) => {
-    let reply = await answer(req)
+    let items = resent(req)
+    let reply = items
+      ? { id: crypto.randomUUID(), model: req.model, items, cost: 0 }
+      : await answer(req)
     return {
       ...reply,
       usage: { input_tokens: (reply.cost ?? 0) * 1e6, output_tokens: 0 },

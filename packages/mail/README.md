@@ -915,7 +915,14 @@ wears (`mail`, `text`) and where on a person its address lives (`email.address`,
 `mail send`, `mail reply` and @yaks/phone's `text send` show it first. Their
 first call writes nothing and answers with the history and the draft. Call again
 with the history's `seen` mark (`seal`, read back by `markOf`) and the letter is
-sent. A person with no history is sent to at once.
+sent. A person with no history is sent to at once. A yaks.app Operator's
+`text_send`, `mail_send`, `phone_send`, `gmail_send`, `notification_send` and
+`decision_new` do the same.
+
+A source with `messages()` hands over whole messages it picked itself.
+`alertsTo` (@yaks/notify/sent) gives one the alerts no kept letter or text
+records, such as a browser notification or a question still waiting to go. The
+token of a sealed link (`?t=`) is left out of what the writer reads.
 
 The host can lend named `correspondence` readers. The tools resolve local
 recipient IDs to addresses, ask the readers for matching sources, and use one

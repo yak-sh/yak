@@ -29,6 +29,7 @@ import { refuse } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
 import { recall } from '@yaks/workerd/hops'
 import { addingAt } from './connection-reads.ts'
+import type { Source } from '@yaks/mail/sent'
 import { gmailTools } from './gmail-outbox.ts'
 import { askGoogle } from './google.ts'
 import {
@@ -273,6 +274,8 @@ export let googleTools = async (
   host: GoogleHost,
   ctx: GoogleCtx,
   space: Space,
+  /** where else the people it writes to were written to (./gmail-outbox.ts) */
+  heard?: Source[],
 ): Promise<Tool[]> => {
   let accounts = await googleAccounts(host, ctx, space)
   let history = () =>
@@ -285,7 +288,9 @@ export let googleTools = async (
   let [{ held: calendar }, { held: mail, i: gmail }] = accounts.value
   return [
     ...calendar ? toolsOf(host, ctx, space, calendar, undefined) : [],
-    ...mail ? toolsOf(host, ctx, space, mail, gmail) : history(),
+    ...mail
+      ? toolsOf(host, ctx, space, mail, gmail, undefined, heard)
+      : history(),
   ]
 }
 
@@ -313,6 +318,7 @@ let toolsOf = (
   held: Bundle,
   i: Integration | undefined,
   only?: string,
+  heard?: Source[],
 ): Tool[] => {
   let name = comp(held, CONNECTION).integration
   if (name == CALENDAR) return calendarTools(host, ctx, held)
@@ -325,6 +331,7 @@ let toolsOf = (
       only,
     }, {
       connection: held,
+      heard,
       sign: async (text) => {
         let me = ctx.person && await part(
           () => ctx.dir.known(ctx.person!),

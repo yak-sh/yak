@@ -27,16 +27,13 @@ import {
   type Source,
   told,
 } from '@yaks/mail/sent'
+import { alertsTo } from '@yaks/notify/sent'
+import type { Directory } from '@yaks/platform/directory-client'
 import type { OperatorStore } from './operator-store.ts'
 
 let id = (b: Bundle) => short(b.entity.eid)
 
-/** What a send tool's `seen` parameter says (@yaks/mail/sent). */
-export let SEEN = {
-  type: 'string',
-  description:
-    'Leave it out at first: the first call returns everything this person was sent in the last week (or their last 10 messages), on every channel, with their replies, and sends nothing. Read it, change or drop your message if it repeats something or crowds them, then call again with the seen mark it gave.',
-}
+export { SEEN } from '@yaks/mail/sent'
 
 /** Everything the Operator's store holds that the person `handles` name was
  * sent, and their replies, oldest first (@yaks/mail/sent). */
@@ -46,9 +43,12 @@ export let heardBy = async (
   person?: string,
 ): Promise<History> => {
   let extra = person ? await store.sentSources?.(person, handles) : undefined
-  return extra
-    ? sentTo([store.g, ...extra.sources], extra.handles)
-    : sentTo(store.g, handles)
+  let named = extra?.handles ?? handles
+  let alerts: Source = {
+    read: () => [],
+    messages: () => alertsTo((q) => store.g.read(q), named),
+  }
+  return sentTo([store.g, ...extra?.sources ?? [], alerts], named)
 }
 
 /** Before a send tool sends: the person's history and the draft, unless the
@@ -62,6 +62,32 @@ export let unread = async (
 ): Promise<string | undefined> => {
   let history = await heardBy(store, handles, person)
   return seen(history, said) ? undefined : review(history, draft, id)
+}
+
+/** The same for what tells the person the Operator works for, a notification
+ * or a question, whichever way it reaches them. */
+export let untold = async (
+  store: OperatorStore,
+  { dir, person, privateHistory }: {
+    dir: Pick<Directory, 'known' | 'texting'>
+    person: string
+    /** Unverified turns cannot read private correspondence. */
+    privateHistory?: boolean
+  },
+  said: unknown,
+  draft: string,
+): Promise<string | undefined> => {
+  let [me, texting] = await Promise.all([
+    dir.known(person),
+    dir.texting(person),
+  ])
+  return unread(
+    store,
+    [person, me?.email ?? '', texting?.number ?? ''],
+    said,
+    draft,
+    privateHistory === false ? undefined : person,
+  )
 }
 
 // A turn answering someone by text or email reads first what they were sent

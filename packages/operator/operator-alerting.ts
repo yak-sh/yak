@@ -76,6 +76,7 @@ import { letterFor } from './operator-letters.ts'
 import { chatShowing } from './operator-panel.ts'
 import { pushViews, type Telling } from './operator-push.tsx'
 import { rootAt, spaceOf } from './operator-root.ts'
+import { untold } from './operator-sent.ts'
 import type { OperatorStore } from './operator-store.ts'
 
 type Store = OperatorStore
@@ -89,6 +90,8 @@ export type AlertsCtx<E> = {
   env: E
   dir: Directory
   person: string
+  /** Unverified turns cannot read private correspondence. */
+  privateHistory?: boolean
   contentApp?: string
 }
 
@@ -637,7 +640,7 @@ export let operatorAlerts = <E extends AlertsEnv, C extends AlertsCtx<E>>(
     store: Store,
     only?: NotifyingFor,
   ): Tool =>
-    told(async ({ words, subject, about: named, via, from, key }) => {
+    told(async ({ words, subject, about: named, via, from, key, seen }) => {
       // Told from an app's chat, it is about that app, which its link opens.
       let about = ctx.contentApp ?? named
       let { notification } = await import('./operator-updates.ts')
@@ -658,6 +661,13 @@ export let operatorAlerts = <E extends AlertsEnv, C extends AlertsCtx<E>>(
           already: true as const,
         }
       }
+      let held = await untold(
+        store,
+        ctx,
+        seen,
+        [subject, words].filter(Boolean).join('\n\n'),
+      )
+      if (held) return held
       await store.g.apply([row], { trusted: true })
       let [kept] = await store.g.get([row.entity.eid])
       if (kept && await waitingContact(store, kept)) {

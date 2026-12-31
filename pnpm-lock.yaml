@@ -521,6 +521,9 @@ importers:
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
+      '@yaks/notify':
+        specifier: 0.2.43
+        version: link:../notify
       '@yaks/operator':
         specifier: 0.2.43
         version: link:../operator
