@@ -88,11 +88,14 @@
   addEventListener('click', pressed, true)
 
   // What the page told the person: the words of an alert or a status line
-  // (role=alert, as ErrorNotice's text is), each time they change. Other live
-  // regions hold the person's own content, which stays out.
+  // (role=alert, as ErrorNotice's text is), each time they change or
+  // come into view. One drawn hidden, waiting for its moment, was not told to
+  // anyone. Other live regions hold the person's own content, which stays out.
   let LIVE = '[role=alert], [role=alertdialog], [role=status], output'
+  let UNSEEN = '[hidden], details:not([open]), dialog:not([open])'
   let shownBy = new WeakMap()
   let shown = (region) => {
+    if (region.closest(UNSEEN)) return shownBy.delete(region)
     let text = (region.textContent || '').replace(/\s+/g, ' ').trim()
     if (!text || shownBy.get(region) == text) return
     shownBy.set(region, text)
@@ -105,6 +108,9 @@
         let el = r.target.nodeType == 1 ? r.target : r.target.parentElement
         let region = el?.closest(LIVE)
         if (region) regions.add(region)
+        if (r.type == 'attributes') {
+          for (let inner of el.querySelectorAll(LIVE)) regions.add(inner)
+        }
         for (let n of r.addedNodes) {
           if (n.nodeType != 1) continue
           if (n.matches(LIVE)) regions.add(n)
@@ -119,6 +125,8 @@
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'open'],
     })
   }
 

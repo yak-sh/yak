@@ -41,7 +41,7 @@ type Files = Record<string, number | string | Promise<Response>>
 
 // A page with markup of its own: its root, and the change the test hands
 // every MutationObserver the reporter made (`changed`).
-type Change = { target: Node | null; addedNodes?: Node[] }
+type Change = { type?: string; target: Node | null; addedNodes?: Node[] }
 type Dom = { root: Element; changed?: (records: Change[]) => void }
 
 let page = (
@@ -957,6 +957,23 @@ test('what the person pressed and was shown is the context the Operator reads', 
   equal(context().map((c: { message: string }) => c.message), [
     'Connect in #gmail-mailbox',
     'Connected.',
+  ])
+})
+
+test('a status line drawn hidden joins the trail only once it is shown', () => {
+  let { p, document, dom, alert } = connections()
+  let offer = document.createElement('div')
+  offer.innerHTML = '<p role="status" hidden>Alerts are on.</p>' +
+    '<div hidden><p role="status">Turn alerts on in Settings.</p></div>'
+  alert.after(offer)
+  dom.changed!([{ target: alert.parentElement, addedNodes: [offer] }])
+  let context = Reflect.get(p.win, Symbol.for('yaks.report-context'))
+  equal(context(), [])
+  let away = offer.querySelector('div')!
+  away.removeAttribute('hidden')
+  dom.changed!([{ type: 'attributes', target: away }])
+  equal(context(), [
+    { category: 'shown', message: 'Turn alerts on in Settings.' },
   ])
 })
 

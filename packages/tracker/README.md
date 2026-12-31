@@ -832,37 +832,38 @@ fetch and `console.error` to `<at>api/report`, tagged with the `mechanism` that
 caught it and the breadcrumbs before it. The breadcrumbs are the page's trail:
 its navigations, its fetches and console errors, each press of a button, link or
 other control (its words and the nearest id around it, never a field's value or
-anything typed), and each change to the words of an alert or status line
-(`role=alert`, `alertdialog`, `status`, `output`). The trail stays in the page
-and leaves only with a report, or as the context the person's Operator reads
-with what they ask (`yaks.report-context`). A server that files a failure where
-it caught it and answers the page in words can name that occurrence in
-`x-yak-filed` (@yaks/workerd/defects `caughtAs`): the page sends its trail for
-it, the report door hands it to `Filing.trail` instead of filing anew
-(`report.ts` `trail`), and intake adds those breadcrumbs to the occurrence,
-whichever arrives first. An error logged to the console goes with its stack and
-its `cause` chain, as a server's reporter keeps them. A fetch of the page's own
-origin that never had an answer (the server away, the person leaving) is no
-break, and a caller leaving its rejection uncaught, handing it to `reportError`
-or logging it, as itself or as another error's cause, does not make it one.
-While the page's client waits out a dropped connection it raises
-`yak-reconnecting` (`detail` true, then false), and the page shows
-"Reconnecting…" meanwhile. `broken(body)` in `./report` reads either door's
-body, the reporter's, the browser's Reporting API's, or a native shell's (the
-reporter's, naming itself as `type` and adding `tags` its door may keep), into
-breaks, leaving out a no somebody meant (`meant`: a 4xx whose server marked it
-`x-yak-refused`, or whose JSON names a refusal; an empty body, a page, or a code
-such as `not_found` is a fault) and a fetch of the page's own origin that had no
-answer. `door(filing)` is the report door both serve: it answers 429 while
-`flooding` (`flood(rate)` counts a key's passes a minute), and files each
-admitted break with the release its page named, else the one `serving` says. The
-yaks.app report doors classify the sender with `@yaks/tracker/report-audience`
-before intake. They count automated reports by class in Workers Logs
-(`Automated page reports`) without creating app or platform bugs. A break on a
-page one of our own checks opened (`utm_source=agent-check`) counts there as
-`check`, and files only a server failure the page met. The platform admits other
-captured failures into the tracker; yak.sh hands them to the host's reporter,
-which spools them like any other.
+anything typed), and the words of each alert or status line (`role=alert`,
+`alertdialog`, `status`, `output`) as they change or come into view, never one
+still hidden. The trail stays in the page and leaves only with a report, or as
+the context the person's Operator reads with what they ask
+(`yaks.report-context`). A server that files a failure where it caught it and
+answers the page in words can name that occurrence in `x-yak-filed`
+(@yaks/workerd/defects `caughtAs`): the page sends its trail for it, the report
+door hands it to `Filing.trail` instead of filing anew (`report.ts` `trail`),
+and intake adds those breadcrumbs to the occurrence, whichever arrives first. An
+error logged to the console goes with its stack and its `cause` chain, as a
+server's reporter keeps them. A fetch of the page's own origin that never had an
+answer (the server away, the person leaving) is no break, and a caller leaving
+its rejection uncaught, handing it to `reportError` or logging it, as itself or
+as another error's cause, does not make it one. While the page's client waits
+out a dropped connection it raises `yak-reconnecting` (`detail` true, then
+false), and the page shows "Reconnecting…" meanwhile. `broken(body)` in
+`./report` reads either door's body, the reporter's, the browser's Reporting
+API's, or a native shell's (the reporter's, naming itself as `type` and adding
+`tags` its door may keep), into breaks, leaving out a no somebody meant
+(`meant`: a 4xx whose server marked it `x-yak-refused`, or whose JSON names a
+refusal; an empty body, a page, or a code such as `not_found` is a fault) and a
+fetch of the page's own origin that had no answer. `door(filing)` is the report
+door both serve: it answers 429 while `flooding` (`flood(rate)` counts a key's
+passes a minute), and files each admitted break with the release its page named,
+else the one `serving` says. The yaks.app report doors classify the sender with
+`@yaks/tracker/report-audience` before intake. They count automated reports by
+class in Workers Logs (`Automated page reports`) without creating app or
+platform bugs. A break on a page one of our own checks opened
+(`utm_source=agent-check`) counts there as `check`, and files only a server
+failure the page met. The platform admits other captured failures into the
+tracker; yak.sh hands them to the host's reporter, which spools them like any
+other.
 
 ```ts
 import { door } from '@yaks/tracker/report'
