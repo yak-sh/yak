@@ -842,6 +842,44 @@ test('a domain on Porkbun is set up in its owner’s account once they agree, an
     equal(held(), before)
   }))
 
+test('email turned on for a domain at Porkbun writes only its own records there, and goes with it', () =>
+  atPorkbun(async (at, join) => {
+    await join()
+    let name = `${unique('bun-mail')}.com`
+    k.dns.ns(name, 'maceio.ns.porkbun.com.')
+    k.dns.mx(name, '10 mx.b.net.')
+    at.hold(name, [{ name, type: 'MX', content: 'mx.b.net', prio: '10' }])
+    let held = () =>
+      at.domain(name)!.records.map((r) => `${r.type} ${r.name} ${r.content}`)
+        .sort()
+    let before = held()
+    let ask = (tool: string, more = {}) =>
+      ours.tool(tool, { space: mine, hostname: name, ...more })
+    await ask('domain_connect')
+    await ask('domain_connect', { confirmed: true })
+    await ask('domain_status')
+    let site = held()
+
+    await ask('domain_mail', { send: true })
+    let sending = held().filter((r) => !site.includes(r))
+    ok(sending.some((r) => r.includes('_domainkey')), held().join('\n'))
+    ok(
+      sending.every((r) => r.split(' ')[1].endsWith(`mail.${name}`)),
+      sending.join('\n'),
+    )
+    equal(site.filter((r) => !held().includes(r)), [])
+
+    await ask('domain_mail', { send: false })
+    equal(held(), site)
+
+    await ask('domain_mail', { send: true })
+    for (let host of [name, `www.${name}`]) {
+      await ours.tool('domain_detach', { space: mine, hostname: host })
+      await purged(host)
+    }
+    equal(held(), before)
+  }))
+
 test('a domain registered at Porkbun has its nameservers changed only when its owner agrees', () =>
   atBunny(() =>
     atPorkbun(async (at, join) => {
