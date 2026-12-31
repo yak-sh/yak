@@ -1,7 +1,7 @@
 // Which syncs a stall names, over a /proc held in memory.
 import { equal, ok, test } from '@yaks/testing'
 import type { Proc } from './stall_writes.ts'
-import { synced } from './stall_zfs.ts'
+import { synced, syncing } from './stall_zfs.ts'
 
 let s = 1e9
 // Read 100 s after the clock's zero.
@@ -39,4 +39,9 @@ test('a machine without ZFS adds nothing to a stall', () => {
     lines: [],
     since: 14_000,
   })
+})
+
+test('the sync still running is timed, and a machine without ZFS has none', () => {
+  equal(syncing(from), 4000)
+  equal(syncing({ read: () => ok(undefined), list: () => [] }), 0)
 })

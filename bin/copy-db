@@ -26,7 +26,8 @@
 # How the pages get there. As one read transaction saw them, through
 # bin/paced.ts at the backup's rate: ZFS writes in its own kernel threads, out
 # of reach of the disk caps in bin/limits, and unpaced copies held the servers'
-# commits (bace8585). 36 GB takes about 20 minutes. Not a block clone
+# commits (bace8585). It also waits while a pool sync runs long, so 36 GB takes
+# 20 minutes or more. Not a block clone
 # (`cp --reflink`), though one takes seconds: the copies share the live graph's
 # pool, and pool syncs of 55 to 126 s followed clones, whole or in paced pieces.
 # The clones are not proven to be the cause.
@@ -93,7 +94,7 @@ copy() {
     "select writefile('/dev/stdout', data) from (
       select data from sqlite_dbpage('main') order by pgno limit -1
     )" COMMIT |
-    deno run -q -A --config "$config" "$here/paced.ts" "$pace" >"$part" &
+    deno run -q -A --config "$config" "$here/paced.ts" "$pace" --settle >"$part" &
   running=$!
   wait "$running" || :
   running=

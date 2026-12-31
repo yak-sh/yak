@@ -39,6 +39,36 @@ export let syncs = (table: string, now: number): Sync[] =>
     }]
   })
 
+let ROOT = '/proc/spl/kstat/zfs'
+
+// A kstat's header ends with the time it was read, on the txgs' clock.
+let clock = (from: Proc): number =>
+  Number(
+    from.read(`${ROOT}/dmu_tx`).split('\n')[0].trim().split(/\s+/).at(-1),
+  )
+
+/** How long the sync now running has run, in ms: the longest where several
+ * pools sync, and 0 where none does or there is no ZFS. What is written
+ * meanwhile waits for the next sync, and makes that one longer. */
+export let syncing = (from: Proc = proc): number => {
+  try {
+    let now = clock(from)
+    return Math.max(
+      0,
+      ...[...from.list(ROOT)].flatMap((pool) => {
+        try {
+          return syncs(from.read(`${ROOT}/${pool}/txgs`), now)
+            .filter((s) => !s.to).map((s) => s.from)
+        } catch {
+          return [] // a file of counters, not a pool
+        }
+      }),
+    )
+  } catch {
+    return 0
+  }
+}
+
 let SLOW = 1000, TOP = 4
 let secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 let mb = (bytes = 0) => `${(bytes / 1e6).toFixed(1)} MB`
@@ -52,16 +82,13 @@ export let synced = (
   ms: number,
   from: Proc = proc,
 ): { lines: string[]; since: number } => {
-  let root = '/proc/spl/kstat/zfs', since = ms
+  let since = ms
   try {
-    // A kstat's header ends with the time it was read, on the txgs' clock.
-    let now = Number(
-      from.read(`${root}/dmu_tx`).split('\n')[0].trim().split(/\s+/).at(-1),
-    )
-    let lines = [...from.list(root)].flatMap((pool) => {
+    let now = clock(from)
+    let lines = [...from.list(ROOT)].flatMap((pool) => {
       let table: string
       try {
-        table = from.read(`${root}/${pool}/txgs`)
+        table = from.read(`${ROOT}/${pool}/txgs`)
       } catch {
         return []
       }
