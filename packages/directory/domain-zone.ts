@@ -27,6 +27,7 @@ import {
 } from '@yaks/porkbun/zones'
 import { type Ledger, theirs } from '@yaks/domains/theirs'
 import type { Their } from '@yaks/domains/attach'
+import type { DomainAccount } from '@yaks/domains/pages'
 import { caught, observer } from '@yaks/workerd/defects'
 import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
 import { derivedEid } from '@yaks/graph/identity'
@@ -241,6 +242,33 @@ export let theirAccount = async (
     }
   }
   return none && { ...none, ...problem ? { problem } : {} }
+}
+
+/** The accounts at a registrar `space` connected, and the domains in each. One
+ * that no longer answers is left out: its connection says why. */
+export let accountDomains = async (
+  env: DomainsHost,
+  space: Pick<Space, 'eid'>,
+): Promise<DomainAccount[]> => {
+  if (!redirectsOf(env).length) return []
+  let held = await env.accounts(space.eid, 'porkbun')
+  return (await Promise.all(held.map(async (connection) => {
+    try {
+      let at = porkbunAt(env, space.eid, connection, 'the domain')
+      let [{ account }, domains] = await Promise.all([at.who(), at.domains()])
+      return [{
+        title: 'Porkbun',
+        account,
+        domains: domains.map(({ name, open }) => ({ name, open }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      }]
+    } catch (e) {
+      if (!(e instanceof CallError)) {
+        caught(e, { request: 'list a connected account’s domains' })
+      }
+      return []
+    }
+  }))).flat()
 }
 
 let platformZones = (env: DomainsHost) =>

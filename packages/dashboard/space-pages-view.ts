@@ -1,3 +1,4 @@
+import type { DomainAccount } from '@yaks/domains/pages'
 import { Search as PageSearch } from '@yaks/ui/Search'
 import { type El, Select } from '@yaks/ui/parts'
 /**
@@ -42,6 +43,7 @@ import { domainHost } from '@yaks/platform/domain-host'
 import { type SpaceChoice, spaceTile } from '@yaks/ui/space-pick'
 import { LOGO_TYPES } from '@yaks/blob/space-logo'
 import {
+  accountsOf,
   domainsOf,
   offersOf,
   settingsOf,
@@ -101,6 +103,8 @@ export type SpaceRows = {
   /** The domains suggested for the space so far, and whether the fresh
    * ones are in. */
   suggested?: { found: DomainOffer[]; error?: string; ready: boolean }
+  /** The registrar accounts the space connected. */
+  accounts?: DomainAccount[]
   notes?: Notes
 }
 
@@ -113,6 +117,8 @@ export type Held = {
   offers?: Bundle[]
   /** The domains suggested for the space: the last kept, then fresh. */
   suggested?: Bundle[]
+  /** The registrar accounts the space connected, once they are read. */
+  accounts?: Bundle[]
   /** Whether `suggested` is the fresh answer, not the last kept. */
   suggestedFresh?: boolean
   query?: string
@@ -147,6 +153,7 @@ export let heldRows = (view: SpaceView, held: Held): SpaceRows | undefined => {
       ...held.suggested && suggestionsOf(held.suggested),
       ready: !!held.suggestedFresh,
     },
+    accounts: accountsOf(held.accounts ?? []),
     notes,
   }
 }
@@ -415,6 +422,7 @@ export let spacePageView = (
       found: rows.search?.found,
       error: rows.search?.error,
       suggested: rows.suggested,
+      accounts: rows.accounts,
       checkout: !!view.checkout,
       canBuy: rows.settings.included,
       renewed: view.renewed,

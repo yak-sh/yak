@@ -37,6 +37,7 @@
  *
  * @module
  */
+import type { DomainAccount } from '@yaks/domains/pages'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { VocabDoc } from '@yaks/vocab'
@@ -162,6 +163,31 @@ export let domainSuggestions = (eid: string): string => SUGGESTED + eid
  * line. */
 export let suggestedSpace = (asked: string): string | undefined =>
   asked.startsWith(SUGGESTED) ? asked.slice(SUGGESTED.length) : undefined
+
+let ACCOUNTS = '.domainAccounts.space='
+
+/** The registrar accounts the space `eid` connected and the domains in them,
+ * read from each registrar. */
+export let domainAccounts = (eid: string): string => ACCOUNTS + eid
+
+/** The space a `domainAccounts` line asks of, or undefined for another line. */
+export let accountsSpace = (asked: string): string | undefined =>
+  asked.startsWith(ACCOUNTS) ? asked.slice(ACCOUNTS.length) : undefined
+
+/** The accounts the space `space` connected, as its row. */
+export let accountRows = (
+  space: string,
+  accounts: DomainAccount[],
+): Bundle[] => [{
+  entity: { eid: derivedEid(`domainAccounts|${space}`) },
+  domainAccounts: { space, accounts },
+}]
+
+/** The accounts `rows` hold; none until they are in. */
+export let accountsOf = (rows: Bundle[]): DomainAccount[] =>
+  (rows.find((r) => r.domainAccounts)?.domainAccounts as
+    | { accounts: DomainAccount[] }
+    | undefined)?.accounts ?? []
 
 export let spacePagesWords: VocabDoc = spacePagesJson as VocabDoc
 

@@ -21,6 +21,7 @@ import { read, watch } from './reach.ts'
 import { reachedApply } from './reached-writes.ts'
 import { personRows, visitDay, visitsRows } from './side.ts'
 import {
+  accountDomainRows,
   offersFor,
   spaceApply,
   spaceRows,
@@ -47,6 +48,7 @@ export let { reachDoor, pageGraph } = pageDoors<Env>({
   offersFor,
   spaceApply,
   spaceRows,
+  accountDomainRows,
   suggestedRows,
   inReach,
   builderOf,

@@ -41,6 +41,7 @@ import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import { managePath } from '@yaks/platform/routes'
 import { sideApps, sideWords } from './side-rows.ts'
 import {
+  domainAccounts,
   domainOffers,
   domainSuggestions,
   settingsEid,
@@ -169,6 +170,7 @@ export let bindSpace = (
       ? {
         page: graph.watch(spaceDomains(space)),
         suggested: graph.watch(domainSuggestions(space)),
+        accounts: graph.watch(domainAccounts(space)),
       }
       : {},
   }
@@ -186,6 +188,7 @@ export let bindSpace = (
       page: watches.page?.value,
       offers: offers?.value,
       suggested: watches.suggested?.value,
+      accounts: watches.accounts?.value,
       suggestedFresh: watches.suggested?.ready,
       ...state,
     })

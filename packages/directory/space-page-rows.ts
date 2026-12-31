@@ -16,6 +16,7 @@ import { shown } from '@yaks/phone'
 import { paid } from '@yaks/platform/plans'
 import { logoPath } from '@yaks/platform/routes'
 import {
+  accountRows,
   type AppFrontPage,
   type Binned,
   binnedRows,
@@ -51,7 +52,7 @@ import {
   ownedDomains,
   pointDomain,
 } from './domains.ts'
-import { zonedOf } from './domain-zone.ts'
+import { accountDomains, zonedOf } from './domain-zone.ts'
 import type { DomainsHost } from './domains-host.ts'
 import { restoredAddress } from './erase.ts'
 import { goesOn } from '@yaks/store/trash-expiry'
@@ -267,6 +268,18 @@ export let suggestedRows = async (
       'Domain suggestions are unavailable right now.',
     )
   }
+}
+
+/** The registrar accounts the space `eid` connected and their domains, for its
+ * owner `person`, as rows. Nothing for anyone else. */
+export let accountDomainRows = async (
+  env: SpacePagesHost,
+  dir: Directory,
+  person: string,
+  eid: string,
+): Promise<Bundle[]> => {
+  let mine = await owned(dir, person, eid)
+  return mine ? accountRows(eid, await accountDomains(env, mine.space)) : []
 }
 
 /** The domains the registrar offers for `query`, as rows: none, and why,

@@ -86,7 +86,11 @@ export let wordsSent = (
       // A domain typed on Domains is the person's request to connect it
       // (@yaks/domains/pages `CONNECT`).
       say: form.has('connect_domain')
-        ? connectAsk(text('connect_domain'), platformSpace(space))
+        ? connectAsk(
+          text('connect_domain'),
+          platformSpace(space),
+          text('connect_in').slice(0, 60),
+        )
         : text('say'),
       request: {
         channel: 'chat',

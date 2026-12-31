@@ -5,6 +5,8 @@ import { WriteRefused } from '@yaks/client'
 import { bindSpace, RESTS } from './space-pages-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
+  accountRows,
+  domainAccounts,
   domainOffers,
   domainRows,
   domainSuggestions,
@@ -232,6 +234,37 @@ test('a domain already owned is one field sent to the Operator’s door, which t
   // The page's script leaves the form to the browser: nothing is written.
   equal(submit(form), true)
   equal(acts(g), [])
+})
+
+test('the domains of a connected account are picked from, less those the space has', () => {
+  let { root, g } = bound({
+    on: 'domains',
+    rows: held({ domains: [domain({ name: 'here.test' })] }),
+  })
+  equal(root.querySelector('[data-domain-pick]'), null)
+  g.set(
+    domainAccounts(SPACE),
+    accountRows(SPACE, [{
+      title: 'Porkbun',
+      account: 'ada-porkbun',
+      domains: [
+        { name: 'here.test', open: true },
+        { name: 'oak.test', open: true },
+        { name: 'shut.test', open: false },
+      ],
+    }]),
+  )
+  let form = root.querySelector('[data-domain-pick]')!
+  equal(
+    [...form.querySelectorAll('option')].map((o) => o.getAttribute('value')),
+    ['oak.test', 'shut.test'],
+  )
+  equal(form.querySelector('label')!.textContent!.includes('ada-porkbun'), true)
+  equal(
+    [...form.querySelectorAll('[name]')].map((f) => f.getAttribute('name')),
+    ['page', 'connect_in', 'connect_domain'],
+  )
+  equal(!!root.querySelector('#attach-domain'), true)
 })
 
 test('without the Plus plan, attaching a domain says so instead of asking for one', () => {

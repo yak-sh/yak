@@ -38,6 +38,9 @@ export type DomainHost = {
 /** The field of the Operator's door that holds a domain to connect. */
 export let CONNECT = 'connect_domain'
 
+/** The field beside it naming the connected account a domain was picked from. */
+export let CONNECT_IN = 'connect_in'
+
 export let domainSections: {
   owned: PageSection
   attach: PageSection
@@ -486,6 +489,15 @@ export let ownedDomain = (
   )
 }
 
+/** An account at a registrar the space connected: the service, whose account
+ * it is, and the domains in it, each `open` where the service lets a key
+ * change it. */
+export type DomainAccount = {
+  title: string
+  account: string
+  domains: { name: string; open: boolean }[]
+}
+
 export type DomainPage = {
   domains: Domain[]
   search?: string
@@ -493,6 +505,8 @@ export type DomainPage = {
   error?: string
   /** The domains suggested for the space, from its name and its apps'. */
   suggested?: { found: DomainOffer[]; error?: string; ready: boolean }
+  /** The registrar accounts the space connected, to pick a domain from. */
+  accounts?: DomainAccount[]
   checkout: boolean
   canBuy: boolean
   renewed?: string
@@ -501,6 +515,54 @@ export type DomainPage = {
   notes?: Notes
   /** The spaces a domain can be offered to. */
   spaces?: SpaceChoice[]
+}
+
+// The domains of an account the space connected, less those it has already,
+// sent as a typed one is.
+let accountPick = (
+  at: DomainHost,
+  { title, account, domains }: DomainAccount,
+  had: Domain[],
+  index: number,
+) => {
+  let left = domains.filter((d) => !had.some((h) => h.name == d.name))
+  let id = `account-domain-${index}`
+  return left.length
+    ? h(
+      Form,
+      {
+        key: id,
+        method: 'post',
+        action: at.operator,
+        enctype: 'multipart/form-data',
+        'data-operator-start': '',
+        'data-domain-pick': '',
+      },
+      hidden('page', at.domains),
+      hidden(CONNECT_IN, title),
+      h(
+        Form.Field,
+        null,
+        h(Form.Label, { for: id }, `From the ${title} account ${account}`),
+        h(
+          Form.Line,
+          null,
+          h(
+            Select,
+            { id, name: CONNECT, required: true },
+            left.map((d) =>
+              h(
+                'option',
+                { key: d.name, value: d.name },
+                d.open ? d.name : `${d.name} (API Access is off)`,
+              )
+            ),
+          ),
+          h(Button, { type: 'submit', mod: 'go' }, 'Connect'),
+        ),
+      ),
+    )
+    : null
 }
 
 // A domain bought elsewhere: its name begins the person's conversation with
@@ -514,6 +576,9 @@ let attachCard = (at: DomainHost, page: DomainPage) =>
       id: domainSections.attach.id,
       title: domainSections.attach.title,
     },
+    page.canBuy
+      ? (page.accounts ?? []).map((a, i) => accountPick(at, a, page.domains, i))
+      : null,
     page.canBuy
       ? h(
         Form,

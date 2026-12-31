@@ -33,6 +33,7 @@ let at = <A extends unknown[], R>(
 export let spaceRows = at(pages.spaceRows)
 export let spaceHeld = at(pages.spaceHeld)
 export let suggestedRows = at(pages.suggestedRows)
+export let accountDomainRows = at(pages.accountDomainRows)
 export let offersFor = at(pages.offersFor)
 export let pageTool = at(pages.pageTool)
 export let spaceApply = (

@@ -9,7 +9,11 @@ import { refusal } from '@yaks/api/refuse'
 import type { PlanSpace } from '@yaks/billing/plan-reads'
 import { wireOf } from '@yaks/connector/person-wire'
 import { repairRows } from '@yaks/dashboard/space-apps'
-import { offersQuery, suggestedSpace } from '@yaks/dashboard/space-pages'
+import {
+  accountsSpace,
+  offersQuery,
+  suggestedSpace,
+} from '@yaks/dashboard/space-pages'
 import type { Desk } from '@yaks/dashboard/updates-across'
 import { countsSpace, daySpace } from '@yaks/dashboard/visit-counts'
 import type { Door } from '@yaks/durable-object/door'
@@ -163,6 +167,12 @@ export type PageHost<E> =
       line: string,
     ) => Promise<Bundle[]>
     suggestedRows: (
+      env: E,
+      dir: Directory,
+      person: string,
+      space: string,
+    ) => Promise<Bundle[]>
+    accountDomainRows: (
       env: E,
       dir: Directory,
       person: string,
@@ -322,13 +332,18 @@ export let pageReads = <E extends PageEnv>(host: PageHost<E>): (
     let once = (line: string) =>
       // Older Apps tabs still ask for diagnostics. Return no rows.
       line.startsWith('.appBroken.space=') || offersQuery(line) != undefined ||
-      suggestedSpace(line) != undefined || listsSpace(line) != undefined
+      suggestedSpace(line) != undefined || listsSpace(line) != undefined ||
+      accountsSpace(line) != undefined
     let readOnce = async (line: string): Promise<Bundle[]> => {
       let query = offersQuery(line)
       if (query != undefined) return await host.offersFor(env, query)
       let suggesting = suggestedSpace(line)
       if (suggesting != undefined) {
         return await host.suggestedRows(env, dir, person, suggesting)
+      }
+      let accounts = accountsSpace(line)
+      if (accounts != undefined) {
+        return await host.accountDomainRows(env, dir, person, accounts)
       }
       let listing = listsSpace(line)
       if (listing != undefined) {
