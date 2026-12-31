@@ -5,7 +5,7 @@
 // `spot=shoal` starts at the running shoal instead, `spot=trail` on the tracks
 // between the road and the water, and `dry=1` finds a spell
 // nothing runs in. The released game's address never does this.
-import { SEASONS, seasonAt, spellAt, spellStart } from './day.ts'
+import { seasonAt, SEASONS, spellAt, spellStart } from './day.ts'
 import { nodesOf } from './gather.ts'
 import { arrivesAt, groundOf, herdOf, wayTo } from './herd.ts'
 import { levelOf } from './levels.ts'

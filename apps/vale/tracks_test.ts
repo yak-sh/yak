@@ -3,7 +3,8 @@ import { hoof } from './tracks.ts'
 
 Deno.test('a hoofprint faces up, so it is seen from above', () => {
   let g = hoof(), at = g.getAttribute('position'), index = g.getIndex()!
-  let p = (i: number) => new THREE.Vector3().fromBufferAttribute(at, index.getX(i))
+  let p = (i: number) =>
+    new THREE.Vector3().fromBufferAttribute(at, index.getX(i))
   let seen = 0
   for (let i = 0; i < index.count; i += 3) {
     let a = p(i), up = p(i + 1).sub(a).cross(p(i + 2).sub(a)).y

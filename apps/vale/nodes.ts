@@ -495,7 +495,13 @@ export let nodes = (
 
   return {
     /** Draw this frame's nodes, with the hero at `hero`. */
-    tick: (job: Job, hero: Vec3, dt: number, chunks: ChunkProps[] = EMPTY, sun = 1) => {
+    tick: (
+      job: Job,
+      hero: Vec3,
+      dt: number,
+      chunks: ChunkProps[] = EMPTY,
+      sun = 1,
+    ) => {
       let t = performance.now() / 1000
       let rebased = shown != chunks
       if (rebased) {
@@ -562,7 +568,9 @@ export let nodes = (
           d.group.position.set(n.at[0] + dx, n.at[1] + dy, n.at[2] + dz)
         }
         d.seen = true
-        for (let f of d.whole?.fish ? [d.whole.fish, ...d.whole.more ?? []] : []) {
+        for (
+          let f of d.whole?.fish ? [d.whole.fish, ...d.whole.more ?? []] : []
+        ) {
           f.geometry = itemModel(n.lode.gives)
         }
         let whole = !n.spent, ran = !!n.running
@@ -635,7 +643,8 @@ export let nodes = (
           let salt = hashOf(n.eid) % 97
           d.steam ??= steaming(d.group)
           for (let [i, s] of d.steam.entries()) {
-            let turn = t * (0.13 + i % 3 * 0.02) + i / d.steam.length + salt / 97
+            let turn = t * (0.13 + i % 3 * 0.02) + i / d.steam.length +
+              salt / 97
             let k = turn % 1, a = i * 2.4 + Math.floor(turn) * 1.7
             let r = 0.4 + (i * 0.37 + salt * 0.1) % 1 * 1.3
             s.position.set(
@@ -645,7 +654,8 @@ export let nodes = (
             )
             s.scale.setScalar(0.9 + k * 2)
             s.material.rotation = a + k * 0.6
-            s.material.opacity = Math.min(1, k * 5) * (1 - k) * (ran ? 0.5 : 0.22)
+            s.material.opacity = Math.min(1, k * 5) * (1 - k) *
+              (ran ? 0.5 : 0.22)
             s.material.color.setScalar(0.38 + 0.6 * sun)
           }
         }

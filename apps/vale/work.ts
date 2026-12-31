@@ -22,10 +22,10 @@ import {
   type Lode,
   LODES,
   naturalEid,
+  type Node,
   nodeLife,
   nodeName,
   nodeRarity,
-  type Node,
   nodesNear,
   yieldOf,
 } from './gather.ts'
@@ -620,8 +620,7 @@ export let working = (
           job = null
           if (n) {
             events.push(gather(n, me, now, mine, directive, running))
-          }
-          else if (piece) events.push(upgrade(piece, me, now, at, f))
+          } else if (piece) events.push(upgrade(piece, me, now, at, f))
           else if (recipe) {
             events.push(make(recipe, me, now, at, f, mine[trade].lvl))
           }

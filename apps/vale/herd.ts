@@ -85,10 +85,11 @@ let chosen = (land: string, all: Shoal[]): Waters => {
   let warmth = ({ node: n }: Shoal) =>
     springs.some((s) => far(s, [n.x, n.z]) < 30) ? 1 : 0
   let rest = shoals.filter((s) => s != shallow && s != deep)
-  let warm = (rest.length ? rest : [shallow]).toSorted((a, b) =>
-    warmth(b) - warmth(a) ||
-    hashOf(`warm/${a.node.eid}`) - hashOf(`warm/${b.node.eid}`)
-  )[0]
+  let warm =
+    (rest.length ? rest : [shallow]).toSorted((a, b) =>
+      warmth(b) - warmth(a) ||
+      hashOf(`warm/${a.node.eid}`) - hashOf(`warm/${b.node.eid}`)
+    )[0]
   return { shoals, shallow, deep, warm }
 }
 
@@ -617,7 +618,11 @@ let errand = (herd: Herd, seconds: number) => {
   if (way) return { way, long: way.xs.length - 1, to }
   // Nothing runs: it grazes a little way off the road and comes back.
   let [first] = herd.ways.keys(), some = wayTo(herd, first)!
-  return { way: some, long: Math.min(herd.lead + 24, some.xs.length - 1), to: null }
+  return {
+    way: some,
+    long: Math.min(herd.lead + 24, some.xs.length - 1),
+    to: null,
+  }
 }
 
 let taking = (long: number) => Math.min(long / PACE, (BACK - SETS - 20) / 2)

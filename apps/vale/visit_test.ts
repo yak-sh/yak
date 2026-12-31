@@ -1,5 +1,5 @@
 import { seedBuildings } from './buildings_fixture.ts'
-import { SEASONS, seasonAt } from './day.ts'
+import { seasonAt, SEASONS } from './day.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { herdOf, runningIn, stationOf, trailsNear } from './herd.ts'
 import { regionOf } from './regions.ts'
@@ -13,7 +13,8 @@ let ok = (yes: boolean, why: string) => {
   if (!yes) throw new Error(why)
 }
 let now = Date.UTC(2026, 11, 31)
-let open = (path: string) => visitOf(new URL('https://try.yaks.app' + path), now)
+let open = (path: string) =>
+  visitOf(new URL('https://try.yaks.app' + path), now)
 
 Deno.test('a draft link opens at each season while its fish run', () => {
   for (let land of ['mossvale', 'mirewood']) {
