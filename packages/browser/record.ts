@@ -3,15 +3,17 @@
 // moment they end. Chrome sends a frame only when the page changes, so each
 // frame is named for when it was shown, in ms from the first:
 // `rec-000000.jpg`, `rec-000412.jpg`. A frame lasts until the next one, and
-// the last until the recording's `ms`.
+// the last until the recording's `ms`. A frame the same as the one before it
+// is left out.
+//
+// Frames are handed on as they come and never gathered here: a minute of a 3D
+// game is over 100 MB of them, more than a Worker may hold. Chrome waits for
+// its frames to be acknowledged, so one is acknowledged only once it is sent.
 
 import type { Session } from './visit.ts'
 
 /** A recorded frame: its name and its JPEG, base64. */
 export type Frame = { name: string; image: string }
-
-/** A recording: its frames in order, and how long it ran from the first. */
-export type Recorded = { frames: Frame[]; ms: number }
 
 /** The name a frame shown `ms` after the first is kept under. */
 export let frameName = (ms: number) =>
@@ -31,25 +33,39 @@ type Said = {
   metadata: { timestamp?: number }
 }
 
-/** Start recording the page `cdp` belongs to, at most `width` × `height`;
- * the answer stops it and gives the recording. Frames are spaced by
- * Chrome's own clock; the end is the last frame plus the time since it
- * arrived, on ours. */
+/** Start recording the page `cdp` belongs to, at most `width` × `height`,
+ * handing each frame to `send` in order. The answer stops it, waits for the
+ * frames still being sent, and gives how long it ran in ms from the first
+ * frame. Frames are spaced by Chrome's own clock; the end is the last frame
+ * plus the time since it arrived, on ours. */
 export let recording = async (
   cdp: Session,
   { width, height }: { width: number; height: number },
+  send: (frame: Frame) => Promise<void>,
   now: () => number = Date.now,
-): Promise<() => Promise<Recorded>> => {
+): Promise<() => Promise<number>> => {
   let first: number | null = null
   let last = { at: 0, heard: now() }
-  let frames: Frame[] = []
+  let was = ''
+  let stopped = false
+  let failed: { error: unknown } | undefined
+  let sending = Promise.resolve()
   cdp.on('Page.screencastFrame', ({ data, sessionId, metadata }: Said) => {
+    if (stopped) return
     let heard = now()
     let shown = metadata.timestamp != null ? metadata.timestamp * 1000 : heard
     first ??= shown
     last = { at: Math.max(last.at, shown - first), heard }
-    frames.push({ name: frameName(last.at), image: data })
-    cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+    let fresh = data != was
+    was = data
+    let name = frameName(last.at)
+    sending = sending.then(async () => {
+      if (failed) return
+      if (fresh) await send({ name, image: data })
+      cdp.send('Page.screencastFrameAck', { sessionId }).catch(() => {})
+    }).catch((error) => {
+      failed ??= { error }
+    })
   })
   await cdp.send('Page.startScreencast', {
     format: 'jpeg',
@@ -60,7 +76,10 @@ export let recording = async (
   })
   return async () => {
     let ms = Math.round(last.at + now() - last.heard)
+    stopped = true
     await cdp.send('Page.stopScreencast')
-    return { frames, ms }
+    await sending
+    if (failed) throw failed.error
+    return ms
   }
 }

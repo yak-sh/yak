@@ -78,7 +78,7 @@ export {
   STEP,
 } from '@yaks/browser/limits'
 export { bounded, BrowserTimeout } from '@yaks/browser/time'
-export { frameAt, frameName, type Recorded } from './record.ts'
+export { frameAt, frameName } from './record.ts'
 export { SCROLL_BUDGET, slowScroll } from './scroll.ts'
 
 /** A window: its size, how long to wait after loading, whether it is a
@@ -2068,6 +2068,9 @@ let loaded = async (
   }
   let load = loadTime(lab, repeatable)
   let deadline = time.now() + ms
+  // A visit taken again starts its reply over, so no frame of this one's
+  // recording may follow it.
+  let over = false
   let loading = bounded(
     time,
     ms,
@@ -2268,7 +2271,15 @@ let loaded = async (
         ? await tracing(await page.createCDPSession(), time, traceRead)
         : undefined
       let filming = view.record
-        ? await recording(await page.createCDPSession(), view)
+        ? await recording(
+          await page.createCDPSession(),
+          view,
+          async (frame) => {
+            if (over) return
+            if (screens) await screens.shot(frame.name, frame.image)
+            else shots.push(frame)
+          },
+        )
         : undefined
       let canAct = !partial &&
         (audit === false || status > 0 && status < 400)
@@ -2462,11 +2473,6 @@ let loaded = async (
       waitingFor('stopping the recording')
       let film = await filming?.()
       signal.throwIfAborted()
-      for (let [i, frame] of (film?.frames ?? []).entries()) {
-        waitingFor(`sending frame ${i + 1} of ${film!.frames.length}`)
-        if (screens) await screens.shot(frame.name, frame.image)
-        else shots.push(frame)
-      }
       let image = screenshot === false && audit === false
         ? ''
         : await shoot('taking the final screenshot', screenshot !== false)
@@ -2491,7 +2497,7 @@ let loaded = async (
           ? { loading: 'data' as const }
           : {},
         ...evaluated.length ? { evaluated } : {},
-        ...film ? { recorded: film.ms } : {},
+        ...film != null ? { recorded: film } : {},
         ...trace
           ? {
             traced: [
@@ -2551,6 +2557,8 @@ let loaded = async (
       )
     }
     throw closed(e) ? new BrowserClosed(stage, e) : e
+  } finally {
+    over = true
   }
 }
 
