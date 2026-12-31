@@ -1285,6 +1285,32 @@ await proof(
   },
 )
 
+// An alarm's or a socket's write enters through no door, and holds the next
+// writer and every answer as a request's does.
+await proof(
+  'a write that came through no door counts as unconfirmed too',
+  async () => {
+    let time = clock()
+    let f = await fixture([], time)
+    let confirm = resolvers<void>()
+    f.onSync(() => confirm.promise)
+    await time.advance(5000)
+    let graph = await f.graph()
+    let during: Response
+    try {
+      await graph.apply(patch, { trusted: true })
+      during = await f.read()
+    } finally {
+      confirm.resolve()
+    }
+    await f.settle()
+    return () => {
+      equal(during.status, 200)
+      equal(during.headers.get(HELD)?.split(',')[1], '0')
+    }
+  },
+)
+
 // A directory just started confirms with the copy that it holds the revision
 // it answers before answering: the copy's round trips, which the runtime owes
 // it after a deploy, while the object is free (graph.ts `#slow`). Reads that

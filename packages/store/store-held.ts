@@ -46,7 +46,12 @@ let KEEP = 32
 /** The confirmations one incarnation waits on. */
 export let confirmations = (host: ConfirmationsHost): Confirmations => {
   let spent = new WeakMap<object, number>()
-  let syncing = 0, synced = -Infinity
+  let synced = -Infinity
+  // The confirmations under way, numbered as they began. One that lands
+  // proves every write before it, so it closes the ones that began earlier: a
+  // request canceled while it waits never comes back to close its own, and
+  // left open it would call every later wait the storage's.
+  let began = 0, open = new Set<number>()
   // When the storage was confirming, confirmations that overlap as one.
   let syncs: { at: number; end?: number }[] = []
   return {
@@ -60,16 +65,19 @@ export let confirmations = (host: ConfirmationsHost): Confirmations => {
     },
     waited: (doing) => spent.get(doing),
     durable: async () => {
-      if (!syncing++ && syncs.push({ at: host.now() }) > KEEP) syncs.shift()
+      let nth = began++
+      if (!open.size && syncs.push({ at: host.now() }) > KEEP) syncs.shift()
+      open.add(nth)
       try {
         await host.sync()
       } finally {
         synced = host.now()
-        if (!--syncing) syncs.at(-1)!.end = synced
+        for (let one of open) if (one <= nth) open.delete(one)
+        if (!open.size) syncs.at(-1)!.end ??= synced
       }
     },
-    syncing: () => syncing > 0,
-    unsynced: () => syncing ? 0 : host.now() - synced,
+    syncing: () => open.size > 0,
+    unsynced: () => open.size ? 0 : host.now() - synced,
     syncedIn: (from, to) =>
       syncs.reduce(
         (sum, { at, end = to }) =>

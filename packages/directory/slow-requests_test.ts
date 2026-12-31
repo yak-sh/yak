@@ -66,8 +66,9 @@ let waited = async (
   return reports.flatMap((row) => {
     let error = row.error as Comp | undefined
     if (error?.fault != 'directory stall') return []
-    let { held_ms, sync_ms } = error.tags as Record<string, string>
-    return [{ held_ms, sync_ms }]
+    let { held_ms, sync_ms, free_ms, free_confirming_ms, free_rows } = error
+      .tags as Record<string, string>
+    return [{ held_ms, sync_ms, free_ms, free_confirming_ms, free_rows }]
   })
 }
 
@@ -77,12 +78,24 @@ test("a free turn waiting out the storage's confirmation is not the directory's 
 
 test('a free turn is the stall where the rows read could fill it', async () => {
   equal(await waited({ free: 2274, sync: 2258, rows: 40_000 }), [
-    { held_ms: '2374', sync_ms: '0' },
+    {
+      held_ms: '2374',
+      sync_ms: '0',
+      free_ms: '2274',
+      free_confirming_ms: '2258',
+      free_rows: '40000',
+    },
   ])
 })
 
 test('a free turn is the stall for as long as nothing was confirming', async () => {
   equal(await waited({ free: 2274, sync: 200, rows: 500 }), [
-    { held_ms: '2174', sync_ms: '200' },
+    {
+      held_ms: '2174',
+      sync_ms: '200',
+      free_ms: '2274',
+      free_confirming_ms: '200',
+      free_rows: '500',
+    },
   ])
 })

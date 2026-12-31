@@ -43,6 +43,8 @@ export type Lately = {
   end: (one: Ran, at: number) => void
   quiet: (from: number, to: number, except?: Ran) => number
   busiest: (from: number, to: number, except?: Ran) => number
+  /** every row read in a window */
+  rows: (from: number, to: number) => number
   during: (from: number, to: number, except?: Ran) => During
   asked: (from: number, to: number) => string[]
 }
@@ -64,7 +66,8 @@ export let HEAVY = 512
  * on (`read`, at the clock's time) and to `end`; `during` says what
  * overlapped a window, heaviest first; `quiet` says how long before `to`, and
  * since `from`, the object began nothing else; `busiest` says the most rows
- * one piece of work read in a window; `asked` says the queries that ran in
+ * one piece of work read in a window, and `rows` what all of it read there;
+ * `asked` says the queries that ran in
  * one, the most rows first, leaving out work that asked none. A request that
  * waited behind the object's own work waited that long, since a busy object
  * takes nothing new on; one that arrived late while the object kept taking others on was late
@@ -101,6 +104,7 @@ export let HEAVY = 512
  * assertEquals(work.busiest(50, 1400), 0)
  * work.read(page, 9000, 60)
  * assertEquals(work.busiest(50, 1400), 9000)
+ * assertEquals(work.rows(0, 1400), 13300)
  * ```
  */
 export let held = (keep = KEEP): Lately => {
@@ -139,6 +143,11 @@ export let held = (keep = KEEP): Lately => {
       }
       return Math.max(0, ...read.values())
     },
+    rows: (from: number, to: number): number =>
+      ticks.reduce(
+        (sum, t) => t.at < from || t.at > to ? sum : sum + t.rows,
+        0,
+      ),
     during: (from: number, to: number, except?: Ran): During => {
       let over = ran
         .filter((r) => r != except && r.at <= to && (r.end ?? to) >= from)

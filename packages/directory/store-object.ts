@@ -1221,7 +1221,17 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
           posting: () => !meta && app ? [this.#posting()] : [],
           names: this.#rowNames.plugin,
           fencing: !!this.#bind.SERVING_COPY,
-          committed: (revision) => this.#fences.turns.committed(revision),
+          committed: (revision) => {
+            this.#fences.turns.committed(revision)
+            // Every directory write's confirmation is noted, an alarm's and a
+            // socket's too: only `POST /apply` waits on its own, and the write
+            // next in line can stand through any of them. Live, one stood
+            // 3.2 s behind an alarm's write, with nothing to say whether the
+            // storage was confirming it (bug 73244693, 2026-12-31 21:00 UTC).
+            if (this.kind == 'directory' && this.#ctx.storage.sync) {
+              this.#ctx.waitUntil?.(this.#confirms.durable().catch(() => {}))
+            }
+          },
           writes: {
             fence,
             scope: this.#fences.scope,

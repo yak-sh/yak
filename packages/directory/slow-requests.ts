@@ -110,11 +110,11 @@ export let slowRequests = (
       let confirmed = (doing && host.confirmed(doing)) ?? 0
       let from = received - late
       let ran = host.lately.during(from, now, doing)
-      let synced = (waits?.free() ?? []).reduce(
-        (sum, free) => sum + host.syncedIn(free.from, free.to),
-        0,
-      )
-      if (filled(synced, ran.rows)) synced = 0
+      let free = waits?.free() ?? []
+      let over = (count: (from: number, to: number) => number) =>
+        free.reduce((sum, { from, to }) => sum + count(from, to), 0)
+      let confirming = over(host.syncedIn)
+      let synced = filled(confirming, ran.rows) ? 0 : confirming
       let held = now - received - copied - confirmed - synced
       if (late + held < SLOW) return
       let url = new URL(request.url), path = url.pathname
@@ -153,6 +153,12 @@ export let slowRequests = (
           held_ms: String(held),
           copy_ms: String(copied),
           sync_ms: String(synced),
+          // What a free turn stood through, whichever way it was counted:
+          // its length, how much of it the storage was confirming, and the
+          // rows read in it. Free with neither, no timer ran in the object.
+          free_ms: String(over((from, to) => to - from)),
+          free_confirming_ms: String(confirming),
+          free_rows: String(over(host.lately.rows)),
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length
             ? JSON.stringify(blockers)
