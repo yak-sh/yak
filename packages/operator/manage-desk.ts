@@ -133,7 +133,10 @@ export let spaceDesk = <E extends ManageEnv>(
         : view == 'selling' || view == 'billing'
         ? host.paymentDrawn(env, dir, space, owner, view)
         : view == 'connections'
-        ? host.connectionsRow(env, dir, who, space, askOf(q)).then((
+        // The approvals waiting on a connection come once the page is open.
+        ? host.connectionsRow(env, dir, who, space, askOf(q), {
+          asking: false,
+        }).then((
           row,
         ) => [row])
         : view == 'new'

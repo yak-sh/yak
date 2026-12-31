@@ -661,6 +661,7 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   await meta(k).apply([{
     entity: { eid: weather },
     connection: { owner: own, integration: 'weather' },
+    why: { does: 'Shows the forecast.' },
   }])
   equal(
     pageOf(await rowsOf(ada, line))?.list.map((c) => [c.eid, c.held]),
@@ -686,6 +687,7 @@ test('a tab reads its space’s Connections and presses its buttons through the 
   await meta(k).apply([{
     entity: { eid: rain },
     connection: { owner: own, integration: 'rain' },
+    why: { does: 'Shows the forecast.' },
   }])
   equal(pageOf(await rowsOf(admin, line))?.list.map((c) => c.eid), [rain])
   let pressed = await press(admin, { do: 'disconnect', connection: rain })
@@ -1894,6 +1896,7 @@ test('one page graph keeps its side live: spaces, apps, and Updates badges acros
             owner: home.eid,
             integration: 'weather',
           },
+          why: { does: 'Shows the forecast.' },
         }],
       })
       await until(() => pageOf(connections.value)?.list.length == 1)

@@ -228,19 +228,17 @@ test('Operator changes in separate cards are sent together, and Discard restores
   })
 })
 
-test('connection key and description edits keep their form actions in one Save', async () => {
+test('a connection’s key is saved by the Save in its open dialog', async () => {
   await editing(connections, async ({ input, save, writes, document }) => {
     input('key', 'new-key')
-    input('tagline', 'The forecast')
-    equal(save.count, 2)
+    equal(save.count, 1)
     equal(document.querySelector('dialog .Save') != null, true)
     await save.save()
     equal(writes.map((w) => [w.body.do, w.body.connection]), [[
       'key',
       'weather',
-    ], ['about', 'weather']])
+    ]])
     equal(writes[0].body.key, 'new-key')
-    equal(writes[1].body.tagline, 'The forecast')
   })
 })
 

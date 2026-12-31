@@ -129,7 +129,7 @@ test("an app calls the tools of a person's MCP server only once they allow it, a
       })],
     })).text()
     assertStringIncludes(drawn, `requests access to a connection`)
-    assertStringIncludes(drawn, `Used by ${app.title}`)
+    assertStringIncludes(drawn, `${app.title} too.`)
 
     let listed = await api(ADA, `/commands?at=${at}`)
     assertEquals(listed.status, 200)

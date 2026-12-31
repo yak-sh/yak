@@ -3,7 +3,7 @@
 // the catalog offers. The host lends the services holding a grant from the
 // person and the page of their MCP servers.
 import { accessOf, type Why, whyOf } from './why.ts'
-import { writerName } from '@yaks/dashboard/stamps'
+import { stampOf, writerName } from '@yaks/dashboard/stamps'
 import { personalSpace, retainedCredentials } from './credential-trash.ts'
 import { recoveryAt, recoveryLine, recoveryOf } from './recovery.ts'
 import { type Built, line, sub } from '@yaks/query'
@@ -141,26 +141,45 @@ let spaceNames = async (read: Read, here: Space, spaces: string[]) => {
 }
 
 // Who wrote a row, by eid.
-let writerOf = (b: Bundle) => String(comp(b, 'created').by ?? '')
+let writerOf = (b: Bundle) => stampOf(b.created)?.by ?? ''
 
-// Who wrote `rows`, as the person knows them, and whether each is an agent.
-let askersOf = async (read: Read, rows: Bundle[]) => {
-  let ids = [...new Set(rows.map(writerOf).filter(Boolean))]
-  let found = ids.length ? await read(line`.entity.eid=${ids}&*`) : []
-  return new Map(
-    found.map((
-      r,
-    ) => [r.entity.eid, {
+// Who wrote the connections `owner` keeps and the links to them, as the person
+// knows them, and whether each is an agent. Each writer comes back beside the
+// row it wrote, so this travels with the reads of those rows.
+let askersOf = async (read: Read, owner: string | Path) => {
+  let at = typeof owner == 'string' ? line`=${owner}` : owner.path
+  let fields = [
+    'created.at',
+    ...[
+      'doc.title',
+      'email.address',
+      'phone.number',
+      'acts_for.person',
+      'space.slug',
+      'operator.name',
+    ].map((n) => `created.by.${n}`),
+  ]
+  let rows = (await Promise.all([
+    read(line`.${CONNECTION}.owner${sub(at)}&?created&.fields=${fields}`),
+    read(
+      line`.edge.to.${CONNECTION}.owner${
+        sub(at)
+      }&.${USES}&?created&.fields=${fields}`,
+    ),
+  ])).flat()
+  let by = new Set(rows.map(writerOf))
+  return rows.filter((r) => by.has(r.entity.eid)).map((r) =>
+    [r.entity.eid, {
       name: writerName(r),
       agent: !!(r.acts_for || r.space),
-    }]),
+    }] as const
   )
 }
 
 // Who asked for what `b` says is wanted, and when.
 let askedOf = (
   b: Bundle,
-  askers: Awaited<ReturnType<typeof askersOf>>,
+  askers: Map<string, { name: string; agent: boolean }>,
   why?: Why,
 ) => {
   let by = askers.get(writerOf(b))?.name
@@ -304,6 +323,13 @@ export type DrawsRows<E extends RowsEnv, D extends Directory = Directory> =
     ) => Promise<McpPage>
   }
 
+/** How much of the page a row is read with. */
+export type RowOptions = Pick<Asked, 'readOnly' | 'catalog'> & {
+  /** read the approvals waiting on the person, which the Operator's store
+   * holds: false for a first paint, whose page reads its row again once open */
+  asking?: boolean
+}
+
 /** The page's rows, bound to one host. */
 export type ConnectionRows<E extends RowsEnv, D extends Directory = Directory> =
   {
@@ -327,7 +353,7 @@ export type ConnectionRows<E extends RowsEnv, D extends Directory = Directory> =
       who: Who & { person: string },
       space: Space,
       ask: string,
-      opts?: Pick<Asked, 'readOnly' | 'catalog'>,
+      opts?: RowOptions,
     ) => Promise<Bundle>
   }
 
@@ -397,6 +423,8 @@ export let connectionRows = <
               ),
             ),
         ),
+        catalog ? askersOf(read, by ? { path: by, eid } : await eid) : [],
+        catalog && own ? askersOf(read, person) : [],
       ],
     )
   }
@@ -441,6 +469,8 @@ export let connectionRows = <
       bindings = [],
       boxes,
       recovering,
+      askedHere,
+      askedMine,
     ] = reached(
       'connections_read',
       await connectionsAsked(env, space, person, { ...at, dir, optional }),
@@ -510,17 +540,7 @@ export let connectionRows = <
     let linkedTo = new Set(
       all.filter((b) => b[USES]).map((l) => String(comp(l, 'edge').to)),
     )
-    let waitingOn = new Set(
-      all.filter((b) => b[CONNECTION] && (!holds(b) || b[REFUSED]))
-        .map((b) => b.entity.eid),
-    )
-    let askers = await askersOf(
-      read,
-      all.filter((b) =>
-        waitingOn.has(b.entity.eid) ||
-        b[USES] && waitingOn.has(String(comp(b, 'edge').to))
-      ),
-    )
+    let askers = new Map([...askedHere, ...askedMine])
     // A connection its person began and never finished, which nothing asks
     // for, is offered in the catalog again rather than shown as waiting.
     let left = new Set(
@@ -529,7 +549,8 @@ export let connectionRows = <
         : all.filter((b) =>
           b[CONNECTION] && !holds(b) && !linkedTo.has(b.entity.eid) &&
           !b[PROVISIONAL] && !waitsOn(b) && !b.failed && !b.exception &&
-          b.entity.eid != at.open && askers.get(writerOf(b))?.agent === false
+          b.entity.eid != at.open && !whyOf(b) &&
+          !askers.get(writerOf(b))?.agent
         ).map((b) => b.entity.eid),
     )
     let taken = new Set(
@@ -873,8 +894,7 @@ export let connectionRows = <
     who: Who & { person: string },
     space: Space,
     ask: string,
-    { readOnly = false, catalog = true }: Pick<Asked, 'readOnly' | 'catalog'> =
-      {},
+    { readOnly = false, catalog = true, asking = true }: RowOptions = {},
   ): Promise<Bundle> => {
     let q = new URLSearchParams(ask)
     let { person } = who
@@ -888,7 +908,7 @@ export let connectionRows = <
       own: personalSpace(dir, space, person),
       // Asked beside the directory's reads, and kept only on their own.
       services: services(env, person, dir, readOnly),
-      ...catalog && requests
+      ...asking && catalog && !readOnly && requests
         ? { requests: () => requests(env, dir, who, space) }
         : {},
       mcp: async ({ servers: kept, permissions }) =>

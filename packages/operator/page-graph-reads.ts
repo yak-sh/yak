@@ -193,6 +193,7 @@ export type PageHost<E> =
       who: Who & { person: string },
       space: Space,
       ask: string,
+      opts?: { asking?: boolean },
     ) => Promise<Bundle>
     connecting: (
       req: Request,

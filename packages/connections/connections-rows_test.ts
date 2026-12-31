@@ -1,5 +1,5 @@
-// What the Connections page is drawn from: a key being saved or failed, a
-// person's own icon, and what is unavailable while the rest stands.
+// What the Connections page is drawn from: a key being saved or failed, what
+// nothing asks for, and what is unavailable while the rest stands.
 import { test } from '@yaks/testing'
 import { assert, assertEquals, assertStringIncludes } from '@std/assert'
 import { type Bundle, mint } from '@yaks/graph'
@@ -66,4 +66,21 @@ test('an unavailable server list and service grants leave saved connections usab
   assert(!JSON.stringify(page).includes('server list unavailable'))
   assertStringIncludes(JSON.stringify(reports), 'grants unavailable')
   assertStringIncludes(JSON.stringify(reports), 'server list unavailable')
+})
+
+test('an unfinished connection shows only where something says what it is for, or it is the one opened', async () => {
+  let s = await setup()
+  let [left, wanted] = [mint(), mint()]
+  let row = (eid: string, integration: string, extra: object = {}) => ({
+    entity: { eid },
+    connection: { integration, owner: s.space.eid },
+    ...extra,
+  })
+  await s.at.apply([
+    row(left, 'Weather'),
+    row(wanted, 'Tides', { why: { does: 'Shows when to launch.' } }),
+  ] as Bundle[])
+  assertEquals((await s.shown()).list.map((c) => c.eid), [wanted])
+  let opened = await connectionsOf(s.p.env, s.space, s.person, { open: left })
+  assertEquals(opened.list.map((c) => c.eid).sort(), [left, wanted].sort())
 })
