@@ -14,6 +14,8 @@
 // @ts-types="npm:@types/three@^0.186.0"
 import { adopt, usedRegions } from '@yaks/voxel/ground'
 import * as THREE from 'three'
+import { seasonWash, weatherGrades, willowDaylight } from './willow-weather.ts'
+import { weatherSpecks } from '@yaks/stage/air'
 import { weatherAir, weatherLook } from './air.ts'
 import { loop, ripples, skyOf } from '@yaks/stage/sky'
 import { modelKey } from './props.ts'
@@ -216,7 +218,7 @@ export let world = (
   let sky = skyOf(
     scene,
     fine
-      ? { haze: phone ? [16, 64] : [25, 104] }
+      ? { haze: phone ? [16, 64] : [25, 104], looks: willowDaylight }
       : phone
       ? { haze: [25, 70] }
       : {},
@@ -551,6 +553,9 @@ export let world = (
   let nearby = new THREE.PointLight(0xffb45c, 0, 7, 1.8)
   scene.add(nearby)
   let drift = weatherAir(scene)
+  let specks = fine ? weatherSpecks(scene, phone) : null
+  let wash = new THREE.Color(), storm = new THREE.Color(), landSky = new THREE.Color()
+  let clearAir = { rain: 0, snow: 0, dust: 0 }
   let stormTint = new THREE.Color(0xa8b9d2)
   let dustTint = new THREE.Color(0xe4bb92)
   // How far each roof, and the floors under it, have faded.
@@ -561,17 +566,18 @@ export let world = (
     let b = blend(focus.x, focus.z)
     // Prewarming terrain has no frame time: set the region look only.
     let mix = t == undefined
-      ? { rain: 0, snow: 0, dust: 0 }
+      ? clearAir
       : weatherLook(t, focus.x, focus.z, b)
     let wet = mix.rain + mix.snow
-    let shade = 0.3 * wet + 0.16 * mix.dust
+    let grades = fine ? weatherGrades(mix) : null
+    let shade = grades?.shade ?? (0.3 * wet + 0.16 * mix.dust)
     let la = levelOf(b.a)?.look ?? {}, lb = levelOf(b.b)?.look ?? la
     let under = row?.under(focus.x, focus.z) ?? 0
     let haze = lerp(lb.haze ?? 1, la.haze ?? 1, b.t)
     haze = lerp(haze, Math.max(haze, phone ? 1.12 : 1.7), under)
-    sky.haze(phone ? Math.max(1, haze) : haze)
+    sky.haze((phone ? Math.max(1, haze) : haze) * (grades?.haze ?? 1))
     leans.set(lb.sky ?? 0xffffff).lerp(
-      new THREE.Color(la.sky ?? 0xffffff),
+      landSky.set(la.sky ?? 0xffffff),
       b.t,
     )
     lean = lerp(lb.tint ?? 0, la.tint ?? 0, b.t)
@@ -584,9 +590,21 @@ export let world = (
     ;(['deep', 'shallow', 'sheen'] as const).forEach((u, i) =>
       waterMat.uniforms[u].value.set(wb[i]).lerp(new THREE.Color(wa[i]), b.t)
     )
-    leans.lerp(stormTint, wet * 0.65).lerp(dustTint, mix.dust * 0.65)
-    lean = 1 - (1 - lean) * (1 - shade)
-    if (t != undefined) drift(focus, dt, b.t > 0.5 ? la.air : lb.air, mix)
+    if (grades && t != undefined) {
+      seasonWash(t, wash)
+      ground.color.multiply(wash)
+      // Fold atmospheric and local colours into one tint for the stage sky.
+      storm.copy(wash).lerp(stormTint, Math.min(.8, wet * .76)).lerp(dustTint, mix.dust * .78)
+      let weather = .10 + grades.tint
+      let combined = lean + (1 - lean) * weather
+      leans.lerp(storm, (1 - lean) * weather / combined)
+      lean = combined
+      specks?.tick(focus, dt, mix)
+    } else {
+      leans.lerp(stormTint, wet * 0.65).lerp(dustTint, mix.dust * 0.65)
+      lean = 1 - (1 - lean) * (1 - shade)
+    }
+    if (t != undefined) drift(focus, dt, b.t > 0.5 ? la.air : lb.air, fine ? clearAir : mix)
     return shade
   }
 
@@ -759,6 +777,7 @@ export let world = (
       beyond.dispose()
       chunks.dispose()
       dressed?.dispose()
+      specks?.dispose()
       sky.dispose()
       render.hanging.dispose()
       render.buildings.dispose()
