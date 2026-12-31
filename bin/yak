@@ -1,0 +1,15 @@
+#!/bin/sh
+# This checkout's `yak`, started from the checkout itself: what a service runs,
+# and what the shim on PATH (bin/install) starts for a line no server answered.
+# Nothing an install writes is in between, so whatever `yak` on PATH becomes, a
+# service still starts.
+#
+# A command checks node_modules against the lockfile only when the lockfile is
+# newer than pnpm's record of its last install, which the check moves forward
+# when they agree: otherwise every command would start a second Deno first.
+# An install is quiet (packages/cli/dependencies.ts); what a failed one prints
+# goes to stderr: stdout is the command's answer.
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+[ "$root/node_modules/.pnpm/lock.yaml" -nt "$root/pnpm-lock.yaml" ] ||
+  deno run -q -A --config "$root/deno.json" "$root/bin/workspace-dependencies.ts" >&2 || exit $?
+exec deno run -q -A --config "$root/deno.json" "$root/packages/cli/yak.ts" "$@"

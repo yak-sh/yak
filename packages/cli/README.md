@@ -1859,6 +1859,13 @@ sent SIGTERM by anything but systemd exits 143, so its template needs
 `RestartForceExitStatus=143` to bring it back. The hook skips replacement when
 the user manager is shutting down.
 
+A service runs its checkout's `bin/yak`, never the `yak` on PATH, which any
+install may replace. Each template names it twice: in `ExecStart=`, and in
+`Environment=YAK_BIN=<checkout>/bin/yak`, which the handoff and failure drop-ins
+run. A template whose processes start agents also sets
+`Environment=DENO_INSTALL_ROOT=` to a directory of the agents' own, so a command
+one installs with Deno lands there and not in your `~/.deno/bin`.
+
 Install `yak-unit-worker.conf` as `worker.conf` in `yak-work@.service.d` and
 `yak-mail@.service.d`. Every `yak work` gives itself up to 350 seconds to stop
 and hand its claims back (./drain.ts), so systemd must wait longer than that
@@ -1893,7 +1900,7 @@ process.
 
 ```sh
 # Inside a systemd service's [Service] section:
-ExecStopPost=%h/.deno/bin/yak unit failure %n --config %h/.yak/yak.json
+ExecStopPost=/usr/bin/env ${YAK_BIN} unit failure %n --config %h/.yak/yak.json
 ```
 
 What the command reports, with stand-ins for the journal and the spool:

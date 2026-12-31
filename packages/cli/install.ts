@@ -17,6 +17,10 @@ import { command as launchCommand } from '@yaks/process/command'
 // takes the release published today. Deno keeps the release list it fetched,
 // so an update adds `--reload=jsr:@yaks/cli`, or it installs the release it
 // found before.
+//
+// It updates what it installed and nothing else: a `yak` that is anything but
+// this package's from jsr.io, such as the shim a checkout's `deno task install`
+// writes, stays as it is.
 
 import cli from './package.json' with { type: 'json' }
 import { released } from './release.ts'
@@ -42,6 +46,27 @@ export let install = (version: string, config: string): string[] => [
   config,
   `jsr:${cli.name}@${version}/yak`,
 ]
+
+/** Where `deno install --global` puts `yak`. */
+export let target = (
+  env: (name: string) => string | undefined = system.env.get,
+): string =>
+  disk.join(
+    env('DENO_INSTALL_ROOT') || disk.join(disk.homedir(), '.deno'),
+    'bin',
+    'yak',
+  )
+
+/** Whether the command file `text` is one this installer wrote, so its to
+ * update.
+ *
+ * ```ts
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(ours("exec deno run --allow-all 'jsr:@yaks/cli@1.2.3/yak' \"$@\""), true)
+ * assertEquals(ours("exec '/home/me/yak/bin/yak' \"$@\""), false)
+ * ```
+ */
+export let ours = (text: string): boolean => text.includes(`jsr:${cli.name}@`)
 
 /** The `deno` arguments that run `yak` at `version` under `config`, with
  * `args`: what the installed command runs, without installing it.
@@ -178,7 +203,27 @@ let installed = (args: string[], cwd: string) =>
     throw error
   })
 
-if (import.meta.main) {
+// The `yak` already here that is someone else's, by its path.
+let another = async () => {
+  let path = target()
+  try {
+    return ours(await disk.readTextFile(path)) ? undefined : path
+  } catch (error) {
+    if (disk.isNotFound(error)) return
+    throw error
+  }
+}
+
+let main = async () => {
+  let kept = await another()
+  if (kept) {
+    console.error(
+      `${kept} was not installed from jsr.io, so it stays as it is. To use ` +
+        `yak ${cli.version} instead, delete that file and run this again; to ` +
+        'have both, set DENO_INSTALL_ROOT to another directory',
+    )
+    return system.setExitCode(1)
+  }
   let dir = await disk.makeTempDir({ prefix: 'yak-install-' })
   try {
     let config = `${dir}/deno.json`
@@ -238,3 +283,5 @@ if (import.meta.main) {
     await disk.remove(dir, { recursive: true })
   }
 }
+
+if (import.meta.main) await main()

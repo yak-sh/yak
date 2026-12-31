@@ -140,10 +140,10 @@ seconds. `bin/elsewhere.ts` says how a run gets there and back.
 nothing needs reinstalling after an edit. The shim first offers the line to a
 running `yak serve`, which answers with the code it started with: `yak restart`
 gives it your edits. `deno run -A packages/cli/yak.ts serve` from the checkout
-does the same without the shim. Installing from jsr.io writes the same
-`~/.deno/bin/yak`, so the last install wins: a "newer than the specified minimum
-dependency date" error means the published `yak` is the one running, and
-`deno task install` in the checkout puts the checkout's back.
+does the same without the shim. The jsr.io installer updates only a `yak` it
+installed, so it leaves the checkout's in place; delete `~/.deno/bin/yak` first
+to go back to the published one. `deno task install` replaces either. A service
+runs the checkout's `bin/yak` itself, whichever `yak` is on PATH.
 
 ## License
 
