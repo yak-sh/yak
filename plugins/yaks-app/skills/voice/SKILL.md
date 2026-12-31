@@ -13,7 +13,7 @@ An app needs no API key and no server of its own for voice calls. Its pages
 connect through the app's own endpoint, `./api/rtc/`, which the platform serves
 through Cloudflare Realtime. The WebRTC client is a toolkit package the page
 imports. Name it in the app's `package.json` with the version `"platform"`, and
-the deploy compiles the page script with it ([Backend Code](./code.md)):
+the deploy compiles the page script with it ([Backend Code](../code/SKILL.md)):
 
     {"dependencies": {"@yaks/rtc": "platform", "@yaks/client": "platform"}}
 

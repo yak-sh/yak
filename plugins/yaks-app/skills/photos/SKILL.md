@@ -69,8 +69,8 @@ required notices, permissions and releases.
 
 An app of photos of children never offers recognition, and an app of other
 people's photos keeps them private, lets anyone report one and erases what is
-reported ([Files and Uploads](./files.md), "Photos of other people, and of
-children").
+reported ([Files and Uploads](../files/SKILL.md), "Photos of other people, and
+of children").
 
 An app whose owner directs it to match every uploaded photo can install
 `automaticPhotoRecipe()` from `@yaks/face/recipe`. It scans supported image
@@ -109,7 +109,8 @@ case per blob address.
 The name suggestion workflow can use a source photo's embedded caption, capture
 date and tagged people as clues. A tag listing people in a group photo gives no
 positions. Portrait JPEGs omit source metadata, including GPS. Read the original
-with [upload metadata](files.md#embedded-file-metadata).
+with
+[upload metadata](../files/embedded-file-metadata.md#embedded-file-metadata).
 
 `face_group{sample, touched}` is an unnamed person. Each confirmed face points
 at it through `identified{person, by, at}`. A merge records
@@ -184,6 +185,7 @@ let copy = await bake(`./api/blob/${eid}`, row.photo_filter)
   Safari draws, and leaves out the original's embedded metadata, GPS included. A
   download of the original is its `./api/blob/<eid>` URL.
 
-See [Files and Uploads](./files) for upload limits and resumable queues.
+See [Files and Uploads](../files/SKILL.md) for upload limits and resumable
+queues.
 
 The guide's map is at <https://yaks.app/docs.md>.

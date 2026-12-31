@@ -41,7 +41,10 @@ standard technical name (Frontend Data, Backend Code, Performance), and the page
 is explicit, technical reference (`writing-documentation`). Link each offered
 page from `plugins/yaks-app/public/docs.md` and add its slug to `PAGES` in
 `plugins/yaks-app/guide.ts`. The pre-commit hook redraws the connector skills under
-`plugins/yaks-app/` from the page and stages them, and `plugins/yaks-app/content.ts`
+`plugins/yaks-app/` from the page and stages them (a page too long for one read
+becomes a SKILL.md that lists a file for each `##` section,
+`plugins/yaks-app/skill-files.ts`, so a section's heading should say what it
+covers), and `plugins/yaks-app/content.ts`
 is written wherever the Worker is built or tested (`gen.ts`); don't edit those
 projections by hand. Examples and claims must be checked against the
 implementing packages and working apps, not just against other prose.

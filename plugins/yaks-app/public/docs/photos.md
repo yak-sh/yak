@@ -200,6 +200,6 @@ let copy = await bake(`./api/blob/${eid}`, row.photo_filter)
   Safari draws, and leaves out the original's embedded metadata, GPS included. A
   download of the original is its `./api/blob/<eid>` URL.
 
-See [Files and Uploads](./files) for upload limits and resumable queues.
+See [Files and Uploads](./files.md) for upload limits and resumable queues.
 
 The guide's map is at <https://yaks.app/docs.md>.

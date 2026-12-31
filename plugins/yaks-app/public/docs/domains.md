@@ -118,7 +118,7 @@ address in the meantime.
 
 This nameserver procedure is only for domains yaks.app owns in its own spaces.
 For customer domains, skip to
-[Keeping their own DNS](#keeping-their-own-dns-domain_attach).
+[Keeping their own DNS](#keeping-their-own-dns-domainattach).
 
 ### Who you are helping
 

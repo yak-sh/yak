@@ -16,7 +16,7 @@ one.
 ## Loading data in one round trip
 
 The examples are a kitchen app whose `vocab.json` declares a `recipe` and a
-`chore` ([Query Syntax](./querying.md)):
+`chore` ([Query Syntax](../querying/SKILL.md)):
 
     <!doctype html>
     <title>Kitchen</title>
@@ -73,7 +73,7 @@ closed after 30 seconds.
 its own components, and `row.recipe` tells you which kind it is. Seven kinds
 queried one at a time make seven requests and seven subscriptions on the socket,
 which the store must open one by one. In one line they make one request and one
-subscription ([Frontend Data](./store.md)).
+subscription ([Frontend Data](../store/SKILL.md)).
 
 **Call `me()` in parallel with your reads, not before them.** A read does not
 need to know who is looking: the store answers each person with the rows the app
@@ -140,21 +140,21 @@ import without a query (`@import './card.css'`): a preloaded one with a query is
 fetched twice.
 
 **Images.** Give each `<img>` its `width` and `height`, which `upload` returns
-and the image's `image` row keeps ([Files and Uploads](./files.md)), so the
-layout does not shift as each image arrives. Add `loading="lazy"` to images
+and the image's `image` row keeps ([Files and Uploads](../files/SKILL.md)), so
+the layout does not shift as each image arrives. Add `loading="lazy"` to images
 below the first screen. Every `./api/blob/<eid>` is a redirect to the bytes; the
 browser keeps both, so a repeat load of an image costs no request. Draw a photo
 at the size the page shows it, `./api/blob/<eid>?width=640`: a phone's photos
 are several megabytes, and the server makes the smaller copy from the original
-([Files and Uploads](./files.md)).
+([Files and Uploads](../files/SKILL.md)).
 
 **Work done on every change.** A subscription passes its whole result set to its
 callback on every change, from any tab, phone or agent, so the callback runs
 often. Keep the callback to drawing: a `query` inside it sends a request every
 time anything changes, and `innerHTML +=` in a loop parses the whole list again
-for every row, where one `morph(el, html)` ([Frontend Data](./store.md)) draws
-it once and leaves alone every node that did not change. Request only what you
-draw: a row carries the components its query line names, so use `?doc` for a
+for every row, where one `morph(el, html)` ([Frontend Data](../store/SKILL.md))
+draws it once and leaves alone every node that did not change. Request only what
+you draw: a row carries the components its query line names, so use `?doc` for a
 list of titles rather than `*`, and `limit=50` for the newest fifty rather than
 all of them.
 

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./structural": "./structural.ts",
+    "./sections": "./sections.ts",
     "./graph": "./graph.ts",
     "./away": "./away.ts",
     "./site": "./site.ts",
@@ -15,6 +16,9 @@
       "browser"
     ],
     "./structural": [
+      "browser"
+    ],
+    "./sections": [
       "browser"
     ],
     "./away": [

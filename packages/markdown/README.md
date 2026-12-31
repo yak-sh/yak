@@ -262,3 +262,17 @@ equal(headings(parse('## Set up\n\n## Set up')), [
 ])
 equal(slugs()('What’s new?'), 'whats-new')
 ```
+
+`sections(source, most)`, at `@yaks/markdown/sections`, cuts a long document at
+its second-level headings, for a reader that opens one piece at a time. A
+section over `most` bytes is cut again at its subheadings, then between blocks.
+The `lead` and the pieces joined give the document back.
+
+```ts
+import { sections } from '@yaks/markdown/sections'
+import { equal } from '@yaks/testing'
+
+let { lead, sections: cut } = sections('# Tea\n\n## Brew\n\nBoil.\n', 1000)
+equal(lead, '# Tea\n\n')
+equal(cut.map((s) => [s.id, s.body]), [['brew', '## Brew\n\nBoil.\n']])
+```

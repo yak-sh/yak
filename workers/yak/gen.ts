@@ -69,6 +69,7 @@ import { vocabs } from './load-gen.ts'
 import { operatorConfig as stack } from '@yaks/operator/operator-config'
 import * as toolkit from '@yaks/esbuild/toolkit'
 import { catalogue } from '../../plugins/yaks-app/recall.ts'
+import { skillFiles } from '../../plugins/yaks-app/skill-files.ts'
 
 let HERE = new URL('.', import.meta.url)
 let TARGET = new URL('content.ts', HERE)
@@ -270,7 +271,8 @@ let formatted = async (text: string, ext: string) => {
 // What `plugins/yaks-app/` holds a copy of, by path under the plugin root. A
 // plugin is unpacked onto somebody else's disk and read there, so the guide
 // travels as files: one skill per page, whose frontmatter is the page's own
-// row and whose body is the page. The icons travel for the same reason — the
+// row and whose body is the page, a long one in a file for each section
+// (skill-files.ts). The icons travel for the same reason — the
 // manifest's `logo` and `composerIcon` must point at real files inside the
 // package — and they are the connector's own, so the plugin cannot come to
 // wear a different face than the connect page hands out.
@@ -311,16 +313,12 @@ let formattedMd = async (held: Record<string, string>) => {
 }
 
 let packaged = async (): Promise<Record<string, Uint8Array>> => {
-  let md: Record<string, string> = {}
-  for (let { slug, title, description, body } of GUIDES) {
-    // The description is JSON-encoded, which is a YAML double-quoted scalar
-    // too: a page's own sentence may hold a colon or a quote and still land
-    // as one string. The topic comes first for scanning a mixed skill list;
-    // the product beside it says where this guide applies.
-    md[`skills/${slug}/SKILL.md`] = `---\nname: ${slug}\ndescription: ${
-      JSON.stringify(`${title} (yaks.app). ${description}`)
-    }\n---\n\n${body.replace(/^\n+/, '').replace(/\n+$/, '')}\n`
-  }
+  let md = Object.fromEntries(
+    Object.entries(skillFiles(GUIDES)).map(([path, text]) => [
+      `skills/${path}`,
+      text,
+    ]),
+  )
   let out: Record<string, Uint8Array> = {
     'assets/logo.png': io.readFileSync(
       new URL('../../packages/site/static/connector-512.png', HERE),

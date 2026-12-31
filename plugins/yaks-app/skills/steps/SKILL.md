@@ -5,18 +5,18 @@ description: "Workflow Steps From Claude Code (yaks.app). A workflow step done b
 
 # Workflow Steps From Claude Code
 
-A step of a [workflow](./code.md) can be done by the person's own agent: Claude
-Code, or any agent connected to yaks.app's MCP. It does the work on their
+A step of a [workflow](../code/SKILL.md) can be done by the person's own agent:
+Claude Code, or any agent connected to yaks.app's MCP. It does the work on their
 computer, with its own tools, models and subscription, and answers the step's
 outputs. The workflow waits for the answer and carries on from it. An agent step
 spends nothing from the space's budget, so a pipeline that runs many model or
 media jobs can run them on the person's own plan.
 
 When several people or agents can pick up work in an app, start with the
-[shared work queue](./store.md#shared-work-queues). Keep the app’s coordination
-state in its graph, including each attempt and handoff. A workflow step can read
-or write those same task records, and the next agent can resume from them in a
-different session.
+[shared work queue](../store/shared-work-queues.md#shared-work-queues). Keep the
+app’s coordination state in its graph, including each attempt and handoff. A
+workflow step can read or write those same task records, and the next agent can
+resume from them in a different session.
 
 ## Writing an agent step
 
@@ -60,12 +60,12 @@ Asked "my own agent does this step", the Operator writes the step this way.
   query's variables in `vars`. A step whose last answer the store refused also
   has `failed`, saying why.
 - `step_answer(app, step, outputs)` answers one. `outputs` are what a worker
-  answers ([Backend Code](./code.md)): each `{slot, inputs, components}`, where
-  `slot` is a unique name, `inputs` lists the binding's entity ids it used, and
-  `components` are the row's components. The answer becomes the step's outputs,
-  and the step closes. An answer that is not this shape is refused at once. One
-  the store refuses as it writes, such as a component the app does not have,
-  stays in `step_list` with `failed`.
+  answers ([Backend Code](../code/SKILL.md)): each `{slot, inputs, components}`,
+  where `slot` is a unique name, `inputs` lists the binding's entity ids it
+  used, and `components` are the row's components. The answer becomes the step's
+  outputs, and the step closes. An answer that is not this shape is refused at
+  once. One the store refuses as it writes, such as a component the app does not
+  have, stays in `step_list` with `failed`.
 
 A file the step makes, such as a voiced line or a cut video, goes to the app
 first. Get a token with `grant` (`space` set to the app's space), then post the
@@ -78,7 +78,7 @@ bytes:
 
 It answers `{"eid": …, "url": …}`; name the `eid` in the output's components,
 such as `voicing: {"audio": "<eid>"}`. A file of 32 MiB or more goes in parts
-([Files and Uploads](./files.md)).
+([Files and Uploads](../files/SKILL.md)).
 
 ## Setting up Claude Code
 
