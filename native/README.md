@@ -183,13 +183,27 @@ given it, with its certificate and profile, for each build. `--sign` makes the
 signing files alone and registers the bundle id. Each variant's app is created
 once by hand in App Store Connect, after its bundle id is registered.
 
+## Install it without TestFlight
+
+A phone registered with Apple can install a build straight from a link, with no
+app in App Store Connect:
+
+1. Open an Expo device registration link on the phone. This makes one:
+   `npx eas-cli device:create`.
+2. `deno run -A bin/testflight.ts --phone` registers it with Apple, builds the
+   `yaks-app-phone` profile on EAS and prints the install page.
+
+A build runs only on the phones registered before it was made, so a new phone
+makes the next run build again.
+
 ## A new variant
 
 Add an entry to `VARIANTS` in `variants.ts` (a name, a bundle id, a channel, and
 the space it opens), a build profile of the same name in `eas.json` setting
-`YAKS_VARIANT`, and publish to its channel as above. An icon is a 1024-pixel PNG
-beside `app.config.ts`; the Apple team is its team id. The space gives the rest:
-set its title, its Operator's name and its logo on yaks.app.
+`YAKS_VARIANT` and a `-phone` one extending it, and publish to its channel as
+above. An icon is a 1024-pixel PNG beside `app.config.ts`; the Apple team is its
+team id. The space gives the rest: set its title, its Operator's name and its
+logo on yaks.app.
 
 A kit-built app's view needs no publish: the shell loads it from the deployed
 app (`@yaks/native/remote`).

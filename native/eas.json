@@ -21,6 +21,14 @@
       "env": {
         "YAKS_VARIANT": "checks"
       }
+    },
+    "yaks-app-phone": {
+      "extends": "yaks-app",
+      "distribution": "internal"
+    },
+    "checks-phone": {
+      "extends": "checks",
+      "distribution": "internal"
     }
   }
 }

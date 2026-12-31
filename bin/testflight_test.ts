@@ -73,6 +73,20 @@ test('signing files are made once, then reused', async () => {
   equal(s.wrote.length, 4)
 })
 
+test('a build for phones registers each once, and a new phone gets a new profile', async () => {
+  let s = store({})
+  let phone = (identifier: string) => ({ identifier, createdAt: '2026-12-31' })
+  await signingFor(s.apple, asked)
+  s.wrote.length = 0
+  let phones = [phone('AAAA-1')]
+  await signingFor(s.apple, { ...asked, phones })
+  equal(s.wrote, ['POST /devices', 'POST /profiles'])
+  await signingFor(s.apple, { ...asked, phones })
+  equal(s.wrote.length, 2)
+  await signingFor(s.apple, { ...asked, phones: [...phones, phone('BBBB-2')] })
+  equal(s.wrote.slice(2), ['POST /devices', 'POST /profiles'])
+})
+
 let build = { app: 'a', version: '0.1.0', number: '2', size: 10 }
 
 test('a build goes up in the parts Apple names, then is committed', async () => {

@@ -2,6 +2,10 @@
 //
 //   deno run -A bin/testflight.ts [variant]           build if needed, and send
 //   deno run -A bin/testflight.ts [variant] --sign    make the signing files only
+//   deno run -A bin/testflight.ts [variant] --phone   build for registered phones
+//
+// `--phone` needs no app in App Store Connect: it registers with Apple each
+// phone registered on Expo, builds for those alone, and prints an install link.
 //
 // EAS builds it, on the Expo account this box is signed in to. Apple is called
 // through yaks.app (`platform_connection_request`), which signs each call, so
@@ -32,13 +36,18 @@ export type Apple = <T = Row[]>(
 
 let ref = (type: string, id: string) => ({ data: { type, id } })
 
-/** The certificate and profile an app store build of `bundle` is signed with,
- * each made where Apple has none that works with `key`. */
+/** A phone, as Expo lists the ones registered with it. */
+export type Phone = { identifier: string; name?: string; createdAt: string }
+
+/** The certificate and profile a build of `bundle` is signed with, each made
+ * where Apple has none that works with `key`: for the app store, or for
+ * `phones` alone where they are given. */
 export let signingFor = async (
   apple: Apple,
-  { bundle, name, key, csr }: {
+  { bundle, name, key, csr, phones }: {
     bundle: string
     name: string
+    phones?: Phone[]
     /** whether a certificate, in base64 DER, is for the key kept here */
     key: (certificate: string) => boolean
     csr: () => Promise<string>
@@ -77,21 +86,44 @@ export let signingFor = async (
       type: 'certificates',
       attributes: { certificateType: 'DISTRIBUTION', csrContent: await csr() },
     })
-  let title = `${bundle} ${certificate.id}`
+  let devices: string[] = []
+  if (phones) {
+    let known = await apple('GET', '/devices?limit=200')
+    for (let { identifier, name } of phones) {
+      let device = known.find((d) =>
+        d.attributes.udid.toLowerCase() == identifier.toLowerCase()
+      ) ?? await apple<Row>('POST', '/devices', {
+        type: 'devices',
+        attributes: {
+          name: name || 'iPhone',
+          platform: 'IOS',
+          udid: identifier,
+        },
+      })
+      devices.push(device.id)
+    }
+  }
+  let profileType = phones ? 'IOS_APP_ADHOC' : 'IOS_APP_STORE'
+  // A profile lists its phones for good, so its name says which they are.
+  let title = [bundle, certificate.id, ...devices.sort()].join(' ')
   let profiles = await apple('GET', '/profiles?limit=200')
   let profile = profiles.find((p) =>
-    p.attributes.name.startsWith(title) &&
+    p.attributes.profileType == profileType &&
+    p.attributes.name.replace(/ \d+$/, '') == title &&
     p.attributes.profileState == 'ACTIVE' &&
     Date.parse(p.attributes.expirationDate) > Date.now()
   ) ?? await apple<Row>('POST', '/profiles', {
     type: 'profiles',
     attributes: {
       name: `${title} ${Date.now()}`,
-      profileType: 'IOS_APP_STORE',
+      profileType,
     },
     relationships: {
       bundleId: ref('bundleIds', id.id),
       certificates: { data: [{ type: 'certificates', id: certificate.id }] },
+      ...phones
+        ? { devices: { data: devices.map((id) => ({ type: 'devices', id })) } }
+        : {},
     },
   })
   return {
@@ -253,7 +285,10 @@ let signingKey = async () => {
 }
 
 // The files `eas build` reads (`credentialsSource: local`), git-ignored.
-let sign = async (variant: { bundle: string; name: string }) => {
+let sign = async (
+  variant: { bundle: string; name: string },
+  phones?: Phone[],
+) => {
   let pem = await signingKey()
   let certs = join(NATIVE, 'certs')
   await mkdir(certs, { recursive: true, mode: 0o700 })
@@ -264,6 +299,7 @@ let sign = async (variant: { bundle: string; name: string }) => {
   let privateKey = createPrivateKey(pem)
   let { certificate, profile } = await signingFor(apple, {
     ...variant,
+    phones,
     key: (der) =>
       new X509Certificate(Buffer.from(der, 'base64'))
         .checkPrivateKey(privateKey),
@@ -311,19 +347,80 @@ let sign = async (variant: { bundle: string; name: string }) => {
 
 type Build = {
   id: string
+  createdAt: string
   appVersion: string
   appBuildVersion: string
   artifacts: { applicationArchiveUrl?: string; buildUrl?: string }
 }
 
-let release = async (key: Key, signOnly: boolean) => {
-  let variant = variantOf(key)
+// The Apple team the App Store Connect key belongs to.
+let TEAM = 'C6W2GQLJYP'
+
+// EAS and Expo, run for one variant.
+let easFor = (key: Key) => {
   let env = { YAKS_VARIANT: key, YAKS_EXPO_GO: '' }
-  let eas = (args: string[], show = false) =>
+  let eas = <T = Build[]>(args: string[], show = false): Promise<T> =>
     run('npx', ['--yes', 'eas-cli', ...args, '--json', '--non-interactive'], {
       env,
       show,
-    }).then((out) => JSON.parse(out) as Build[])
+    }).then(JSON.parse)
+  return {
+    eas,
+    /** The newest finished build of `profile` with today's native side. */
+    built: async (profile: string): Promise<Build | undefined> => {
+      let { runtimeVersion } = JSON.parse(
+        await run('npx', [
+          'expo-updates',
+          'runtimeversion:resolve',
+          '--platform',
+          'ios',
+        ], { env }),
+      )
+      let [build] = await eas([
+        'build:list',
+        '--platform',
+        'ios',
+        '--status',
+        'finished',
+        '--build-profile',
+        profile,
+        '--runtime-version',
+        runtimeVersion,
+        '--limit',
+        '1',
+      ])
+      return build
+    },
+    build: async (profile: string): Promise<Build> => {
+      console.log(`Building ${profile}`)
+      let [build] = await eas(
+        ['build', '--platform', 'ios', '--profile', profile, '--wait'],
+        true,
+      )
+      return build
+    },
+  }
+}
+
+// A build for the phones registered on Expo, and the link that installs it.
+let install = async (key: Key) => {
+  let { eas, built, build: make } = easFor(key)
+  let phones = await eas<Phone[]>(['device:list', '--apple-team-id', TEAM])
+  if (!phones.length) throw Error('No phone is registered on Expo yet')
+  let profile = `${key}-phone`
+  let build = await built(profile)
+  // A build runs only on the phones registered before it was made.
+  if (!build || phones.some((p) => p.createdAt > build!.createdAt)) {
+    await sign(variantOf(key), phones)
+    build = await make(profile)
+  }
+  console.log(
+    `Install it from https://expo.dev/accounts/justyaks/projects/yaks-app/builds/${build.id}`,
+  )
+}
+
+let release = async (key: Key, signOnly: boolean) => {
+  let variant = variantOf(key)
   if (signOnly) {
     await sign(variant)
     return console.log('The signing files are in native/certs.')
@@ -334,34 +431,11 @@ let release = async (key: Key, signOnly: boolean) => {
   if (!app) {
     throw Error(`App Store Connect has no app for ${variant.bundle} yet`)
   }
-  let { runtimeVersion } = JSON.parse(
-    await run('npx', [
-      'expo-updates',
-      'runtimeversion:resolve',
-      '--platform',
-      'ios',
-    ], { env }),
-  )
-  let [build] = await eas([
-    'build:list',
-    '--platform',
-    'ios',
-    '--status',
-    'finished',
-    '--build-profile',
-    key,
-    '--runtime-version',
-    runtimeVersion,
-    '--limit',
-    '1',
-  ])
+  let { built, build: make } = easFor(key)
+  let build = await built(key)
   if (!build) {
-    console.log(`Building ${key} for ${runtimeVersion}`)
     await sign(variant)
-    ;[build] = await eas(
-      ['build', '--platform', 'ios', '--profile', key, '--wait'],
-      true,
-    )
+    build = await make(key)
   }
   let from = build.artifacts.applicationArchiveUrl ?? build.artifacts.buildUrl
   let res = await fetch(from!)
@@ -405,5 +479,6 @@ let release = async (key: Key, signOnly: boolean) => {
 if (import.meta.main) {
   let args = process.argv.slice(2)
   let key = args.find((a) => !a.startsWith('--')) ?? 'yaks-app'
-  await release(key as Key, args.includes('--sign'))
+  if (args.includes('--phone')) await install(key as Key)
+  else await release(key as Key, args.includes('--sign'))
 }
