@@ -107,6 +107,9 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
   let spin = new THREE.Euler()
   let tint = new THREE.Color()
   let none = new THREE.Vector3()
+  // Flames take turns at their colours and halos across bursts, so flames
+  // emitted one at a time vary as a burst of them does.
+  let turn = 0
   return {
     /** `n` bits from `at`, flung up to `speed` metres a second */
     emit: (
@@ -120,7 +123,8 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
         if (live.length >= most) live.shift()
         let a = Math.random() * Math.PI * 2,
           sp = (o.speed ?? 3) * (0.4 + Math.random() * 0.6),
-          flame = !!o.flame
+          flame = !!o.flame,
+          hue = flame ? turn++ % 3 : 0
         let p = at.clone()
         if (flame) {
           p.add(
@@ -145,10 +149,10 @@ export let bits = (scene: THREE.Scene, lit: boolean, most = 500): Bits => {
           fall: o.fall ?? (flame ? -0.4 : 12),
           color: flame
             ? new THREE.Color(
-              i % 3 == 0 ? 0xffe28a : i % 3 == 1 ? 0xffa334 : 0xff5525,
+              hue == 0 ? 0xffe28a : hue == 1 ? 0xffa334 : 0xff5525,
             )
             : c.clone().offsetHSL(0, 0, (Math.random() - 0.5) * 0.12),
-          halo: !!o.halo || (flame && i % 3 == 0),
+          halo: o.halo ?? (flame && hue == 0),
           flame,
         })
       }
