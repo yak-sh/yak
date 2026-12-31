@@ -157,7 +157,7 @@ let walkthrough = `export default { launch: async (endpoint) => {
       endpoint.ready();
       return await new Promise(() => {});
     },
-    async evaluate() { throw new Error('Cannot find context with specified id'); },
+    async evaluate() { throw new Error('Protocol error (Runtime.callFunctionOn): Argument should belong to the same JavaScript world as target object'); },
   };
   return {
     newPage() { return this._createPageInContext(); },

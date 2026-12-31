@@ -2,7 +2,7 @@
 // that might be stuck at the same deadline as the script.
 export let browserReport =
   `let plain = (url) => url.split(/[?#]/)[0].replace(/\\/~[^/]+/g, '/~token').slice(0, 160);
-let changed = (error) => /execution context was destroyed|cannot find context with specified id|cannot find context with id|detached frame|frame was detached/i.test(String(error?.message ?? error));
+let changed = (error) => /execution context was destroyed|cannot find context with specified id|cannot find context with id|detached frame|frame was detached|argument should belong to the same javascript world as target object/i.test(String(error?.message ?? error));
 let address = (page) => plain(page.url());
 let request = (r, at) => {
   let status = r.response()?.status();
