@@ -11,7 +11,7 @@ import { owed } from '@yaks/persona'
 import { lineage } from '@yaks/project'
 import { snapshot } from '@yaks/context'
 import { carriedOn } from './conversation-task.ts'
-import { type Intake, take } from './intake.ts'
+import { inputOf, type Intake, take } from './intake.ts'
 import { textOf } from './state.ts'
 import { transcript } from './transcript.ts'
 import { humanCaller } from './who.ts'
@@ -266,6 +266,8 @@ let named = (args: Record<string, unknown>) => {
   }
   return typeof id == 'string' ? id : undefined
 }
+// What names words given under the caller's id, in the session taking them in.
+let wordsId = (session: string, request: string) => `${session} ${request}`
 let chosen = (args: Record<string, unknown>): Comp | undefined => {
   let { provider, model, effort } = args
   if (provider == null && model == null) return undefined
@@ -317,7 +319,7 @@ let words = async (
     session,
     body,
     by,
-    ...id ? { id: `${session} ${id}` } : {},
+    ...id ? { id: wordsId(session, id) } : {},
     ...files.length ? { files } : {},
     ...using ? { using } : {},
   }
@@ -443,6 +445,8 @@ export let conversations = (host: Conversing = {}): Runs => {
   // owner said and did lately in the project in front of it.
   let start: NonNullable<Conversing['start']> = host.start ??
     (async (g, { words, said, project }) => {
+      let [held] = await g.get([words.session], ['session'])
+      if (held?.session) return []
       await begin(g, undefined, {
         eid: words.session,
         by: words.by,
@@ -473,13 +477,15 @@ export let conversations = (host: Conversing = {}): Runs => {
       let project = await projectOf(g, args)
       let prompt = required(args, 'prompt')
       // Started again under the same request, it is the conversation started.
+      // The session is written before its words, so a start cut off between
+      // the two is finished by the next one.
       let request = named(args)
       let eid = request
         ? derivedEid(`conversation ${owner} ${request}`)
         : crypto.randomUUID()
-      let [held] = request ? await g.get([eid], ['session']) : []
-      let input = ''
-      if (!held?.session) {
+      let input = request ? inputOf(wordsId(eid, request)) : ''
+      let [held] = input ? await g.get([input], ['entry']) : []
+      if (!held?.entry) {
         let using = host.start ? undefined : await defaultUsing(g)
         let { words: first, beside = [] } = await given(
           g,
@@ -491,7 +497,7 @@ export let conversations = (host: Conversing = {}): Runs => {
       let [s] = await g.get([eid], ['session'])
       return answer(call, {
         ...summary(s, project.entity.eid),
-        ...input ? { input } : {},
+        input,
       })
     },
     conversation_send: async (call, g) => {

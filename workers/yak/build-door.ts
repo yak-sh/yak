@@ -12,6 +12,7 @@ import {
   calledOf,
   type Calling,
   operatorCalling,
+  REPEATABLE,
 } from '@yaks/operator/operator-calling'
 import {
   type HistoryAsked,
@@ -719,8 +720,10 @@ let storeKept = (
 class Outdated extends Error {}
 
 /** The tool `to` called in the space's Operator as `who`, with the files kept
- * for its words: its value. Sent once, since a chat said twice is two, unless
- * an Operator still on the code before a deploy refused it before running
+ * for its words: its value. One the Operator takes again under its id
+ * (@yaks/operator/operator-calling `REPEATABLE`), such as a chat, is sent
+ * again when a reset cuts it off; any other is sent once, unless an Operator
+ * still on the code before a deploy refused it before running
  * anything (@yaks/operator/operator-outdated): that is sent again while the
  * Operator updates, and one that stays behind is answered as `unavailable`. */
 export let storeCall = async (
@@ -734,7 +737,13 @@ export let storeCall = async (
   let asked = operatorCalling({ id: crypto.randomUUID(), to, args, ...beside })
   let send = async () => {
     try {
-      return await storeKept(env, space, who, asked)
+      return await storeKept(
+        env,
+        space,
+        who,
+        asked,
+        REPEATABLE.has(to) ? { replayable: true } : undefined,
+      )
     } catch (e) {
       let { status, message } = e as Error & { status?: number }
       if (status == 400 || status == 404) {

@@ -138,7 +138,8 @@ export let conversationAt = async (
 
 /** operator_chat: the person's words begin a conversation, or carry on the
  * task one began, and are waited on (`settle`), answering the reply, or
- * that the task works on for operator_read to read. */
+ * that the task works on for operator_read to read. Said again under one
+ * `request`, they are the same words, waited on again. */
 export let chat = async (
   operator: Chatting,
   held: Asker,
@@ -180,6 +181,7 @@ export let chat = async (
     model,
     effort: args.effort,
     attachments: args.attachments,
+    request: args.request,
   }
   let said = carried
     ? await converse(operator, held, space, 'conversation_send', {

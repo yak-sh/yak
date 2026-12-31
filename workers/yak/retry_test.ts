@@ -262,13 +262,30 @@ test('Operator chat intake is not resent on an opaque internal error, even with 
   assertEquals(ns.sent.length, 1)
 })
 
-test('a tool called in the Operator is sent once, even after a remote reset', async () => {
+test('words to the Operator cut off by a reset are sent again as the same call', async () => {
+  for (let to of ['operator_chat', 'conversation_start', 'conversation_send']) {
+    let ns = namespace([
+      deployed(),
+      interrupted(),
+      Response.json([calledRow('c', { text: 'Done' })]),
+    ])
+    let { env } = platform('test', { CLOCK: time, BUILDER: ns })
+    assertEquals(
+      await settled(storeCall(env, space, who, to, { say: 'hello' })),
+      { text: 'Done' },
+    )
+    assertEquals(ns.sent.length, 3)
+    assertEquals(new Set(ns.sent.map((s) => s.body)).size, 1)
+  }
+})
+
+test('a tool that would act twice is sent once, even after a remote reset', async () => {
   let ns = namespace([deployed(), Response.json({ request: 'another' })])
   let { env } = platform('test', { CLOCK: time, BUILDER: ns })
   await assertRejects(
     () =>
       settled(
-        storeCall(env, space, who, 'operator_chat', { say: 'hello' }),
+        storeCall(env, space, who, 'task_new', { title: 'Tea' }),
       ),
     Error,
     'newer deploy',

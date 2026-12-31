@@ -163,7 +163,7 @@ export let calledIn = async (
   space: Space,
   calling: Calling,
 ): Promise<unknown> => {
-  let { to, args, files = [], talk } = calling
+  let { id, to, args, files = [], talk } = calling
   let held = talk?.run ? { ...asker, run: talk.run } : asker
   await caughtUp(host.store)
   if (WORK.has(to)) {
@@ -192,7 +192,10 @@ export let calledIn = async (
     )
     return host.store.readable(rows)
   }
-  if (to == 'operator_chat') return chatting(host, held, args)
+  // The call's id names its words, so a call sent again says them once
+  // (./operator-calling.ts `REPEATABLE`).
+  let words = { ...args, request: args.request ?? id }
+  if (to == 'operator_chat') return chatting(host, held, words)
   if (to == 'helper_spawn') {
     let { helperAsked } = await import('./operator-helpers.ts')
     let rows = await working(host, held, space, {
@@ -205,7 +208,7 @@ export let calledIn = async (
   if (READS.has(to)) return reading(host, held, to, args)
   if (TALKS.has(to)) {
     let kept = files.map((f) => keptOf(space, f))
-    return converse(await host.work(), held, space, to, args, kept)
+    return converse(await host.work(), held, space, to, words, kept)
   }
   return working(host, held, space, calling)
 }

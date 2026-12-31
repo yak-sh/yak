@@ -40,9 +40,10 @@ let talk = async (
   args: Record<string, unknown>,
   actor?: string,
   files?: Parameters<typeof calls>[5],
+  id?: string,
 ) => {
   let who = { person, role: 'owner' as const, ...actor ? { actor } : {} }
-  let answer = await calls(service.binding, at, who, tool, args, files)
+  let answer = await calls(service.binding, at, who, tool, args, files, id)
   return JSON.parse((await answer.json())[0].content.body)
 }
 
@@ -250,4 +251,52 @@ test('files kept with words go beside them, by the names they were sent with', (
     (attachedTo[0].attachment as { message: string }).message,
     withFile.input,
   )
+})
+
+// A deploy can reset the Operator under a call, and the kernel sends the call
+// again under its id: after its words were taken in, or, for a chat being
+// begun, between its session and its words.
+let saidIn = async (session: string) =>
+  (await talk('conversation_read', { session })).messages
+    .filter((m: { role: string }) => m.role == 'user').length
+let chatId = mint()
+let cut = false
+let { apply: applying } = service.store.g
+service.store.g.apply = (async (...a: Parameters<typeof applying>) => {
+  let rows = a[0] as { content?: { body?: string } }[]
+  if (!cut && rows.some((b) => b.content?.body == 'Plan the picnic.')) {
+    cut = true
+    throw new Error('Durable Object reset because its code was updated.')
+  }
+  return await applying(...a)
+}) as typeof applying
+let picnic = { say: 'Plan the picnic.' }
+let chatting = () => talk('operator_chat', picnic, undefined, undefined, chatId)
+await chatting().catch(() => {})
+service.store.g.apply = applying
+let finished = await chatting()
+let repeated = await chatting()
+let begunOnce = await saidIn(finished.session)
+let sendId = mint()
+let carry = () =>
+  talk(
+    'operator_chat',
+    { task: finished.task, say: 'Add lemonade.' },
+    undefined,
+    undefined,
+    sendId,
+  )
+let carriedOnce = [await carry(), await carry()]
+
+test('a chat sent again under its call id is one chat, its words said once', async () => {
+  equal(cut, true)
+  equal([finished.status, finished.text], ['settled', 'Heard.'])
+  equal(
+    [repeated.session, repeated.task, repeated.text],
+    [finished.session, finished.task, 'Heard.'],
+  )
+  equal(begunOnce, 1)
+  equal(carriedOnce.map((r) => r.session), [finished.session, finished.session])
+  equal(carriedOnce.map((r) => r.text), ['Heard.', 'Heard.'])
+  equal(await saidIn(finished.session), 2)
 })

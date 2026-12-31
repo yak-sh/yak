@@ -24,6 +24,17 @@ export type Calling = {
   talk?: Outside
 }
 
+/** The tools a call can be sent to again under its one id: they read, or take
+ * in the person's words, which the id names (./operator-called.ts), so words
+ * already taken in are not said twice. */
+export let REPEATABLE: ReadonlySet<string> = new Set([
+  'operator_chat',
+  'conversation_start',
+  'conversation_send',
+  'conversation_read',
+  'conversation_recent',
+])
+
 /** The write that makes it.
  *
  * ```ts

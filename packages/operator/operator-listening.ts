@@ -1046,7 +1046,10 @@ export let listeningOf = ({
       },
       start: async (_, { words: { session }, said: body }) => {
         let task = conversationTask(session)
-        await started(session, held.person, space)
+        // Begun already where a start was cut off before its words.
+        if (!await conversed(store, session)) {
+          await started(session, held.person, space)
+        }
         let parent = await rootAt(store, space.eid, held.person)
         if (!await conversed(store, parent)) {
           await started(parent, held.person, space)

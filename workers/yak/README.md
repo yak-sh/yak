@@ -2006,22 +2006,25 @@ client are withheld nothing. The limit is kept on the conversation as
 The result includes `task`, `session`, `text`, `status`, `model` and `cost` in
 USD. After 25 seconds of work, a call returns its progress while the task keeps
 running. A settled call returns its answer; otherwise use `operator_read` for
-the progress and eventual answer. `cost` counts model use recorded so far.
-`operator_read({space, task})` returns entries newest first, with a task's
-recent comments and sessions. Each page defaults to 64 entries and 65,536 UTF-8
-bytes of JSON. Set `limit` (up to 256) or `maxBytes` (up to 10 MiB) to change
-those limits. If `earlier` is present, pass `earlier.before` as `before` with
-the same task and options; `earlier.count` counts remaining entries. To read
-task comments or sessions separately, pass `section:
-"comments"` or
-`section: "sessions"` and use that section's cursor. If `oversized` is present,
-raise `maxBytes` to at least `oversized.bytes` and retry the same page. The
-cursor never skips an oversized entry. Use `since` for an inclusive timestamp
-filter and keep it on continuation pages. `context: true` includes model
-instruction snapshots. Omit `task` to list recent tasks, or continue work with
-`operator_chat({space, task, say})`. A settled model turn may be a question: the
-operator can complete a task through `task_update` after finishing it, and a
-task still open when its chat closes is settled with it (below).
+the progress and eventual answer. `cost` counts model use recorded so far. A
+deploy that resets the Operator under a call to `operator_chat` or a
+conversation tool has the kernel send it again under the same call id, which
+names its words, so they are said once. `operator_read({space, task})` returns
+entries newest first, with a task's recent comments and sessions. Each page
+defaults to 64 entries and 65,536 UTF-8 bytes of JSON. Set `limit` (up to 256)
+or `maxBytes` (up to 10 MiB) to change those limits. If `earlier` is present,
+pass `earlier.before` as `before` with the same task and options;
+`earlier.count` counts remaining entries. To read task comments or sessions
+separately, pass `section:
+"comments"` or `section: "sessions"` and use that
+section's cursor. If `oversized` is present, raise `maxBytes` to at least
+`oversized.bytes` and retry the same page. The cursor never skips an oversized
+entry. Use `since` for an inclusive timestamp filter and keep it on continuation
+pages. `context: true` includes model instruction snapshots. Omit `task` to list
+recent tasks, or continue work with `operator_chat({space, task, say})`. A
+settled model turn may be a question: the operator can complete a task through
+`task_update` after finishing it, and a task still open when its chat closes is
+settled with it (below).
 
 The space's tasks and goals are kept in its Operator's store. An Operator holds
 @yaks/task's and @yaks/goal's tools as the packages declare them: `task_new`,

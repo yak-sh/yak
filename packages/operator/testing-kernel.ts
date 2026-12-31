@@ -82,7 +82,8 @@ export let unwatched = (req: Request): Response | undefined => {
 }
 
 /** The tool `to` called in the Operator behind `binding`, as the kernel calls
- * it for `who` (build-door.ts `storeCall`): the whole response. */
+ * it for `who` (build-door.ts `storeCall`): the whole response. A call sent
+ * again keeps its `id`. */
 export let calls = async (
   binding: Namespace,
   space: Space,
@@ -90,6 +91,7 @@ export let calls = async (
   to: string,
   args: Record<string, unknown>,
   files?: Calling['files'],
+  id: string = crypto.randomUUID(),
 ): Promise<Response> =>
   await binding.get(space.eid).fetch(
     new Request('https://builder/api/apply', {
@@ -100,7 +102,7 @@ export let calls = async (
         [KEPT]: '1',
       },
       body: JSON.stringify(
-        operatorCalling({ id: crypto.randomUUID(), to, args, files }),
+        operatorCalling({ id, to, args, files }),
       ),
     }),
   )
