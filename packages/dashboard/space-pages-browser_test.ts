@@ -248,9 +248,9 @@ test('the domains of a connected account are picked from, less those the space h
       title: 'Porkbun',
       account: 'ada-porkbun',
       domains: [
-        { name: 'here.test', open: true },
-        { name: 'oak.test', open: true },
-        { name: 'shut.test', open: false },
+        { name: 'here.test' },
+        { name: 'oak.test' },
+        { name: 'shut.test' },
       ],
     }]),
   )

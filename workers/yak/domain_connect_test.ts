@@ -972,8 +972,8 @@ test('the domains of a connected Porkbun account are listed for the space’s ow
       title: 'Porkbun',
       account: 'ada-porkbun',
       domains: [
-        { name: 'elm.test', open: false },
-        { name: 'oak.test', open: true },
+        { name: 'elm.test' },
+        { name: 'oak.test' },
       ],
     }])
     equal(await listed(them), [])

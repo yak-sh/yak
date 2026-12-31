@@ -54,8 +54,8 @@ export type Made = {
   ttl?: number
 }
 
-/** A domain of the account: whether its API Access switch is on, and whether
- * it is registered at Porkbun rather than only managed there. */
+/** A domain of the account: whether the API may change it, and whether it is
+ * registered at Porkbun rather than only managed there. */
 export type Owned = { name: string; open: boolean; registered: boolean }
 
 /** Whose key it is and what it may do, as Porkbun says. */
@@ -170,8 +170,8 @@ export type Porkbun = Zones & {
   who: () => Promise<Who>
   /** one domain of the account, or undefined where the key sees none */
   owned: (domain: string) => Promise<Owned | undefined>
-  /** the domains of the account the key may see */
-  domains: () => Promise<Owned[]>
+  /** the names of the account's domains the key may see */
+  domains: () => Promise<string[]>
   /** replace every nameserver of a domain registered here */
   point: (domain: string, nameservers: string[]) => Promise<void>
 }
@@ -236,11 +236,17 @@ export let provider = (a: Account): Porkbun => {
         r.type != 'NS' || plain(r.name) != domain || !atPorkbun([r.content])
       )
   let find = async (name: string): Promise<Owned | undefined> => {
-    let domain = plain(name)
-    let { domains } = await ask<{ domains: Listed[] }>(
-      `/domain/listAll?domain=${encodeURIComponent(domain)}`,
-    )
-    return domains.map(owned).find((d) => d.name == domain)
+    // Asked for alone: the list says `apiAccess: 0` of a domain that only the
+    // account's Opt In All Domains setting opens (seen 2026-12-31).
+    try {
+      let { domain } = await ask<{ domain: Listed }>(
+        at('/domain/get', plain(name)),
+      )
+      return owned(domain)
+    } catch (e) {
+      if (e instanceof Refused && e.code == 'DOMAIN_NOT_FOUND') return
+      throw e
+    }
   }
   let standing = async (name: string): Promise<Standing | undefined> => {
     let domain = plain(name)
@@ -265,12 +271,12 @@ export let provider = (a: Account): Porkbun => {
     },
     owned: find,
     domains: async () => {
-      let all: Owned[] = []
+      let all: string[] = []
       for (let start = 0;; start += PAGE) {
         let { domains } = await ask<{ domains: Listed[] }>(
           `/domain/listAll?start=${start}`,
         )
-        all.push(...domains.map(owned))
+        all.push(...domains.map((d) => plain(d.domain)))
         if (domains.length < PAGE) return all
       }
     },

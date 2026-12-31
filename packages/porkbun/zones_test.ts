@@ -80,10 +80,9 @@ test('the account says whose it is, its domains, and which are closed to the API
   let { at, zones } = world()
   at.hold('shut.com', [], { apiAccess: 0 })
   equal((await zones.who()).account, 'ada')
-  equal(await zones.domains(), [
-    { name: 'ada.com', open: true, registered: true },
-    { name: 'shut.com', open: false, registered: true },
-  ])
+  equal(await zones.domains(), ['ada.com', 'shut.com'])
+  equal((await zones.owned('ada.com'))?.open, true)
+  equal((await zones.owned('shut.com'))?.open, false)
   let e = await assertRejects(() => zones.list('shut.com'), Refused)
   equal(e.code, 'API_ACCESS_DISABLED')
 })

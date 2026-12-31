@@ -503,12 +503,11 @@ export let ownedDomain = (
 }
 
 /** An account at a registrar the space connected: the service, whose account
- * it is, and the domains in it, each `open` where the service lets a key
- * change it. */
+ * it is, and the domains in it. */
 export type DomainAccount = {
   title: string
   account: string
-  domains: { name: string; open: boolean }[]
+  domains: { name: string }[]
 }
 
 export type DomainPage = {
@@ -567,7 +566,7 @@ let accountPick = (
               h(
                 'option',
                 { key: d.name, value: d.name },
-                d.open ? d.name : `${d.name} (API Access is off)`,
+                d.name,
               )
             ),
           ),

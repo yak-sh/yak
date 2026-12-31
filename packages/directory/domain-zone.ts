@@ -273,8 +273,8 @@ export let accountDomains = async (
       return [{
         title: 'Porkbun',
         account,
-        domains: domains.map(({ name, open }) => ({ name, open }))
-          .sort((a, b) => a.name.localeCompare(b.name)),
+        domains: domains.sort((a, b) => a.localeCompare(b))
+          .map((name) => ({ name })),
       }]
     } catch (e) {
       if (!(e instanceof CallError)) {

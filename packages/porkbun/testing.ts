@@ -1,7 +1,9 @@
 // Porkbun in memory (not part of the published package), answering as its
 // sandbox did on 2026-12-30: its own nameservers are listed among a zone's
 // records, an alias is refused beside an address at its name, and a record that
-// is gone is an invalid id.
+// is gone is an invalid id. As the live API did on 2026-12-31, its list says API
+// access is off for a domain the account-wide setting opens; only the domain
+// asked for alone says which it is.
 import type { Row } from './zones.ts'
 
 type Domain = {
@@ -50,14 +52,21 @@ export let porkbun = (
       let start = Number(url.searchParams.get('start') ?? 0)
       let domains = [...held].filter(([d]) => !only || d == only)
         .slice(start, start + 1000)
-        .map(([domain, { apiAccess, notLocal }]) => ({
-          domain,
-          apiAccess,
-          notLocal,
-        }))
+        .map(([domain, { notLocal }]) => ({ domain, apiAccess: 0, notLocal }))
       return yes({ count: domains.length, domains })
     }
     let domain = held.get(name)
+    if (verb == 'get') {
+      return domain
+        ? yes({
+          domain: {
+            domain: name,
+            apiAccess: domain.apiAccess,
+            notLocal: domain.notLocal,
+          },
+        })
+        : no('DOMAIN_NOT_FOUND', 'Domain not found in your account.', 404)
+    }
     if (!domain) return no('INVALID_DOMAIN', 'Invalid domain.')
     if (!domain.apiAccess) {
       return no(
