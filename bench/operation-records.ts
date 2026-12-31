@@ -181,6 +181,7 @@ export async function measure(args: string[] = []) {
       owner: PERSON,
       integration: 'operation-seeded',
       hosts: ['api.operation.invalid'],
+      why: { does: 'Reads the operation records.' },
     })
     let row = async (eid: string) => (await graph.get([eid]))[0]
     let has = (...marks: string[]) => (text: string) => includes(text, ...marks)
@@ -245,6 +246,7 @@ export async function measure(args: string[] = []) {
           integration: said = `operation-${++fresh}`,
           hosts: ['api.operation.invalid'],
           title: 'Operation service',
+          why: { does: 'Reads the operation records.' },
         }),
         (text) => includes(text, said),
       ),
