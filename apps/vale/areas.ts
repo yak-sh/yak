@@ -14,9 +14,11 @@ export type Area = GroundArea<Ground, {
   blow: number
   max: number
   element?: string
+  /** the anchor left by the same cast; using that up ends this too */
+  anchor?: string
 }>
 
-/** A trap, thread end, decoy or banner; one with a `lure` draws creatures that
+/** A trap, thread end, decoy, banner or grove; one with a `lure` draws creatures that
  * many metres off. One with a `wire` is that many metres wide, across `yaw`,
  * and holds each creature that crosses it for `held` ms. */
 export type Anchor = GroundAnchor & {

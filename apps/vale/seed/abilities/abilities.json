@@ -1007,6 +1007,131 @@
   },
   {
     "entity": {
+      "eid": "ea8d3eed-cfbc-4aef-9a6c-178d3b83db90"
+    },
+    "ability_design": {
+      "kind": "grove",
+      "element": "life",
+      "name": "Grove",
+      "icon": "sprout",
+      "shape": "self",
+      "pose": "cast",
+      "time": 500,
+      "cool": 10000,
+      "tint": 9433210,
+      "description": "Grow a healing grove where you stand",
+      "weapon": "staff",
+      "effects": [
+        {
+          "kind": "plant",
+          "mark": "grove",
+          "ms": 10000
+        },
+        {
+          "kind": "area",
+          "ms": 10000,
+          "radius": 4,
+          "effects": [
+            {
+              "kind": "heal",
+              "share": 0.03
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "acaf129d-9f5d-4cff-8270-6df78af19a98"
+    },
+    "ability_design": {
+      "kind": "cinder",
+      "element": "fire",
+      "name": "Cinder",
+      "icon": "flameKindling",
+      "shape": "path",
+      "pose": "cast",
+      "cool": 5000,
+      "tint": 16747066,
+      "description": "Burn your grove down in one blast",
+      "weapon": "staff",
+      "effects": [
+        {
+          "kind": "damage",
+          "scale": 1.7
+        },
+        {
+          "kind": "reclaim",
+          "mark": "grove",
+          "radius": 4
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "29a54cd7-d78a-41ec-a33d-26f473e6ee90"
+    },
+    "ability_design": {
+      "kind": "transplant",
+      "element": "life",
+      "name": "Transplant",
+      "icon": "refresh",
+      "shape": "ring",
+      "pose": "cast",
+      "far": 3,
+      "time": 500,
+      "cool": 5000,
+      "tint": 9433210,
+      "description": "Uproot your grove to where you stand, its roots catching foes around you",
+      "weapon": "staff",
+      "skill": "flow",
+      "effects": [
+        {
+          "kind": "reclaim",
+          "mark": "grove",
+          "carry": true
+        },
+        {
+          "kind": "stun",
+          "ms": 1200
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
+      "eid": "539b200f-3a38-46cb-9d62-0c6af29d888d"
+    },
+    "ability_design": {
+      "kind": "shelter",
+      "element": "light",
+      "name": "Shelter",
+      "icon": "shieldPlus",
+      "shape": "ally",
+      "pose": "cast",
+      "far": 8,
+      "time": 500,
+      "cool": 8000,
+      "tint": 10475775,
+      "description": "Fold your grove into a ward for a friend, or for you",
+      "weapon": "staff",
+      "skill": "aegis",
+      "effects": [
+        {
+          "kind": "reclaim",
+          "mark": "grove"
+        },
+        {
+          "kind": "ward",
+          "share": 0.4
+        }
+      ]
+    }
+  },
+  {
+    "entity": {
       "eid": "6bbdee1d-e4eb-88fc-8711-526c5e18b5e9"
     },
     "ability_design": {

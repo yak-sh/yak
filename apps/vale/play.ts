@@ -1664,8 +1664,9 @@ export let game = (
       let leave = (a: Ability, spot: { x: number; z: number }) => {
         let e = effect(a.effects, 'plant')
         if (!e) return
+        let id = crypto.randomUUID()
         fought.anchors = anchored(fought.anchors, {
-          id: crypto.randomUUID(),
+          id,
           owner: me,
           life: 0,
           level: WORLD,
@@ -1680,6 +1681,7 @@ export let game = (
           wire: e.wire ?? 0,
           held: e.wire ? effect(a.effects, 'stun')?.ms ?? 0 : 0,
         }, Math.max(e.most ?? 1, e.ends ? 2 : 1))
+        return id
       }
       // My standing anchors of a kind that are near enough to use.
       let mineOf = (kind: AnchorKind) =>
@@ -1761,10 +1763,25 @@ export let game = (
             ability: a,
             from: { x: body.x, z: body.z },
             stopped: null,
-            used,
+            used: reclaim?.carry ? [] : used,
           }
-          if (!reclaim?.keep) {
-            fought.anchors = fought.anchors.filter((x) => !used.includes(x))
+          // A ground area left with an anchor moves with it, and ends with it.
+          let spent = new Set(used.map((x) => x.id))
+          if (reclaim?.carry) {
+            let { x, y, z } = body
+            fought.anchors = fought.anchors.map((g) =>
+              spent.has(g.id) ? { ...g, x, y, z } : g
+            )
+            fought.areas = fought.areas.map((g) =>
+              spent.has(g.anchor ?? '')
+                ? { ...g, x, y, z, level: regionOf(x, z) }
+                : g
+            )
+          } else if (!reclaim?.keep) {
+            fought.anchors = fought.anchors.filter((g) => !spent.has(g.id))
+            fought.areas = fought.areas.filter((g) =>
+              !spent.has(g.anchor ?? '')
+            )
           }
           let friend = a.shape == 'ally' ? friendOf(a) : null
           swingAt = now
@@ -1788,7 +1805,7 @@ export let game = (
           if (target) face(target)
           else if (castPoint) facePoint(castPoint)
           // Once facing it, so that a wire is strung across its way.
-          leave(a, body)
+          let anchor = leave(a, body)
           let dashEffect = effect(a.effects, 'dash')
           // A dash that is not at a foe: back to an anchor, to an ally, away,
           // or right through. Where it stops is settled now, short of walls.
@@ -1874,8 +1891,8 @@ export let game = (
             let center = a.shape == 'burst'
               ? target?.body ?? intent.point ?? body
               : body
-            fought.areas.push(
-              planted(
+            fought.areas.push({
+              ...planted(
                 groundEffect,
                 me,
                 regionOf(body.x, body.z),
@@ -1886,7 +1903,8 @@ export let game = (
                 s.max,
                 a.element,
               ),
-            )
+              ...anchor && { anchor },
+            })
           }
           if (friend) {
             let aid: Aid = {

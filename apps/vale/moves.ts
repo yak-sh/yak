@@ -42,6 +42,7 @@ let SETS: Record<Need, string> = {
   thread: 'leaves a thread',
   decoy: 'leaves a decoy',
   banner: 'leaves a banner',
+  grove: 'leaves a grove',
   countered: 'readies a counter',
   bleeding: 'makes foes bleed',
   slowed: 'slows foes',
@@ -59,8 +60,8 @@ let all = (a?: Ability): Effect[] =>
 export let bound = (a: Ability): boolean => {
   let r = effect(a.effects, 'reclaim')
   return !!r && effect(a.effects, 'plant')?.mark != r.mark &&
-    (!!r.return || a.shape == 'self' ||
-      a.shape == 'path' && !effect(a.effects, 'dash'))
+    (!!r.return || !!r.carry || a.shape == 'self' ||
+      (a.shape == 'path' || a.shape == 'ally') && !effect(a.effects, 'dash'))
 }
 
 let uses = (a?: Ability): Need[] =>

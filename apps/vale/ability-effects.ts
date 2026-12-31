@@ -4,7 +4,7 @@
 import type { AreaEffect as GroundEffect } from '@yaks/game'
 
 /** What a hero can leave on the ground and use again. */
-export type AnchorKind = 'trap' | 'thread' | 'decoy' | 'banner'
+export type AnchorKind = 'trap' | 'thread' | 'decoy' | 'banner' | 'grove'
 
 /** What must be true of a foe struck, or, for `countered`, of the hero: that
  * a bite they turned aside left them a counter, which the cast then spends. */
@@ -31,13 +31,15 @@ type Direct =
     wire?: number
   }
   /** Uses the hero's own anchors: a blow `radius` about each, or along the line
-   * to each without one; `return` runs back to the newest, `keep` leaves them */
+   * to each without one; `return` runs back to the newest, `keep` leaves them, and
+   * `carry` moves them, and any ground area left with them, to the hero */
   | {
     kind: 'reclaim'
     mark: AnchorKind
     radius?: number
     return?: boolean
     keep?: boolean
+    carry?: boolean
   }
   | { kind: 'pull'; metres: number; when?: When }
   | { kind: 'push'; metres: number; when?: When }

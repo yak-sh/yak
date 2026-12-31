@@ -106,9 +106,13 @@ play.ts reads the effects and never an ability's name, so a new move is a new
 row. An edited row takes hold at the next cast; one under way finishes as it
 began.
 
-- `plant` leaves a trap, thread, decoy or banner, and `reclaim` uses the hero's
-  own: a blow about each, a line to it, or a run back to it. They stay across a
-  region border, and go when they expire, when their owner faints or teleports.
+- `plant` leaves a trap, thread, decoy, banner or grove, and `reclaim` uses the
+  hero's own: a blow about each, a line to it, or a run back to it. They stay
+  across a region border, and go when they expire, when their owner faints or
+  teleports.
+- An `area` cast with a `plant` belongs to that anchor. Using up the anchor ends
+  the area, and a `reclaim` with `carry` moves both to the hero with the time
+  they have left: Cinder and Shelter spend a Grove, and Transplant moves it.
 - A `plant` with a `lure` draws creatures already hunting someone. One with a
   `wire` is strung across the way the hero faces, and the same move's `stun`
   takes each creature that crosses it, once. The wire stays, still a trap to

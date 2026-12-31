@@ -626,7 +626,7 @@ let flourish = (id: string, a: Ability, at: THREE.Vector3, yaw: number) => {
       at.z + Math.cos(ang) * r,
     )
   let tint = a.tint ?? 0xf4ecd8
-  let fire = id == 'blaze' || id == 'scorch'
+  let fire = a.element == 'fire'
   let sparks = fire ? glow : dust
   if (a.shape == 'arc') {
     for (let i = -4; i <= 4; i++) {
@@ -869,7 +869,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       if (e.from) magic.travel(a.element, p(e.from), p(e.to ?? e.at))
     }
     if (a.shape == 'self' || a.shape == 'ally') sound.heal(e.by)
-    else if (e.id == 'blaze' || e.id == 'scorch') sound.fire(e.by)
+    else if (a.element == 'fire') sound.fire(e.by)
     else sound.whiff(e.by)
   } else if (e.type == 'burst') {
     bursts.push({
@@ -877,7 +877,7 @@ let react = (e: Event, heroAt: THREE.Vector3) => {
       r: e.r,
       tint: ABILITIES[e.id]?.tint ?? 0xf4ecd8,
       when: performance.now() + e.ms,
-      fire: e.id == 'blaze',
+      fire: ABILITIES[e.id]?.element == 'fire',
     })
   } else if (e.type == 'held') float('Held!', p(e.at), 'dodge')
   else if (e.type == 'block') {

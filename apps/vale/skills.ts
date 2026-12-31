@@ -332,11 +332,24 @@ export let SKILLS: Record<string, Skill> = {
     name: 'Focus',
     icon: 'wand',
     says:
-      'With a staff equipped, strikes and damaging abilities deal 12% more damage.',
+      'With a staff equipped, strikes and damaging abilities deal 12% more damage. Thornwood: Grove also slows foes inside it.',
     discipline: 'arcana',
     row: 1,
     boon: { force: 0.12 },
     with: ['staff'],
+    ability: 'grove',
+    // The whole area again, since a form replaces an effect by its kind.
+    form: {
+      effects: [{
+        kind: 'area',
+        ms: 10_000,
+        radius: 4,
+        effects: [
+          { kind: 'heal', share: 0.03 },
+          { kind: 'debuff', stat: 'speed', share: 0.3, ms: 1500 },
+        ],
+      }],
+    },
   },
   kindness: {
     name: 'Kindness',

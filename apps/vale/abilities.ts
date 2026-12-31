@@ -236,6 +236,10 @@ export let abilityLines = (a: Ability, d: Doer): AbilityLine[] => {
       'reclaim',
       reclaim.return
         ? `Returns to your ${reclaim.mark}`
+        : reclaim.carry
+        ? `Moves your ${reclaim.mark} to you`
+        : !dash && (a.shape == 'ally' || a.shape == 'self')
+        ? `Uses up your ${reclaim.mark}`
         : a.shape == 'ally'
         ? `Runs to your ${reclaim.mark} with no ally near`
         : `Strikes from your ${reclaim.mark}`,
