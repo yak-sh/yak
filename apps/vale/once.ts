@@ -8,14 +8,16 @@ import { type Clock, sleep, system } from '@yaks/fp'
 export type Get = (url: URL, init: RequestInit) => Promise<Response>
 
 // One ask: the rows, or null when the store did not answer and is asked again.
+// The deadline covers the body too: one that stops partway is no answer.
 let attempt = async <T>(
   url: URL,
   get: Get,
   signal: AbortSignal,
 ): Promise<T[] | null> => {
-  let answer: Response
+  let answer: Response, body: string
   try {
     answer = await get(url, { signal })
+    body = answer.ok ? await answer.text() : ''
   } catch (e) {
     console.warn('mossvale store:', url.pathname + url.search, e)
     return null
@@ -27,7 +29,7 @@ let attempt = async <T>(
   if (!answer.ok) {
     throw new Error(`${answer.status} ${answer.statusText}`)
   }
-  let rows: unknown = await answer.json()
+  let rows: unknown = JSON.parse(body)
   if (!Array.isArray(rows)) throw new Error('store query did not answer rows')
   return rows as T[]
 }

@@ -25,6 +25,51 @@ test('a delayed query returns its rows instead of an empty answer', async () => 
   assertEquals(calls, 2)
 })
 
+test('an answer that stops partway is asked again', async () => {
+  let calls = 0, time = clock()
+  let rows = once<{ player: object }>(
+    new URL('https://example.test/vale/api/query?.player'),
+    (_, { signal }) => {
+      calls++
+      return Promise.resolve(
+        calls == 1
+          ? new Response(
+            new ReadableStream({
+              start: (body) =>
+                signal!.addEventListener(
+                  'abort',
+                  () => body.error(signal!.reason),
+                ),
+            }),
+          )
+          : Response.json([{ player: {} }]),
+      )
+    },
+    time,
+  )
+  let said = rows.catch((e) => `${e.name}: ${e.message}`)
+  await tick()
+  await time.advance(8000)
+  await tick()
+  await time.advance(1000)
+  assertEquals(await said, [{ player: {} }])
+  assertEquals(calls, 2)
+})
+
+test('an answer that is not JSON is refused, not asked again', async () => {
+  let calls = 0
+  await assertRejects(
+    () =>
+      once(
+        new URL('https://example.test/vale/api/query?.player'),
+        () => (calls++, Promise.resolve(new Response('<!doctype html>'))),
+        clock(),
+      ),
+    SyntaxError,
+  )
+  assertEquals(calls, 1)
+})
+
 test('a refused query cannot say this person has no hero', async () => {
   let calls = 0
   await assertRejects(
