@@ -977,15 +977,21 @@ let movedNow = (
   return moved(g, session, seen)
 }
 
+// What an ask that goes on from a cut-off answer is told.
+let RECOVERY = 'System recovery: the previous response was interrupted. ' +
+  'Continue from the transcript. ' +
+  'Inspect the state before repeating any action that may have completed.'
+
 // A model failure may pass: the provider marked it `retry` (overloaded, rate
 // limited, a failed stream: come back later), or its outcome there is unknown
 // (the connection or the reply was lost, maybe after the work was done). Any
 // other is the provider's no: its ask completed, its code on the line. One
 // that may pass leaves its ask interrupted. The pool asks it again
 // (`Deps.attempt`) under the provider's code, until the run's attempts are
-// spent; it never retries after showing text, recording a call, or asking
-// for audio (the provider may have made paid media). One that
-// stands is the `interrupted` line a person continues from (T-62140).
+// spent; it never retries after asking for audio (the provider may have made
+// paid media), nor after showing text or recording a call unless the provider
+// says the answer `continues`: then the next ask goes on from what was kept.
+// One that stands is the `interrupted` line a person continues from (T-62140).
 let lost =
   /^(transport|media_response|media_payload|media_storage|http_408|http_5\d\d)$/
 let passing = (e: unknown): e is ModelError =>
@@ -2105,9 +2111,7 @@ export let react = async (
         deps.streaming
           ? line(
             { system: {} },
-            'System recovery: the previous response was interrupted. ' +
-              'Continue from the transcript. ' +
-              'Inspect the state before repeating any action that may have completed.',
+            RECOVERY,
           )
           : line(
             { notice: {}, [OUTPUT]: { source: unfinished.entity.eid } },
@@ -3888,7 +3892,7 @@ export let react = async (
       ? e
       : undefined
     let retried = !overflow && passing(e) && !modalities?.includes('audio') &&
-      !partial && !!deps.attempt &&
+      (!partial || !!e.retry?.continues) && !!deps.attempt &&
       (deferring(e) || !!moved || !deps.attempt.last())
     let defect = !(e instanceof ModelError) &&
       !(e instanceof Error && e.name == 'AbortError')
@@ -3945,6 +3949,12 @@ export let react = async (
             },
             'Response interrupted: ' + String(e),
           ),
+        // The part shown stays, so the next ask is told to go on from it. A
+        // notice, since an input would owe a turn of its own, with its tries
+        // counted anew.
+        ...retried && partial
+          ? [line({ system: {}, notice: {} }, RECOVERY)]
+          : [],
         ...await readings(
           g,
           ask,

@@ -202,7 +202,8 @@ never reaches another's reply. A waiting process doesn't hold its host open
 Each process leads its own process group, so a signal to the host's group (a
 stopped command that started the host) doesn't end a step the host is draining.
 One that ends without completing its turn, killed or crashed, is a retryable
-`claude_exit` naming the signal or exit code.
+`claude_exit` naming the signal or exit code. A step that had already shown text
+is asked again too, going on from that text (`retry.continues`).
 
 The CLI pipes use the same idle watchdog as HTTP model streams. A gap in
 progress ends the child process and reports a retryable `stalled` model error.

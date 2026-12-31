@@ -894,13 +894,14 @@ export let claude = (opts: Options = {}): Model & AsyncDisposable => {
       signal?.throwIfAborted()
       if (!reply || (!terminal && !reply.items.some((i) => i.kind == 'call'))) {
         // The CLI was ended from outside or crashed; the model refused
-        // nothing, so the step may be asked again.
+        // nothing, so the step may be asked again, from whatever text it had
+        // told: the harness runs the calls, so none ran unseen.
         let { code, signal: by } = await child.status
         throw new ModelError(
           'claude_exit',
           await stderr ||
             `Claude ended without a completed turn (${by ?? `exit ${code}`})`,
-          {},
+          { continues: true },
         )
       }
       return Object.assign(reply, {

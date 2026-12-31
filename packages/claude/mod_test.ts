@@ -322,7 +322,7 @@ test('a CLI ended by a signal partway through its turn is asked again', async ()
     ModelError,
     'SIGTERM',
   )
-  assertEquals([error.code, error.retry], ['claude_exit', {}])
+  assertEquals([error.code, error.retry], ['claude_exit', { continues: true }])
 })
 
 test("a signal to the host's process group does not reach the CLI", async () => {

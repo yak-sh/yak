@@ -626,6 +626,14 @@ export type Answered = {
   headers?: Record<string, string>
 }
 
+/** How a failure that may pass is asked again ({@link ModelError.retry}). */
+export type Retry = {
+  after?: number
+  defer?: boolean
+  resume_on?: string
+  continues?: boolean
+}
+
 /** A failure the caller expects: `code` is the provider's own error code when
  * it gave one, otherwise a name for the kind of failure. */
 export class ModelError extends Error {
@@ -633,8 +641,11 @@ export class ModelError extends Error {
   /** The failure may pass: the caller can ask again, no sooner than `after`
    * milliseconds where the provider said how long to wait. With `defer`, it
    * is no failure but a wait for something outside: asked again as the same
-   * attempt, however long that takes (@yaks/effects spends no try on it). */
-  retry?: { after?: number; defer?: boolean; resume_on?: string }
+   * attempt, however long that takes (@yaks/effects spends no try on it).
+   * With `continues`, it may be asked again even after part of its answer was
+   * shown: what cut it off left nothing running at the provider, so the next
+   * request goes on from the part kept. */
+  retry?: Retry
   /** The failure never passes: asking again answers the same until someone
    * corrects what was asked or where (a model with no published price, a
    * store nothing binds to a space that pays), so a caller that retries on
@@ -653,7 +664,7 @@ export class ModelError extends Error {
   constructor(
     code: string,
     message = code,
-    retry?: { after?: number; defer?: boolean; resume_on?: string } | false,
+    retry?: Retry | false,
     response?: Answered,
     options?: ErrorOptions,
   ) {

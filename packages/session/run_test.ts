@@ -1039,6 +1039,53 @@ test('a request the provider failed is asked again once the wait it named is up'
   assertEquals([asks(), await status()], [2, 'settled'])
 })
 
+// A model that shows part of an answer and is cut off, `cuts` times over.
+let cutOff = (cuts: number, continues = true) => {
+  let asked: Request[] = []
+  let model: Model = (req) => {
+    asked.push(req)
+    if (asked.length > cuts) {
+      return Promise.resolve({ id: 'whole', model: req.model, items: done })
+    }
+    req.onText?.({ index: 0, id: `part${asked.length}`, text: 'part shown' })
+    return Promise.reject(
+      new ModelError('claude_exit', 'ended (exit 143)', { continues }),
+    )
+  }
+  return { model, asked }
+}
+
+test('an answer cut off after showing text goes on from it where the provider says it can', async () => {
+  let { model, asked } = cutOff(1)
+  let reports = 0
+  let { p, at, status } = await clocked(model, {
+    streaming: true,
+    report: () => reports++,
+  })
+  await at(3_600_000)
+  let entries = await transcript(p.g, 's1')
+  assertEquals([asked.length, await status(), reports], [2, 'settled', 0])
+  assertEquals(entries.filter((e) => textOf(e) == 'part shown').length, 1)
+  let items = asked[1].items.map((i) => 'text' in i ? i.text : '')
+  let shown = items.indexOf('part shown')
+  assert(shown > 0)
+  assert(items.slice(shown).some((t) => t?.includes('Continue from')))
+})
+
+test('an answer cut off every time it is asked stops at the attempt limit', async () => {
+  let { model, asked } = cutOff(Infinity)
+  let reports = 0
+  let { at, status } = await clocked(model, {
+    streaming: true,
+    report: () => reports++,
+  })
+  for (let n = 1; n <= 40; n++) await at(n * 3_600_000)
+  let spent = asked.length
+  for (let n = 41; n <= 50; n++) await at(n * 3_600_000)
+  assertEquals([asked.length, await status(), reports], [spent, 'failed', 1])
+  assert(spent > 1 && spent < 12, `asked ${spent} times`)
+})
+
 test('a transient failure preparing a tool offer waits before asking the model', async () => {
   let failure = new Error('store overloaded')
   let { model, asks } = script(() => done)

@@ -591,9 +591,10 @@ equal(reply.answers, {
 
 A **ModelError** is an expected failure carrying a `code`, such as a refusal,
 rate limit or missing credential. `retry` marks a failure that may pass;
-`retry.after` is the provider's wait in milliseconds. `response` (`Answered`)
-retains the provider's error body and limit headers, stored in the `response`
-component. Other exceptions are unexpected failures.
+`retry.after` is the provider's wait in milliseconds. `retry.continues` lets a
+request that already showed part of its answer be asked again from that part.
+`response` (`Answered`) retains the provider's error body and limit headers,
+stored in the `response` component. Other exceptions are unexpected failures.
 
 `@yaks/model/asking` sends a provider's request through
 [@yaks/outside](../outside/README.md): `asking(operation, attempt, options)`
