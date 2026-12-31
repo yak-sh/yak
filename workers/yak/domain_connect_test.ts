@@ -869,6 +869,8 @@ test('a domain on Porkbun is set up in its owner’s account once they agree, an
       held().join('\n'),
     )
     await certificate(name, true)
+    // Another region of the host, started since, has not seen it serve yet.
+    await certificate(name, false)
     await ours.tool('domain_status', { space: mine, hostname: name })
     ok(held().includes(`A ${name} 198.51.100.9`), held().join('\n'))
     ok(held().includes(`MX ${name} mx.b.net`), held().join('\n'))

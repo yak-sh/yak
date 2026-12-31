@@ -47,7 +47,10 @@ let challenge = (name: string, given: unknown): Rec | null => {
 }
 
 /** Keep what the redirect host says of each name's certificate, on the names
- * it is sent. A name no longer sent on is ready no more, since the host lets its
+ * it is sent. The host runs in several regions, each looking for itself, and
+ * DNS near one can go on saying a new record is missing for half an hour. So one
+ * region's `ready` stands while the record is the same, whatever another says.
+ * A name no longer sent on is ready no more, since the host lets its
  * certificate go, so one restored later waits for a new one. */
 export let certificatesSaid = async (
   env: Pick<DomainsHost, 'read' | 'stamp' | 'CLOCK'>,
@@ -66,7 +69,7 @@ export let certificatesSaid = async (
     let had = row.redirect_certificate as Certificate | undefined
     let record = challenge(name, said[name].record)
     let kept = !!had && token(had.record) == token(record)
-    let ready = said[name].ready === true ? kept && had!.ready || at : null
+    let ready = kept && had!.ready || (said[name].ready === true ? at : null)
     return kept && (had!.ready ?? null) == ready
       ? []
       : [{ entity: row.entity, redirect_certificate: { record, ready } }]
