@@ -873,10 +873,16 @@ let hosted = () => {
   )
   let origin = `http://127.0.0.1:${server.addr.port}`
   let local = (root: string, exec = sh) => {
-    let identities = ['', '']
     let fs = filesystem({ live: () => true, exec }, root, origin)
+    let restored = (identity: string) => {
+      if (!fs.restored) {
+        throw new Error('filesystem restore finalizer is missing')
+      }
+      return fs.restored(identity)
+    }
     return {
       ...fs,
+      restored,
       /** Save as the object does: begin an upload, then join its parts. */
       save: async (expectedIdentity = '', candidateIdentity = '') => {
         parts.clear()

@@ -248,7 +248,8 @@ elif mode in ('changed', 'save'):
     print(json.dumps(sent))
 elif mode == 'restore-finalize':
     identity = sys.argv[3]
-    if not write_saved(committed, {'identity': identity, 'scan': scan()}):
+    restored_scan = scan()
+    if not write_saved(committed, {'identity': identity, 'scan': restored_scan}):
         raise RuntimeError('could not commit restored filesystem scan')
     drop(pending)
     print('{}')
