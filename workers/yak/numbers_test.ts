@@ -160,6 +160,13 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     })
   })
   try {
+    // Hourly upkeep can check the order before the buy clears its pending mark.
+    // Keep its carrier reads out of the call sequence this test checks.
+    await stamp(env, {
+      entities: [{ entity: { eid: 'yak-meter' }, wake: { at: null } }],
+    })
+    await k.settled()
+
     let slug = unique('grove')
     let { cookie, eids, person, email } = await seed(k, [
       { slug, apps: ['members'] },
