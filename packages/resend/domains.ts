@@ -2,7 +2,13 @@
 // names a domain by its name; Resend's id for it is looked up here at each
 // call and never leaves this file. Setting a domain up needs a `full_access`
 // key, which a sending key is not.
-import type { DomainRecord, MailDomain, MailDomains } from '@yaks/host/senders'
+import {
+  type DomainRecord,
+  type MailDomain,
+  type MailDomains,
+  type MailUses,
+  sameUses,
+} from '@yaks/host/senders'
 import type { Replay } from '@yaks/outside'
 import { secretEid, type Vault } from '@yaks/secrets'
 import { ask as asked, type Door, root } from './api.ts'
@@ -28,12 +34,29 @@ type Answered = {
   name: string
   capabilities?: { sending?: string; receiving?: string }
   records?: {
+    /** what it is for: `DKIM`, `SPF` or `Receiving` */
+    record?: string
     type: string
     name: string
     value: string
     priority?: number | null
     status: string
   }[]
+}
+
+let usesOf = ({ capabilities: on }: Answered): MailUses => ({
+  sends: on?.sending != 'disabled',
+  receives: on?.receiving != 'disabled',
+})
+
+// The records its uses need. A domain that only receives keeps its DKIM record,
+// which verifies it, and needs none for sending.
+// resend.com/docs/dashboard/receiving/custom-domains
+let needed = (domain: Answered) => {
+  let { sends, receives } = usesOf(domain)
+  return (domain.records ?? []).filter(({ record = '' }) =>
+    /receiving/i.test(record) ? receives : sends || !/spf/i.test(record)
+  )
 }
 
 // The domain's leading labels that are not its zone: the longest that every
@@ -70,7 +93,8 @@ let under = (domain: string, names: string[]) => {
  * ```
  */
 export let shaped = (domain: Answered): MailDomain => {
-  let name = domain.name.toLowerCase(), records = domain.records ?? []
+  let name = domain.name.toLowerCase(), records = needed(domain)
+  let uses = usesOf(domain)
   let fq = (one: string) => one == name || one.endsWith(`.${name}`)
   let relative = records.map((r) => r.name).filter((n) => n != '@' && !fq(n))
   let lead = under(name, relative)
@@ -88,13 +112,20 @@ export let shaped = (domain: Answered): MailDomain => {
       ...(r.priority != null ? { priority: r.priority } : {}),
       arrived: r.status == 'verified',
     })),
+    ...sameUses(uses) ? {} : { uses },
   }
 }
 
-let both = { sending: 'enabled', receiving: 'enabled' }
+/** Whether a mail server is one Resend receives at.
+ * resend.com/docs/llms-full.txt, read 2026-12-30 */
+export let serves = (server: string): boolean =>
+  /^(inbound-smtp[.][a-z0-9-]+[.]amazonaws[.]com|receive(-[a-z0-9]+)?[.]forge[.]rmta[.]net)$/
+    .test(server)
 
-/** Resend's mail domains: `setup` adds a domain with sending and receiving
- * on (or turns on whichever an existing one lacks), `read` answers its
+let able = (on = true) => on ? 'enabled' : 'disabled'
+
+/** Resend's mail domains: `setup` adds a domain with its uses on (or changes
+ * an existing one to them), `read` answers its
  * records and starts Resend's check of them when some have not arrived and
  * no check is under way, and `remove` deletes it. A refusal rejects with the
  * status, Resend's code and its message, which for a domain names no secret. */
@@ -171,14 +202,19 @@ export let domains = (options: Domains): MailDomains => {
   let get = (id: string, name: string) =>
     ask<Answered>(`read ${name}`, 'GET', path(id))
   return {
-    setup: async (name) => {
+    serves,
+    setup: async (name, uses = {}) => {
+      let capabilities = {
+        sending: able(uses.sends),
+        receiving: able(uses.receives),
+      }
       let found = await find(name)
       if (!found) {
         try {
           return shaped(
             await ask<Answered>(`set up ${name}`, 'POST', '/domains', {
               name,
-              capabilities: both,
+              capabilities,
             }),
           )
         } catch (why) {
@@ -188,10 +224,11 @@ export let domains = (options: Domains): MailDomains => {
         }
       }
       let on = found.capabilities ?? {}
-      if (on.sending != 'enabled' || on.receiving != 'enabled') {
-        await ask(`set up ${name}`, 'PATCH', path(found.id), {
-          capabilities: both,
-        })
+      if (
+        on.sending != capabilities.sending ||
+        on.receiving != capabilities.receiving
+      ) {
+        await ask(`set up ${name}`, 'PATCH', path(found.id), { capabilities })
       }
       return shaped(await get(found.id, name))
     },
@@ -199,7 +236,7 @@ export let domains = (options: Domains): MailDomains => {
       let found = await find(name)
       if (!found) return undefined
       let domain = await get(found.id, name)
-      let records = domain.records ?? []
+      let records = needed(domain)
       if (
         records.some((r) => r.status != 'verified') &&
         !records.some((r) => r.status == 'pending')
@@ -321,7 +358,8 @@ export let lent = (options: () => Partial<Domains>): MailDomains => {
     return domains({ ...rest, token })
   }
   return {
-    setup: async (name) => await made().setup(name),
+    serves,
+    setup: async (name, uses) => await made().setup(name, uses),
     read: async (name) => await made().read(name),
     remove: async (name) => await made().remove(name),
     waiting: () => options().token ? undefined : missing,

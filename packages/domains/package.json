@@ -15,8 +15,10 @@
     "./theirs": "./theirs.ts",
     "./erasure": "./erasure.ts",
     "./pages": "./pages.ts",
+    "./email-view": "./email-view.ts",
     "./renewing": "./renewing.ts",
     "./settings": "./settings.ts",
+    "./mail": "./mail.ts",
     "./transfer": "./transfer.ts"
   },
   "license": "Apache-2.0",
@@ -47,6 +49,12 @@
     "react": "^18.3.0 || ^19.0.0"
   },
   "runs": {
+    "./email-view": [
+      "browser"
+    ],
+    "./setup": [
+      "browser"
+    ],
     "./pages": [
       "browser"
     ],

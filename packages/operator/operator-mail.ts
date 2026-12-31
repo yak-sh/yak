@@ -118,7 +118,8 @@ let operatorSender = async (
   if (chosen && !custom) {
     throw refuse(
       'arguments',
-      'Choose a verified sender address for this space.',
+      'Choose a verified sender address for this space. For an address at a ' +
+        'domain attached here, domain_mail with send: true turns sending on.',
     )
   }
   return {

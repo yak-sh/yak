@@ -67,7 +67,14 @@ export let box = (request: Request, env: Env): Promise<Response> =>
         setMailSender(env, name, verified, token),
       drop: (name) => dropMailSender(env, name),
     },
-    publish: (name, records) => spaceMail(env).publish(name, records),
+    publish: async (name, records) => {
+      await spaceMail(env).publish(name, records)
+      let [{ publishMail }, { domainsAt }] = await Promise.all([
+        import('@yaks/directory/domain-zone'),
+        import('./domains.ts'),
+      ])
+      await publishMail(domainsAt(env), name, records)
+    },
     received: (mail) => received(mail, env),
     outside: { fetch: env.MAIL_FETCH, observe: observer() },
     caught,

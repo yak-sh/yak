@@ -225,8 +225,9 @@ equal(relative('ada.com', 'ada.com'), '@')
   (`ours`, `platform`, `gated`, `manage`). @yaks/cloudflare/hostnames is a
   provider.
 - `./tools` runs `domain_connect`, `domain_attach`, `domain_status`,
-  `domain_detach` and `domain_search`, declared in `vocab.json`. A host lends
-  them `reach.domains(args, standing, app)`, which answers an `Opened`.
+  `domain_mail`, `domain_detach` and `domain_search`, declared in `vocab.json`.
+  A host lends them `reach.domains(args, standing, app)`, which answers an
+  `Opened`.
 - `hostname(typed)`: a hostname as a person pastes it, or a refusal; `HOST` is
   its shape.
 - `apex(host)` says whether a name is a bare name. One connects by its
@@ -239,7 +240,11 @@ equal(relative('ada.com', 'ada.com'), '@')
   A look at the domain leaves asking for its hostname to that attach.
 - `others(rows, name, to?)`: how many other domains are serving, or `null` where
   this one adds none, because it redirects or already serves.
-- A `www` host takes no mail, so attaching one sets none up.
+- Attaching or connecting a domain sets up its website only. `domain_mail` turns
+  sending from it and receiving at it on and off (`./mail` `turned`), kept as
+  `mail_domain{sends, receives}`. Where the platform answers the domain's DNS it
+  writes and removes the records; anywhere else its owner is told only the ones
+  that use needs. A `www` host takes no mail.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -300,9 +305,13 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
 - `planned(typed, found)`: the hostnames to attach. A bare name gives
   `www.<domain>` and the bare name pointing at it; a name below a domain gives
   only itself.
-- `mailChoices(found)`: where mail can go. A domain that takes mail keeps it at
-  `mail.<domain>`. One that takes none is offered the bare name first, then
-  `mail.<domain>`, then none.
+- `mailUses({ at, mail, records, waiting, elsewhere })`: the two choices of
+  email for a domain, sending and receiving, each with whether it is on, what it
+  does and the records it adds. Receiving is `blocked` where another service
+  takes the mail at that name.
+- `needs(domain, record, uses)`: whether a mail domain on for `uses` needs a
+  record. `usesOf(mail)` reads the uses off a mail domain, and one it does not
+  say is on.
 - `target(eid)`: the token a hostname's site record points at: the 32 hex digits
   of its row's eid, dashes removed.
 - `setupOf({ platform, zone, host, hosts, ownership, active, answers })`: the
@@ -322,7 +331,7 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   so addresses there make no fix.
 
 ```ts
-import { mailChoices, planned } from '@yaks/domains/setup'
+import { mailUses, planned } from '@yaks/domains/setup'
 import { equal } from '@yaks/testing'
 
 equal(
@@ -332,11 +341,13 @@ equal(
     { name: 'ada.com', to: 'www.ada.com' },
   ],
 )
-equal(mailChoices({ domain: 'ada.com', zone: 'ada.com', email: false }), [
-  { at: 'ada.com', recommended: true },
-  { at: 'mail.ada.com' },
-  { none: true },
-])
+equal(
+  mailUses({ at: 'ada.com', mail: { receives: false } }).map((u) => [
+    u.use,
+    u.on,
+  ]),
+  [['send', true], ['receive', false]],
+)
 ```
 
 - `purposeOf(platform, name, type)`: one plain sentence saying what a record a

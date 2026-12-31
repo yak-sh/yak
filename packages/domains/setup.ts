@@ -62,7 +62,9 @@ export let mailPurposeOf = (
   domain: string,
   r: { type: string; name: string },
 ): string =>
-  r.type == 'TXT'
+  r.name.startsWith('_dmarc.')
+    ? `Tells other mail servers that mail from ${domain} can be checked. It blocks nothing.`
+    : r.type == 'TXT'
     ? `Lets other mail servers check that ${platform} may send mail for ${domain}.`
     : r.type != 'MX'
     ? `Routes part of the mail for ${domain} through ${platform}.`
@@ -146,7 +148,99 @@ export let foundWords = (arrived?: boolean): string =>
 
 /** What a records view says above its mail records. */
 export let MAIL_TOO: string =
-  'To send and receive mail at this domain, add these records too.'
+  'The email turned on for this domain needs these records.'
+
+/** Which ways a domain's email is on. */
+export type Uses = { sends: boolean; receives: boolean }
+
+/** The ways a mail domain is on: one it does not say is, and with no mail
+ * domain neither is. */
+export let usesOf = (
+  mail?: { sends?: boolean; receives?: boolean } | null,
+): Uses => ({
+  sends: !!mail && mail.sends !== false,
+  receives: !!mail && mail.receives !== false,
+})
+
+/** Whether a mail domain on for `uses` needs the record `r`. The MX at `domain`
+ * itself is for receiving, the signing key is for either, and any other is for
+ * sending.
+ *
+ * ```ts
+ * import { needs } from '@yaks/domains/setup'
+ * import { equal } from '@yaks/testing'
+ *
+ * let only = { sends: false, receives: true }
+ * equal(needs('ada.com', { type: 'MX', name: 'ada.com' }, only), true)
+ * equal(needs('ada.com', { type: 'MX', name: 'send.ada.com' }, only), false)
+ * ```
+ */
+export let needs = (
+  domain: string,
+  r: { type: string; name: string },
+  { sends, receives }: Uses,
+): boolean =>
+  r.type == 'MX' && plain(r.name) == plain(domain)
+    ? receives
+    : /(^|[.])_domainkey[.]/.test(r.name)
+    ? sends || receives
+    : sends
+
+/** What sending from `at` does and the records it adds, in a line. */
+export let sendingLine = (at: string): string =>
+  `Email from this space and its apps can come from ${at}. Adds a signing ` +
+  'key, records that report bounced email, and a DMARC policy if there is none.'
+
+/** What receiving at `at` does and the records it adds, in a line. */
+export let receivingLine = (at: string): string =>
+  `Email sent to ${at} arrives in this space. Adds an MX record, and a ` +
+  'signing key if sending is off.'
+
+/** One way a domain's email can be on, as a person chooses it: which, where,
+ * whether it is on and still `waiting` on its records, and what it does, or
+ * why it cannot be turned on. */
+export type MailUse = {
+  use: 'send' | 'receive'
+  at: string
+  on: boolean
+  waiting?: boolean
+  does: string
+  blocked?: string
+}
+
+/** The two choices of email for a domain. `at` is where its mail is or would
+ * go, `mail` what is on, `records` what that needs and `elsewhere` the server
+ * that takes mail at `at` for somebody else. */
+export let mailUses = (
+  { at, mail, records = [], waiting, elsewhere }: {
+    at: string
+    mail?: { sends?: boolean; receives?: boolean } | null
+    records?: { type: string; name: string; arrived?: boolean }[]
+    waiting?: boolean
+    elsewhere?: string
+  },
+): MailUse[] => {
+  let { sends, receives } = usesOf(mail)
+  let waits = (uses: Uses) =>
+    waiting || records.some((r) => !r.arrived && needs(at, r, uses))
+  let one = (use: 'send' | 'receive', on: boolean, uses: Uses): MailUse => ({
+    use,
+    at,
+    on,
+    ...on && waits(uses) ? { waiting: true } : {},
+    does: use == 'send' ? sendingLine(at) : receivingLine(at),
+    ...use == 'receive' && !on && elsewhere
+      ? {
+        blocked:
+          `Email at ${at} already goes to another service and stays there.`,
+      }
+      : {},
+  })
+  return [
+    one('send', sends, { sends: true, receives: false }),
+    one('receive', receives, { sends: false, receives: true }),
+  ]
+}
 
 /** The records view of `name`, for an owner who keeps its DNS: each record of
  * its web (`web`, none once it is live) and of its mail (`mail`, until every one
@@ -305,31 +399,6 @@ export let planned = (typed: string, found: LookedUp): Planned[] => {
   return name == found.domain && apex(name)
     ? [{ name: `www.${name}` }, { name, to: `www.${name}` }]
     : [{ name }]
-}
-
-/** Where a person may put email for a domain: at the domain, or at mail.<domain>,
- * or none. */
-export type MailChoice =
-  | { at: string; recommended?: boolean; note?: string }
-  | {
-    none: true
-  }
-
-/** The mail choices for a looked-up domain. A domain that already takes mail
- * keeps it where it is, and a new mail name goes beside it; the bare domain is
- * offered only when no mail is there yet. */
-export let mailChoices = (found: LookedUp): MailChoice[] => {
-  let d = found.domain
-  return found.email
-    ? [
-      {
-        at: `mail.${d}`,
-        recommended: true,
-        note: `Email already at ${d} keeps working.`,
-      },
-      { none: true },
-    ]
-    : [{ at: d, recommended: true }, { at: `mail.${d}` }, { none: true }]
 }
 
 /** The token a hostname's site record points at: the 32 hex digits of its row's

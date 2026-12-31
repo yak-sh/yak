@@ -702,6 +702,7 @@ export let runtime = <
     'domain_connect',
     'domain_attach',
     'domain_status',
+    'domain_mail',
     'domain_detach',
     'member_add',
     'member_remove',

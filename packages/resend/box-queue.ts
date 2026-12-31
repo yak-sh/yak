@@ -7,10 +7,14 @@ import {
 import { type Clock, hedge, sleep, system } from '@yaks/fp'
 import {
   type DomainRecord,
+  type MailDomain,
   type MailDomains,
   MailPending,
+  type MailUses,
+  sameUses,
 } from '@yaks/host/senders'
 import type { Completion, Job, Work } from './box-wire.ts'
+import { serves } from './domains.ts'
 import type { Retrieved } from './receive.ts'
 
 let prefix = 'platform/resend-box/'
@@ -22,13 +26,17 @@ type Source = { body: string; url: string; headers: [string, string][] }
 type Entry = { job: Job; source?: Source; after?: number }
 // `records: null` is a domain removed here. One the provider no longer has is
 // forgotten instead, so the next read sets it up again.
-type Domain = { records: DomainRecord[] | null; readAt: number }
+type Domain = {
+  records: DomainRecord[] | null
+  readAt: number
+  uses?: MailUses
+}
 type Arrival = Pick<Request, 'text' | 'headers' | 'url'>
 type Page = { jobs: Work[]; cursor?: string }
 type Deliver = (incoming: Retrieved, source: Source) => Promise<void>
 type Save = (
   name: string,
-  records: DomainRecord[] | null,
+  domain: MailDomain | null,
   token?: string,
 ) => Promise<void>
 export type Queue = {
@@ -126,25 +134,48 @@ export let queue = (
     return held ? undefined : entry
   }
   let state = (name: string) => bucket.get<Domain>(domainKey(name))
+  let answer = (name: string, records: DomainRecord[], uses?: MailUses) => ({
+    name,
+    records,
+    ...uses ? { uses } : {},
+  })
   let domains: MailDomains = {
-    setup: async (name) => {
+    serves,
+    setup: async (name, uses) => {
       let found = await state(name)
-      if (found?.records) return { name, records: found.records }
-      await enqueue({ job: { op: 'setup', name } })
+      let key = keyOf('setup', name)
+      if (found?.records && sameUses(found.uses, uses)) {
+        // Turned back before the box came to it.
+        await bucket.delete(key)
+        return answer(name, found.records, found.uses)
+      }
+      // The last uses asked for replace any still waiting.
+      let asked = async () => {
+        let held = (await bucket.get<Entry>(key))?.job
+        return !!held && 'name' in held && sameUses(held.uses, uses)
+      }
+      if (!await bucket.has(key) || !await asked()) {
+        await bucket.put(
+          key,
+          { job: { op: 'setup', name, ...uses ? { uses } : {} } },
+        )
+      }
       throw new MailPending(
         'waiting for the box to finish setting up the mail domain',
       )
     },
-    read: async (name) => {
+    read: async (name, uses) => {
       let found = await state(name)
       if (found?.records === null && !await bucket.has(keyOf('setup', name))) {
         return
       }
-      if (!found?.records) return await domains.setup(name)
+      if (!found?.records || !sameUses(found.uses, uses)) {
+        return await domains.setup(name, uses)
+      }
       if (now() - found.readAt > 60_000) {
         await enqueue({ job: { op: 'read', name } })
       }
-      return { name, records: found.records }
+      return answer(name, found.records, found.uses)
     },
     remove: async (name) => {
       await enqueue({ job: { op: 'remove', name } })
@@ -232,15 +263,24 @@ export let queue = (
       ) {
         throw new Error('Resend box returned the wrong domain')
       }
+      // Its uses changed while the box was at work: the job still waits.
+      if (
+        job.op === 'setup' && result.domain &&
+        !sameUses(result.domain.uses, job.uses)
+      ) return
       if (job.op !== 'read' || (await state(job.name))?.records !== null) {
         let records = result.domain?.records ?? null
-        await save(job.name, records, result.token)
+        await save(job.name, result.domain, result.token)
         if (!records && job.op === 'read') {
           await bucket.delete(domainKey(job.name))
         } else {
           await bucket.put(
             domainKey(job.name),
-            { records, readAt: now() } satisfies Domain,
+            {
+              records,
+              readAt: now(),
+              ...result.domain?.uses ? { uses: result.domain.uses } : {},
+            } satisfies Domain,
           )
         }
         if (records?.some((r) => !r.arrived)) {

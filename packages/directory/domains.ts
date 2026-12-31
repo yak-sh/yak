@@ -84,7 +84,14 @@ import { planCredit, renewalHost } from '@yaks/platform/domain-host'
 import type { Who } from '@yaks/platform/caller'
 import { vouched } from '@yaks/platform/caller'
 import { type DnsHost, dnsHostOf } from '@yaks/domains/dns-hosts'
-import { elsewhere, toAdd } from '@yaks/domains/setup'
+import {
+  elsewhere,
+  type MailUse,
+  mailUses,
+  toAdd,
+  usesOf,
+} from '@yaks/domains/setup'
+import type { Mail } from '@yaks/domains/attach'
 import {
   answered,
   doh,
@@ -375,6 +382,8 @@ export let pointings = async (
         : own && shut.includes(domain)
         ? (platformSpace(space) ? unswitched : pendingRecords)(own.to)
         : 'Not live yet.'
+      let { email } = live ? {} : await emailOf(env, named, recall)
+      let choices = email ? { email, domain: named.name } : {}
       let pointing: Pointing = glance
         ? {
           ...base,
@@ -382,8 +391,9 @@ export let pointings = async (
           connected: true,
           said: live ? 'Live.' : glance.said,
           ...live ? {} : { directions: nextStep(glance, domain) },
+          ...choices,
         }
-        : { ...base, live, said }
+        : { ...base, live, said, ...choices }
       return [named.eid, pointing] as const
     }))).filter((p) => !!p),
   )
@@ -760,6 +770,48 @@ let renewalOf = async (
   }
 }
 
+/** The email of a domain: its mail domain as its provider has it, and the
+ * choices of it (@yaks/domains/setup `mailUses`), as its Domains row and its
+ * setup step offer them. A `www` name has none, nor has one that opens nothing
+ * with none on. */
+let emailOf = async (
+  env: DomainsHost,
+  host: Hostname,
+  recall: Recall = afresh,
+): Promise<{ mail: Mail | null; email?: MailUse[] }> => {
+  if (host.name.startsWith('www.') || (!host.serves && !host.mail)) {
+    return { mail: null }
+  }
+  let held = host.mail
+  let { sends, receives } = usesOf(held)
+  let [mail, at, elsewhere] = await Promise.all([
+    held
+      ? recall(
+        `mail:${held.name}:${sends}:${receives}`,
+        () => env.mail.read(held),
+      )
+      : null,
+    held ?? recall(`mail at:${host.name}`, () => env.mail.place(host.name)),
+    held && !receives
+      ? recall(`mx:${held.name}`, () => env.mail.elsewhere(held.name))
+        .catch((e) => {
+          report(e, 'look up where a domain takes mail', host.name)
+          return undefined
+        })
+      : undefined,
+  ])
+  return {
+    mail,
+    email: mailUses({
+      at: at.name,
+      mail: held,
+      records: mail?.records,
+      waiting: !!mail && !!(mail.waiting || mail.failed || mail.absent),
+      elsewhere,
+    }),
+  }
+}
+
 // Where a domain's setup stands, as its row on the Domains page says it:
 // whether it serves, and until it does, the records to add where its DNS is
 // managed (@yaks/domains/setup `toAdd`), each marked once it has arrived; its
@@ -782,24 +834,25 @@ let statusOf = async (
   // Cloudflare's hostnames until its DNS is ours (`verified`, ./domain-zone.ts
   // `attachOwned`): it says where the switch stands.
   if (glance) {
-    let now = host.verified ? await standing(env, host, recall) : null
+    let [now, { email }] = await Promise.all([
+      host.verified ? standing(env, host, recall) : null,
+      emailOf(env, host, recall),
+    ])
     return now?.stage == 'active'
-      ? { stage: 'active' }
-      : { stage: 'pending', status: glance.said }
+      ? { stage: 'active', email }
+      : { stage: 'pending', status: glance.said, email }
   }
   let bare = apex(host.name)
   // Its mail is read for a bare name that lists no record too: the read is what
   // asks its mail provider to check them.
-  let [now, mail] = await Promise.all([
+  let [now, { mail, email }] = await Promise.all([
     standing(env, host, recall),
-    host.mail
-      ? recall(`mail:${host.mail.name}`, () => env.mail.read(host.mail!))
-      : null,
+    emailOf(env, host, recall),
   ])
   let live = (now?.stage ?? host.stage) == 'active'
-  // DNS is asked who a bare name's provider is only while something may be
-  // left to add.
-  let type = bare && !bought && (!live || (mail && !ready(mail)))
+  // DNS is asked who a bare name's provider is only while its site may have a
+  // record left to add. The records of its email go at any provider.
+  let type = bare && !bought && !live
     ? await recall(`bare:${host.name}`, () => bareType(env, host.name))
     : undefined
   return {
@@ -808,12 +861,13 @@ let statusOf = async (
     ...bare && !live && !bought && host.serves
       ? { status: (nameservers ? unswitched : pendingRecords)(host.to) }
       : {},
-    ...bare && !type ? {} : toAdd(hostApex(env), host.name, {
-      web: live ? [] : sought(env, host, now),
+    email,
+    ...bought ? {} : toAdd(hostApex(env), host.name, {
+      web: live || (bare && !type) ? [] : sought(env, host, now),
       mail: mail && !ready(mail)
         ? { name: host.mail!.name, records: mail.records }
         : null,
-      held: !live && (!now || !!now.held),
+      held: !live && (!bare || !!type) && (!now || !!now.held),
       bare: type,
     }),
   }

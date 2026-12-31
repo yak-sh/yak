@@ -1,10 +1,11 @@
 // The domain tools ./vocab.json declares (domain_connect, domain_attach,
-// domain_status, domain_detach, domain_search), and what they say.
+// domain_status, domain_mail, domain_detach, domain_search), and what they say.
 // domain_connect prepares a domain for its nameservers to be switched to the
 // host's (`./zone`), after which the host writes every record itself;
 // domain_attach leaves the DNS with the person, who adds each record: of a name
 // below a domain, or of a bare name whose DNS provider takes a record at it.
-// Any other bare name is given none. What a call reaches is ./attach's
+// Any other bare name is given none. Both set up the website alone: domain_mail
+// turns sending from a domain and receiving at it on and off (`./mail`). What a call reaches is ./attach's
 // `Opened`, which the host lends.
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
@@ -31,7 +32,17 @@ import {
   type Their,
 } from './attach.ts'
 import { offerLine, type Rec } from './mod.ts'
-import { foundWords, MAIL_TOO, type ToAdd, toAdd } from './setup.ts'
+import { type Turned, turned } from './mail.ts'
+import {
+  foundWords,
+  MAIL_TOO,
+  mailPurposeOf,
+  receivingLine,
+  sendingLine,
+  type ToAdd,
+  toAdd,
+  usesOf,
+} from './setup.ts'
 import { claimed, type Proposed, proposed } from './theirs.ts'
 import {
   type Checked,
@@ -72,7 +83,7 @@ let bareWay = (name: string, listed?: boolean) =>
     ? 'The easy way needs no records: '
     : `They add no records for ${name}: `) +
   'they change only its nameservers, where they bought it, and that sets up ' +
-  'its web address and mail. ' +
+  'its web address. ' +
   `domain_connect(hostname: '${name}') gives the two to set, and keeps any ` +
   'email it has working.'
 
@@ -155,12 +166,36 @@ let unpointed = (bare: string, to: string) =>
 let noMail = (host: string) =>
   `No mail is set up at ${host}: a www name takes none.`
 
-let dmarc = (mail: string) =>
-  `If the domain has no DMARC policy, add TXT _dmarc.${mail} → v=DMARC1; p=none.`
+// The email choices of a domain with none on, for the person to be asked about.
+let mailOff = (host: string) =>
+  takesMail(host)
+    ? `Email is off for ${host}: this set up the website only, and changed no ` +
+      'email it has elsewhere. Sending from it and receiving at it are ' +
+      'separate choices: ' +
+      `domain_mail(hostname: '${host}', send: true) or receive: true turns ` +
+      'on the one the person asks for.'
+    : noMail(host)
+
+// Which ways a domain's email is on, where only one is.
+let waysOn = (mail: MailDomain) => {
+  let { sends, receives } = usesOf(mail)
+  return sends == receives
+    ? ''
+    : ` Sending is ${sends ? 'on' : 'off'} and receiving is ${
+      receives ? 'on' : 'off'
+    }.`
+}
+
+// The policy a domain set up before sending added one may lack.
+let dmarc = (mail: MailDomain) =>
+  usesOf(mail).sends && mail.dmarc == null
+    ? `If the domain has no DMARC policy, add TXT _dmarc.${mail.name} → v=DMARC1; p=none.`
+    : ''
 
 // The records view of a bare name whose DNS provider takes a record at it: what
 // its row on the Domains page lists under Set it up myself, for an owner who
-// keeps its DNS. Null where it takes none, and where nothing is left to add,
+// keeps its DNS (`web`), and those of the email turned on for it, which any
+// provider takes. Null where it takes none and no email waits, and where nothing is left to add,
 // which is told without asking DNS who it is.
 // `look` reads its web's records, of which a live name has none left.
 let byHand = async (
@@ -173,19 +208,22 @@ let byHand = async (
     look: () => Promise<Reading | null>
   },
 ) => {
-  if (live && (!m || ready(m))) return null
-  let type = await p.bareType(name)
-  if (!type) return null
-  let now = live ? null : await look()
+  let mailing = mail && m && !ready(m)
+    ? { name: mail.name, records: m.records }
+    : null
+  if (live && !mailing) return null
+  let type = live ? undefined : await p.bareType(name)
+  if (!type && !mailing) return null
+  let now = type ? await look() : null
   let view = toAdd(p.platform, name, {
     web: now?.records ?? [],
-    mail: mail && m && !ready(m)
-      ? { name: mail.name, records: m.records }
-      : null,
-    held: !live && (!now || !!now.held),
+    mail: mailing,
+    held: !!type && (!now || !!now.held),
     bare: type,
   })
-  return view.records || view.hint || view.mail ? view : null
+  return view.records || view.hint || view.mail
+    ? { ...view, web: !!type }
+    : null
 }
 
 // That view in the page's words: each record, whether it is there yet, and what
@@ -195,7 +233,7 @@ let byHandText = ({ records = [], hint }: ReturnType<typeof toAdd>) => {
     `${recordLine(r)}  — ${foundWords(r.arrived)}\n    ${r.purpose}`
   let sent = records.filter((r) => r.mail)
   return [
-    ...records.length
+    ...records.length > sent.length
       ? [
         'Only if they ask to keep its DNS where it is (Set it up myself, on ' +
         'its row in Domains), they add these there:',
@@ -244,6 +282,69 @@ let mailAt = (host: string, mail: string) =>
     : `: ${host} itself only shows the site, so it takes no mail`) +
   '.'
 
+// What a place's mail domain says: where it is, who its addresses reach where it
+// receives, and which way is off.
+let mailLine = (
+  host: string,
+  mail: MailDomain | null,
+  space: Named,
+  app: Named | null,
+  apps: Named[],
+) =>
+  !mail ? mailOff(host) : mailAt(host, mail.name) +
+    (usesOf(mail).receives
+      ? ` ${mailboxes(mail.name, space, app, apps)}`
+      : '') +
+    waysOn(mail)
+
+/** What domain_mail answers: what is on now and what that does, and only the
+ * records it added or no longer needs, written for the person where we answer
+ * the domain's DNS and theirs to add or remove anywhere else. */
+export let mailText = (platform: string, host: string, t: Turned): string => {
+  let { at, was, now } = t
+  let line = (r: Line) =>
+    `${recordLine(r)}\n    ${mailPurposeOf(platform, at, r)}`
+  let list = (all: Line[]) => all.map(line).join('\n')
+  let said = (what: string, on: boolean, had: boolean, does: string) =>
+    `${what} is ${on == had ? '' : 'now '}${on ? `on. ${does}` : 'off.'}`
+  return [
+    said(`Sending from ${at}`, now.sends, was.sends, sendingLine(at)),
+    said(`Receiving at ${at}`, now.receives, was.receives, receivingLine(at)),
+    ...t.mail && at != host
+      ? [`Any email at ${host} itself stays as it is.`]
+      : [],
+    ...now.sends && !now.receives
+      ? [`Replies to an address at ${at} arrive only where it receives email.`]
+      : [],
+    ...t.added.length
+      ? [
+        (t.ours
+          ? `We answer DNS for ${host}, so these records are written. There ` +
+            'is nothing for the person to add:'
+          : `The person adds these records where ${host}'s DNS is managed, ` +
+            'and changes no others:') + `\n\n${list(t.added)}`,
+      ]
+      : [],
+    ...t.waiting
+      ? [
+        t.ours
+          ? 'Its records are written here within a few minutes. ' +
+            `domain_status(hostname: '${host}') says when it is ready.`
+          : 'Its records are still being prepared. ' +
+            `domain_status(hostname: '${host}') lists them in a few minutes.`,
+      ]
+      : [],
+    ...t.removed.length
+      ? [
+        (t.ours
+          ? 'These records are no longer needed and were removed:'
+          : 'These records are no longer needed. The person can remove them:') +
+        `\n\n${list(t.removed)}`,
+      ]
+      : [],
+  ].join('\n\n')
+}
+
 // A mail record's line in domain_status, marked as a step's reading marks it.
 let arrival = (r: Line) => `${r.arrived ? '✓' : '…'}${recordLine(r).slice(1)}`
 
@@ -274,6 +375,7 @@ export let connectedText = (
   where: string,
   c: Connected & { dnssec?: boolean },
   serving: string = `www.${domain}`,
+  mail: MailDomain | null = null,
 ): string => {
   let sending = serving == domain ? `www.${domain}` : domain
   let at = c.registrar ? ` at ${c.registrar}` : ''
@@ -321,8 +423,9 @@ export let connectedText = (
       : [],
     c.email
       ? `${domain} has email. Its mail records were copied, so its email ` +
-        `keeps working as it is. Mail the site sends goes at mail.${domain}.`
-      : `${domain} has no email today. Mail the site sends goes at ${domain}.`,
+        'keeps working as it is.'
+      : `${domain} has no email today.`,
+    mail ? `${mailAt(domain, mail.name)}${waysOn(mail)}` : mailOff(domain),
     c.lacking.length
       ? 'These live records could not be copied. Each stops answering once ' +
         'the nameservers change unless it is added by hand:\n\n' +
@@ -527,7 +630,6 @@ export let runs = <
     // opens is kept: one serving, and the other sending to it.
     let naming = async (bare: boolean) => {
       let at = new Date().toISOString()
-      let mail = held[1]?.mail ?? await p.mail.place(domain)
       let row = (name: string, to: string | null, had?: R): Bundle => ({
         entity: { eid: had?.eid ?? mint() },
         hostname: {
@@ -536,7 +638,6 @@ export let runs = <
           ...had ? {} : { name, stage: 'pending', verification: {}, at },
         },
         ...had?.trashed ? { trashed: null } : {},
-        ...name == domain && !had?.mail ? { mail_domain: mail } : {},
       })
       await p.apply(
         bare
@@ -581,7 +682,13 @@ export let runs = <
       await naming(false)
       let c = agreed ? await checked(ports, of).catch(unprepared) : undefined
       let change = await proposed(ports, of).catch(unprepared)
-      return saying(theirsText(domain, place(space, app), their, change, c))
+      let mail = held[1]?.mail
+      return saying(
+        `${theirsText(domain, place(space, app), their, change, c)}\n\n` +
+          (mail
+            ? `${mailAt(domain, mail.name)}${waysOn(mail)}`
+            : mailOff(domain)),
+      )
     }
     let serving = www
     let zones = p.zones(domain)
@@ -622,7 +729,13 @@ export let runs = <
       serving = bare ? domain : www
       await naming(bare)
     }
-    let text = connectedText(domain, place(space, app), c, serving)
+    let text = connectedText(
+      domain,
+      place(space, app),
+      c,
+      serving,
+      held[1]?.mail,
+    )
     if (c.stands != 'switch' || !their?.point && !their?.problem) {
       return saying(text)
     }
@@ -734,14 +847,8 @@ export let runs = <
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
       return saying([
         `${name} is attached to ${place(space, app)}. ${stands}`,
-        ...mail
-          ? [
-            `${mailAt(name, mail.name)} ${
-              mailboxes(mail.name, space, app, await p.apps())
-            }`,
-          ]
-          : [],
-        ...bought || (live && (!m || ready(m))) ? [] : [bareWay(name, !!view)],
+        mailLine(name, mail, space, app, await p.apps()),
+        ...bought || live ? [] : [bareWay(name, !!view?.web)],
         ...listed ? [listed] : [],
         ...view && mail && m && !ready(m) && !m.records.length
           ? [unready(name, mail.name, m)]
@@ -749,7 +856,7 @@ export let runs = <
         ...bought || live ? [] : [STEPPED(name)],
       ].join('\n\n'))
     }
-    let staged = (eid: string, mail: MailDomain | null = null): Bundle => ({
+    let staged = (eid: string): Bundle => ({
       entity: { eid },
       hostname: {
         serves: aim,
@@ -762,10 +869,9 @@ export let runs = <
         },
       },
       ...mine?.trashed ? { trashed: null } : {},
-      ...mail ? { mail_domain: mail } : {},
     })
     // The nameserver path reserves the name and its destination, without
-    // buying a custom hostname or setting up mail nobody can configure yet.
+    // buying a custom hostname. Email already on for it keeps its records.
     if (
       apex(name) && !bought && !(mine && established(mine)) &&
       (zoned || !await p.bareType(name))
@@ -776,10 +882,10 @@ export let runs = <
         to ? unpointed(name, to) : bareServing(name, app, to, false, reached),
         false,
         mail,
-        null,
+        mail ? await p.mail.read(mail) : null,
+        () => Promise.resolve(null),
       )
     }
-    // An attachment on the records path gets any mail it was missing.
     if (mine) {
       let lost = (mine.stage == 'error' || mine.trashed ||
         (mine.to && mine.stage != 'active') ||
@@ -789,8 +895,7 @@ export let runs = <
       let verification = custom ? p.challenge(custom) : {}
       // Not serving yet, its records are a step for the space's owners.
       let stepped = !!custom || mine.stage != 'active'
-      let mail = mine.mail ??
-        (takesMail(name) ? await p.mail.place(name) : null)
+      let mail = mine.mail
       await p.apply([{
         entity: { eid: mine.eid },
         hostname: {
@@ -805,7 +910,6 @@ export let runs = <
             : {},
         },
         ...mine.trashed ? { trashed: null } : {},
-        ...mine.mail || !mail ? {} : { mail_domain: mail },
       }])
       let m = mail ? await p.mail.setUp(mail) : null
       let row = custom && (await p.hosts()).find((h) => h.eid == mine.eid)
@@ -828,18 +932,14 @@ export let runs = <
       return saying(
         `${name} is attached to ${place(space, app)}. ${
           serving(name, app, to, !stepped, reached)
-        }\n\n${
-          mail
-            ? `${mailAt(name, mail.name)} ${
-              mailboxes(mail.name, space, app, await p.apps())
-            }`
-            : noMail(name)
-        }\n\n` +
+        }\n\n${mailLine(name, mail, space, app, await p.apps())}\n\n` +
           (recs.length
             ? `Its records, where ${name}'s DNS is managed:\n\n` +
               recs.map(recordLine).join('\n') +
               (now?.read ? `\n\n${now.read}` : '') +
-              (mail && m?.records.length ? `\n\n${dmarc(mail.name)}` : '')
+              (mail && m?.records.length && dmarc(mail)
+                ? `\n\n${dmarc(mail)}`
+                : '')
             : mail && m
             ? unready(name, mail.name, m)
             : '') +
@@ -847,11 +947,10 @@ export let runs = <
       )
     }
     p.reachable()
-    let mail = takesMail(name) ? await p.mail.place(name) : null
     // Reserve the name before spending a custom hostname on it. If the
     // provider refuses the attachment, return its reservation.
     let eid = mint()
-    await p.apply([staged(eid, mail)])
+    await p.apply([staged(eid)])
     let custom
     try {
       custom = await asked(p.provision(name))
@@ -870,40 +969,30 @@ export let runs = <
     if (!read) {
       throw refuse('conflict', `${name} was detached while attaching`)
     }
-    // Mail in the same list as the web, so the person adds them at once.
-    let m = mail ? await p.mail.setUp(mail) : null
     if (apex(name)) {
       let live = stage == 'active'
       let stands = bareServing(name, app, to, live, reached)
       return await bare(
         stands,
         live,
-        mail,
-        m,
+        null,
+        null,
         () => Promise.resolve(now),
       )
     }
-    let mailed = mail && m
-      ? `${mailAt(name, mail.name)} ${
-        m.records.length
-          ? `The last ${m.records.length} records above are for mail. `
-          : unready(name, mail.name, m) + ' '
-      }${mailboxes(mail.name, space, app, await p.apps())}\n\n${
-        m.records.length ? dmarc(mail.name) + '\n\n' : ''
-      }`
-      : `${noMail(name)}\n\n`
-    let listed = [...recs, ...m?.records ?? []]
     return saying(
       `${name} is attached to ${place(space, app)}. ${
         serving(name, app, to, stage == 'active', reached)
       }\n\n` +
-        (listed.length
+        (recs.length
           ? `Set these records where ${name}'s DNS is managed:\n\n` +
-            listed.map(recordLine).join('\n')
+            recs.map(recordLine).join('\n')
           : 'Its records are not ready yet; domain_status lists them once ' +
             'they are.') +
         '\n\n' +
-        `${read}\n\n${mailed}DNS usually takes minutes and can take a ` +
+        `${read}\n\n${
+          mailOff(name)
+        }\n\nDNS usually takes minutes and can take a ` +
         'day. The domain is live within minutes of its last record being ' +
         `found. domain_status(hostname: '${name}') says where it is.` +
         `\n\n${STEPPED(name)}`,
@@ -958,18 +1047,13 @@ export let runs = <
       listed = false,
     ) => {
       if (!mail && !takesMail(name)) return `· ${noMail(name)}`
-      if (!mail) {
-        return apex(name) && !ours && !listed
-          ? '… mail: none yet — it comes with the nameserver change'
-          : `… mail: none yet — domain_attach(hostname: '${name}') again ` +
-            'gives it mail'
-      }
+      if (!mail) return `· ${mailOff(name)}`
       let m = had ?? await p.mail.read(mail)
-      let them = mailboxes(mail.name, space, app, apps)
-      // A bare name's mail records are written once its DNS is the
-      // host's, so only its records view lists them, and no policy record
-      // is asked of its owner.
-      let policy = apex(name) ? '' : `\n${dmarc(mail.name)}`
+      let them =
+        (usesOf(mail).receives ? mailboxes(mail.name, space, app, apps) : '') +
+        waysOn(mail)
+      let hint = dmarc(mail)
+      let policy = ours || !hint ? '' : `\n${hint}`
       if (ready(m)) {
         return `✓ mail: ${
           m.records.length
@@ -977,12 +1061,7 @@ export let runs = <
             : `${mail.name} sends through this platform's own account`
         }. ${them}${policy}`
       }
-      if (apex(name) && !listed) {
-        return ours
-          ? `… mail at ${mail.name} is still being set up. ${them}`
-          : `… mail at ${mail.name} is not set up yet: it comes with the ` +
-            `nameserver change. ${them}`
-      }
+      if (ours) return `… mail at ${mail.name} is still being set up. ${them}`
       if (!m.records.length) {
         return `${m.absent ? '✗' : '…'} mail: ${unready(name, mail.name, m)}`
       }
@@ -1076,7 +1155,7 @@ export let runs = <
         })
         : null
       let listed = view && (view.records || view.hint) ? byHandText(view) : null
-      let stands = bare && !live && !ours && !view && row.to
+      let stands = bare && !live && !ours && !view?.web && row.to
         ? unpointed(row.name, row.to)
         : (bare ? bareServing : serving)(row.name, app, row.to, live, reached)
       lines.push(
@@ -1094,7 +1173,7 @@ export let runs = <
             : bare
             ? []
             : [now.read],
-          ...bare && !live && !ours ? [bareWay(row.name, !!view)] : [],
+          ...bare && !live && !ours ? [bareWay(row.name, !!view?.web)] : [],
           ...listed ? [listed] : [],
           ...now && !bare && !live ? now.records.map(recordLine) : [],
           await mailStatus(row.name, row.mail, app, ours, m, !!view),
@@ -1102,6 +1181,60 @@ export let runs = <
       )
     }
     return saying(lines.join('\n\n'))
+  },
+  domain_mail: async (call) => {
+    let args = argsOf(call)
+    let typed = hostname(args.hostname)
+    let name = bareOf(typed) ?? typed
+    let flag = (v: unknown) => typeof v == 'boolean' ? v : undefined
+    let want = { send: flag(args.send), receive: flag(args.receive) }
+    if (want.send == null && want.receive == null) {
+      throw refuse(
+        'arguments',
+        'Say what to turn on or off: send, receive, or both.',
+      )
+    }
+    let p = await reach.domains(args, 'owner', false)
+    let { space } = p
+    let row = (await p.hosts()).find((h) => h.name == name && !h.trashed)
+    if (!row) {
+      throw refuse(
+        'missing',
+        refusalWords(
+          `${space.slug} has no domain ${name}. `,
+          commandRef('domain_attach'),
+          ' adds it first, and changes nothing at a bare domain’s site or email',
+        ),
+      )
+    }
+    if (!takesMail(name)) throw refuse('arguments', noMail(name))
+    if (!row.serves && (want.send || want.receive)) {
+      throw refuse(
+        'arguments',
+        `Choose what ${name} opens in Domains first, so its email has a place ` +
+          'to go.',
+      )
+    }
+    let t = await turned(
+      {
+        graph: p.connecting.graph,
+        zones: p.zones,
+        mail: p.mail,
+        resolve: p.resolve,
+        apply: p.apply,
+      },
+      row,
+      space.eid,
+      want,
+    ).catch((e) => {
+      failing(p, 'domain_mail')(e)
+      throw refuse(
+        'unavailable',
+        `Email for ${name} could not be changed right now. Try again in a ` +
+          'few minutes.',
+      )
+    })
+    return saying(mailText(p.platform, name, t))
   },
   domain_detach: async (call) => {
     let args = argsOf(call)

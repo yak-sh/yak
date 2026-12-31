@@ -3,7 +3,11 @@
 // POST brings one piece back finished, a letter retrieved or a domain read.
 import { bodyOf, BucketUnavailable, holding } from '@yaks/blob'
 import type { Clock } from '@yaks/fp'
-import type { DomainRecord, Incoming } from '@yaks/host/senders'
+import {
+  type DomainRecord,
+  type Incoming,
+  sendingReady,
+} from '@yaks/host/senders'
 import { PollUnavailable, type Queue } from './box-queue.ts'
 import {
   authorized,
@@ -119,17 +123,13 @@ export let door = async (
         }
         await host.received(letters)
       },
-      async (name, records, token) => {
-        if (!records) {
+      async (name, domain, token) => {
+        if (!domain) {
           await keys.drop(name)
           return
         }
-        await host.publish(name, records)
-        await keys.keep(
-          name,
-          !!records.length && records.every((r) => r.arrived),
-          token,
-        )
+        await host.publish(name, domain.records)
+        await keys.keep(name, sendingReady(domain), token)
       },
     )
   let work = (host.during?.(finish) ?? finish()).catch((error) => {

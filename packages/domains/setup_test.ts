@@ -8,7 +8,6 @@ import {
   leaveBe,
   lineOf,
   lookedUp,
-  mailChoices,
   mailPurposeOf,
   onlyForwards,
   planned,
@@ -178,24 +177,6 @@ test('a bare domain attaches www, and the bare name to it; a name below attaches
     }),
     [{ name: 'shop.ada.com' }],
   )
-})
-
-test('a domain that takes mail keeps it at mail.<domain>; one with none is offered the bare domain first', async () => {
-  let found = await lookedUp(LOVEDFIRST, 'lovedfirst.org')
-  equal(mailChoices(found), [
-    {
-      at: 'mail.lovedfirst.org',
-      recommended: true,
-      note: 'Email already at lovedfirst.org keeps working.',
-    },
-    { none: true },
-  ])
-  let none = await lookedUp(CLOUDFLARE_NS, 'ada.com')
-  equal(mailChoices(none), [
-    { at: 'ada.com', recommended: true },
-    { at: 'mail.ada.com' },
-    { none: true },
-  ])
 })
 
 test('the site token is the 32 hex digits of the hostname row eid', () => {

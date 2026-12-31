@@ -1,6 +1,7 @@
-// A space's own domain takes mail (D-415): domain_attach puts the mail domain
-// at the domain, or at mail.<domain> beside mail it already takes or below its
-// apex (none at a www name), and answers its records in the list with the web's; domain_status
+// A space's own domain takes mail (D-415): domain_mail turns sending and
+// receiving on and off, at the domain, or at mail.<domain> beside mail it
+// already takes or below its apex (none at a www name), and answers only the
+// records each needs; domain_status
 // reads each record's arrival from the provider; domain_detach retains it in the trash,
 // and the person's release removes it, or finds nothing to remove where the
 // provider has no key.
@@ -41,24 +42,55 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
       ).sort()
     let attach = (hostname: string, app?: string) =>
       agent.tool('domain_attach', { space: ada, hostname, app })
+    let mail = (hostname: string, want: Record<string, boolean>) =>
+      agent.tool('domain_mail', { space: ada, hostname, ...want })
+    // Each record an answer lists, by its type and name.
+    let lines = (said: string) =>
+      [...said.matchAll(/^  ([A-Z]+)  (\S+)  →/gm)].map((m) =>
+        `${m[1]} ${m[2]}`
+      )
     let status = (hostname: string) =>
       agent.tool('domain_status', { space: ada, hostname })
 
     for (let name of [bare, taken]) {
       k.dns.ns(name, 'ada.ns.cloudflare.com')
     }
-    // No MX: mail is at the domain, and its records follow the web's.
+    // Attaching sets up the website alone.
     let said = await attach(bare)
-    assertStringIncludes(said, `Mail is at ${bare}.`)
     assertStringIncludes(said, `_cf-custom-hostname.${bare}`)
-    assertStringIncludes(said, `recipes@${bare}`)
-    assertStringIncludes(said, `such as clerk@${bare}`)
+    assertStringIncludes(said, `Email is off for ${bare}`)
+    assert(!said.includes('_domainkey'), said)
+    assertEquals(held(), [])
+
+    // Receiving alone adds its MX and the signing key, and nothing for sending.
+    let received = await mail(bare, { receive: true })
+    assertStringIncludes(received, `Receiving at ${bare} is now on.`)
+    assertStringIncludes(received, `Sending from ${bare} is off.`)
+    assertEquals(lines(received), [
+      `TXT resend._domainkey.${bare}`,
+      `MX ${bare}`,
+    ])
     assertEquals(held(), [bare])
+    assertStringIncludes(await status(bare), `recipes@${bare}`)
+
+    // Sending then adds only its own.
+    assertEquals(lines(await mail(bare, { send: true })), [
+      `MX send.${bare}`,
+      `TXT send.${bare}`,
+      `CNAME rsend.${bare}`,
+      `TXT _dmarc.${bare}`,
+    ])
+    // Off again, the same ones can go, and receiving stays.
+    let off = await mail(bare, { send: false })
+    assertStringIncludes(off, 'The person can remove them')
+    assertEquals(lines(off).length, 4)
+    assertStringIncludes(off, `Receiving at ${bare} is on.`)
+    await mail(bare, { send: true })
 
     // Status reads each record's arrival from the provider.
     assertStringIncludes(
       await status(bare),
-      `… mail: 0 of 5 records at ${bare} have arrived.`,
+      `… mail: 0 of 6 records at ${bare} have arrived.`,
     )
     let proof = k.cloudflare.hostname(bare).ownership_verification!
     k.dns.txt(proof.name, proof.value)
@@ -67,6 +99,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
     await status(bare)
     k.dns.ns(bare, 'dns1.namecheaphosting.com.')
     api.arrive(bare)
+    k.dns.txt(`_dmarc.${bare}`, 'v=DMARC1; p=none')
     assertStringIncludes(
       await status(bare),
       `✓ mail: every record at ${bare} has arrived`,
@@ -74,35 +107,45 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
 
     // An MX already there: mail.<domain>, and their mailboxes keep working.
     k.dns.mx(taken, '10 mx.elsewhere.example.')
-    let beside = await attach(taken, 'recipes')
-    assertStringIncludes(beside, `Mail is at mail.${taken}`)
-    assertStringIncludes(beside, `Every address at mail.${taken} reaches`)
+    await attach(taken, 'recipes')
+    let beside = await mail(taken, { send: true, receive: true })
+    assertStringIncludes(beside, `Receiving at mail.${taken} is now on.`)
+    assertStringIncludes(beside, `Any email at ${taken} itself stays as it is.`)
+    assert(!lines(beside).includes(`MX ${taken}`), beside)
+    assertStringIncludes(
+      await status(taken),
+      `Every address at mail.${taken} reaches`,
+    )
 
-    // Below a bare name the CNAME leaves no room for an MX, and its owner adds
-    // the web's records and the mail's.
-    let under = await attach(below)
-    assertStringIncludes(under, `Mail is at mail.${below}`)
-    assertStringIncludes(under, `  CNAME  ${below}  →`)
+    // Below a bare name the CNAME leaves no room for an MX.
+    assertStringIncludes(await attach(below), `  CNAME  ${below}  →`)
+    let under = await mail(below, { send: true, receive: true })
     assertStringIncludes(
       under,
       `  MX  mail.${below}  →  receive.forge.rmta.net  (priority 10)`,
     )
-    assertStringIncludes(under, `TXT _dmarc.mail.${below} → v=DMARC1; p=none`)
+    assertStringIncludes(
+      under,
+      `  TXT  _dmarc.mail.${below}  →  v=DMARC1; p=none`,
+    )
     assertStringIncludes(
       await status(below),
-      `… mail: 0 of 5 records at mail.${below} have arrived.`,
+      `… mail: 0 of 6 records at mail.${below} have arrived.`,
     )
 
     // A www name takes none.
     assertStringIncludes(await attach(www), `No mail is set up at ${www}`)
     assertStringIncludes(await status(www), `No mail is set up at ${www}`)
 
-    // A domain attached before it took mail gets it when attached again.
+    // One connected before these were separate keeps both, shown as on.
     await meta(k).apply([{
       hostname: { name: legacy, serves: eids[ada], stage: 'active' },
+      mail_domain: { name: legacy, via: 'resend' },
     }])
-    assertStringIncludes(await status(legacy), '… mail: none yet')
     assertStringIncludes(await attach(legacy), `Mail is at ${legacy}`)
+    let kept = await mail(legacy, { send: true })
+    assertStringIncludes(kept, `Sending from ${legacy} is on.`)
+    assertStringIncludes(kept, `Receiving at ${legacy} is on.`)
     assertEquals(
       held(),
       [bare, `mail.${taken}`, `mail.${below}`, legacy].sort(),
@@ -170,6 +213,12 @@ test('a domain is released for good where the mail provider has no key', async (
     let agent = connector(k, cookie)
     let name = unique('keyless') + '.org'
     await agent.tool('domain_attach', { space: ada, hostname: name })
+    await agent.tool('domain_mail', {
+      space: ada,
+      hostname: name,
+      send: true,
+      receive: true,
+    })
     await agent.tool('domain_detach', { space: ada, hostname: name })
     let host = (await k.dir.hosts((await k.dir.space(ada))!)).find((h) =>
       h.name == name
@@ -192,6 +241,12 @@ test('a domain is released for good where the box removes its mail', async () =>
     let agent = connector(k, cookie)
     let name = `shop.${unique('boxed')}.org`
     await agent.tool('domain_attach', { space: ada, hostname: name })
+    await agent.tool('domain_mail', {
+      space: ada,
+      hostname: name,
+      send: true,
+      receive: true,
+    })
     await agent.tool('domain_detach', { space: ada, hostname: name })
     let host = (await k.dir.hosts((await k.dir.space(ada))!)).find((h) =>
       h.name == name

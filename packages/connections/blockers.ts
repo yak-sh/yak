@@ -67,6 +67,7 @@ import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
 import { connectAsk } from '@yaks/domains/settings'
+import type { MailUse } from '@yaks/domains/setup'
 import { platformSpace } from '@yaks/platform/names'
 import {
   BLOCKER,
@@ -125,6 +126,10 @@ export type Blocker = {
   address: string
   directions?: string
   after?: string[]
+  /** a domain's email choices, each turned on or off in the step, and the
+   * domain they are of */
+  email?: MailUse[]
+  domain?: string
 }
 
 /** A domain as it stands live: its name, the app it serves (none for the
@@ -140,6 +145,9 @@ export type Pointing = {
   said: string
   connected?: boolean
   directions?: string
+  /** its email choices, and the hostname they are of */
+  email?: MailUse[]
+  domain?: string
 }
 
 /** A connection as the space holds it. */
@@ -403,6 +411,7 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       title: `Connect ${d.name}`,
       state: d.live ? 'done' : 'unpointed',
       directions: d.directions ?? d.said,
+      ...d.email && !d.live ? { email: d.email, domain: d.domain } : {},
       go: 'Continue with the Operator',
       href: d.connected ? chat : `${chat}?${new URLSearchParams({
         say: connectAsk(d.name, platformSpace(asked.space)),

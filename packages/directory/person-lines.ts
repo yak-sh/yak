@@ -172,6 +172,7 @@ let DIRECTORY_VIEWS = [
   'done',
   // A space's domains and phone numbers (space-pages).
   'hostname',
+  'mail_domain',
   'domain_order',
   'phone_line',
   // Their invite: its code, and each friend who signs up with

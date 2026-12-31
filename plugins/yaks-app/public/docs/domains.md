@@ -202,9 +202,9 @@ then.
 
 When the domain has email, its mail records are copied over, so the mailboxes
 they have keep working through the switch with nothing to do. Say so before they
-ask; it is what people worry about most. Mail the site sends goes at
-`mail.<domain>` when the domain already has email, and at the domain itself when
-it has none (see "Mail at the domain" below).
+ask; it is what people worry about most. Connecting turns on no email of ours.
+Sending from the domain and receiving at it are separate choices (see "Mail at
+the domain" below).
 
 When `domain_connect` lists live records it could not copy, each one stops
 answering once the nameservers change. Settle every one before the person
@@ -338,21 +338,23 @@ This section and the ones after it, through "Troubleshooting a domain that stays
 pending", are for a person who keeps managing their own DNS: they add the
 records where that DNS is. Use this path for customer domains.
 
-- `domain_attach(app?, hostname, to?)` lists the site and ownership TXT records
-  alongside any available mail records. A `www` name takes no mail. If the DNS
-  provider does not take a site record at a bare domain, the tool only saves the
-  attachment and its setup step. It does not provision the web address or mail.
-  With `app`, the domain is attached to that app; without it, to the space. With
-  `to`, another domain already attached to the same place, this one sends every
-  visitor there once both are live, instead of serving the place itself.
-  Attaching an attached domain again sets `to`, retries mail setup on the
-  records path, and restores an attachment from the trash, as Restore on the
-  space's **Trash** page does. Only an owner may attach a domain.
+- `domain_attach(app?, hostname, to?)` lists the site and ownership TXT records.
+  It sets up the website only and turns on no email. If the DNS provider does
+  not take a site record at a bare domain, the tool only saves the attachment
+  and its setup step. It does not provision the web address. With `app`, the
+  domain is attached to that app; without it, to the space. With `to`, another
+  domain already attached to the same place, this one sends every visitor there
+  once both are live, instead of serving the place itself. Attaching an attached
+  domain again sets `to`, retries the setup of email already on, and restores an
+  attachment from the trash, as Restore on the space's **Trash** page does. Only
+  an owner may attach a domain.
 - `domain_status(hostname?)` — reports what each domain points at, which of its
   web records have been found (see "Provisioning status" below), and which of
   its mail records have arrived. While a bare domain waits, the answer gives the
   nameserver change first, and lists records only where its DNS provider takes
   one there. Omit `hostname` to list every domain in the space.
+- `domain_mail(hostname, send?, receive?)` turns sending from a domain, or
+  receiving at it, on or off (see "Mail at the domain" below).
 - `domain_detach(hostname)` — moves the attachment to the trash. The name and
   its mail stay held. The app keeps its data, files and `<space>.yaks.app`
   address. `domain_attach` restores the attachment.
@@ -408,11 +410,27 @@ site record for as long as the domain should serve on yaks.app.
 
 ## Mail at the domain
 
-An attached domain takes mail for the place it serves, so a township can have
-`clerk@example.org`. A `www` name (`www.example.org`) takes none: attaching it
-sets no mail up. Mail at the bare domain comes with connecting it by its
-nameservers (`domain_connect`), or with its records where those are listed.
-Where the mail goes depends on what the domain already has:
+Connecting or attaching a domain sets up its website and no email. There are two
+separate choices, each turned on when the person wants it and off again later,
+with `domain_mail`, under **Email** on the domain's row in Domains, or in its
+step in Finish setting up:
+
+- **Sending** (`send: true`): this space and its apps can write from addresses
+  at the domain. It adds a signing key, records that report bounced email, and a
+  DMARC policy (`v=DMARC1; p=none`, which blocks nothing) if the domain has
+  none.
+- **Receiving** (`receive: true`): email sent to the domain arrives here, so a
+  township can have `clerk@example.org`. It adds one MX record, and a signing
+  key if sending is off.
+
+Turn on only what the person asks for, or what something they want needs. When
+they want an address for an app at their domain, offer the one it needs:
+receiving to get letters there, sending to write from it. An address at
+`yaks.app` works without either.
+
+A domain connected before these were separate keeps both, shown as on. A `www`
+name takes no email; use its bare domain. Where the email goes depends on what
+the domain already has:
 
 - **A bare domain that takes no mail** (no MX record at `example.org`): mail is
   at the domain itself, `clerk@example.org`.
@@ -431,12 +449,15 @@ address is the app's. A space owner can choose a sender address at the verified
 mail domain when asking the Operator to write a letter. Replies from the inbox
 use the address that received the original letter.
 
-Mail needs DNS records of its own. `domain_attach` lists them beside the web
-ones. If `domain_attach` says mail setup is pending, use `domain_status` to see
-the records when they're ready. Copy the exact names, values and MX priorities.
-`domain_status` also reports which of them have arrived. If the mail domain has
-no DMARC policy, add a TXT record at `_dmarc.<mail-domain>` with
-`v=DMARC1; p=none`.
+Email the domain has with another service is never changed. Receiving is refused
+at a name whose email already goes elsewhere.
+
+On a domain whose nameservers are ours, or one bought on yaks.app, turning one
+on writes its records and turning it off removes them. Anywhere else
+`domain_mail` lists only the records that choice needs, for the person to add.
+If they are still being prepared, `domain_status` lists them when they're ready
+and says which have arrived. Copy the exact names, values and MX priorities.
+Turning one off lists the records the person can remove.
 
 ## The owners' setup step
 

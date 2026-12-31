@@ -32,6 +32,10 @@ import { provisionAccount, type Tenant } from '@yaks/cloudflare/tenant'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Rec } from '@yaks/domains'
 import type { Mail } from '@yaks/domains/attach'
+import { published, recOf } from '@yaks/domains/mail'
+import { withPolicy } from '@yaks/mail/domains'
+import type { DomainRecord } from '@yaks/host/senders'
+import { platformSpace } from '@yaks/platform/names'
 import {
   type Glanced,
   glanced,
@@ -383,12 +387,7 @@ let idOf = (v: unknown): string | undefined =>
   typeof v == 'string' ? v : (v as { eid?: string } | null)?.eid ?? undefined
 
 let mailRecords = (mail: Pick<Mail, 'records'>): Rec[] =>
-  mail.records.map((r): Rec => ({
-    type: r.type,
-    name: r.name,
-    content: r.value,
-    ...r.priority == null ? {} : { priority: r.priority },
-  }))
+  mail.records.map(recOf)
 
 // The records a zone holds for a hostname of ours: its site, its proof of
 // ownership and its mail.
@@ -417,7 +416,7 @@ export type AttachOwned = (
 
 /** A name whose DNS is ours attached to its place, and every record that
  * takes: a `hostname` row and its custom hostname, marked verified since we
- * hold its DNS, and its mail. A `www` name takes no mail. */
+ * hold its DNS, and the records of the email turned on for it. */
 export let attachOwned =
   (env: DomainsHost, graph: Graph): AttachOwned =>
   async (
@@ -427,7 +426,7 @@ export let attachOwned =
     method: 'http' | 'txt' = 'http',
   ) => {
     let at = new Date().toISOString()
-    let [held] = await graph.read(line`.hostname.name=${name}`)
+    let [held] = await graph.read(line`.hostname.name=${name}&?mail_domain`)
     let row = held?.hostname as
       | { serves?: unknown; space?: unknown }
       | undefined
@@ -438,9 +437,7 @@ export let attachOwned =
       throw new Error(`${name} is already held by another space`)
     }
     let eid = held?.entity.eid ?? crypto.randomUUID()
-    let had = held?.mail_domain as MailDomain | undefined
-    let mail = had ??
-      (name.startsWith('www.') ? undefined : await env.mail.place(name))
+    let mail = held?.mail_domain as MailDomain | undefined
     if (!held) {
       await graph.apply([{
         entity: { eid },
@@ -452,7 +449,6 @@ export let attachOwned =
           verification: {},
           at,
         },
-        ...mail ? { mail_domain: mail } : {},
       }])
     }
     let custom = await customOf(env, name) ?? await provision(env, name, method)
@@ -467,14 +463,13 @@ export let attachOwned =
       entity: { eid },
       hostname: { verification, at },
       verified: { at },
-      ...held && mail && !had ? { mail_domain: mail } : {},
     }])
     let m = mail ? await env.mail.setUp(mail) : { records: [] }
     return given(env, name, verification, m)
   }
 
 // A name of a connected domain that a host of ours sends on: shown to be its
-// owner's, since we hold its DNS, and given its mail. Cloudflare is asked for no
+// owner's, since we hold its DNS, with the records of the email turned on for it. Cloudflare is asked for no
 // hostname, since the name never reaches it.
 let holding =
   (env: DomainsHost, graph: Graph) =>
@@ -489,16 +484,14 @@ let holding =
     ) {
       throw new Error(`${name} is not held by the space its zone was made for`)
     }
-    let had = held.mail_domain as MailDomain | undefined
-    let mail = had ?? await env.mail.place(name)
+    let mail = held.mail_domain as MailDomain | undefined
     let at = new Date().toISOString()
     let lifted = await unveiled(graph.read, { name, serves: serves ?? null })
     await graph.apply([...lifted, {
       entity: { eid: held.entity.eid },
       verified: { at },
-      ...had ? {} : { mail_domain: mail },
     }])
-    return mailRecords(await env.mail.setUp(mail))
+    return mail ? mailRecords(await env.mail.setUp(mail)) : []
   }
 
 // While a name of a connected domain still shows its old site, it is pointed
@@ -608,6 +601,30 @@ export let zonePorts = (
   zones: zonesOf(env, space, name, graph),
   resolve: (name, type) => lookup(env, name, type),
 })
+
+/** Write the records the mail provider answered late for the mail domain `name`,
+ * where the hostname it is of has its DNS here. */
+export let publishMail = async (
+  env: DomainsHost,
+  name: string,
+  records: DomainRecord[],
+): Promise<void> => {
+  let dir = env.directory()
+  let at = await dir.serves(name) ??
+    (name.startsWith('mail.') ? await dir.serves(name.slice(5)) : null)
+  let mail = at?.host.mail
+  if (!at || mail?.name != name || at.space.trashed) return
+  let graph = graphOf(env), space = at.space
+  await published(
+    {
+      graph,
+      zones: (domain) =>
+        zonesOf(env, space.eid, domain, graph, platformSpace(space)),
+    },
+    { host: at.host.name, space: space.eid, mail },
+    withPolicy(mail, records),
+  )
+}
 
 /** The zone made for `space` that `name` is in, and whether another name still
  * uses it (@yaks/domains/zone `zoneAt`), or null where there is none. */

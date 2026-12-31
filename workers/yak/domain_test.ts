@@ -19,7 +19,6 @@ import {
 import { parseHTML } from 'linkedom'
 import { blockers, blockersHeld } from '@yaks/connections/blockers'
 import { pendingRecords } from '@yaks/domains/settings'
-import { MAIL_TOO } from '@yaks/domains/setup'
 import { blockersSteps } from '@yaks/connections/blockers-view'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { domainsOf, spaceDomains } from '@yaks/dashboard/space-pages'
@@ -1558,7 +1557,7 @@ test('domain_attach and domain_status give a bare name the records its page list
       )
     }
     assertEquals(recordLines(said).length, records.length, said)
-    assertStringIncludes(said, MAIL_TOO)
+    assertStringIncludes(said, `Email is off for ${bare}`)
     assert(!/apex|flatten|Namecheap|Cloudflare/i.test(said), said)
   }
 })

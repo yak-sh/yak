@@ -14,7 +14,8 @@ import {
   Stack,
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
-import { foundWords, MAIL_TOO } from './setup.ts'
+import { emailChoices } from './email-view.ts'
+import { foundWords, MAIL_TOO, type MailUse } from './setup.ts'
 import { copyable, type PageSection, section } from '@yaks/ui/page-section'
 import { amount } from '@yaks/text/money'
 import { type SpaceChoice, spacePick } from '@yaks/ui/space-pick'
@@ -82,6 +83,8 @@ export type Domain = {
   hint?: string
   /** Why its mail has no records to add yet, in a sentence. */
   mail?: string
+  /** Sending from it and receiving at it, each turned on by itself. */
+  email?: MailUse[]
 }
 
 /** One DNS record to add or change, and whether it has arrived. */
@@ -113,7 +116,7 @@ export type DomainApp = { eid: string; title: string; slug: string }
 export type Note = { words: string; refused?: boolean }
 
 /** What came of each press, by the form it was in: `point:<name>`,
- * `transfer:<name>`, `choose:<name>`, and `search` for the search and its
+ * `transfer:<name>`, `choose:<name>`, `email:<name>`, and `search` for the search and its
  * checkouts. */
 export type Notes = Record<string, Note>
 
@@ -306,19 +309,46 @@ let setup = (domain: Domain) => [
   ),
   domain.hint && h(Rows.Meta, null, domain.hint),
   web(domain).length > 0 && dnsRecords(web(domain)),
-  mailed(domain).length > 0 && h(Rows.Meta, null, MAIL_TOO),
-  mailed(domain).length > 0 && dnsRecords(mailed(domain)),
-  domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
 ]
+
+// The email choices of a domain, folded under how each stands, and the records
+// the ones turned on still wait for.
+let email = (path: string, domain: Domain, note?: Note) => {
+  let uses = domain.email ?? []
+  if (!uses.length && !mailed(domain).length && !domain.mail) return null
+  let on = uses.filter((u) => u.on).map((u) =>
+    u.use == 'send' ? 'sending' : 'receiving'
+  )
+  return h(
+    More,
+    { mod: 'quiet', 'data-domain-mailing': '' },
+    h(
+      More.Summary,
+      { 'aria-label': `Email for ${domain.name}` },
+      uses.length
+        ? `Email · ${on.length ? `${on.join(' and ')} on` : 'off'}`
+        : 'Email',
+    ),
+    h(
+      More.Body,
+      null,
+      uses.length > 0 &&
+        emailChoices({ name: domain.name, email: uses, action: path, note }),
+      mailed(domain).length > 0 && h(Rows.Meta, null, MAIL_TOO),
+      mailed(domain).length > 0 && dnsRecords(mailed(domain)),
+      domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
+    ),
+  )
+}
 
 let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
 let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
 
-// What a person who keeps their own DNS does, folded away: every record to
-// add. It is the only place a record appears, and a domain with nothing to
+// What a person who keeps their own DNS does, folded away: every record the
+// website needs. A domain with nothing to
 // add has no fold.
 let byHand = (domain: Domain) =>
-  domain.records?.length || domain.problem || domain.hint || domain.mail
+  web(domain).length || domain.problem || domain.hint
     ? h(
       More,
       { mod: 'quiet', 'data-domain-self': '' },
@@ -376,6 +406,7 @@ export let ownedDomain = (
       Rows.Detail,
       { mod: 'plain' },
       byHand(domain),
+      email(path, domain, notes[`email:${domain.name}`]),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),
       domain.canChoose && h(

@@ -76,7 +76,11 @@
           "type": "boolean"
         }
       },
-      "required": ["space", "app", "home"]
+      "required": [
+        "space",
+        "app",
+        "home"
+      ]
     },
     "ownedDomain": {
       "$id": "urn:uuid:09e58191-0b24-41fc-b3ca-b11d4905c866",
@@ -154,6 +158,14 @@
         "mail": {
           "$id": "urn:uuid:23ea68a4-b9eb-45d0-a5eb-75b88a83414a",
           "type": "string"
+        },
+        "email": {
+          "$id": "urn:uuid:64f10ab1-259f-4f48-82a0-c3a1237f419a",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "sending from the domain and receiving at it, each {use, at, on, waiting, does, blocked} (@yaks/domains/setup MailUse)"
         }
       },
       "required": [
@@ -310,6 +322,44 @@
       "required": [
         "space",
         "name"
+      ]
+    },
+    "emailDomain": {
+      "$id": "urn:uuid:d3c19dc7-92a4-4ccc-b248-2868a3c7b98e",
+      "component": true,
+      "type": "object",
+      "description": "an owner turning sending from a domain, or receiving at it, on or off",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:2966f24c-c540-49b6-9d95-49b8acf888ed",
+          "type": "string"
+        },
+        "said": {
+          "$id": "urn:uuid:2620eb82-9ea8-454a-9f1b-6e5258092363",
+          "type": "string"
+        },
+        "name": {
+          "$id": "urn:uuid:6b9a8401-852a-41e3-b8b9-632515ca7ca9",
+          "type": "string"
+        },
+        "use": {
+          "$id": "urn:uuid:94497834-400c-4a8f-afac-e1ff551ee664",
+          "type": "string",
+          "enum": [
+            "send",
+            "receive"
+          ]
+        },
+        "on": {
+          "$id": "urn:uuid:2ee01e48-c8f7-4839-99cb-9daf7404a3b2",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "space",
+        "name",
+        "use",
+        "on"
       ]
     },
     "chooseDomain": {

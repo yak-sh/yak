@@ -27,6 +27,7 @@
  * and what it changes (`logo: null` takes the logo off), and the acts
  * `appFrontPage{space, app, home}`, `restoreBinned{space, item}`,
  * `pointDomain{space, name, destination}`,
+ * `emailDomain{space, name, use, on}` (sending or receiving, on or off),
  * `chooseDomain{space, name}`, `offerDomain{space, name, to}`,
  * `attachDomain{space, name, destination}` (a domain the person already
  * owns). The door does each as the person and answers what it came to, with
@@ -272,6 +273,7 @@ let WRITES = [
   'appFrontPage',
   'restoreBinned',
   'pointDomain',
+  'emailDomain',
   'chooseDomain',
   'offerDomain',
   'attachDomain',

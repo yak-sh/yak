@@ -297,10 +297,13 @@ test('a domain setting up by hand keeps every record under Set it up myself, eac
   let fold = row.querySelector('details[data-domain-self]')!
   equal(fold.hasAttribute('open'), false)
   equal(fold.querySelector('summary')!.textContent, 'Set it up myself')
-  // No record is anywhere but in the fold.
+  // The website's records are in this fold and its email's in their own.
+  let mailing = row.querySelector('details[data-domain-mailing]')!
   equal(
-    root.querySelectorAll('[data-domain-records]').length,
-    fold.querySelectorAll('[data-domain-records]').length,
+    [root, fold, mailing].map((at) =>
+      at.querySelectorAll('[data-domain-records]').length
+    ),
+    [2, 1, 1],
   )
   equal(
     [

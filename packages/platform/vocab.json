@@ -414,7 +414,22 @@
         "via": {
           "$id": "urn:uuid:7529eaeb-4f90-4ea8-b398-0b637cca9e86",
           "type": "string",
-          "description": "the name of the mail provider that sets the domain up and carries its mail both ways, as the host lends it"
+          "description": "the name of the mail provider that sets the domain up and carries its mail, as the host lends it"
+        },
+        "sends": {
+          "$id": "urn:uuid:bd9bda35-5d3a-463b-8956-dec4ecd369f0",
+          "type": "boolean",
+          "description": "whether letters may be sent from the domain; absent, they may"
+        },
+        "receives": {
+          "$id": "urn:uuid:6af52816-1ebf-45d4-9d6f-11c54b0e2858",
+          "type": "boolean",
+          "description": "whether the provider takes in mail sent to the domain; absent, it does"
+        },
+        "dmarc": {
+          "$id": "urn:uuid:a55b580f-6a0c-44a2-b8e1-87d196c9ed26",
+          "type": "boolean",
+          "description": "whether sending adds a DMARC policy of ours, since the domain had none when sending was turned on"
         }
       },
       "description": "where a hostname's or a space's own mail is, and the provider that carries it; letters there reach the place the hostname serves, or the space. A space's is its subdomain, set up the first time it uses mail on the Plus plan. Whether its DNS records have arrived is read from the provider, never stored"

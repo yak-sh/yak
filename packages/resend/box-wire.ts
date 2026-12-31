@@ -1,6 +1,6 @@
 import { opened, signed } from '@yaks/secrets/signed'
 import { type Clock, toBase64url, within } from '@yaks/fp'
-import type { MailDomain } from '@yaks/host/senders'
+import type { MailDomain, MailUses } from '@yaks/host/senders'
 import type { Retrieved } from './receive.ts'
 
 export let path = '/mail/resend-box'
@@ -65,7 +65,7 @@ export let acknowledgeCompletion = async (
 
 type DomainOp = 'setup' | 'read' | 'remove'
 export type Job =
-  | { op: DomainOp; name: string }
+  | { op: DomainOp; name: string; uses?: MailUses }
   | { op: 'receive'; email: string }
 
 export type Work = { id: string; job: Job; sender?: boolean }

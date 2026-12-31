@@ -364,8 +364,30 @@ export type DomainRecord = {
   arrived: boolean
 }
 
-/** A domain a provider sends and receives mail at, and the records it needs. */
-export type MailDomain = { name: string; records: DomainRecord[] }
+/** Which ways a mail domain is used. One left out is on. */
+export type MailUses = { sends?: boolean; receives?: boolean }
+
+/** Whether two say the same uses, one left out being on. */
+export let sameUses = (a: MailUses = {}, b: MailUses = {}): boolean =>
+  (a.sends ?? true) == (b.sends ?? true) &&
+  (a.receives ?? true) == (b.receives ?? true)
+
+/** A domain a provider sends or receives mail at, and the records that needs.
+ * `uses` is left out where it does both. */
+export type MailDomain = {
+  name: string
+  records: DomainRecord[]
+  uses?: MailUses
+}
+
+/** Whether letters can leave a mail domain: it sends, and each record that
+ * takes has arrived. The MX at the domain itself only brings mail in, so a
+ * domain still waiting on that one goes on sending. */
+export let sendingReady = ({ name, records, uses }: MailDomain): boolean => {
+  let needed = records.filter((r) => r.type != 'MX' || r.name != name)
+  return uses?.sends !== false && needed.length > 0 &&
+    needed.every((r) => r.arrived)
+}
 
 /** A mail domain's setup or read whose provider has not answered yet: its
  * message says what it waits for, and asking again later finds the answer. */
@@ -380,12 +402,17 @@ export class MailPending extends Error {
  * own ids for them stay with the provider. Every verb rejects when the
  * provider refuses it, its message naming no secret. */
 export type MailDomains = {
-  /** Set a domain up for sending and receiving, or answer it as it is when
-   * it already is. */
-  setup: (name: string) => Promise<MailDomain>
+  /** Set a domain up for exactly `uses`, both where none are given, or answer
+   * it as it is when it already is. One use at least is on: a domain with
+   * neither is removed. */
+  setup: (name: string, uses?: MailUses) => Promise<MailDomain>
   /** The domain's records as they stand, or none when it is not set up. A
-   * read asks the provider to look again for any record not yet arrived. */
-  read: (name: string) => Promise<MailDomain | undefined>
+   * read asks the provider to look again for any record not yet arrived.
+   * `uses` are the ones it was set up for. */
+  read: (name: string, uses?: MailUses) => Promise<MailDomain | undefined>
+  /** Whether a mail server is this provider's, so an MX naming it takes mail
+   * for nobody else. */
+  serves?: (server: string) => boolean
   /** Remove the domain; removing one not set up does nothing. */
   remove: (name: string) => Promise<void>
   /** Why it cannot reach the provider yet, such as a credential not set.

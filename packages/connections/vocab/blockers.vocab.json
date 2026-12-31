@@ -86,6 +86,19 @@
           "$id": "urn:uuid:136ea54c-c3f1-4465-9ff2-eaa9bd9d1a36",
           "type": "string",
           "description": "the step's own address: the Dashboard with the Setup pane open on it"
+        },
+        "email": {
+          "$id": "urn:uuid:c72043a4-d973-454c-be04-120e4e6deed1",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "for a domain, the choices of email it can turn on or off from the step (@yaks/domains/setup MailUse)"
+        },
+        "domain": {
+          "$id": "urn:uuid:bfe29a3c-59e9-4216-966c-5365096a3fa3",
+          "type": "string",
+          "description": "for a domain's step, the domain its email choices are of"
         }
       },
       "required": [

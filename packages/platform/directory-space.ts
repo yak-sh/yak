@@ -159,10 +159,18 @@ let unrooted = (space: string, slug: string) => {
 }
 
 // Where a hostname's or a space's mail is, or null where it has none.
-export let mailOf = (r: Row): MailDomain | null =>
-  r.mail_domain?.name
-    ? { name: r.mail_domain.name, via: r.mail_domain.via }
+export let mailOf = (r: Row): MailDomain | null => {
+  let m = r.mail_domain
+  return m?.name
+    ? {
+      name: m.name,
+      via: m.via,
+      ...m.sends === false ? { sends: false } : {},
+      ...m.receives === false ? { receives: false } : {},
+      ...m.dmarc == null ? {} : { dmarc: m.dmarc },
+    }
     : null
+}
 
 // And what every read of a space asks for, for the same reason.
 export let SPACE_PARTS: string[] = [

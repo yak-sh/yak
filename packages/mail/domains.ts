@@ -4,19 +4,21 @@
  * records its person writes ({@link attached}), and its subdomain of the
  * host's domain, whose records the host writes itself ({@link subdomains}).
  *
- * A mail domain is kept as `{name, via}`, its name and the provider's. Whether
- * its records have arrived is read from the provider every time and never
+ * A mail domain is kept as `{name, via, sends, receives, dmarc}`: its name, the
+ * provider's, which ways it is on and whether its sending adds a DMARC policy.
+ * Whether its records have arrived is read from the provider every time and never
  * stored.
  *
  * @module
  */
 import type { Mail, MailDomain } from '@yaks/domains/attach'
-import { answered, hasMx, type Resolve } from '@yaks/domains/doh'
+import { answered, hasMx, plain, type Resolve } from '@yaks/domains/doh'
 import { apex } from '@yaks/domains/setup'
 import {
   type DomainRecord,
   type MailDomains,
   MailPending,
+  type MailUses,
 } from '@yaks/host/senders'
 
 /** What setting up a mail domain reaches, whichever kind it is. */
@@ -49,19 +51,62 @@ export type Ports = {
 export let mailHost = async (
   resolve: Resolve,
   host: string,
-): Promise<string> => {
-  if (!apex(host)) return `mail.${host}`
-  let reply = answered(await resolve(host, 'MX'), host, 'MX')
-  return hasMx(reply) ? `mail.${host}` : host
+): Promise<string> =>
+  !apex(host) || await receiver(resolve, host) ? `mail.${host}` : host
+
+// The server that takes mail at `name`, unless it is `ours`. Only a mail domain
+// already given says which are ours, since its owner may leave the MX in DNS
+// after turning receiving off. A new one leaves any MX alone: it may be the
+// owner's own account at the same provider.
+let receiver = async (
+  resolve: Resolve,
+  name: string,
+  ours: (server: string) => boolean = () => false,
+): Promise<string | undefined> => {
+  let reply = answered(await resolve(name, 'MX'), name, 'MX')
+  if (!hasMx(reply)) return
+  return (reply.Answer ?? []).filter((a) => a.type == 15)
+    .map((a) => plain(a.data.trim().split(/\s+/).at(-1)!))
+    .find((server) => server && !ours(server))
 }
+
+/** The DMARC policy sending adds at a mail domain that has none. It asks other
+ * mail servers to refuse nothing. */
+export let policy = (name: string): Omit<DomainRecord, 'arrived'> => ({
+  type: 'TXT',
+  name: `_dmarc.${name}`,
+  value: 'v=DMARC1; p=none',
+})
+
+/** The records `mail` needs, out of the ones its provider asks for: those, and
+ * the DMARC policy its sending adds. */
+export let withPolicy = (
+  mail: MailDomain,
+  records: DomainRecord[],
+  arrived = false,
+): DomainRecord[] =>
+  mail.dmarc && mail.sends !== false && records.length
+    ? [...records, { ...policy(mail.name), arrived }]
+    : records
+
+// The uses a provider is asked for: none said where the domain has both.
+let usesOf = ({ sends, receives }: MailDomain): MailUses | undefined =>
+  sends === false || receives === false
+    ? { sends: sends !== false, receives: receives !== false }
+    : undefined
 
 /** The mail of domains people attach. */
 export type Attached = {
-  /** Where a newly attached hostname's mail goes, and the provider carrying
-   * it. When DNS cannot say whether the domain takes mail, `mail.<host>`,
-   * which leaves any mail it takes alone. */
-  place: (host: string) => Promise<MailDomain>
-  /** Set the mail domain up, or answer it as it is when it already is. */
+  /** Where a hostname's mail goes once it has any, and the provider carrying
+   * it. `taken` says whether the hostname takes mail already, where the caller
+   * knows; else DNS is asked, and when it cannot say, `mail.<host>`, which
+   * leaves any mail it takes alone. */
+  place: (host: string, taken?: boolean) => Promise<MailDomain>
+  /** The server that takes mail at `name` for somebody else, if one does.
+   * Rejects when DNS cannot say. */
+  elsewhere: (name: string) => Promise<string | undefined>
+  /** Set the mail domain up for the uses it has on, or answer it as it is when
+   * it already is. */
   setUp: (mail: MailDomain) => Promise<Mail>
   /** The mail domain's records as they stand, each saying whether it has
    * arrived. */
@@ -95,20 +140,38 @@ export let attached = (
       return { records: [], failed: (why as Error).message }
     }
   }
+  let policed = async (mail: MailDomain, records: DomainRecord[]) => {
+    if (withPolicy(mail, records) == records) return { records }
+    let found = await resolve(policy(mail.name).name, 'TXT')
+      .then((r) => (r.Answer ?? []).some((a) => /v=dmarc1/i.test(a.data)))
+      .catch(() => false)
+    return { records: withPolicy(mail, records, found) }
+  }
+  let ours = async () => (await provider(via).catch(() => null))?.serves
   return {
-    place: async (host) => {
-      let name = await mailHost(resolve, host).catch((why) => {
+    elsewhere: async (name) => await receiver(resolve, name, await ours()),
+    place: async (host, taken) => {
+      let asked = taken == null
+        ? mailHost(resolve, host)
+        : Promise.resolve(apex(host) && !taken ? host : `mail.${host}`)
+      let name = await asked.catch((why) => {
         caught(why, { request: 'mail host', host })
         return `mail.${host}`
       })
       return { name, via }
     },
     setUp: (mail) =>
-      at(mail, async (p) => ({ records: (await p.setup(mail.name)).records })),
+      at(
+        mail,
+        async (p) =>
+          policed(mail, (await p.setup(mail.name, usesOf(mail))).records),
+      ),
     read: (mail) =>
       at(mail, async (p) => {
-        let got = await p.read(mail.name)
-        return got ? { records: got.records } : { records: [], absent: true }
+        let got = await p.read(mail.name, usesOf(mail))
+        return got
+          ? await policed(mail, got.records)
+          : { records: [], absent: true }
       }),
     remove: async (mail) => {
       if (!mail) return

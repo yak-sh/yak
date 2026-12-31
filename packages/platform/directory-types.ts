@@ -379,8 +379,16 @@ export type Trashed = {
   erasing?: string
 }
 
-/** Where a hostname's mail is, and the provider's name that carries it. */
-export type MailDomain = { name: string; via: string }
+/** Where a hostname's mail is, the provider's name that carries it, and which
+ * ways it is turned on: `sends` and `receives`, each on where it is left out.
+ * `dmarc` says its sending adds a DMARC policy, the domain having had none. */
+export type MailDomain = {
+  name: string
+  via: string
+  sends?: boolean
+  receives?: boolean
+  dmarc?: boolean
+}
 
 export type Written = {
   eid: string

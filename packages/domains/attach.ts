@@ -7,6 +7,7 @@
 import type { Bundle } from '@yaks/graph'
 import { refuse, text } from '@yaks/tools/arguments'
 import type { Resolve } from './doh.ts'
+import type { MailReach } from './mail.ts'
 import type { Offer } from './mod.ts'
 import { apex } from './setup.ts'
 import type { SettlePorts, Zones } from './zone.ts'
@@ -50,8 +51,16 @@ export type Line = {
   now?: string
 }
 
-/** Where a hostname's mail is, and the provider's name that carries it. */
-export type MailDomain = { name: string; via: string }
+/** Where a hostname's mail is, the provider's name that carries it, and which
+ * ways it is turned on: `sends` and `receives`, each on where it is left out.
+ * `dmarc` says its sending adds a DMARC policy, the domain having had none. */
+export type MailDomain = {
+  name: string
+  via: string
+  sends?: boolean
+  receives?: boolean
+  dmarc?: boolean
+}
 
 /** A mail domain as its provider has it: its records, or why there are none:
  * the provider is `waiting` (a key not set), `failed` (it refused), or does
@@ -226,11 +235,7 @@ export type Opened<
   /** read `row` from its provider, `k` as just read, keeping its stage and
    * setting up again one the provider dropped */
   refresh: (row: R, k: K | null) => Promise<Reading>
-  mail: {
-    place: (host: string) => Promise<MailDomain>
-    setUp: (mail: MailDomain) => Promise<Mail>
-    read: (mail: MailDomain) => Promise<Mail>
-  }
+  mail: MailReach
   offers: (query: string) => Promise<Offer[]>
   /** the DNS provider for a domain, scoped to its account */
   zones: (domain: string) => Zones

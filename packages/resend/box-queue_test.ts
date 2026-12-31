@@ -23,9 +23,10 @@ test('box domain work survives a restart and keeps the provider records', async 
     pending.complete(
       { id, result: { domain: { name, records: [{ ...record, arrived }] } } },
       () => Promise.reject(new Error('No mail expected')),
-      (_, records) => {
+      (_, domain) => {
         verified.push(
-          !!records?.length && records.every((record) => record.arrived),
+          !!domain?.records.length &&
+            domain.records.every((record) => record.arrived),
         )
         return Promise.resolve()
       },

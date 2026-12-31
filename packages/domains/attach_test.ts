@@ -162,6 +162,8 @@ let opened = (
       }),
     mail: {
       place: (host) => Promise.resolve({ name: `mail.${host}`, via: 'resend' }),
+      elsewhere: () => Promise.resolve(undefined),
+      remove: () => Promise.resolve(),
       setUp: () => Promise.resolve({ records: [] }),
       read: () => Promise.resolve({ records: [] }),
     },
@@ -552,7 +554,8 @@ test('connecting says the registrar, the nameservers, and that email is kept', (
     text,
   )
   assert(text.includes('ada.com has email'), text)
-  assert(text.includes('goes at mail.ada.com'), text)
+  assert(text.includes('Email is off for ada.com'), text)
+  assert(text.includes('send: true'), text)
   assert(!text.includes('DNSSEC'), text)
 })
 

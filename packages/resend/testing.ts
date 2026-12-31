@@ -56,7 +56,10 @@ export let domainsApi = (token = 'full-access') => {
   let calls: string[] = []
   let refuse = (status: number, name: string, message: string) =>
     Response.json({ statusCode: status, name, message }, { status })
-  let records = (name: string, receiving: boolean) => {
+  let records = (
+    name: string,
+    { sending, receiving }: HeldDomain['capabilities'],
+  ) => {
     let lead = name.split('.').slice(0, -2).join('.')
     let at = (label: string) => lead ? `${label}.${lead}` : label
     let one = (record: string, type: string, name: string, value: string) => ({
@@ -69,18 +72,22 @@ export let domainsApi = (token = 'full-access') => {
     })
     return [
       one('DKIM', 'TXT', at('resend._domainkey'), 'p=MIGfMA0GCSq'),
-      {
-        ...one(
-          'SPF',
-          'MX',
-          at('send'),
-          'feedback-smtp.us-east-1.amazonses.com',
-        ),
-        priority: 10,
-      },
-      one('SPF', 'TXT', at('send'), 'v=spf1 include:amazonses.com ~all'),
-      one('SPF', 'CNAME', at('rsend'), 'send.forge.rmta.net'),
-      ...(receiving
+      ...(sending == 'enabled'
+        ? [
+          {
+            ...one(
+              'SPF',
+              'MX',
+              at('send'),
+              'feedback-smtp.us-east-1.amazonses.com',
+            ),
+            priority: 10,
+          },
+          one('SPF', 'TXT', at('send'), 'v=spf1 include:amazonses.com ~all'),
+          one('SPF', 'CNAME', at('rsend'), 'send.forge.rmta.net'),
+        ]
+        : []),
+      ...(receiving == 'enabled'
         ? [{
           ...one('Receiving', 'MX', lead || '@', 'receive.forge.rmta.net'),
           priority: 10,
@@ -129,7 +136,7 @@ export let domainsApi = (token = 'full-access') => {
         name: body.name,
         status: 'not_started',
         capabilities,
-        records: records(body.name, capabilities.receiving == 'enabled'),
+        records: records(body.name, capabilities),
       }
       held.set(made.id, made)
       return Response.json({ object: 'domain', ...made })
@@ -139,11 +146,21 @@ export let domainsApi = (token = 'full-access') => {
       return Response.json({ object: 'domain', ...domain })
     }
     if (!verb && method == 'PATCH') {
-      domain.capabilities = { ...domain.capabilities, ...body.capabilities }
-      domain.records = records(
-        domain.name,
-        domain.capabilities.receiving == 'enabled',
-      )
+      let capabilities = { ...domain.capabilities, ...body.capabilities }
+      if (!Object.values(capabilities).includes('enabled')) {
+        return refuse(
+          422,
+          'validation_error',
+          'At least one capability must be enabled',
+        )
+      }
+      let was = domain.records
+      domain.capabilities = capabilities
+      domain.records = records(domain.name, capabilities).map((r) => ({
+        ...r,
+        status: was.find((w) => w.record == r.record && w.type == r.type)
+          ?.status ?? r.status,
+      }))
       return Response.json({ object: 'domain', id: domain.id })
     }
     if (!verb && method == 'DELETE') {

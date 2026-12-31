@@ -504,6 +504,43 @@ export let spaceApply = async (
       await pointDomain(env, dir, space, as, name, destination).catch(refused)
       moved.add('domains')
       done(b, 'pointDomain', 'Saved.')
+    } else if (b.emailDomain) {
+      let { name, use, on } = b.emailDomain as {
+        name: string
+        use: string
+        on: boolean
+      }
+      if (!['send', 'receive'].includes(use) || typeof on != 'boolean') {
+        throw new CallError('arguments', 'Choose sending or receiving.')
+      }
+      await pageTool(env, dir, person)('domain_mail', {
+        space: space.slug,
+        hostname: name,
+        [use]: on,
+      }).catch(refused)
+      let [zoned, orders] = await Promise.all([
+        dir.zoned(space),
+        dir.domainOrders(space),
+      ])
+      let ours = [
+        ...zoned,
+        ...orders.filter((o) => o.registered).map((o) => o.order.name),
+      ].some((d) => name == d || name.endsWith(`.${d}`))
+      moved.add('domains')
+      done(
+        b,
+        'emailDomain',
+        `${use == 'send' ? 'Sending' : 'Receiving'} is ${on ? 'on' : 'off'}. ` +
+          (ours
+            ? on
+              ? 'Its DNS records are added for you.'
+              : 'Its DNS records are removed for you.'
+            : on
+            ? `Add its records where your DNS is managed. They are under Email, on the row for ${name} in Domains.`
+            : use == 'send'
+            ? 'You can remove its bounce and DMARC records where your DNS is managed.'
+            : 'You can remove its MX record where your DNS is managed.'),
+      )
     } else if (b.attachDomain) {
       let { name, destination = '' } = b.attachDomain as {
         name: string

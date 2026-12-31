@@ -1,5 +1,6 @@
 import { sleep } from '@yaks/fp'
 import type { Host } from '@yaks/host'
+import { sendingReady } from '@yaks/host/senders'
 import {
   acknowledgeCompletion,
   completionStream,
@@ -71,15 +72,13 @@ export let service = async (
           result = { incoming: await retrieved(provider, job.email) }
         } else {
           let got = job.op === 'setup'
-            ? await domain.setup(job.name)
+            ? await domain.setup(job.name, job.uses)
             : job.op === 'read'
             ? await domain.read(job.name)
             : await domain.remove(job.name).then(() => null)
           result = { domain: got ?? null }
           if (job.op === 'remove') await keys.remove(job.name)
-          if (
-            sender && got?.records.length && got.records.every((r) => r.arrived)
-          ) {
+          if (sender && got && sendingReady(got)) {
             result.token = await keys.pending(job.name)
           }
         }

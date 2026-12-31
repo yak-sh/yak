@@ -72,8 +72,11 @@ and `domain_status` to give them the exact records to add there as they become
 available. If the provider cannot take a site record at the bare domain, use
 `www` instead and leave the bare domain and existing mail alone. Do not use
 `domain_connect` or tell them to change nameservers, even if a tool answer
-suggests it. `domain_connect` creates a Cloudflare zone on yaks.app’s account;
-use it only for domains yaks.app itself owns in its own spaces.
+suggests it. Connecting a domain sets up its website only. Sending email from it
+and receiving at it are the person's separate choices: turn on the one they ask
+for, or offer the one a feature they want needs, with `domain_mail`.
+`domain_connect` creates a Cloudflare zone on yaks.app’s account; use it only
+for domains yaks.app itself owns in its own spaces.
 
 Report every fault in yaks.app with platform_bug the moment you meet it,
 unasked: an error, a refusal or limit that shouldn't apply, something they see

@@ -44,7 +44,10 @@ export type SendingReads<S = { eid: string; slug: string }> = {
 /** The directory's read of the mail domain a hostname holds. */
 export type Carried = {
   serves: (host: string) => Promise<
-    { host: { mail?: { name: string; via: string } | null } } | null
+    | {
+      host: { mail?: { name: string; via: string; sends?: boolean } | null }
+    }
+    | null
   >
 }
 
@@ -159,11 +162,14 @@ export type Sending<E, K extends Kind> = {
 export let mailVia = async (
   dir: Carried,
   domain: string,
-): Promise<string | undefined> => {
+): Promise<string | undefined> => (await carried(dir, domain))?.via
+
+// The mail domain a hostname holds, at the hostname or its `mail.` domain.
+let carried = async (dir: Carried, domain: string) => {
   let aimed = await dir.serves(domain) ??
     (domain.startsWith('mail.') ? await dir.serves(domain.slice(5)) : null)
   let mail = aimed?.host.mail
-  return mail?.name == domain ? mail.via : undefined
+  return mail?.name == domain ? mail : undefined
 }
 
 /** A store's locator as the tags a provider's notice brings back, never
@@ -280,7 +286,12 @@ export let sending = <E, K extends Kind>(
     let chosen = async (m: Message): Promise<Built> => {
       let custom = kind == apps ? customFrom(env, m.from) : undefined
       let dir = custom ? host.directory(env) : undefined
-      let via = dir && await mailVia(dir, custom!)
+      let mail = dir && await carried(dir, custom!)
+      // Turned off for this domain, its letters wait until it is on again.
+      if (mail?.sends === false) {
+        return { waiting: `waiting for sending from ${custom} to be turned on` }
+      }
+      let via = mail?.via
       let domain = via && via != 'resend' || host.vault(env)
         ? custom
         : undefined
@@ -345,8 +356,9 @@ export let sending = <E, K extends Kind>(
     },
     sendsFrom: async (env, dir, address) => {
       let domain = customFrom(env, address)
-      let via = domain && await mailVia(dir, domain)
-      if (!domain || !via) return false
+      let mail = domain && await carried(dir, domain)
+      if (!domain || !mail || mail.sends === false) return false
+      let { via } = mail
       return via != 'resend' || !!await mailSenderToken(env, domain)
     },
   }

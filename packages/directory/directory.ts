@@ -2931,7 +2931,9 @@ export let directoryRows = (rows: {
       )
       let named = rows.find((row) => row.app)
       let domains = rows
-        .filter((row) => !!row.mail_domain?.name)
+        .filter((row) =>
+          !!row.mail_domain?.name && row.mail_domain.sends !== false
+        )
         .sort((a, b) =>
           Number(idOf(b.hostname!.serves!) == app) -
             Number(idOf(a.hostname!.serves!) == app) ||

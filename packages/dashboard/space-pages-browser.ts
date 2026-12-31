@@ -113,10 +113,14 @@ let DOMAIN_WRITES: [
   string,
   string,
   string,
-  (form: Record<string, string>) => Record<string, string>,
+  (form: Record<string, string>) => Record<string, string | boolean>,
 ][] = [
   ['point_domain', 'pointDomain', 'point', (f) => ({
     destination: f.destination ?? '',
+  })],
+  ['email_domain', 'emailDomain', 'email', (f) => ({
+    use: f.use,
+    on: f.on == 'true',
   })],
   ['choose_domain', 'chooseDomain', 'choose', () => ({})],
   ['transfer_domain', 'offerDomain', 'transfer', (f) => ({
