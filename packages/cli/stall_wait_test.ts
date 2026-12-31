@@ -1,5 +1,6 @@
 import { equal, ok, test } from '@yaks/testing'
 import { writers } from './locks.ts'
+import { memoryNow } from './stall_memory.ts'
 import {
   kernelWait,
   waitLog,
@@ -263,4 +264,66 @@ test('a sleeping thread names who holds the write lock of a database it has open
   ))
   ok(!said.includes('/own'))
   ok(!said.includes('hidden'))
+})
+
+test('a thread blocked outside any call is said to wait for a page', async () => {
+  let files: Record<string, string> = {
+    '/proc/12/task/13/stat': '13 (deno) D 12 0 0',
+    '/proc/12/task/13/wchan': 'rq_qos_wait\n',
+    '/proc/12/task/13/schedstat': '1 1 1\n',
+    '/proc/12/task/13/syscall': '-1 0x7ffe0000 0x55d00000\n',
+  }
+  let { state } = await kernelWait(
+    '12/task/13',
+    (path) => Promise.resolve(ok(files[path])),
+    'x64',
+  )
+  equal(state, 'D/rq_qos_wait (page fault)')
+})
+
+test('a hold for want of memory says so, though its observer was starved too', () => {
+  let files: Record<string, string> = {}
+  let from = { read: (path: string) => ok(files[path]), list: () => [] }
+  let reading = (faults: number, pages: number, us: number) => {
+    files = {
+      '/proc/12/task/13/stat': `13 (a (b) c) D 1 2 3 4 5 6 7 8 ${faults} 10`,
+      '/proc/12/task/13/cgroup': '0::/user.slice/work.service\n',
+      '/proc/vmstat': `pswpin ${pages}\npswpout ${pages * 2}\n` +
+        `allocstall_normal ${faults}\nallocstall_movable 1\n`,
+      '/sys/fs/cgroup/user.slice/work.service/memory.pressure':
+        `some avg10=0.00 avg60=0.00 avg300=0.00 total=${us}\n` +
+        'full avg10=0.00 avg60=0.00 avg300=0.00 total=1\n',
+    }
+    return memoryNow('12/task/13', from)
+  }
+  let owned: ReturnType<typeof waitLog> | undefined
+  let observer = waitSampler('12/task/13', {
+    worker: () => ({
+      onerror: null,
+      postMessage: ({ buffer }: { buffer: SharedArrayBuffer }) =>
+        owned = waitLog(buffer),
+      terminate: () => {},
+    }),
+    now: () => 10_000,
+    memory: () => reading(48, 1000, 6_500_000),
+  })
+  ok(owned).add({ ...sample(1900), memory: reading(8, 0, 500_000) })
+  let said = ok(observer.take(8000))
+  ok(said.includes('no observations during the gap'))
+  ok(said.includes(
+    'memory over 8.1 s: the thread had 40 major page faults; its cgroup ' +
+      'waited 6.0 s for memory; machine-wide, 8.2 MB swapped out, 4.1 MB ' +
+      'swapped in, 40 stalls to free memory',
+  ))
+  observer.close()
+})
+
+test('memory is told where the platform keeps no pressure, and left out where it keeps nothing', () => {
+  let files: Record<string, string> = {
+    '/proc/7/stat': '7 (deno) S 1 2 3 4 5 6 7 8 9 10',
+    '/proc/vmstat': 'pswpin 1\npswpout 2\n',
+  }
+  let from = { read: (path: string) => ok(files[path]), list: () => [] }
+  equal(memoryNow('7', from), { faults: 9, out: 2, in: 1, stalls: 0 })
+  equal(memoryNow('8', from), undefined)
 })

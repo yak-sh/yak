@@ -5,6 +5,7 @@ import * as disk from '@yaks/file/io'
 import * as system from '@yaks/process/system'
 import { writers } from './locks.ts'
 import { type Ring, ring } from './ring.ts'
+import { type Memory, memoryNow, short } from './stall_memory.ts'
 import { type Writes, writesLog, writesReader, wrote } from './stall_writes.ts'
 import { synced } from './stall_zfs.ts'
 
@@ -29,6 +30,7 @@ export type WaitSample = {
   cpu?: number
   wait?: number
   zfs?: Zfs
+  memory?: Memory
   /** while it sleeps: the databases it has open that another process is
    * writing to, each with that process */
   locks?: string[]
@@ -83,8 +85,12 @@ let CALLS: Record<string, Record<string, string>> = {
   },
 }
 
-let blockedCall = (call: string, arch: string): string | undefined =>
-  CALLS[arch]?.[call.trim().split(/\s+/, 1)[0]]
+// Linux gives -1 for a thread blocked outside any call: it touched memory that
+// was not there, and waits for the page.
+let blockedCall = (call: string, arch: string): string | undefined => {
+  let [number] = call.trim().split(/\s+/, 1)
+  return number == '-1' ? 'page fault' : CALLS[arch]?.[number]
+}
 
 let kstat = (text: string, name: string): number =>
   Number(text.match(new RegExp(`^${name}\\s+\\d+\\s+(\\d+)`, 'm'))?.[1])
@@ -165,11 +171,13 @@ export let watchWait = (
     now = epoch,
     tick = ticking,
     locked = writers,
+    memory = () => memoryNow(place),
   }: {
     read?: (path: string) => Promise<string>
     now?: () => number
     tick?: (fn: () => void, ms: number) => () => void
     locked?: (pid: string) => string[]
+    memory?: () => Memory | undefined
   } = {},
 ): () => void => {
   let active = false, closed = false
@@ -186,7 +194,10 @@ export let watchWait = (
         ? locked(place.split('/')[0]).slice(0, LOCKS)
           .map((said) => said.slice(0, LOCK))
         : []
-      let kept = log.add({ at, ...value, ...locks.length && { locks } })
+      // A slot has no room for both, and a thread asleep on a lock is not
+      // short of memory.
+      let more = locks.length ? { locks } : { memory: memory() }
+      let kept = log.add({ at, ...value, ...more })
       if (!kept) log.add({ at, ...value })
     } finally {
       active = false
@@ -245,16 +256,38 @@ let range = (bytes: number[]) =>
   [Math.min(...bytes), Math.max(...bytes)]
     .map((n) => (n / 1e9).toFixed(2)).join('–') + ' GB'
 
+// From the last reading before the hold, so that what the observer missed while
+// it was starved too is counted, to `now`, else the last reading in it.
+let shortage = (
+  samples: WaitSample[],
+  start: number,
+  end: number,
+  now?: Memory,
+): string[] => {
+  let read = samples.flatMap(({ at, memory }) =>
+    memory && at <= end ? [{ at, memory }] : []
+  )
+  let was = read.findLast((s) => s.at <= start) ?? read[0]
+  let is = now ? { at: end, memory: now } : read.at(-1)
+  return was && is && is.at > was.at
+    ? [short(was.memory, is.memory, is.at - was.at)]
+    : []
+}
+
 /** Coverage and the six most frequent waits, including where in the gap they
- * occurred. A sampling worker starved too leaves a visible coverage gap. */
+ * occurred. A sampling worker starved too leaves a visible coverage gap.
+ * `now` is a reading of memory taken at `end`. */
 export let waits = (
   samples: WaitSample[],
   start: number,
   end: number,
+  now?: Memory,
 ): string => {
+  let memory = shortage(samples, start, end, now)
   let kept = samples.filter((s) => s.at >= start && s.at <= end)
   if (!kept.length) {
-    return 'kernel wait sampling: no observations during the gap'
+    return ['kernel wait sampling: no observations during the gap', ...memory]
+      .join('\n')
   }
   let groups = new Map<string, { count: number; first: number; last: number }>()
   let last = start, gap = 0
@@ -296,6 +329,7 @@ export let waits = (
       }: ${state}`,
     )
   }
+  lines.push(...memory)
   let locks = new Map<string, number[]>()
   for (let { at, locks: held = [] } of kept) {
     for (let said of held) locks.set(said, [...locks.get(said) ?? [], at])
@@ -352,9 +386,11 @@ export let waitSampler = (
         type: 'module',
       }),
     now = epoch,
+    memory = () => place ? memoryNow(place) : undefined,
   }: {
     worker?: () => WaitWorker
     now?: () => number
+    memory?: () => Memory | undefined
   } = {},
 ): WaitSampler => {
   if (!place) {
@@ -382,7 +418,8 @@ export let waitSampler = (
   return {
     take: (ms) => {
       let end = now(), zfs = synced(ms)
-      return [waits(log.read(), end - ms, end), ...zfs.lines].join('\n') +
+      return [waits(log.read(), end - ms, end, memory()), ...zfs.lines]
+        .join('\n') +
         '\n' +
         wrote(
           writes.read(),
