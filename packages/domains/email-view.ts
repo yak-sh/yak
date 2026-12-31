@@ -47,7 +47,7 @@ export let emailChoices = (
         let [mod, words] = standing(u)
         return h(
           Rows.Item,
-          { as: 'li', key: u.use, mod: 'split' },
+          { as: 'li', key: u.use },
           h(
             Rows.Main,
             null,
@@ -57,14 +57,18 @@ export let emailChoices = (
           ),
           u.blocked ? null : h(
             Rows.Actions,
-            { as: 'form', method: 'post', action, [EMAIL]: u.use },
-            h(Form.Hidden, { name: 'email_domain', value: name }),
-            h(Form.Hidden, { name: 'use', value: u.use }),
-            h(Form.Hidden, { name: 'on', value: String(!u.on) }),
-            h(Button, {
-              type: 'submit',
-              'aria-label': `${titled(u)}: turn ${u.on ? 'off' : 'on'}`,
-            }, u.on ? 'Turn off' : 'Turn on'),
+            null,
+            h(
+              Rows.Form,
+              { method: 'post', action, [EMAIL]: u.use },
+              h(Form.Hidden, { name: 'email_domain', value: name }),
+              h(Form.Hidden, { name: 'use', value: u.use }),
+              h(Form.Hidden, { name: 'on', value: String(!u.on) }),
+              h(Button, {
+                type: 'submit',
+                'aria-label': `${titled(u)}: turn ${u.on ? 'off' : 'on'}`,
+              }, u.on ? 'Turn off' : 'Turn on'),
+            ),
           ),
         )
       }),

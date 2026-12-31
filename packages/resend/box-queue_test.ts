@@ -244,3 +244,15 @@ test('a domain the provider no longer has is set up again when read', async () =
   await assertRejects(() => box.domains.read(name), MailPending)
   assertEquals((await box.work()).jobs.map(({ id }) => id), [`setup/${name}`])
 })
+
+test('the last uses asked for are the ones the box sets up', async () => {
+  let { bucket } = memoryBucket()
+  let { domains, work } = queue(bucket)
+  let name = 'mail.example.org'
+  let send = { sends: true, receives: false }
+  await assertRejects(() => domains.setup(name), MailPending)
+  await assertRejects(() => domains.setup(name, send), MailPending)
+  assertEquals((await work()).jobs.map(({ job }) => job), [
+    { op: 'setup', name, uses: send },
+  ])
+})

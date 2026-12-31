@@ -165,8 +165,8 @@ export let mailOf = (r: Row): MailDomain | null => {
     ? {
       name: m.name,
       via: m.via,
-      ...m.sends === false ? { sends: false } : {},
-      ...m.receives === false ? { receives: false } : {},
+      ...m.sends == null ? {} : { sends: m.sends },
+      ...m.receives == null ? {} : { receives: m.receives },
       ...m.dmarc == null ? {} : { dmarc: m.dmarc },
     }
     : null

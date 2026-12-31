@@ -516,3 +516,31 @@ test('until each row is in, the page stays as the server drew it', () => {
   bindSpace(root, graph(ok))
   equal(root.innerHTML, before)
 })
+
+test('sending from a domain is turned on from its row, and what it came to said there', async () => {
+  let { root, g, submit } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [domain({
+        name: 'oak.test',
+        email: [
+          { use: 'send', at: 'oak.test', on: false, does: 'Sends.' },
+          { use: 'receive', at: 'oak.test', on: true, does: 'Receives.' },
+        ],
+      })],
+    }),
+    answer: said('Sending is on.'),
+  })
+  let fold = root.querySelector('[data-domain-mailing]')!
+  equal(fold.querySelector('summary')!.textContent, 'Email · receiving on')
+  submit(fold.querySelector('[data-domain-email-use=send]')!)
+  await tick()
+  equal(acts(g), [[{
+    emailDomain: { space: SPACE, name: 'oak.test', use: 'send', on: true },
+  }]])
+  equal(
+    root.querySelector('[data-domain-mailing] [data-domain-message]')!
+      .textContent,
+    'Sending is on.',
+  )
+})

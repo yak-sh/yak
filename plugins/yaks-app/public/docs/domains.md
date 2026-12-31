@@ -13,8 +13,9 @@ guide:
     domain_connect, the one change the person makes at their registrar, DNSSEC,
     keeping their email working, checking with domain_status, following up with
     a wake, and a domain another company has locked. Keeping their own DNS:
-    domain_attach, the site, ownership and mail records, provisioning status and
-    why a domain stays pending. Buying a domain, and domain_detach.
+    domain_attach, the site and ownership records, provisioning status and
+    why a domain stays pending. Turning sending and receiving email on or off:
+    domain_mail. Buying a domain, and domain_detach.
 ---
 
 # Custom Domains
@@ -250,12 +251,12 @@ in plain words. If the nameservers seen now are still the old ones, the change
 may not have been saved, or a nameserver was mistyped; have them read back what
 their registrar shows.
 
-Once the switch is seen, yaks.app attaches both names and writes the site and
-mail records itself. `domain_status` does this when called, and it also happens
-hourly with nobody looking. The domain is done when the sentence is "Live", both
-addresses answer and every mail record answers as before. If a mail record no
-longer answers, say so to the person and send it to the yaks.app team with
-`feedback`.
+Once the switch is seen, yaks.app attaches both names and writes the site
+records itself, and those of any email turned on. `domain_status` does this when
+called, and it also happens hourly with nobody looking. The domain is done when
+the sentence is "Live", both addresses answer and every mail record answers as
+before. If a mail record no longer answers, say so to the person and send it to
+the yaks.app team with `feedback`.
 
 ### Following up with a wake
 
