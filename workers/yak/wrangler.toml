@@ -149,6 +149,10 @@ queue = "yak-builds"
 # runtime is never handed. Not a secret: it is in this file.
 [vars]
 CF_ACCOUNT = "0f9613dfd3f0451df0bd0f12a1372ea3"
+# Resend's mail domains are set up by the box, through its queue in BLOBS
+# (mail-domains.ts). A setting and no secret, so the Store and Builder hosts,
+# which hold no RESEND_BOX_BRIDGE_SECRET, read the same queue.
+RESEND_BOX = "on"
 # UTC day of the Cloudflare account's billing period, from its invoice.
 CF_BILLING_DAY = "5"
 APEX = "yaks.app"

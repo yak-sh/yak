@@ -212,6 +212,9 @@ export type Env = AdSettings & AiBindings & {
   RESEND_PLATFORM_TOKEN?: string
   RESEND_FIXTURE_TOKEN?: string
   RESEND_BOX_BRIDGE_SECRET?: string
+  // 'on' where the box sets Resend's mail domains up (mail-domains.ts), said
+  // apart from the secret, which only the Worker that answers the box holds.
+  RESEND_BOX?: string
   BOX_SENT_URL?: string
   RESEND_API?: string
   MAIL_FETCH?: (url: string, init: RequestInit) => Promise<Response>

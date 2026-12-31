@@ -34,8 +34,9 @@ export let mailDomains = async (
   env: object,
   via: string = config.via,
 ): Promise<MailDomains> => {
-  let { RESEND_BOX_BRIDGE_SECRET: secret, BLOBS } = env as Partial<Env>
-  if (via != 'resend' || !secret || !BLOBS) return await providers(env, via)
+  let { RESEND_BOX, RESEND_BOX_BRIDGE_SECRET, BLOBS } = env as Partial<Env>
+  let boxed = RESEND_BOX == 'on' || !!RESEND_BOX_BRIDGE_SECRET
+  if (via != 'resend' || !boxed || !BLOBS) return await providers(env, via)
   return (await import('@yaks/resend/box-queue')).queue(BLOBS).domains
 }
 

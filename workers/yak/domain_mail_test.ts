@@ -19,6 +19,8 @@ import {
   unique,
 } from './probe.ts'
 import { boxMail } from './mail-receipts.ts'
+import { domainMail } from './mail-domains.ts'
+import { memoryBucket } from '../../packages/blob/testing.ts'
 
 test('a domain takes mail at itself, or at mail.<domain> when it already takes mail', async () => {
   let k = await kernel()
@@ -277,3 +279,21 @@ let purging =
       },
       body: new URLSearchParams({ confirm }),
     })
+
+test('a Worker without the box secret reads the records the box answered', async () => {
+  let BLOBS = memoryBucket().bucket as unknown as Kernel['env']['BLOBS']
+  let mail = { name: 'mail.example.org', via: 'resend' }
+  let read = () => domainMail({ BLOBS, RESEND_BOX: 'on' }).read(mail)
+  assert((await read()).waiting)
+  let box = boxMail({ BLOBS })
+  let [{ id }] = (await box.work()).jobs
+  let records = [
+    { type: 'MX', name: mail.name, value: 'in.test', arrived: false },
+  ]
+  await box.complete(
+    { id, result: { domain: { name: mail.name, records } } },
+    () => Promise.reject(new Error('no letter')),
+    () => Promise.resolve(),
+  )
+  assertEquals(await read(), { records })
+})
