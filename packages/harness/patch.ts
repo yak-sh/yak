@@ -59,14 +59,24 @@ let MOST = 1024 * 1024
 // What the script below exits with when the diff is over MOST.
 let OVER = 3
 
+// How many times a save is run when something outside it ends it.
+let TRIES = 3
+
+// Whether a command was ended from outside: by a signal, which a shell reports
+// as 128 and its number, or with its supervisor, which leaves no code. Every
+// guest process is the first a memory killer picks, so a save can be ended
+// when it did nothing wrong (bug cb1b0719).
+let ended = (code: number | null | undefined) => code == null || code > 128
+
 // Stage into a private index. The fixer's index stays available for its own
 // commits, and the diff includes commits it made since the sandbox opened.
 // Another call's command may still be writing: a file it removes between git's
 // listing and its stat ends the whole add, so that add runs again. Each call
 // mounts its own overlay over the one checkout, and two mounts writing the same
 // directory at once fail, so the objects staged here go in the scratch directory
-// and the checkout's are only read (bug b6632bc6).
-let diff = async (workspace: Workspace): Promise<string> => {
+// and the checkout's are only read (bug b6632bc6). So a run that was ended
+// from outside left nothing behind, and is run again.
+let diff = async (workspace: Workspace, tries = TRIES): Promise<string> => {
   let id = await workspace.start(
     `
 set -euo pipefail
@@ -84,7 +94,10 @@ mkdir "$scratch/objects"
 export GIT_ALTERNATE_OBJECT_DIRECTORIES="$objects"
 export GIT_OBJECT_DIRECTORY="$scratch/objects"
 for try in 1 2 3 4 5 6 7 8 9 10; do
-  git -c core.hooksPath=/dev/null add -A 2>"$scratch/errors" && break
+  code=0
+  git -c core.hooksPath=/dev/null add -A 2>"$scratch/errors" || code=$?
+  if [ "$code" = 0 ]; then break; fi
+  if [ "$code" -gt 128 ]; then exit "$code"; fi
   if [ "$try" = 10 ] || ! grep -q 'No such file or directory' "$scratch/errors"; then
     cat "$scratch/errors" >&2
     exit 1
@@ -113,8 +126,13 @@ base64 -w0 <"$scratch/diff"
         `The largest changed files, in bytes:\n${text}`,
     )
   }
-  if (proc?.exit?.code !== 0) {
-    throw new Error('Cannot save sandbox patch: ' + text)
+  let code = proc?.exit?.code
+  if (code !== 0) {
+    if (ended(code) && tries > 1) return diff(workspace, tries - 1)
+    let how = code == null ? 'ended with no exit code' : `exited ${code}`
+    throw new Error(
+      `Cannot save sandbox patch: ${text || 'it printed nothing'} (${how})`,
+    )
   }
   // The machine's line reader normalizes line endings, including CR in a
   // diff's context. Encode before it crosses that boundary.

@@ -825,6 +825,75 @@ test('a diff too large to save leaves a command its answer, and saving resumes o
   }
 })
 
+test('a save ended from outside runs again, and one ended every time says how', async () => {
+  let o = await office()
+  // How each run of the save ends, in order; one past the last ends well.
+  let ends: (number | null)[] = []
+  let ran = 0
+  let reported: unknown[] = []
+  try {
+    let scope = isolate(o.g, {
+      sandbox: {
+        ...o.sandbox,
+        request: async (r) => {
+          let { workspace } = await o.sandbox.request!(r)
+          let code = () => ends[ran - 1]
+          return {
+            workspace: {
+              ...workspace,
+              start: async (...args) => {
+                let id = await workspace.start(...args)
+                if (id == 'diff') ran++
+                return id
+              },
+              look: (id) =>
+                id == 'diff' && code() !== undefined
+                  ? Promise.resolve({ exit: { code: code() } } as Proc)
+                  : workspace.look(id),
+              tail: (id, n) =>
+                id == 'diff' && code() !== undefined
+                  ? Promise.resolve([])
+                  : workspace.tail(id, n),
+            },
+          }
+        },
+      },
+      report: (error) => reported.push(error),
+    })
+    let r = await scope('fixer', o.runner)
+    let run = async (eid: string, how: (number | null)[]) => {
+      ends = how
+      ran = 0
+      return wordsOf(
+        await r.tools.find((t) => t.name == 'shell')!.run(
+          { command: 'build' },
+          {
+            session: 'fixer',
+            call: { entity: { eid } },
+            entries: () => Promise.resolve([]),
+          },
+        ),
+      )
+    }
+    ok((await run('c1', [143, 143, 143])).includes('(exited 143)'))
+    equal(ran, 3)
+    equal(reported.length, 1)
+
+    // Its own failure would only repeat.
+    ok((await run('c3', [1])).includes('(exited 1)'))
+    equal(ran, 1)
+    equal(reported.length, 2)
+
+    ok(!(await run('c4', [143, null])).includes('not saved'))
+    equal(ran, 3)
+    equal(reported.length, 2)
+    let [saved] = await o.g.read('.sandbox_patch')
+    equal((saved.sandbox_patch as Comp).diff, PATCH)
+  } finally {
+    await o.host.close()
+  }
+})
+
 test('a fixer handing over twice reaches its first lander, though that let the claim go', async () => {
   let o = await office()
   try {
