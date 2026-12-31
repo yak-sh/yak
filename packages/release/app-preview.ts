@@ -110,6 +110,7 @@ import {
   shows,
   starting,
   stateOf,
+  stillPreparing,
   type Ticket,
   undone,
   viewer,
@@ -1959,7 +1960,7 @@ export let appPreviews = <E extends PreviewEnv>(
           (signal) => serve(req, env, signal, (env.CLOCK ?? system).now() + ms),
           ms,
           (elapsed, waits, waited) => {
-            if (waits.some(({ name }) => name == 'preview_prepare')) {
+            if (stillPreparing(waits, waited, elapsed)) {
               return privateResponse(cors(previewWaiting(req, true)))
             }
             let tags = {

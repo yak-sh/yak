@@ -33,6 +33,7 @@
  *
  * @module
  */
+import type { Wait } from '@yaks/workerd/waits'
 import { type Level, writes } from '@yaks/member'
 import { derivedEid } from '@yaks/graph/identity'
 import { decoded, inside, seedy } from '@yaks/platform/file-rules'
@@ -507,3 +508,21 @@ export let previewJob = (work: PreviewWork): string =>
   }:${
     'branch' in work ? work.branch : 'draft' in work ? 'draft-files' : 'files'
   }${'draft' in work && work.revision ? `:${work.revision}` : ''}`
+
+/// stillPreparing([{ name: 'preview_target', ms: 9915 }, { name: 'store_wait', ms: 1774 }], [{ name: 'preview_prepare', ms: 8037 }], 10000) -> true
+/// stillPreparing([{ name: 'preview_target', ms: 9589 }, { name: 'r2_wait', ms: 34 }], [{ name: 'preview_prepare', ms: 9502 }], 10000) -> true
+/// stillPreparing([{ name: 'preview_prepare', ms: 900 }], [], 10000) -> true
+/// stillPreparing([{ name: 'store_wait', ms: 9000 }], [{ name: 'preview_prepare', ms: 800 }], 10000) -> false
+/// stillPreparing([{ name: 'store_wait', ms: 9900 }], [], 10000) -> false
+/** Whether a link ran out of time preparing its preview: the preparation is
+ * pending, or it finished having held most of the link's `elapsed` ms, so what
+ * came after it, such as setting the store up for the draft, was cut short.
+ * The next ask finds the preview prepared, and whatever stalls that one is
+ * filed (bug ce81d789, 2026-12-31: an 8 s preparation left the store 1.8 s). */
+export let stillPreparing = (
+  waits: Wait[],
+  waited: Wait[],
+  elapsed: number,
+): boolean =>
+  waits.some(({ name }) => name == 'preview_prepare') ||
+  waited.some(({ name, ms }) => name == 'preview_prepare' && ms * 2 >= elapsed)
