@@ -143,7 +143,7 @@ import {
   versions,
 } from './push.ts'
 import { making } from './make.ts'
-import { registered } from './released.ts'
+import { destinations, registered } from './released.ts'
 import {
   blobs,
   checkMain,
@@ -1476,7 +1476,7 @@ export let runs = (
       return [said(call, `${to} — ${bytes.length} bytes`)]
     }),
 
-    admin_push: verb(async (call) => {
+    admin_push: verb(async (call, _vault, _keep, graph) => {
       let a = argsOf(call)
       let message = word(a, 'message')
       if (!message?.trim()) {
@@ -1497,6 +1497,21 @@ export let runs = (
       // to, never to whichever space the account would pick on its own.
       let folder = source && (relative(source.root, real) || '.')
       let kept = folder ? registered(folder, word(a, 'app')) : undefined
+      let space = word(a, 'space') ?? kept?.space
+      if (kept && !space) {
+        let named = await destinations(graph, [kept])
+        if (named.length != 1) {
+          throw new CallError(
+            'space',
+            named.length
+              ? `${kept.dir} releases to ${
+                named.map((r) => r.space).join(', ')
+              }; name one with --space`
+              : `No release_target row names the space ${kept.dir} releases to; name one with --space`,
+          )
+        }
+        space = named[0].space
+      }
       let check = source && folder
         ? checkMain(run, source.root, [
           folder,
@@ -1505,7 +1520,7 @@ export let runs = (
         : undefined
       let to = {
         app: word(a, 'app') ?? kept?.app ?? dir.slice(dir.lastIndexOf('/') + 1),
-        space: word(a, 'space') ?? kept?.space,
+        space,
         title: word(a, 'title'),
         access: word(a, 'access') as Target['access'],
       }

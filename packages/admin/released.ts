@@ -3,6 +3,11 @@
 // and a manual `yak admin push` of one of these directories goes to the same
 // space unless --space names another, so a push that leaves the space out
 // never makes a stray app in the account's own space.
+//
+// The list names only our own spaces. An app released to somebody else's says
+// no space here; the graph's `release_target` rows say which.
+import type { Comp, Graph } from '@yaks/graph'
+import { line } from '@yaks/query'
 import type { Target } from './push.ts'
 
 /** The source and destination of an app release. */
@@ -17,11 +22,14 @@ export type Release = {
   access?: Target['access']
 }
 
+/** An app kept in this repo; without a space, `release_target` rows name it. */
+export type Source = Omit<Release, 'space'> & { space?: string }
+
 let repoApps = (space: string, apps: string[], as?: string): Release[] =>
   apps.map((app) => ({ dir: `apps/${app}`, app, space, as }))
 
 /** The apps whose files are maintained in this repo. */
-export let RELEASED: Release[] = [
+export let RELEASED: Source[] = [
   { dir: 'apps/home', app: 'home', space: 'yak' },
   ...repoApps('yak', ['home-preview']),
   { dir: 'apps/back-office', app: 'back-office', space: 'yak' },
@@ -84,7 +92,6 @@ export let RELEASED: Release[] = [
   {
     dir: 'apps/messages',
     app: 'messages',
-    space: 'locustgrove',
     as: 'jeff@yak.sh',
     links: ['packages/phone/recipients.js'],
   },
@@ -105,5 +112,20 @@ export let RELEASED: Release[] = [
 /// registered('apps/allfornothing')?.app -> 'site'
 /** The release of the app kept at `dir` (from the repository's root), when
  * `app` is unnamed or is that release's app. */
-export let registered = (dir: string, app?: string): Release | undefined =>
+export let registered = (dir: string, app?: string): Source | undefined =>
   RELEASED.find((r) => r.dir == dir && (app == null || r.app == app))
+
+/** Every release, with the spaces the graph names for the apps that name
+ * none. An app neither names a space for is not released. */
+export let destinations = async (
+  g: Pick<Graph, 'read'>,
+  sources: Source[] = RELEASED,
+): Promise<Release[]> => {
+  let rows = (await g.read(line`.release_target`))
+    .map((row) => row.release_target as Comp)
+  return sources.flatMap((from) =>
+    from.space != null ? [{ ...from, space: from.space }] : rows
+      .filter((to) => to.dir == from.dir)
+      .map((to) => ({ ...from, space: String(to.space) }))
+  )
+}

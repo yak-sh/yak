@@ -89,6 +89,26 @@
         }
       }
     },
+    "release_target": {
+      "$id": "urn:uuid:09ee5483-f0ce-4135-bf7a-18464fc64882",
+      "component": true,
+      "type": "object",
+      "description": "a space that an app kept in this repository is released to, for an app whose entry in packages/admin/released.ts names none, such as a customer's. The deploy catch-up releases the app there, and yak admin push goes there without --space",
+      "properties": {
+        "dir": {
+          "$id": "urn:uuid:8cde75db-9e63-4bab-8eae-b2f6f3a3e2f9",
+          "type": "string",
+          "description": "the app's directory from the repository's root, such as apps/notes"
+        },
+        "space": {
+          "$id": "urn:uuid:b0fcb09c-c889-4e87-b485-edbd820ce5bd",
+          "type": "string",
+          "description": "the space's slug on yaks.app, whose directory is another graph"
+        }
+      },
+      "required": ["dir", "space"],
+      "identity": ["dir", "space"]
+    },
     "admin_accept": {
       "tool": true,
       "surfaces": [

@@ -17,6 +17,7 @@ import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { Interrupted } from '@yaks/tools/errors'
 import { BOUND, type Build, firstShown, LATE, SLOW, WINDOW } from './catchup.ts'
 import { GitFailure } from './deploys.ts'
+import { destinations } from './released.ts'
 import { adminDoc } from './vocab.ts'
 import {
   box,
@@ -78,7 +79,7 @@ let pick = (doc: VocabDoc, ...names: string[]): VocabDoc => ({
 })
 let vocab = loadVocab([
   pick(kernelDoc, 'entity', 'failed'),
-  pick(adminDoc, 'rebuilt', 'deployed'),
+  pick(adminDoc, 'rebuilt', 'deployed', 'release_target'),
 ], [kernelKeywords])
 let MIN = 60_000
 
@@ -876,7 +877,7 @@ test('each destination releases changed source and retries a failed release inde
       },
     },
     (error, context) => void reports.push(`${context?.fault}: ${error}`),
-    targets,
+    () => Promise.resolve(targets.map((to) => ({ ...to }))),
   )
   let log = console.log
   console.log = () => {}
@@ -899,6 +900,24 @@ test('each destination releases changed source and retries a failed release inde
   equal(reports, ['release:first/demo: Error: 503'])
 })
 
+let routed = fixture()
+await routed.g.apply(['oakhill', 'fairview'].map((space) => ({
+  entity: { eid: `$${space}` },
+  release_target: { dir: 'apps/notes', space },
+})))
+test('an app that names no space is released to each space the graph names', async () => {
+  let sources = [
+    { dir: 'apps/home', app: 'home', space: 'yak' },
+    { dir: 'apps/notes', app: 'notes' },
+    { dir: 'apps/unplaced', app: 'unplaced' },
+  ]
+  equal(
+    (await destinations(routed.g, sources))
+      .map((r) => `${r.space}/${r.app}`).sort(),
+    ['fairview/notes', 'oakhill/notes', 'yak/home'],
+  )
+})
+
 test('a carry superseded by Git waits for a newer release source', async () => {
   let attempted: string[] = []
   let reported: unknown[] = []
@@ -915,10 +934,11 @@ test('a carry superseded by Git waits for a newer release source', async () => {
       },
     },
     (error) => void reported.push(error),
-    [
-      { space: 'try', app: 'vale', dir: 'apps/vale' },
-      { space: 'try', app: 'recipes', dir: 'apps/recipes' },
-    ],
+    () =>
+      Promise.resolve([
+        { space: 'try', app: 'vale', dir: 'apps/vale' },
+        { space: 'try', app: 'recipes', dir: 'apps/recipes' },
+      ]),
   )
   let read = (sha: string) => Promise.resolve({ sha, tree: sha })
   for (let sha of ['stale', 'stale', 'new', 'new']) {

@@ -836,9 +836,12 @@ has to answer 200 within three tries ten seconds apart, or the catch-up reports
 The catch-up publishes the apps listed in `released.ts` (`RELEASED`) from main's
 committed files. This includes yak.sh and the demo apps whose source is in the
 repo. The platform home app follows the Worker deployment, which also builds
-those pages. Each target declares its space, app, and source directory. It can
-name a release account, linked files outside the directory, and files to carry
-forward from the live app.
+those pages. Each target declares its space, app, and source directory. An app
+released to a customer's space leaves the space out, and a
+`release_target{dir, space}` row in the graph names it; without a row the app is
+not released, and `yak admin push` asks for `--space`. A target can name a
+release account, linked files outside the directory, and files to carry forward
+from the live app.
 
 Publishing uses the same machinery as `yak admin push`. The service keeps the
 base beside the graph, preserves a deliberate rollback, and carries a change

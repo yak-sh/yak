@@ -46,7 +46,7 @@ import {
   versions,
 } from './push.ts'
 import { making } from './make.ts'
-import { type Release, RELEASED } from './released.ts'
+import { destinations, type Release, RELEASED } from './released.ts'
 import {
   blobs,
   carrying,
@@ -868,7 +868,7 @@ let catchUp = async (
   let live: string | undefined
   // Report a permanent failure once until a look succeeds again.
   let failing = false
-  let released = releases(doors, report, RELEASED)
+  let released = releases(doors, report, () => destinations(g))
   // Release main's app tree only once the Worker it needs is live. A
   // pending Worker build doesn't block an app whose newest tree already
   // exists at the serving commit; it never makes an older app tree eligible.
@@ -935,10 +935,10 @@ let catchUp = async (
 export let releases = (
   doors: Pick<Doors, 'release'>,
   report: Report,
-  targets: Release[],
+  targets: () => Promise<Release[]>,
 ) => {
-  let done = new Map<Release, { sha: string; tree: string }>()
-  let told = new Map<Release, string>()
+  let done = new Map<string, { sha: string; tree: string }>()
+  let told = new Map<string, string>()
   return async (
     wake: string,
     eligible: (
@@ -947,8 +947,9 @@ export let releases = (
     ) => Promise<{ sha: string; tree: string } | undefined>,
     newest: (to: Release) => Promise<{ sha: string; tree: string } | undefined>,
   ) => {
-    for (let to of targets) {
-      let last = done.get(to)
+    for (let to of await targets()) {
+      let key = `${to.space}/${to.app}`
+      let last = done.get(key)
       let head: { sha: string; tree: string } | undefined
       try {
         head = await eligible(wake, to)
@@ -964,8 +965,8 @@ export let releases = (
             used.sha.slice(0, 8)
           }: ${said.join('; ')}`,
         )
-        done.set(to, used)
-        told.delete(to)
+        done.set(key, used)
+        told.delete(key)
       } catch (error) {
         if (
           error instanceof Interrupted || originDown(error) ||
@@ -973,8 +974,8 @@ export let releases = (
         ) throw error
         if (error instanceof ReleaseSourceMoved) continue
         let source = head?.tree ?? wake
-        if (told.get(to) == source) continue
-        told.set(to, source)
+        if (told.get(key) == source) continue
+        told.set(key, source)
         await report(error, {
           fault: `release:${to.space}/${to.app}`,
           commit: head?.sha ?? wake,
