@@ -362,10 +362,10 @@ test('a card says Connected only once a call through it worked, and the service�
     )?.querySelector('.State')?.textContent
   equal(list.map((one) => state(one.integration)), [
     'Connected',
-    'Checking…',
+    'Connecting…',
     'Saved',
-    'Needs a new API key',
-    'Waiting for you',
+    'Not Connected',
+    'Not Connected',
   ])
   equal(
     root.querySelector(

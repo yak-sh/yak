@@ -213,7 +213,7 @@ test('a connection changed elsewhere is drawn again as its row moves', () => {
     c: connections({ list: [shown('weather', 'refused')] }),
   })
   let state = () => root.querySelector('.Card .State')?.textContent ?? null
-  equal(state(), 'Needs a new API key')
+  equal(state(), 'Not Connected')
   held('', connections())
   equal(state(), 'Connected')
 })

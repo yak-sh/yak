@@ -278,27 +278,17 @@ let noticed = (say?: string, no?: boolean) =>
 // How a connection stands, as its card and its head say it: from what its
 // service last said of its credential (@yaks/connections `standing`).
 let STANDING: Record<
-  'connected' | 'connecting' | 'untried',
-  [string, 'positive'?]
+  Shown['standing']['state'],
+  [string, ('positive' | 'negative')?]
 > = {
   connected: ['Connected', 'positive'],
-  connecting: ['Checking…'],
+  connecting: ['Connecting…'],
   untried: ['Saved', 'positive'],
+  unconnected: ['Not Connected', 'negative'],
 }
 
-let standsAs = (c: Shown) => {
-  let { state } = c.standing
-  if (state != 'unconnected') return status(...STANDING[state])
-  if (!c.held) return status('Waiting for you')
-  return status(
-    !c.keyed
-      ? 'Needs you to sign in again'
-      : siteLogin(c.face)
-      ? 'Needs your new password'
-      : `Needs a new ${credentialLabel(c.face)}`,
-    'negative',
-  )
-}
+let standsAs = (c: Pick<Shown, 'standing'>) =>
+  status(...STANDING[c.standing.state])
 
 // A connection holding a credential its service has not refused.
 let usable = (c: Pick<Shown, 'held' | 'standing'>) =>
@@ -1860,12 +1850,16 @@ export let connectionsView = (
   )
   let working = (one: Shown) =>
     !one.failed && one.standing.state != 'unconnected'
-  // What waits on the person: a key, a sign-in or an approval. The space's
-  // side of an ask each person answers with their own waits on nobody here.
-  let waits = (one: Shown) =>
-    !!one.requests?.length || !working(one) && !(one.each && !one.own)
-  let waiting = matching.filter(waits)
-  let rest = matching.filter((one) => !waits(one))
+  let started = (one: Shown) => !one.held && !one.own && !one.each
+  // What an agent asks the person for: a key, a sign-in or an approval.
+  let requested = (one: Shown) =>
+    !!one.requests?.length ||
+    started(one) && (!!one.apps.length || !!one.asked)
+  let asks = matching.filter(requested)
+  let pending = matching.filter((one) => started(one) && !requested(one))
+  // Within a group, one that needs reconnecting comes before the connected.
+  let rest = matching.filter((one) => !started(one) && !requested(one))
+    .toSorted((a, b) => +working(a) - +working(b))
   let keyOf = (one: Shown) => keyIn(integrations, one)
   let manage = (key: string) => opening(action, key)
   // What can be done with each item, declared once beside what it is: its
@@ -2291,7 +2285,8 @@ export let connectionsView = (
       ),
       // What needs connecting leads, so nobody scrolls past what is
       // connected to find it.
-      group('Waiting for you', grid(waiting.map(shown))),
+      group('Requested by agents', grid(asks.map(shown))),
+      group('Finish connecting', grid(pending.map(shown))),
       group('Yours', grid(yours)),
       group('Connected', grid(connected)),
       group(

@@ -9,7 +9,9 @@ import {
 import { block, type Part, type Props } from './el.ts'
 import { Card } from './Card.ts'
 import { Button } from './Button.ts'
-import { Close } from './IconButton.ts'
+import { Close, IconButton } from './IconButton.ts'
+// @ts-types="./lucide.d.ts"
+import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { layer } from './Layer.ts'
 import { Surface, tagged } from './Surface.ts'
 import type { Colors, Specimen } from './theme.ts'
@@ -148,6 +150,11 @@ export let specimens = (): Specimen[] => [
         h(Modal.Head, {
           title: 'Weather API',
           mark: h(Card.Mark, { 'aria-hidden': true }, '☀'),
+          actions: h(IconButton, {
+            as: Card.Action,
+            of: ellipsis,
+            label: 'More',
+          }),
           close: { href: '#' },
         }),
         h(

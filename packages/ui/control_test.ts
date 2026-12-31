@@ -11,6 +11,10 @@ import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { gouache } from './gouache.ts'
 import { kits, sheets, skins } from './kit.ts'
 import { specimens } from './Select.ts'
+import { Card } from './Card.ts'
+import { IconButton } from './IconButton.ts'
+import { closeIcon } from './modal-head.ts'
+import { Modal } from './Modal.ts'
 
 let row = (name: string) => specimens().find(([said]) => said == name)![1]
 let natives = h(
@@ -21,6 +25,12 @@ let natives = h(
   h('button', { type: 'button' }, 'Invite'),
   h('input', { type: 'submit', value: 'Save' }),
 )
+// A dialog's head, with an action beside what closes it.
+let head = h(Modal.Head, {
+  title: 'Weather',
+  actions: h(IconButton, { as: Card.Action, of: closeIcon, label: 'More' }),
+  close: { href: '#' },
+})
 let rows = ['Every control', 'Every control, small']
 // What each row, and the natives, stand at: by pointer, default then small.
 let want = {
@@ -52,6 +62,16 @@ let HEIGHTS = [
   'max-block-size',
 ]
 
+let WIDTHS = [
+  'width',
+  'min-width',
+  'max-width',
+  'inline-size',
+  'min-inline-size',
+  'max-inline-size',
+  'aspect-ratio',
+]
+
 // A part that keeps its rendering across skins is parsed only once.
 let parsed = new Map<string, CSSRuleList>()
 let rulesFor = (css: string) => {
@@ -75,7 +95,7 @@ let page = async (
     theme: gouache,
     skin: skin ? skins[skin] : undefined,
   })
-  let body = [...rows.map(row), natives]
+  let body = [...rows.map(row), natives, head]
     .map((node) => `<section>${renderToString(node)}</section>`).join('')
   let { document } = parseHTML(
     `<html data-yak-kit><body>${body}</body></html>`,
@@ -83,6 +103,7 @@ let page = async (
   // Only the rules that say what is read here, each node matched once.
   let read = [
     ...HEIGHTS,
+    ...WIDTHS,
     ...shape,
     'box-sizing',
     '--control-height',
@@ -151,7 +172,13 @@ let page = async (
     Object.fromEntries(
       shape.map((property) => [property, given(node, property).at(-1)]),
     )
-  return { document, height, geometry }
+  // Every size a node is given, whichever rule gives it.
+  let sizes = (node: Element) =>
+    [...HEIGHTS, ...WIDTHS].map((property) => [
+      property,
+      given(node, property).map((value) => resolve(node, value)),
+    ])
+  return { document, height, geometry, sizes }
 }
 
 let pointers = Object.keys(want) as (keyof typeof want)[]
@@ -187,6 +214,20 @@ for (let skin of [undefined, ...Object.keys(skins) as (keyof typeof skins)[]]) {
       }
       let pressed = [...native.querySelectorAll('input, select, button')]
       assertEquals(pressed.map(height), pressed.map(() => tall))
+    })
+  }
+}
+
+for (let skin of [undefined, ...Object.keys(skins) as (keyof typeof skins)[]]) {
+  for (let pointer of pointers) {
+    test(`a dialog head's actions stand one size, ${skin ?? 'unskinned'}, ${pointer} pointer`, async () => {
+      let { document, sizes } = await page(skin, pointer)
+      let [more, close, ...rest] = [
+        ...document.querySelectorAll('.Modal_Head .Button'),
+      ]
+      assertEquals(rest, [])
+      assertEquals(close.classList.contains('Modal_Close'), true)
+      assertEquals(sizes(close), sizes(more))
     })
   }
 }

@@ -311,7 +311,8 @@ test('connections: first a grid of cards, theirs on their own space and then the
   )
   let groups = [...document.querySelectorAll('.Group')]
   assertEquals(groups.map((g) => g.textContent), [
-    'Waiting for you',
+    'Requested by agents',
+    'Finish connecting',
     'Yours',
     'Connected',
     'Other connections',
@@ -323,14 +324,16 @@ test('connections: first a grid of cards, theirs on their own space and then the
       c.getAttribute('href'),
     ])
   assertEquals(under(groups[0]), [
-    ['Fax', '/manage/ada/connections#Fax'],
     ['Maps', '/manage/ada/connections#Maps'],
-    ['Discord', '/manage/ada/connections#Discord'],
   ])
   assertEquals(under(groups[1]), [
-    ['Mail', '/manage/ada/connections#Mail'],
+    ['Discord', '/manage/ada/connections#Discord'],
   ])
   assertEquals(under(groups[2]), [
+    ['Mail', '/manage/ada/connections#Mail'],
+  ])
+  assertEquals(under(groups[3]), [
+    ['Fax', '/manage/ada/connections#Fax'],
     ['Weather', '/manage/ada/connections#Weather'],
   ])
   assertEquals(document.querySelector('[data-found] .Card'), null)
@@ -351,7 +354,8 @@ test('connections: first a grid of cards, theirs on their own space and then the
   assertEquals(
     [...other.querySelectorAll('.Group')].map((g) => g.textContent),
     [
-      'Waiting for you',
+      'Requested by agents',
+      'Finish connecting',
       'Connected',
       'Other connections',
     ],
