@@ -182,7 +182,8 @@ let journal = async (asked: string[], run: Run): Promise<string> => {
   return ''
 }
 
-/** What may have killed a unit that ended by a signal. systemd names the signal
+/** What may have killed a unit that ended by a signal, or by winding down on a
+ * SIGTERM (143), which systemd may count as a success. systemd names the signal
  * and never its sender, so this reads the machine's memory just after
  * (`memory`) and what an out-of-memory killer logged in the two minutes before
  * (`killer`). Each is left out when it cannot be read or says nothing. */
@@ -191,7 +192,7 @@ export let killEvidence = async (
   run: Run = execute,
   file: (path: string) => Promise<string> = disk.readTextFile,
 ): Promise<Record<string, string>> => {
-  if (exit.result != 'signal') return {}
+  if (exit.result != 'signal' && exit.status != '143') return {}
   let read = (path: string) => file(path).catch(() => '')
   let [info, pressure, killer] = await Promise.all([
     read('/proc/meminfo'),

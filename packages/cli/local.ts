@@ -383,7 +383,7 @@ export let work = async (
   process?: string,
 ): Promise<void> => {
   let { config, lent } = await stacked(path)
-  let lives = await lifetime(
+  let over = await lifetime(
     dbOf(config),
     tethered ? system.stdin.readable : undefined,
     ready,
@@ -430,8 +430,10 @@ export let work = async (
   }
   await host.bury()
   let timer = setInterval(() => {
-    void lives().then((live) => {
-      if (!live) host.stop()
+    void over().then((why) => {
+      if (!why || host.stopping.aborted) return
+      console.error(`yak work is leaving: ${why}`)
+      host.stop()
     }, (error) => {
       console.error(error)
       host.stop()
@@ -457,6 +459,9 @@ export let work = async (
       await disk.writeTextFile(ready, `${system.pid}\n`)
     }
     await running
+    if (!host.stopping.aborted) {
+      console.error('yak work is leaving: its duties ended without being asked')
+    }
   } finally {
     clearInterval(timer)
     clearInterval(burying)

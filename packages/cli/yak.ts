@@ -119,7 +119,10 @@ export let start = async (argv: string[]): Promise<void> => {
   let unwatch = () => {}
   if (ready && argv[0] == 'serve') {
     let { leaving } = await import('./lifetime.ts')
-    unwatch = leaving(ready, () => stop())
+    unwatch = leaving(ready, (why) => {
+      console.error(`yak serve is leaving: ${why}`)
+      stop()
+    })
   }
   ran.then(unwatch, unwatch)
   wind.hold({

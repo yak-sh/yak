@@ -237,7 +237,7 @@ test('a unit killed by a signal reports the memory left and what an OOM killer l
     '/proc/pressure/memory': 'some avg10=40.72\n',
   }
   let asked: string[] = []
-  let evidence = (exit: { unit: string; result?: string }) =>
+  let evidence = (exit: { unit: string; result?: string; status?: string }) =>
     killEvidence(exit, (command) => {
       asked.push(command)
       return Promise.resolve({
@@ -263,6 +263,12 @@ test('a unit killed by a signal reports the memory left and what an OOM killer l
   })
   equal(asked, ['journalctl', 'sudo'])
   equal(await evidence({ ...exit, result: 'exit-code' }), {})
+  // Told to end by a killer's SIGTERM, a worker winds down and exits 143,
+  // which its unit counts as a success.
+  equal(
+    (await evidence({ ...exit, result: 'success', status: '143' })).killer,
+    'earlyoom: sending SIGKILL to 7',
+  )
   equal(
     await killEvidence(
       exit,
