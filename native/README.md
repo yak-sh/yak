@@ -170,6 +170,7 @@ From the repository's root, on a box signed in to Expo and to yaks.app's
 platform admin:
 
 ```sh
+(cd native && npm ci)                   # once in a new checkout
 deno run -A bin/testflight.ts           # yaks.app
 deno run -A bin/testflight.ts checks    # another variant
 ```
