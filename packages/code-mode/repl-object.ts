@@ -10,6 +10,7 @@ import { type Clock, system } from '@yaks/fp'
 import { CallError } from '@yaks/tools/errors'
 import { HOSTED_LIMITS } from './mod.ts'
 import { type Carried, cells } from './repl.ts'
+import { STOPPED, timedOut } from './source.ts'
 import {
   type Hosting,
   type Lend,
@@ -80,10 +81,12 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
     using call = this.#loader.load(workerCode(modules, this.#lend, running))
       .getEntrypoint().run(bridge)
     // A caller that was reset can't ask for the stop, so the run's own time
-    // limit ends it too. Leaving disposes the call, which ends the script.
+    // limit ends it too. A caller still listening can hear this before its
+    // own timer fires, so the answer says which it was.
+    // Leaving disposes the call, which ends the script.
     let cancel = this.#clock.after(
       HOSTED_LIMITS.wallMs,
-      () => void this.stop(),
+      () => this.#end('timeout', timedOut(HOSTED_LIMITS.wallMs)),
     )
     try {
       return await Promise.race([call, this.#stopped.promise])
@@ -94,8 +97,15 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
 
   /** End the script `once` runs: its caller has stopped listening. */
   stop(): Promise<void> {
-    this.#stopped.resolve('')
+    this.#end('stopped', STOPPED)
     return Promise.resolve()
+  }
+
+  // Answered as a cell's refusal is, since a thrown error loses its code.
+  #end(code: string, message: string) {
+    this.#stopped.resolve(
+      REPL_REFUSED + JSON.stringify({ code, message, started: true }),
+    )
   }
 
   /** Run a cell once the cells asked before it have ended. */

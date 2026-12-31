@@ -94,8 +94,8 @@ export let workerCode = (
   ...bill && lend.tail ? { tails: [lend.tail(bill.call)] } : {},
 })
 
-// Only the trusted REPL host can add either prefix to a cell's JSON. A refusal
-// says whether the cell had `started`, and so whether it is charged.
+// Only the trusted REPL host can add either prefix to a script's JSON. A
+// refusal says whether the script had `started`, and so whether it is charged.
 export let REPL_BROWSER = 'browser:'
 export let REPL_REFUSED = 'refused:'
 
@@ -214,7 +214,7 @@ async (modules, bridge, signal, running = {}) => {
     let text = browses && bill && browse
       ? await browse(bill, send)
       : await send()
-    if (repl && text.startsWith(REPL_REFUSED)) {
+    if ((repl || running.apart) && text.startsWith(REPL_REFUSED)) {
       let { code, message, started } = JSON.parse(
         text.slice(REPL_REFUSED.length),
       )

@@ -3,7 +3,12 @@ import { CallError } from '@yaks/tools/errors'
 import type { Evaluate } from './mod.ts'
 import { described } from './repl.ts'
 import { source } from './source.ts'
-import { type Code, evaluator, type Loader } from './worker-loader.ts'
+import {
+  type Code,
+  evaluator,
+  type Loader,
+  REPL_REFUSED,
+} from './worker-loader.ts'
 import { evaluating, storage } from './testing.ts'
 import { strip } from '@yaks/esbuild/strip'
 import { Repl, type ReplState } from './repl-object.ts'
@@ -170,14 +175,64 @@ test('a script run once that never answers ends when it is stopped or its time i
   let run = repl.once({}, bridge, {})
   equal(disposed, 0)
   await repl.stop()
-  await run
+  equal((await run).startsWith(REPL_REFUSED), true)
   equal(disposed, 1)
-  // Its caller was reset, so nobody asks: its time limit ends it.
+  // Its caller was reset, or its timer is late, so nobody asks: its time limit
+  // ends it, and a caller still listening hears that.
   let left = object().once({}, bridge, {})
   equal(disposed, 1)
   limit()
-  await left
+  equal((await left).startsWith(REPL_REFUSED), true)
   equal(disposed, 2)
+})
+
+test("a script run apart whose object's time limit fires before its caller's says it timed out", async () => {
+  let limit = () => {}
+  let loader: Loader = {
+    load: () => ({
+      getDurableObjectClass: () => undefined,
+      getEntrypoint: () => ({
+        run: () =>
+          Object.assign(new Promise<string>(() => {}), {
+            [Symbol.dispose]: () => {},
+          }),
+      }),
+    }),
+  }
+  let repl = new Repl({} as ReplState, loader, {}, {
+    now: () => 0,
+    after: (_ms, end) => (limit = end, () => {}),
+  })
+  let ended: string[] = []
+  let end = (how: string) => () => (ended.push(how), Promise.resolve(true))
+  let evaluate = evaluator(loader, (b) => b, {
+    permit: () =>
+      Promise.resolve({
+        release: end('released'),
+        estimate: end('estimated'),
+        stopped: end('stopped'),
+      }),
+    repls: () => ({
+      run: () => {
+        throw new Error('a script is no cell')
+      },
+      stop: () => repl.stop(),
+      once: (...args) => {
+        let run = Object.assign(repl.once(...args), { [Symbol.dispose]() {} })
+        limit()
+        return run
+      },
+    }),
+  })
+  let error = await evaluate({}, bridge, new AbortController().signal, {
+    apart: true,
+    bill: { call: 'c' },
+  }).then(() => undefined, (e) => e)
+  equal(error instanceof CallError && [error.code, error.message], [
+    'timeout',
+    'execution exceeded 120 seconds',
+  ])
+  equal(ended, ['stopped'])
 })
 
 test('a restored browser declaration is bound and billed by the REPL exactly once, before its facet starts', async () => {
