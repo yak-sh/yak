@@ -783,7 +783,10 @@ let disk = filesystem({
     stderr: '',
   }),
 })
-equal(await disk.save('name.tar.gz', 'upload'), { size: 42, parts: [] })
+equal(await disk.save('name.tar.gz', 'upload', '', crypto.randomUUID()), {
+  size: 42,
+  parts: [],
+})
 ```
 
 ## Backing up workbenches
