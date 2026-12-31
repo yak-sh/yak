@@ -309,48 +309,51 @@ is made by `need`, only where no integration holds the name yet, so no verb a
 space can reach writes over a built integration or changes where its tokens are
 sent, and only the host can mark one `built`. Each logo is the service's mark
 from [Simple Icons](https://simpleicons.org) (CC0, simple-icons 16.32.0), in its
-brand colour; voip.ms's is its own site's mark. Gmail keeps no SVG: its `image`
-is Nango's google-mail logo, which yaks.app fetches once and serves itself. For
-a custom integration, yaks.app looks for an icon at its `site` and keeps the
-bytes in its blob store. The integration's `image` holds their content address.
-The owner can supply an HTTPS image URL to either connection tool or upload a
-replacement under Advanced on the Connections page. `anthropic` is built: a
-pasted API key, sent to `api.anthropic.com` alone, with no logo yet.
-`backblaze-b2` is built: a B2 key pair, `key_id` and `application_key`, sent to
-`api.backblazeb2.com` alone. It has no `check`, since B2 takes the pair as Basic
-and a check sends a bearer token; `authorize` in @yaks/backup/b2 tests one.
-`porkbun` is built: an API key and a secret key (`api_key`, `secret_key`), sent
-to `api.porkbun.com` alone in its `X-API-Key` and `X-Secret-API-Key` headers.
-Its `check` reads the account's balance, which Porkbun refuses without a key,
-where its `/ping` answers anyone; `/ping` is its `userinfo`, which names the
-`account` a key opens. Its `key_request` lets the account's owner approve a key
-on Porkbun's site instead of pasting one (./key-request.ts): the return comes to
-the same door as a sign-in's, and pasting stays under it. `app-store-connect` is
-built: an App Store Connect team key (`key_id`, `issuer_id`, `team_id`,
-`private_key`), whose signed tokens go to `api.appstoreconnect.apple.com` alone.
-The platform admin calls it with `platform_connection_request`, which takes only
-the calls that make signing files and send a build to TestFlight
-(./platform-credentials.ts). `voipms` is built: a person's own phone number at
-voip.ms, its fields the account's sign-in email (`username`) and API password
-(`password`), sent to `voip.ms` alone. `elevenlabs` is built in-house: a pasted
-API key, sent to `api.elevenlabs.io` alone in its own `xi-api-key` header. It
-takes the place of Nango's listing of the same name, so a key kept through that
-listing is the same connection. Its `mcp` names ElevenLabs' own MCP server,
-which a connections page offers to sign in to instead: an integration's `mcp` is
-connected as any MCP server is (./mcp.ts), and `hostKey` finds the credential a
-server took for a host, which yaks.app's speech sends to `api.elevenlabs.io` as
-a bearer token. `robinhood` is built and is used only through its `mcp`: no key,
-no hosts, and no connection of its own, so `need` refuses it and a person signs
-in to its server. Its `mcp_tools` start the agentic card's purchases and balance
-on and every other tool off, the one returning the card number included. `lulu`
-is built: Lulu's print API, its fields the account's client `key` and `secret`,
-sent to `api.lulu.com` and `api.sandbox.lulu.com` alone. An app exchanges them
-for a token (Basic or form body, the egress swaps either) and every book it
-orders is charged to that Lulu account, and each app that prints books uses its
-own. Its logo is a plain mark, not Lulu's. `openrouter` is built: its sign-in
-needs no registered client, and its exchange answers an API key
-(`answers: 'key'`, @yaks/oauth), kept as the connection's grant. `gmail` is
-brokered by Nango's CASA-verified Google app
+brand colour; voip.ms's is its own site's mark, iNaturalist's is its app's bird,
+and OpenAI's is Nango's. One that keeps neither `logo` nor `image` shows the
+mark Nango lists under its name. Gmail keeps no SVG: its `image` is Nango's
+google-mail logo, which yaks.app fetches once and serves itself. For a custom
+integration, yaks.app looks for an icon at its `site` and keeps the bytes in its
+blob store. The integration's `image` holds their content address. The owner can
+supply an HTTPS image URL to either connection tool or upload a replacement
+under Advanced on the Connections page. `anthropic` is built: a pasted API key,
+sent to `api.anthropic.com` alone. `backblaze-b2` is built: a B2 key pair,
+`key_id` and `application_key`, sent to `api.backblazeb2.com` alone. It has no
+`check`, since B2 takes the pair as Basic and a check sends a bearer token;
+`authorize` in @yaks/backup/b2 tests one. `porkbun` is built: an API key and a
+secret key (`api_key`, `secret_key`), sent to `api.porkbun.com` alone in its
+`X-API-Key` and `X-Secret-API-Key` headers. Its `check` reads the account's
+balance, which Porkbun refuses without a key, where its `/ping` answers anyone;
+`/ping` is its `userinfo`, which names the `account` a key opens. Its
+`key_request` lets the account's owner approve a key on Porkbun's site instead
+of pasting one (./key-request.ts): the return comes to the same door as a
+sign-in's, and pasting stays under it. `app-store-connect` is built: an App
+Store Connect team key (`key_id`, `issuer_id`, `team_id`, `private_key`), whose
+signed tokens go to `api.appstoreconnect.apple.com` alone. The platform admin
+calls it with `platform_connection_request`, which takes only the calls that
+make signing files and send a build to TestFlight (./platform-credentials.ts).
+`bunny` is built: a scoped API key, sent to `api.bunny.net` alone in its
+`AccessKey` header, for DNS zones and records. `voipms` is built: a person's own
+phone number at voip.ms, its fields the account's sign-in email (`username`) and
+API password (`password`), sent to `voip.ms` alone. `elevenlabs` is built
+in-house: a pasted API key, sent to `api.elevenlabs.io` alone in its own
+`xi-api-key` header. It takes the place of Nango's listing of the same name, so
+a key kept through that listing is the same connection. Its `mcp` names
+ElevenLabs' own MCP server, which a connections page offers to sign in to
+instead: an integration's `mcp` is connected as any MCP server is (./mcp.ts),
+and `hostKey` finds the credential a server took for a host, which yaks.app's
+speech sends to `api.elevenlabs.io` as a bearer token. `robinhood` is built and
+is used only through its `mcp`: no key, no hosts, and no connection of its own,
+so `need` refuses it and a person signs in to its server. Its `mcp_tools` start
+the agentic card's purchases and balance on and every other tool off, the one
+returning the card number included. `lulu` is built: Lulu's print API, its
+fields the account's client `key` and `secret`, sent to `api.lulu.com` and
+`api.sandbox.lulu.com` alone. An app exchanges them for a token (Basic or form
+body, the egress swaps either) and every book it orders is charged to that Lulu
+account, and each app that prints books uses its own. Its logo is a plain mark,
+not Lulu's. `openrouter` is built: its sign-in needs no registered client, and
+its exchange answers an API key (`answers: 'key'`, @yaks/oauth), kept as the
+connection's grant. `gmail` is brokered by Nango's CASA-verified Google app
 (`broker: {name: 'nango', integration: 'google-mail', managed: true}`). Its
 grant is the whole mailbox (`https://mail.google.com/`), the fixed scope Nango's
 app is verified for, and it sends its token to `gmail.googleapis.com` alone.

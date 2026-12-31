@@ -34,6 +34,7 @@ import type { Signs } from './signs.ts'
 import anthropic from './anthropic.json' with { type: 'json' }
 import appStoreConnect from './app-store-connect.json' with { type: 'json' }
 import backblazeB2 from './backblaze-b2.json' with { type: 'json' }
+import bunny from './bunny.json' with { type: 'json' }
 import cloudflare from './cloudflare.json' with { type: 'json' }
 import canva from './canva.json' with { type: 'json' }
 import gmail from './gmail.json' with { type: 'json' }
@@ -226,6 +227,7 @@ let SEEDS: Integration[] = [
   anthropic,
   appStoreConnect,
   backblazeB2,
+  bunny,
   canva,
   { ...cloudflare, mint: cloudflare.mint as Mint },
   discord,
