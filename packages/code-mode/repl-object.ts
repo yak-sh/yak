@@ -12,6 +12,7 @@ import {
   type Hosting,
   type Lend,
   type Loader,
+  overran,
   REPL_BROWSER,
   REPL_REFUSED,
   type Running,
@@ -118,6 +119,11 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
           try {
             started = true
             return await facet.run(bridge)
+          } catch (error) {
+            // The cell used up its own limits: its script's failure, not ours.
+            throw overran(error)
+              ? new CallError('script', error.message)
+              : error
           } finally {
             await storage.setAlarm(this.#now() + LASTS)
           }
@@ -130,10 +136,11 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
       }, browser)(modules)
       return implicit ? REPL_BROWSER + text : text
     } catch (error) {
-      // No facet ran to settle the CPU hold if browser admission refused.
-      if (implicit && !started && error instanceof CallError) {
+      // An error thrown to the caller loses its code, so a refusal is answered.
+      // `started` says whether a facet ran to settle the CPU hold.
+      if (error instanceof CallError) {
         return REPL_REFUSED +
-          JSON.stringify({ code: error.code, message: error.message })
+          JSON.stringify({ code: error.code, message: error.message, started })
       }
       throw error
     }

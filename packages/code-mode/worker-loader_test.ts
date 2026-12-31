@@ -97,6 +97,25 @@ test('evaluator tells the caller a run a reset cut off may have changed state, a
   equal(runs, 1)
 })
 
+test('evaluator runs a script killed for its CPU once, though the runtime calls it overloaded', async () => {
+  let runs = 0
+  let f = fixture(() => {
+    runs++
+    return Promise.reject(
+      Object.assign(new Error('Worker exceeded CPU time limit.'), {
+        overloaded: true,
+      }),
+    )
+  })
+  let error = await f.evaluate({}, bridge, new AbortController().signal)
+    .catch((e) => e)
+  equal([error.code, error.message, runs], [
+    'script',
+    'Worker exceeded CPU time limit.',
+    1,
+  ])
+})
+
 test('evaluator ends the hold of a run a reset cut off, and says one that ran has stopped', async () => {
   let ended: string[] = []
   let running = (run: () => Promise<string>) =>

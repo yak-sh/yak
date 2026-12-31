@@ -239,3 +239,62 @@ test('a restored browser declaration is bound and billed by the REPL exactly onc
   await throws(() => cell('return await pair()'), 'no browser budget')
   equal(events, ['repl hold', 'CPU released'])
 })
+
+test("a cell killed for its CPU is its script's failure, charged and run once; any other failure is thrown", async () => {
+  let failure = Object.assign(new Error('Worker exceeded CPU time limit.'), {
+    overloaded: true,
+  })
+  let runs = 0, ended: string[] = []
+  let state: ReplState = {
+    storage: {
+      kv: storage().kv,
+      setAlarm: () => Promise.resolve(),
+      deleteAll: () => Promise.resolve(),
+    },
+    facets: {
+      abort: () => {},
+      delete: () => {},
+      get: () => ({ run: () => (runs++, Promise.reject(failure)) }),
+    },
+  }
+  let loader: Loader = {
+    load: () => ({
+      getEntrypoint: () => {
+        throw new Error('expected a facet')
+      },
+      getDurableObjectClass: () => undefined,
+    }),
+  }
+  let repl = new Repl(state, loader, {})
+  let end = (how: string) => () => (ended.push(how), Promise.resolve(true))
+  let evaluate = evaluator(loader, (b) => b, {
+    repls: () => ({
+      once: () => {
+        throw new Error('a cell is not run once')
+      },
+      run: (...args) =>
+        Object.assign(repl.run(...args), { [Symbol.dispose]() {} }),
+    }),
+    permit: () =>
+      Promise.resolve({
+        release: end('release'),
+        estimate: end('estimate'),
+        stopped: end('stopped'),
+      }),
+  })
+  let modules = described(
+    await source('while (true) {}', [], 1 << 20, strip, { cell: true }),
+  )
+  let error = await evaluate(modules, bridge, new AbortController().signal, {
+    repl: 'r',
+    bill: { call: 'c' },
+  }).catch((e) => e)
+  equal([error.code, error.message], [
+    'script',
+    'Worker exceeded CPU time limit.',
+  ])
+  equal([runs, ended], [1, ['stopped']])
+  // The object throws what is not the script's, so its entry reports it.
+  failure = Object.assign(new Error('internal error'), { overloaded: true })
+  await throws(() => repl.run(modules, bridge, {}), 'internal error')
+})

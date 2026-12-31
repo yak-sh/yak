@@ -94,8 +94,8 @@ export let workerCode = (
   ...bill && lend.tail ? { tails: [lend.tail(bill.call)] } : {},
 })
 
-// Only a cell built with the new browser scaffold can get either prefix, and
-// only the trusted REPL host can add it to the cell's JSON.
+// Only the trusted REPL host can add either prefix to a cell's JSON. A refusal
+// says whether the cell had `started`, and so whether it is charged.
 export let REPL_BROWSER = 'browser:'
 export let REPL_REFUSED = 'refused:'
 
@@ -132,6 +132,13 @@ export type Hosting<Bill extends ScriptBill = ScriptBill> = {
   /** Report an unexpected loader or reservation failure to the host. */
   report?: (error: unknown, tags: { where: string }) => void
 }
+
+/** The runtime killed the script for using up its own CPU or memory. The kill
+ * can carry the `overloaded` flag of a call that never ran, but the script did
+ * run, so it is never sent again. */
+export let overran = (error: unknown): error is Error =>
+  error instanceof Error &&
+  /\bexceeded (its )?(CPU time|memory) limit/i.test(error.message)
 
 /** What a run hears when the runtime moved the object it ran in while it
  * ran, as each deploy does to every object: the work is the caller's to run
@@ -192,13 +199,16 @@ async (modules, bridge, signal, running = {}) => {
     }
     // A run the runtime says it never started is sent again; one it cut
     // off after it started may have changed state, so its caller hears so.
-    let send = () => retried(run, true, untouched, pause)
+    let fresh = (error: unknown) => untouched(error) && !overran(error)
+    let send = () => retried(run, true, fresh, pause)
     let text = browses && bill && browse
       ? await browse(bill, send)
       : await send()
     if (repl && text.startsWith(REPL_REFUSED)) {
-      sent = false
-      let { code, message } = JSON.parse(text.slice(REPL_REFUSED.length))
+      let { code, message, started } = JSON.parse(
+        text.slice(REPL_REFUSED.length),
+      )
+      sent = !!started
       throw new CallError(code, message)
     }
     if (repl && text.startsWith(REPL_BROWSER)) {
