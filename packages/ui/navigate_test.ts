@@ -177,6 +177,23 @@ test("the attributes a script owns on a list's rows stay as it set them on the r
   assertEquals(b.title, 'Bee')
 })
 
+test('a menu open through a redraw stays where a script placed it', () => {
+  let row = (name: string, style = '') =>
+    `<li id="r">${name}<div id="m" popover="auto"${style}>Edit</div></li>`
+  let doc = parse(row('Kite'))
+  let menu = doc.getElementById('m')!
+  menu.setAttribute('style', 'left: 964px; top: 198px;')
+  let redraw = (html: string) =>
+    morph(doc.getElementById('r')!, parse(html).getElementById('r')!)
+  redraw(row('Kites'))
+  assertEquals(doc.getElementById('r')!.firstChild!.textContent, 'Kites')
+  assert(doc.getElementById('m') == menu)
+  assertEquals(menu.getAttribute('style'), 'left: 964px; top: 198px;')
+  // A style the new page does say is the page's.
+  redraw(row('Kites', ' style="color: red"'))
+  assertEquals(menu.getAttribute('style'), 'color: red')
+})
+
 test('a form control shows the value its new page says', () => {
   let doc = parse(
     '<form><input name="q" value="a"><textarea>x</textarea></form>',

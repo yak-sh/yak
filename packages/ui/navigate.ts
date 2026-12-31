@@ -134,7 +134,11 @@ export let OWNS = 'data-owns'
 let attributes = (a: Element, b: Element, o: Morphing) => {
   control(a, b)
   let owns = a.parentElement?.getAttribute(OWNS)?.split(' ')
-  let mine = (name: string) => !!owns?.includes(name)
+  // Where a script placed a popover (./placement.ts) stays: a redraw while a
+  // menu is open would otherwise send it to the window's corner.
+  let mine = (name: string) =>
+    !!owns?.includes(name) ||
+    name == 'style' && a.hasAttribute('popover') && !b.hasAttribute('style')
   for (let { name } of [...a.attributes]) {
     if (!b.hasAttribute(name) && !o.keeps?.(a, name) && !mine(name)) {
       a.removeAttribute(name)
