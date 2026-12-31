@@ -572,6 +572,10 @@ sampling and template settings, and asks for no reasoning unless asked. The
 answer is OpenAI's completion with the text as `response` and its calls flat
 beside it. Each call is held to the model's list price and published window
 before it is made and settled at its usage; nothing OpenAI refused is paid for.
+A refusal that may pass (429, 5xx, capacity codes and an unsupported country) is
+asked again twice, after one second and then four, or longer where OpenAI asks
+for up to ten seconds. A dropped connection is not, since it may have been
+answered.
 
 ```ts
 import { native } from '@yaks/openai/provider'

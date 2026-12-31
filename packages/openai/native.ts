@@ -22,9 +22,12 @@ import {
   type Spending,
   type Usage,
 } from '@yaks/model'
+import { type Clock, system } from '@yaks/fp'
 import { asking } from '@yaks/model/asking'
+import { AttemptFailure } from '@yaks/outside'
 import { OPENAI } from './credential.ts'
 import { described } from './info.ts'
+import { backoff, transient, waitOf } from './retry.ts'
 
 /** What the door is given: the names it answers, each the OpenAI model that
  * answers it, and where and with what key it calls. */
@@ -133,10 +136,15 @@ export let usage = (out: Body): Usage => {
   ) as Usage
 }
 
+// How often a refusal that may pass is asked again, and the longest wait
+// OpenAI may name for it: the caller is waiting for its answer.
+let RETRIES = 2
+let LONGEST = 10_000
+
 // How OpenAI's refusal is heard: the caller's input (400), a model the
-// project may not use (404, 403 on the allow-list), the account's own credit
-// spent, or OpenAI busy; anything else is the host's.
-let refused = async (res: Response, model: string) => {
+// project may not use (404, 403 on the allow-list), a refusal that may pass
+// (retry.ts), or the account's own credit spent; anything else is the host's.
+let refused = async (res: Response, model: string, clock: Clock) => {
   let body = await res.json().catch(() => ({})) as Body
   let error = Object(body.error)
   let said = String(error.message ?? `OpenAI says ${res.status}`)
@@ -146,9 +154,14 @@ let refused = async (res: Response, model: string) => {
   if (res.status == 404 || error.code == 'model_not_found') {
     return new ModelError('model', said)
   }
-  if (error.code == 'insufficient_quota') return new ModelError('limit', said)
-  if (res.status == 429 || res.status >= 500) {
-    return new ModelError('busy', said, {})
+  let { status } = res
+  let code = error.code ?? error.type
+  if (transient({ kind: `http_${status}`, status, code })) {
+    let after = waitOf(res.headers.get('retry-after'), said, clock.now())
+    return new ModelError('busy', said, { after })
+  }
+  if (status == 429 || error.code == 'insufficient_quota') {
+    return new ModelError('limit', said)
   }
   return new Error(`OpenAI says ${res.status}: ${said}`)
 }
@@ -157,11 +170,13 @@ let refused = async (res: Response, model: string) => {
  * The door. A name it doesn't alias is not its to answer (`serves`). A model
  * OpenAI lists no price for is refused before anything is spent, and a
  * request over what `spending` holds is refused with its `ModelError` coded
- * `limit`. Nothing OpenAI refused is paid for. A model that answered is said
- * to the host by OpenAI's name for it.
+ * `limit`. Nothing OpenAI refused is paid for, so a refusal that may pass is
+ * asked again; a dropped connection may have been answered, and is not. A model
+ * that answered is said to the host by OpenAI's name for it.
  */
 export let native = (lent: Lent, door: Door, spending: Spending): Native => {
   let aliases = door.aliases ?? {}
+  let clock = lent.clock ?? system
   return {
     serves: (model) => Object.hasOwn(aliases, model),
     run: async (asked, input, opts) => {
@@ -185,6 +200,15 @@ export let native = (lent: Lent, door: Door, spending: Spending): Native => {
       let res = await asking({
         service: 'openai',
         name: 'chat completions',
+        replay: { kind: 'read' },
+        attempts: RETRIES + 1,
+        // Only a refusal carries a response.
+        retryDelay: ({ error, response }, sent) => {
+          let after = (error as ModelError).retry?.after ?? 0
+          return response && after <= LONGEST
+            ? Math.max(backoff(sent - 1), after)
+            : undefined
+        },
       }, async (signal) => {
         let res = await lent.fetch(
           `${(door.base ?? OPENAI).replace(/\/+$/, '')}/chat/completions`,
@@ -208,9 +232,14 @@ export let native = (lent: Lent, door: Door, spending: Spending): Native => {
         ).catch((e) => {
           throw new ModelError('busy', String(e?.message ?? e), {})
         })
-        if (!res.ok) throw await refused(res, model)
+        if (!res.ok) {
+          throw new AttemptFailure({
+            error: await refused(res, model, clock),
+            response: res,
+          })
+        }
         return res
-      }, { observe: lent.observe }).catch(async (e) => {
+      }, { clock, observe: lent.observe }).catch(async (e) => {
         await hold.settle(0, false)
         if (e instanceof ModelError && e.code == 'limit') {
           spending.report?.(e, model)
