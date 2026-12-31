@@ -46,7 +46,7 @@ test('a domain takes mail at itself, or at mail.<domain> when it already takes m
       agent.tool('domain_mail', { space: ada, hostname, ...want })
     // Each record an answer lists, by its type and name.
     let lines = (said: string) =>
-      [...said.matchAll(/^  ([A-Z]+)  (\S+)  →/gm)].map((m) =>
+      [...said.matchAll(/^ {2}([A-Z]+) {2}(\S+) {2}→/gm)].map((m) =>
         `${m[1]} ${m[2]}`
       )
     let status = (hostname: string) =>
