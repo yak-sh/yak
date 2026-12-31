@@ -18,8 +18,9 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Keeper, Place } from '@yaks/host/keepers'
 import { line } from '@yaks/query'
 import { reveal, type Vault } from '@yaks/secrets'
-import { type Ctx, probe } from './connections.ts'
-import { keyed, known } from './integrations.ts'
+import { CallError } from '@yaks/tools/errors'
+import { call, type Ctx, probe } from './connections.ts'
+import { type Integration, keyed, known } from './integrations.ts'
 import { holds, refusesKey } from './answers.ts'
 import { callsOf, VAULTED } from './limits.ts'
 import { givenFor } from './limits.ts'
@@ -64,7 +65,33 @@ let works = async (host: Host, eid: Eid): Promise<boolean> => {
   throw new Error(`the check of ${eid} answered ${res.status}`)
 }
 
-/** The handler: check, keep, then complete the asks. */
+/** Whose account a pasted key opens, where its service says: Porkbun's
+ * username. A key limited to other calls is left unnamed. */
+let accountOf = async (
+  host: Host,
+  eid: Eid,
+  i: Integration,
+): Promise<string | undefined> => {
+  if (!keyed(i) || !i.userinfo || !i.account) return
+  let res = await call(
+    {
+      graph: host.graph,
+      vault: host.vault,
+      fetch: host.fetch,
+      observed: host.observed,
+    },
+    eid,
+    new Request(i.userinfo),
+  ).catch((e) => {
+    if (e instanceof CallError) return undefined
+    throw e
+  })
+  if (!res?.ok) return void await res?.body?.cancel()
+  let said = (await res.json() as Comp)[i.account]
+  return typeof said == 'string' && said ? said : undefined
+}
+
+/** The handler: check, keep, complete the asks, then name the account. */
 export let given = (host: Host): Handler => async (event, _tx, write) => {
   let eid = event.entity.eid
   let read = host.graph.read
@@ -99,5 +126,9 @@ export let given = (host: Host): Handler => async (event, _tx, write) => {
     await write(
       open.map((t) => ({ entity: { eid: t.entity.eid }, completed: {} })),
     )
+  }
+  let account = i && await accountOf(host, eid, i)
+  if (account && account != c.account) {
+    await write([{ entity: { eid }, [CONNECTION]: { account } }])
   }
 }

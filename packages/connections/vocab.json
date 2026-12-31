@@ -462,6 +462,52 @@
           "type": "object",
           "description": "how the space's hosted browser signs in to the service's website with this integration's username and password (@yaks/browser Site): its origin, the pages a run may open (a * stands for one path segment), its login form's selectors, a challenge step for an emailed or texted code, what shows it is signed in, and the writes, other origins, frames and return addresses a run may use. Its owner enrolls it with integration_set; its origin and sign-in addresses are among its hosts"
         },
+        "key_request": {
+          "$id": "urn:uuid:03ee5808-6dc0-4925-84c5-aba352d908d0",
+          "type": "object",
+          "required": [
+            "request",
+            "body",
+            "page",
+            "token",
+            "collect",
+            "verifier",
+            "keys"
+          ],
+          "properties": {
+            "request": {
+              "type": "string",
+              "format": "uri",
+              "description": "the address a request for a key is posted to"
+            },
+            "body": {
+              "type": "object",
+              "description": "what it is sent: $app, $challenge and $return stand for the platform's name, the PKCE challenge and the address the person returns to"
+            },
+            "page": {
+              "type": "string",
+              "description": "the field of its answer holding the page the person approves on"
+            },
+            "token": {
+              "type": "string",
+              "description": "the field naming the request, in its answer and on the person's return"
+            },
+            "collect": {
+              "type": "string",
+              "format": "uri",
+              "description": "the address an approved key is collected at"
+            },
+            "verifier": {
+              "type": "string",
+              "description": "the field the PKCE verifier is sent in"
+            },
+            "keys": {
+              "type": "object",
+              "description": "the field of the collected answer that each of the integration's fields is"
+            }
+          },
+          "description": "how a pasted-key service gives a key its owner approves on its own site, so there is nothing to copy: Porkbun's /apikey/request. None has its key pasted"
+        },
         "check": {
           "$id": "urn:uuid:d354be3c-48d4-4400-8c1a-177bbb4800d7",
           "type": "string",

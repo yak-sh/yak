@@ -117,6 +117,7 @@ export let faceOf = async (
   theirs: !!i?.owner,
   fields: fieldsOf(i),
   ...i?.mcp ? { mcp: i.mcp } : {},
+  ...i?.key_request ? { approves: true } : {},
 })
 
 // What a space's people call it, for each of these: its title, else its

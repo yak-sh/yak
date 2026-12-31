@@ -494,7 +494,8 @@ export let connectionActs = <E extends ActsEnv>({
           }),
         )
         eid = made[0].entity.eid
-        if (i && !keyed(i)) {
+        let approved = field('by') == 'approval' && !!i?.key_request
+        if (i && (!keyed(i) || approved)) {
           let back = backTo(env, space, req, field('back'))
           return await signingIn(req, env, c, space, who, eid, back)
         }

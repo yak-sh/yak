@@ -29,6 +29,8 @@ import {
   signedInAs,
 } from './desk_fixture_test.ts'
 import type { Who } from '@yaks/platform/caller'
+import { challenge } from '@yaks/oauth'
+import { given } from './given.ts'
 
 let ACTS = [
   'open',
@@ -695,3 +697,115 @@ test(
     )
   },
 )
+
+// Porkbun, giving a key its owner approves on its site: `approved` says
+// whether they have, and it is collected once, by whoever holds the verifier.
+let approving = async () => {
+  let s = await setup()
+  let asked: any
+  let site = { approved: true, collected: 0 }
+  s.p.env.CONNECTION_FETCH = async (
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ) => {
+    let r = new Request(input, init)
+    let path = new URL(r.url).pathname.replace('/api/json/v3', '')
+    if (path == '/apikey/request') {
+      asked = await r.json()
+      return Response.json({
+        status: 'SUCCESS',
+        requestToken: 'req-1',
+        authUrl: 'https://porkbun.com/account/apiKeyApproval/req-1',
+      })
+    }
+    if (path == '/apikey/retrieve') {
+      let { requestToken, codeVerifier } = await r.json()
+      let ours = requestToken == 'req-1' &&
+        await challenge(codeVerifier) == asked.codeChallenge
+      if (!ours || !site.approved) return Response.json({ status: 'PENDING' })
+      site.collected++
+      return Response.json({
+        status: 'SUCCESS',
+        apikey: 'pk1_a',
+        secretapikey: 'sk1_a',
+      })
+    }
+    return r.headers.get('X-API-Key') == 'pk1_a' &&
+        r.headers.get('X-Secret-API-Key') == 'sk1_a'
+      ? Response.json({ status: 'SUCCESS', account: 'ada-porkbun' })
+      : Response.json({ message: 'Invalid API key.' }, { status: 400 })
+  }
+  let begin = async () => {
+    let went = await s.post({
+      do: 'add',
+      integration: 'porkbun',
+      by: 'approval',
+    })
+    assert(went instanceof Response)
+    return went
+  }
+  let back = (
+    status: string,
+    more: { cookie?: string; answer?: string } = {},
+  ) =>
+    returned(s.p.env, null, {
+      query: `status=${status}&requestToken=req-1`,
+      ...more,
+    })
+  let one = async () =>
+    (await s.shown()).list.find((c) => c.integration == 'porkbun')!
+  return { s, site, begin, back, one, asked: () => asked }
+}
+let PAGE = 'https://yaks.app/manage/ada/connections'
+
+test('a key approved on its service’s site is kept with nothing pasted, and names its account', async () => {
+  let { s, site, begin, back, one, asked } = await approving()
+  assertEquals(to(await begin()), [
+    303,
+    'https://porkbun.com/account/apiKeyApproval/req-1',
+  ])
+  assertEquals(asked().scopes, ['dns'])
+  assertEquals(asked().returnUrl, `https://yaks.app${CALLBACK}`)
+  assertEquals((await one()).held, false)
+  let cookie = await signedInAs(s.p.env, s.person)
+  assertEquals(to(await back('approved', { cookie })), [303, PAGE])
+  let { held, eid } = await one()
+  assertEquals([held, site.collected], [true, 1])
+  assert(!(await s.dump()).includes('sk1_a'))
+  // Spent: the same return again collects nothing.
+  await back('approved', { cookie })
+  assertEquals(site.collected, 1)
+  await given({
+    graph: ctxOf(s.p.env).graph,
+    vault: s.p.env.vault,
+    fetch: s.p.env.CONNECTION_FETCH,
+  })(
+    { kind: 'removed', name: 'provisional', entity: { eid } } as any,
+    undefined as never,
+    (rows: Bundle[]) => s.at.apply(rows, KERNEL),
+  )
+  assertEquals((await one()).account, 'ada-porkbun')
+})
+
+test('a key request declined, or not approved there, connects nothing', async () => {
+  let { s, site, begin, back, one } = await approving()
+  let cookie = await signedInAs(s.p.env, s.person)
+  await begin()
+  assertEquals(to(await back('denied', { cookie })), [303, PAGE])
+  site.approved = false
+  await begin()
+  assertEquals(to(await back('approved', { cookie })), [303, PAGE])
+  assertEquals([(await one()).held, site.collected], [false, 0])
+})
+
+test('a key approved in another person’s browser is theirs to give or keep', async () => {
+  let { site, begin, back, one } = await approving()
+  await begin()
+  let asked = await back('approved')
+  assertEquals(asked.status, 200)
+  assertStringIncludes(await asked.text(), 'Connect Porkbun?')
+  assertEquals([(await one()).held, site.collected], [false, 0])
+  await back('approved', { answer: 'decline' })
+  await back('approved', { answer: 'connect' })
+  assertEquals([(await one()).held, site.collected], [false, 0])
+})

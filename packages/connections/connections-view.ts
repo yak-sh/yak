@@ -367,6 +367,42 @@ let credentialFields = (face: Face, id: string, more: Kids = null) => [
   h(Save.Slot, { label: 'Save' }),
 ]
 
+// What approving a key on its service's site is, over the button that goes.
+let approveHint = (face: Face) =>
+  h(
+    Form.Hint,
+    null,
+    `Approve the access on ${face.title}’s site and come back here. There is no key to copy.`,
+  )
+
+// A new connection whose key is approved on its service's site, `pasting` one
+// folded under it; just `pasting` where the service has no such page.
+let byApproval = (i: Offer, action: string, pasting: Kids): Kids =>
+  i.keyed && i.face.approves
+    ? h(
+      Fragment,
+      { key: 'approve' },
+      h(
+        ConnectionForm,
+        { method: 'post', action },
+        held('integration', i.name),
+        held('by', 'approval'),
+        approveHint(i.face),
+        h(
+          Form.Actions,
+          null,
+          signingIn(i.face, `Approve on ${i.face.title}`, 'add'),
+        ),
+      ),
+      h(
+        More,
+        null,
+        h(More.Summary, null, 'Paste a key instead'),
+        h(More.Body, null, pasting),
+      ),
+    )
+    : pasting
+
 // The calls a connection may be sent on, one a line.
 let callsBox = (id: string, host = '', calls: string[] = []) =>
   labeled(
@@ -705,7 +741,7 @@ let connection = (
       { 'data-save': id('key'), 'data-save-reset': '' },
     )
     : null
-  let paste = keying && h(
+  let pasting = keying && h(
     More,
     { open, 'data-save-fold': '' },
     h(
@@ -719,6 +755,21 @@ let connection = (
     ),
     h(More.Body, null, fields),
   )
+  let paste = pasting && open && c.face.approves
+    ? h(
+      Fragment,
+      null,
+      form([
+        approveHint(c.face),
+        h(
+          Form.Actions,
+          { key: 'approve' },
+          signingIn(c.face, `Approve on ${c.face.title}`, 'signin'),
+        ),
+      ]),
+      pasting,
+    )
+    : pasting
   let forApp = (a: Using, kids: Kids, at: Record<string, unknown> = {}) =>
     form([held('app', a.app), kids], at)
   let using = (a: Using, only: boolean) =>
@@ -2172,29 +2223,33 @@ export let connectionsView = (
         // One signed in to only at its own MCP server has that form alone.
         : i.face.mcp && !i.keyed
         ? howTo(i.face, true)
-        : h(
-          ConnectionForm,
-          {
-            method: 'post',
-            action,
-            ...i.keyed && {
-              'data-key': `add-${i.name}`,
-              'data-save': `add-${i.name}`,
-              'data-save-reset': '',
+        : byApproval(
+          i,
+          action,
+          h(
+            ConnectionForm,
+            {
+              method: 'post',
+              action,
+              ...i.keyed && {
+                'data-key': `add-${i.name}`,
+                'data-save': `add-${i.name}`,
+                'data-save-reset': '',
+              },
             },
-          },
-          held('integration', i.name),
-          howTo(i.face, true),
-          i.keyed
-            ? [
-              held('do', 'add'),
-              credentialFields(
-                i.face,
-                `add-${i.name}`,
-                callsFold(`add-calls-${i.name}`),
-              ),
-            ]
-            : h(Form.Actions, null, signingIn(i.face, 'Connect', 'add')),
+            held('integration', i.name),
+            howTo(i.face, true),
+            i.keyed
+              ? [
+                held('do', 'add'),
+                credentialFields(
+                  i.face,
+                  `add-${i.name}`,
+                  callsFold(`add-calls-${i.name}`),
+                ),
+              ]
+              : h(Form.Actions, null, signingIn(i.face, 'Connect', 'add')),
+          ),
         ),
       // A service with its own MCP server is signed in to there, as a server
       // this space connects (@yaks/connections/mcp), its tools the person's.

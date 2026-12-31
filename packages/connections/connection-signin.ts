@@ -42,7 +42,8 @@ import {
   APPROVING,
   spaceNamed,
 } from './connection-settling.ts'
-import { type Host, url } from '@yaks/platform/host'
+import { apex, type Host, url } from '@yaks/platform/host'
+import { collectKey, requestKey } from './key-request.ts'
 import type { Door } from '@yaks/platform/routes'
 import { CONNECTION_INSTALL, enabling, MANAGE } from '@yaks/platform/routes'
 import { telling } from '@yaks/platform/cookie'
@@ -274,6 +275,24 @@ export let connectionSignIn = <
     again = false,
     binding?: string,
   ): Promise<Response> => {
+    // A key its owner approves on the service's site returns as a sign-in does.
+    let [asked] = typeof connection == 'string'
+      ? await readOf(env)(line`.entity.eid=${connection}&.${CONNECTION}`)
+      : []
+    let i = asked && await known(c.graph.read, integrationOf(asked))
+    if (i && keyed(i) && i.key_request) {
+      let { url: to, attempt } = await requestKey(c, i, apex(env))
+      await hold(env, ATTEMPT, attempt.state, {
+        space: space.slug,
+        connection,
+        person: who.person!,
+        ...who.session ? { session: who.session } : {},
+        ...who.via ? { via: who.via } : {},
+        attempt,
+        back,
+      })
+      return new Response(null, { status: 303, headers: { location: to } })
+    }
     // The space's mailbox signs in as the address the space chose for it.
     let box = typeof connection == 'string'
       ? await mailboxFor(env, space.eid)
@@ -471,7 +490,9 @@ export let connectionSignIn = <
     let answer = (to: string) =>
       new Response(null, { status: 303, headers: { location: to } })
     let params = new URL(req.url).searchParams
-    let states = params.getAll('state')
+    // A key request's return names the request, which its attempt is held by.
+    let requests = params.getAll('requestToken')
+    let states = [...params.getAll('state'), ...requests]
     let [state] = states
     if (!state && states.length <= 1) {
       return req.method == 'GET' && params.has('code')
@@ -531,7 +552,8 @@ export let connectionSignIn = <
       })
       return held ? told(held.back, 'refused') : answer(url(env, MANAGE))
     }
-    if (params.has('code') && here.person != held.person) {
+    let gave = params.has('code') || params.get('status') == 'approved'
+    if (gave && here.person != held.person) {
       // The browser that began it, whose session the directory no longer
       // holds: still asked, and a failure to hear about.
       let lost = await lapsed(req, env, dir)
@@ -558,6 +580,13 @@ export let connectionSignIn = <
     try {
       let c = ctxOf(env, who)
       c.graph.read = readOf(env, true)
+      if (requests.length) {
+        let i = await known(c.graph.read, integrationOf(b))
+        if (!eid || !i?.key_request || !gave) return told(back, 'refused')
+        await connect(c, eid, { fields: await collectKey(c, i, held.attempt) })
+        await ready(env, eid)
+        return told(back, 'connected')
+      }
       let saved = await connect(c, held.connection, {
         attempt: held.attempt,
         callback: req.url,

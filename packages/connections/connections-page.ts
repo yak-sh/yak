@@ -74,6 +74,8 @@ export type Face = {
   fields: KeyField[]
   /** its own hosted MCP server, which a person may sign in to instead */
   mcp?: string
+  /** whether its key can be approved on its own site instead of pasted */
+  approves?: boolean
 }
 
 /** What a person reads about a service a space made, which its owner may

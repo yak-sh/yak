@@ -54,6 +54,7 @@ import openrouter from './openrouter.json' with { type: 'json' }
 import openai from './openai.json' with { type: 'json' }
 import openaiApi from './openai-api.json' with { type: 'json' }
 import robinhood from './robinhood.json' with { type: 'json' }
+import type { KeyRequest } from './key-request.ts'
 import porkbun from './porkbun.json' with { type: 'json' }
 import resend from './resend.json' with { type: 'json' }
 import voipms from './voipms.json' with { type: 'json' }
@@ -179,6 +180,9 @@ export type Integration = {
   /** what its one key looks like, shown in the box it is pasted in:
    * ElevenLabs' `sk_••••••••` */
   example?: string
+  /** how its owner approves a key on the service's site instead of pasting
+   * one (./key-request.ts) */
+  key_request?: KeyRequest
   /** what a person calls its single credential */
   secret_label?: string
   /** its own hosted MCP server's address, which a person connects by signing

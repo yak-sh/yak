@@ -11,6 +11,22 @@
     "base": "https://api.porkbun.com/api/json/v3",
     "docs": "https://porkbun.com/api/json/v3/documentation"
   },
+  "userinfo": "https://api.porkbun.com/api/json/v3/ping",
+  "account": "account",
+  "key_request": {
+    "request": "https://api.porkbun.com/api/json/v3/apikey/request",
+    "body": {
+      "name": "$app",
+      "scopes": ["dns"],
+      "codeChallenge": "$challenge",
+      "returnUrl": "$return"
+    },
+    "page": "authUrl",
+    "token": "requestToken",
+    "collect": "https://api.porkbun.com/api/json/v3/apikey/retrieve",
+    "verifier": "codeVerifier",
+    "keys": { "api_key": "apikey", "secret_key": "secretapikey" }
+  },
   "check": "GET https://api.porkbun.com/api/json/v3/account/balance",
   "fields": [
     {
