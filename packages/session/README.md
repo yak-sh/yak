@@ -1997,6 +1997,9 @@ The native runner's file tools (@yaks/harness) and the hook door both add its
 answer to theirs.
 
 - Only a person's own words are said, whole, newest first, with the date and id.
+- Words count by how focused the commits made on them were. Those behind a
+  commit that changed more than 300 lines are left to `said_about`, and an
+  answer carries six at most, the most focused; the rest come with later calls.
 - Each is said once per context. A compacted context hears it again, and one
   that already holds the words does not.
 - It changes nothing and refuses nothing. A call waits 400 ms at most. A longer

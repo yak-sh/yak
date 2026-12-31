@@ -2,13 +2,13 @@
 // for whoever is about to ask for a change to it. A path or a name is followed
 // through its lines' history, as an edit to them is (./before.ts). Plain words
 // find the lines that show them, and what was said nearest them in meaning.
-import { behind, type Span } from '@yaks/git/behind'
+import { behind, sizes, type Span } from '@yaks/git/behind'
 import { type Run, run } from '@yaks/git/land'
 import type { Bundle, Graph } from '@yaks/graph'
 import type { Meaning } from '@yaks/host'
 import { QUOTED, screens } from '@yaks/memory/earlier'
 import { CallError } from '@yaks/tools/errors'
-import { newest, settled, settledSaid } from './settled.ts'
+import { focus, newest, settled, settledSaid } from './settled.ts'
 
 /** The part asked about, named one way. */
 export type Part = {
@@ -29,6 +29,9 @@ export type Asking = {
 // person's words are added by meaning.
 let PLACES = 12
 let NEAR = 6
+
+// How many words the history of a part answers with, the most focused first.
+let MOST = 20
 
 type Hit = { path: string; line: number; text: string }
 
@@ -126,6 +129,23 @@ let commitsOf = async (git: Run, root: string, part: Part) => {
   )
 }
 
+// What was said behind a part's commits, the most focused first.
+let behindPart = async (
+  g: Graph,
+  git: Run,
+  root: string,
+  part: Part,
+): Promise<Bundle[]> => {
+  let found = await settled(g, await commitsOf(git, root, part))
+  let sized = await sizes(
+    git,
+    root,
+    [...new Set(found.flatMap((f) => f.shas))],
+  )
+  return found.sort((a, b) => focus(a, sized) - focus(b, sized))
+    .slice(0, MOST).map((f) => f.said)
+}
+
 // What the graph's person said nearest `words` in meaning.
 let nearest = async (
   g: Graph,
@@ -160,9 +180,7 @@ export let about = async (
     throw new CallError('cwd', `${cwd || 'This call'} is in no checkout`)
   }
   let [lines, near] = await Promise.all([
-    top?.ok
-      ? commitsOf(git, top.out.trim(), part).then((shas) => settled(g, shas))
-      : [],
+    top?.ok ? behindPart(g, git, top.out.trim(), part) : [],
     words ? nearest(g, words, asking) : [],
   ])
   let said = [

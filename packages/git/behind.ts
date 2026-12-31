@@ -181,3 +181,37 @@ export let behind = async (
   })
   return [...shas]
 }
+
+/**
+ * How many lines each commit in a `git show --format=%x00%H --numstat` changed.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * let said = '\0aa\n\n1\t1\tx.ts\n-\t-\ty.png\n\0bb\n\n3\t0\tz.ts\n'
+ * equal([...sizesOf(said)], [['aa', 2], ['bb', 3]])
+ * ```
+ */
+export let sizesOf = (shown: string): Map<string, number> =>
+  new Map(
+    shown.split('\0').slice(1).map((part) => {
+      let [sha, ...rows] = part.split('\n')
+      let lines = rows.map((r) => /^(\d+)\t(\d+)\t/.exec(r))
+        .reduce((n, m) => m ? n + Number(m[1]) + Number(m[2]) : n, 0)
+      return [sha.trim(), lines]
+    }),
+  )
+
+/** How many lines each of `shas` changed in all: a commit that changed few was
+ * about the lines it changed. */
+export let sizes = async (
+  git: Run,
+  cwd: string,
+  shas: string[],
+): Promise<Map<string, number>> => {
+  if (!shas.length) return new Map()
+  let shown = await git(
+    ['show', '--format=%x00%H', '--numstat', '-M', ...shas, '--'],
+    cwd,
+  )
+  return sizesOf(shown.ok ? shown.out : '')
+}

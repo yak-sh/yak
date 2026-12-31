@@ -7,11 +7,11 @@
 // It only informs. A call waits WAIT ms at most: a longer walk goes on, and
 // what it finds is said with the next call.
 import { deadline } from '@yaks/fp'
-import { behind, replaced, type Span } from '@yaks/git/behind'
+import { behind, replaced, sizes, type Span } from '@yaks/git/behind'
 import { type Run, run } from '@yaks/git/land'
 import type { Bundle, Eid, Graph } from '@yaks/graph'
 import { words } from '@yaks/memory'
-import { newest, settled, settledSaid } from './settled.ts'
+import { focus, newest, settled, settledSaid } from './settled.ts'
 
 /** How long a call's answer waits for what was said before (ms). */
 export let WAIT = 400
@@ -23,6 +23,12 @@ let ROOM = 9000
 // What a heading over the words takes, in characters, at most.
 let HEAD = 120
 
+// The most lines a commit changed for its words to be said unasked, and how
+// many are said at once, the most focused first: the rest come with later
+// calls. A rewrite of a page can have a hundred remarks behind it.
+let FOCUS = 300
+let MOST = 6
+
 // How many contexts are remembered; the oldest is forgotten first, which
 // costs it one repeat.
 let CONTEXTS = 500
@@ -31,7 +37,7 @@ let CONTEXTS = 500
 type Place = {
   base?: string
   walked: Set<string>
-  found: Map<Eid, Bundle>
+  found: Map<Eid, { said: Bundle; size: number }>
   looking: Promise<void>
 }
 
@@ -109,7 +115,20 @@ export let before = (
     let fresh = now.spans.filter((s) => !place.walked.has(key(s)))
     if (!fresh.length) return
     let shas = await behind(git, now.root, now.base, fresh)
-    for (let b of await settled(g, shas)) place.found.set(b.entity.eid, b)
+    let found = await settled(g, shas)
+    let sized = await sizes(
+      git,
+      now.root,
+      [...new Set(found.flatMap((f) => f.shas))],
+    )
+    for (let f of found) {
+      let eid = f.said.entity.eid
+      let size = Math.min(
+        focus(f, sized),
+        place.found.get(eid)?.size ?? Infinity,
+      )
+      if (size <= FOCUS) place.found.set(eid, { said: f.said, size })
+    }
     for (let s of fresh) place.walked.add(key(s))
   }
   return {
@@ -130,19 +149,22 @@ export let before = (
       if (!place.found.size) return ''
       let { context, holds, room = ROOM } = await listener()
       let had = at(told, context, () => new Set<Eid>())
-      let fresh = [...place.found.values()].filter((b) =>
-        !had.has(b.entity.eid)
-      )
+      let sizeOf = (b: Bundle) => place.found.get(b.entity.eid)!.size
+      let fresh = newest(
+        [...place.found.values()].map((f) => f.said)
+          .filter((b) => !had.has(b.entity.eid)),
+      ).sort((a, b) => sizeOf(a) - sizeOf(b))
       let telling: Bundle[] = []
-      for (let b of newest(fresh)) {
+      for (let b of fresh) {
         if (!holds?.(b)) {
+          if (telling.length == MOST) break
           room -= words(b).length + HEAD
           if (room < 0) break
           telling.push(b)
         }
         had.add(b.entity.eid)
       }
-      return await settledSaid(g, telling)
+      return await settledSaid(g, newest(telling))
     },
     forget: (context) => {
       told.delete(context)
