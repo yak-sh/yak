@@ -10,8 +10,11 @@ takes.
   names belong to. A list that cannot be had, is malformed, goes round or is
   suddenly empty changes nothing, so visitors are still sent on while that host
   is down.
-- `sent(req, to)`: what a visitor is answered, a 301 browsers keep for an hour,
-  or a 404 for a name not on the list.
+- `sent(req, to)`: what a visitor is answered, a temporary redirect browsers
+  don't keep, or a 404 for a name not on the list. A visitor back within ten
+  seconds is sent on with a `yak-again` mark in the query: their browser
+  remembers an older site sending `www` to the bare name, and only a URL it
+  hasn't asked for gets past that.
 - `allowed(req, to)`: whether a certificate may be asked for, as Caddy's `ask`
   puts it.
 

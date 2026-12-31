@@ -240,6 +240,10 @@ export let openProgram: string = `(endpoint, source) => {
   let key = Symbol.for('yaks.open')
   let held = window[key]
   if (!held) {
+    // The mark @yaks/redirect adds last to a query, cut out as text so the rest
+    // of the address stays as it was written.
+    let unmarked = location.href.replace(/[?&]yak-again=[^&#]*/, '')
+    if (unmarked != location.href) history.replaceState(history.state, '', unmarked)
     let url = new URL(location.href)
     let pushed = url.searchParams.get('${PUSH_OPEN}') == 'push'
     if (pushed) {

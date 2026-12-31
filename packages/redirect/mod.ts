@@ -5,6 +5,7 @@
  *
  * @module
  */
+import { type Clock, system } from '@yaks/fp'
 
 /** Each name sent on, and the name it goes to. */
 export type Names = Record<string, string>
@@ -85,17 +86,45 @@ export let held = (p: Ports): Held => {
   }
 }
 
+/** The query mark a visitor sent round again carries. The page it reaches takes
+ * it out of the address. */
+export let AGAIN = 'yak-again'
+
+let BEEN = 'yak-sent=1'
+
+/// marked('?q=%2Fz', 'k3') -> '?q=%2Fz&yak-again=k3'
+/// marked('?yak-again=k2', 'k3') -> '?yak-again=k3'
+/** A query with its mark, the rest of it as it was written. */
+export let marked = (search: string, mark: string): string =>
+  '?' + [
+    ...search.slice(1).split('&').filter((s) => s && s.split('=')[0] != AGAIN),
+    `${AGAIN}=${mark}`,
+  ].join('&')
+
 /** What a visitor to a name is answered: the same path and query at the name it
- * goes to. Browsers keep the answer an hour, so a changed list is soon seen. */
-export let sent = (req: Request, to: Held['to']): Response => {
+ * goes to.
+ *
+ * A site that used to send www to the bare name for good left that in its
+ * visitors' browsers, for each exact URL. Such a browser comes straight back
+ * here, which the short cookie shows, so it is sent to a URL it has never
+ * asked for. The answer here is temporary and never kept, so no browser
+ * remembers it the same way. */
+export let sent = (
+  req: Request,
+  to: Held['to'],
+  clock: Pick<Clock, 'now'> = system,
+): Response => {
   let url = new URL(req.url)
   let next = to(url.hostname)
   if (!next) return new Response('Nothing is at this address.', { status: 404 })
+  let been = (req.headers.get('cookie') ?? '').split(/; */).includes(BEEN)
+  let search = been ? marked(url.search, clock.now().toString(36)) : url.search
   return new Response(null, {
-    status: 301,
+    status: 307,
     headers: {
-      location: `https://${next}${url.pathname}${url.search}`,
-      'cache-control': 'max-age=3600',
+      location: `https://${next}${url.pathname}${search}`,
+      'cache-control': 'no-store',
+      'set-cookie': `${BEEN}; Max-Age=10; Path=/; HttpOnly; SameSite=Lax`,
     },
   })
 }
