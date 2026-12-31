@@ -66,6 +66,18 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
     this.#browsing = browsing
   }
 
+  /** Run one script that is no cell: it holds this object's thread while it
+   * computes instead of its caller's, and nothing of it is kept. */
+  async once(
+    modules: Record<string, string>,
+    bridge: unknown,
+    running: Omit<Running<Bill>, 'repl' | 'apart'>,
+  ): Promise<string> {
+    using call = this.#loader.load(workerCode(modules, this.#lend, running))
+      .getEntrypoint().run(bridge)
+    return await call
+  }
+
   /** Run a cell once the cells asked before it have ended. */
   run(
     modules: Record<string, string>,

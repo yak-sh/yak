@@ -28,6 +28,11 @@ A query that works on yak.sh can be refused in a store.
   reads 0 ms. Work is bounded by rows or batches (@yaks/store/mover). The same holds
   for traces: every SQL span reads 0 ms, so a stretch of synchronous work is
   timed by the I/O on either side of it.
+- **A Dynamic Worker computes on its loader's thread.** While its code runs, the
+  object that loaded it stands still, timers and answers included: a test file
+  that looped for 20 s froze its `app_test` runner for 20 s (T-12894). Its CPU
+  is not in the loader's own. Load code that may compute from an object of its
+  own (`apart` in @yaks/code-mode/worker-loader), as app tests are.
 - **A new object rarely shares an isolate with the last new one.** Six app
   stores made 20 s apart each found no earlier new store in its isolate
   (T-143307), so a cache kept in module scope did not serve one new store's

@@ -84,7 +84,7 @@ export let OUTLAST = [
 ] as const
 export let LEXICON = ['admit', 'grow', 'put', 'forget', ...DURABLE] as const
 export let CHATS = ['listen', 'stop', 'alarm', 'voice', 'voiced'] as const
-export let REPL = ['run', 'alarm'] as const
+export let REPL = ['run', 'once', 'alarm'] as const
 
 type BrowserRelayState = Parameters<
   typeof import('@yaks/browser/machine-relay').machineRelay

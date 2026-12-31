@@ -342,6 +342,11 @@ wire. `@yaks/code-mode/repl-object` is the Durable Object class that runs the
 cells on Cloudflare; its alarm, an hour after the last cell, drops what they
 kept.
 
+A Dynamic Worker computes on the thread of whatever loaded it, which stands
+still meanwhile. A run passed `apart` is loaded by a new object of that class
+instead (its `once`), so its caller keeps answering. Nothing of it is kept. A
+host with no REPL objects loads it as any other script.
+
 ```ts
 import { type Carried, cells, described } from '@yaks/code-mode/repl'
 import { equal } from '@yaks/testing'

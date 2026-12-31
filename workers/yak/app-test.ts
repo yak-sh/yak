@@ -32,6 +32,9 @@ export let testHost = (ctx: Ctx): Testing => {
         run(modules, { ...bridge, prepare: (work) => work() }, signal, {
           bill: { space, person: ctx.person, call: mint(), ...part },
           isolated: true,
+          // A file that computes would stop the object running the suite, and
+          // every call it has out, until it is done.
+          apart: true,
         })),
     // The app's own test code running, as sandbox_shell's command is: its
     // time is the app's doing, so the call's budget leaves it out.

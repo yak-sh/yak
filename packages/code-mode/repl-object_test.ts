@@ -109,6 +109,41 @@ test("a REPL's object runs each cell as its one facet, carries what it kept, and
   delete g.facetKv
 })
 
+test('a script run once is loaded by the object, is no facet and leaves nothing kept', async () => {
+  let unused = (): never => {
+    throw new Error('a script run once keeps nothing')
+  }
+  let state: ReplState = {
+    storage: {
+      kv: { get: unused, put: unused },
+      setAlarm: unused,
+      deleteAll: unused,
+    },
+    facets: { get: unused, abort: unused, delete: unused },
+  }
+  let disposed = 0
+  let loader: Loader = {
+    load: (code) => ({
+      getDurableObjectClass: unused,
+      getEntrypoint: () => ({
+        run: (given) => {
+          equal(given, bridge)
+          equal(code.globalOutbound, null)
+          return Object.assign(Promise.resolve(code.modules['script.js']), {
+            [Symbol.dispose]: () => void disposed++,
+          })
+        },
+      }),
+    }),
+  }
+  let repl = new Repl(state, loader, {})
+  equal(
+    await repl.once({ 'script.js': 'ran' }, bridge, { isolated: true }),
+    'ran',
+  )
+  equal(disposed, 1)
+})
+
 test('a restored browser declaration is bound and billed by the REPL exactly once, before its facet starts', async () => {
   let events: string[] = []
   let allowed = true
@@ -161,6 +196,9 @@ test('a restored browser declaration is bound and billed by the REPL exactly onc
   let evaluate = evaluator(loader, (b) => b, {
     lend,
     repls: () => ({
+      once: () => {
+        throw new Error('a cell is not run once')
+      },
       run: (...args) =>
         Object.assign(repl.run(...args), { [Symbol.dispose]() {} }),
     }),

@@ -105,6 +105,9 @@ test('evaluator ends the hold of a run a reset cut off, and says one that ran ha
       (b) => b,
       {
         repls: () => ({
+          once: () => {
+            throw new Error('a cell is not run once')
+          },
           run: () => Object.assign(run(), { [Symbol.dispose]: () => {} }),
         }),
         permit: () =>
@@ -254,6 +257,9 @@ test('evaluator lends the browser only to a script that brings puppeteer, holdin
 test("evaluator runs a REPL's cell in its object, and refuses one where none is bound", async () => {
   let asked: unknown[] = []
   let repls: Repls = (repl) => ({
+    once: () => {
+      throw new Error('a cell is not run once')
+    },
     run: (modules, _bridge, running) => {
       asked.push([repl, Object.keys(modules), running])
       return Object.assign(Promise.resolve('cell'), {
@@ -274,6 +280,28 @@ test("evaluator runs a REPL's cell in its object, and refuses one where none is 
     () => f.evaluate({}, bridge, signal, { repl: 'r' }),
     'no REPL is bound here',
   )
+})
+
+test('evaluator runs a script apart in an object of its own, and here where none is bound', async () => {
+  let asked: string[] = []
+  let answer = (said: string) =>
+    Object.assign(Promise.resolve(said), { [Symbol.dispose]: () => {} })
+  let repls: Repls = (name) => ({
+    run: () => answer('cell'),
+    once: (_modules, _bridge, running) => {
+      equal(running, { isolated: true })
+      asked.push(name)
+      return answer('apart')
+    },
+  })
+  let signal = new AbortController().signal
+  let f = fixture(() => Promise.resolve('here'))
+  let run = evaluator({ load: () => ({}) as never }, (b) => b, { repls })
+  let running = { isolated: true, apart: true }
+  equal(await run({}, bridge, signal, running), 'apart')
+  equal(await run({}, bridge, signal, running), 'apart')
+  equal(new Set(asked).size, 2)
+  equal(await f.evaluate({}, bridge, signal, running), 'here')
 })
 
 test('evaluator releases an unsent reservation and reports both unexpected failures to the host', async () => {

@@ -3,6 +3,7 @@
 // A REPL's cell runs the Worker as a facet of its REPL object.
 import { ENDED, type Evaluate, HOSTED_LIMITS } from './mod.ts'
 import type { Caller } from '@yaks/egress'
+import { mint } from '@yaks/graph'
 import {
   jittered,
   moved,
@@ -34,6 +35,10 @@ export type Running<Bill extends ScriptBill = ScriptBill> = {
   caller?: Caller
   bill?: Bill
   isolated?: boolean
+  /** load it from an object of its own, where the host has them: a Worker
+   * computes on the thread of whatever loaded it, which stands still
+   * meanwhile (T-12894) */
+  apart?: boolean
   repl?: string
   attempt?: ScriptAttempt
 }
@@ -94,8 +99,14 @@ export let workerCode = (
 export let REPL_BROWSER = 'browser:'
 export let REPL_REFUSED = 'refused:'
 
-/** A REPL's object, which runs each of its cells. */
+/** A REPL's object, which runs each of its cells, or `once` one script that
+ * runs apart from its caller and keeps nothing. */
 export type Repls<Bill extends ScriptBill = ScriptBill> = (repl: string) => {
+  once(
+    modules: Record<string, string>,
+    bridge: unknown,
+    running: Omit<Running<Bill>, 'repl' | 'apart'>,
+  ): PromiseLike<string> & Disposable
   run(
     modules: Record<string, string>,
     bridge: unknown,
@@ -159,9 +170,11 @@ async (modules, bridge, signal, running = {}) => {
     hold = bill && permit ? await bridge.prepare(() => permit(bill)) : undefined
     signal.throwIfAborted()
     let started = () => {
-      let { repl: _, ...rest } = running
+      let { repl: _, apart, ...rest } = running
       return repl
         ? repls!(repl).run(modules, target(bridge), rest)
+        : apart && repls
+        ? repls(mint()).once(modules, target(bridge), rest)
         : loader.load(workerCode(modules, lend, running)).getEntrypoint()
           .run(target(bridge))
     }
