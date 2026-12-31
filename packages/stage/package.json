@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./pace": "./pace.ts",
+    "./creature-shape": "./creature-shape.ts",
     "./aim": "./aim.ts",
     "./cam": "./cam.ts",
     "./render": "./render.ts",
@@ -24,6 +25,9 @@
   },
   "runs": {
     ".": [
+      "browser"
+    ],
+    "./creature-shape": [
       "browser"
     ],
     "./pace": [
@@ -84,6 +88,7 @@
   ],
   "description": "Three.js scenes, skies, effects, instancing, orbit cameras, picking and positional sound over caller-supplied values.",
   "dependencies": {
+    "@yaks/voxel": "0.2.43",
     "@types/three": "^0.186.0",
     "three": "^0.186.1"
   },

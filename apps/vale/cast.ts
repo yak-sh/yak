@@ -20,6 +20,8 @@ import { labels } from '@yaks/game'
 import * as THREE from 'three'
 import { ABILITIES } from './abilities.ts'
 import { effect } from './ability-effects.ts'
+import { creatureShape } from '@yaks/stage/creature-shape'
+import { gelRecipe, isGel } from '@yaks/voxel/three'
 import { BEASTS } from './beasts.ts'
 import { type Figure, figureOf } from './figure.ts'
 import { skull } from './danger.ts'
@@ -82,6 +84,7 @@ type Actor = {
   look: string
   /** how a villager holds themself (gaze.ts) */
   gaze?: Gaze
+  creature?: boolean
 }
 
 let esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
@@ -180,8 +183,16 @@ export let cast = (
   plates: ReturnType<typeof overlay>,
   build: Build,
   glow: ReturnType<typeof bits>,
+  willow = false,
 ) => {
   let actors = new Map<string, Actor>()
+  let cuts = new WeakMap<Figure, ReturnType<typeof gelRecipe>>()
+  let makeCreature = (f: Figure) => {
+    if (!willow) return puppet(f)
+    let cut = cuts.get(f)
+    if (!cut) cuts.set(f, cut = gelRecipe(f))
+    return creatureShape(cut, isGel(f), 0.4)
+  }
   let lootMat = soft({ speckle: 0.05 })
   let lootGeo = new Map<
     string,
@@ -370,16 +381,22 @@ export let cast = (
   let hazed = (near: number, f: Figure) => near > Math.min(75, 30 + 25 * f.size)
   // Take a figure off the stage, freeing what was its alone: creatures of a
   // kind share a shape (@yaks/voxel/three `puppet`).
-  let gone = (fig: Puppet) => {
+  let gone = (fig: Puppet, creature = false) => {
     scene.remove(fig.root)
     fig.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       if (!o.geometry.userData.shared) o.geometry.dispose()
       if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose()
     })
-    freePerson(fig)
+    if (creature) fig.material.dispose()
+    else freePerson(fig)
   }
-  let actor = (key: string, make: () => Puppet, look = ''): Actor => {
+  let actor = (
+    key: string,
+    make: () => Puppet,
+    look = '',
+    creature = false,
+  ): Actor => {
     let a = actors.get(key)
     if (!a || a.look != look) {
       let fig = make()
@@ -394,7 +411,8 @@ export let cast = (
         a.look = look
         a.seen = true
         scene.add(fig.root)
-        gone(old)
+        gone(old, a.creature)
+        a.creature = creature
         return a
       }
       scene.add(fig.root)
@@ -417,6 +435,7 @@ export let cast = (
         hurtAt: -1e9,
         seen: true,
         look,
+        creature,
       }
       actors.set(key, a)
     }
@@ -470,7 +489,12 @@ export let cast = (
     r.position.z -= c * Math.sin(th) * Math.cos(a.yaw)
   }
 
-  let play = (a: Actor, act: Partial<Act>, t: number, dt: number) =>
+  let play = (
+    a: Actor,
+    act: Partial<Act> & { impactMs?: number },
+    t: number,
+    dt: number,
+  ) =>
     a.fig.animate({
       speed: a.speed,
       air: false,
@@ -652,7 +676,7 @@ export let cast = (
       for (let m of f.mobs) {
         let b = BEASTS[m.beast], fig = figureOf(m.beast)
         if (!b || !fig || hazed(m.near, fig)) continue
-        let a = actor(m.eid, () => puppet(fig), drawn(fig))
+        let a = actor(m.eid, () => makeCreature(fig), drawn(fig), willow)
         let gone = m.down ? (f.now - m.since) / 1000 : 0
         // A fallen creature lies a moment, sinks into the moss, and is gone
         // until it wakes.
@@ -672,6 +696,7 @@ export let cast = (
           {
             swing: m.bite,
             hurt: Math.max(0, 1 - m.hurt / 220),
+            impactMs: m.hurt,
             down: m.down,
             air: false,
           },
@@ -861,7 +886,7 @@ export let cast = (
 
       for (let [key, a] of actors) {
         if (a.seen) continue
-        gone(a.fig)
+        gone(a.fig, a.creature)
         actors.delete(key)
         let w = warns.get(key)
         if (w) scene.remove(w.zone, w.fill)

@@ -6989,6 +6989,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@types/three@0.186",
             "npm:@yaks/testing@0.2.43",
+            "npm:@yaks/voxel@0.2.43",
             "npm:three@~0.186.1"
           ]
         }
