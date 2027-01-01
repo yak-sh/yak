@@ -393,9 +393,15 @@ export let overOf = (
   name: string,
   under: number,
   left: number,
+  waited = false,
 ): Over | undefined =>
   under < 0 || left < NEAR
-    ? { account: name, points: tenth(Math.max(0, -under)), left: tenth(left) }
+    ? {
+      account: name,
+      points: tenth(Math.max(0, -under)),
+      left: tenth(left),
+      ...waited ? { waited } : {},
+    }
     : undefined
 
 export let PLAN_SPENT = 'Plan capacity unavailable'
@@ -525,13 +531,13 @@ export let accountUsing = async (
   let kept = named &&
     await best(g, [named], now, readUsage, realtime, continuing)
   if (kept && !kept.full) {
-    let over = overOf(nameOf(named!), kept.under, kept.left)
+    let over = overOf(nameOf(named!), kept.under, kept.left, realtime)
     return { using, home: kept.home, ...over ? { over } : {} }
   }
   let chosen = await best(g, rows, now, readUsage, realtime)
   if (chosen && !chosen.full) {
     let row = rows.find((b) => b.entity.eid == chosen.eid)!
-    let over = overOf(nameOf(row), chosen.under, chosen.left)
+    let over = overOf(nameOf(row), chosen.under, chosen.left, realtime)
     return {
       using: { ...using, account: chosen.eid },
       home: chosen.home,

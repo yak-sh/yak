@@ -178,6 +178,7 @@ export let subscriptionUsing = async (
     nameOf(row!),
     under,
     leeway(rank, under, readings, now, realtime),
+    realtime,
   )
   return {
     using: { ...using, ...chosen },
