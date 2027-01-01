@@ -139,6 +139,19 @@ test('a failure that may pass is no result: the attempt is asked again', async (
   equal(thrown, spent)
 })
 
+test('a plan with no room is no result: the attempt is asked again', async () => {
+  let full = new ModelError('limit', 'No eligible account has plan capacity.')
+  let l = limited({ model: () => Promise.reject(full), spec })
+  await l.model(req).catch(() => {})
+  let thrown: unknown
+  try {
+    ended(spec, l.held, [])
+  } catch (error) {
+    thrown = error
+  }
+  equal(thrown, full)
+})
+
 test('a request out of time is asked once more, then left owed', async () => {
   let held = async (late: number) => {
     let sent = 0

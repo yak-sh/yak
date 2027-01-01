@@ -90,6 +90,11 @@ export let stubbed = (
 let late = (error: unknown): boolean =>
   error instanceof DOMException && error.name == 'TimeoutError'
 
+/** Whether a model's failure may pass: one it says to ask again, or a plan
+ * with no room now (`limit`), which says nothing of the case. */
+export let mayPass = (error: unknown): error is ModelError =>
+  error instanceof ModelError && (!!error.retry || error.code == 'limit')
+
 /** A model held to a case's request limit, priced where its replies are not,
  * with what that came to in `held`. A failure that may pass (a spent plan
  * window, a provider short of capacity) is no result of the case: `passing`
@@ -156,7 +161,7 @@ export let limited = (
         throw error
       }
       held.incomplete = error.message
-      if (error.retry) held.passing = error
+      if (mayPass(error)) held.passing = error
       throw new ModelError(error.code, error.message)
     }
   }

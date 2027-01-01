@@ -21,6 +21,7 @@ import {
   attempting,
   type Judge,
   judgedBy,
+  mayPass,
   REQUESTS,
   rewriting,
   TOKENS,
@@ -266,7 +267,7 @@ export let fixtureAsking = (
           signal: host.stopping,
         }).then((end) => judgedBy(behavior.spec, call.text, end, judge))
         .catch((error) => {
-          if (error instanceof ModelError && error.retry) {
+          if (mayPass(error)) {
             return { stop: `${provider}/${name}: ${error.message}` }
           }
           throw error
