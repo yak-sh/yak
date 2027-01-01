@@ -1,9 +1,11 @@
+import { attachmentRows } from '@yaks/blob/attachment'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { short } from '@yaks/id'
 import type { Arrival } from '@yaks/phone'
 import { inputOf } from '@yaks/session/intake'
 import { askedOf as cameOf } from './operator-arrival.ts'
+import { attachedOf } from './operator-files.ts'
 import type { receive, Request } from './operator-receive.ts'
 import type { OperatorStore } from './operator-store.ts'
 
@@ -45,6 +47,10 @@ let comp = (b: Bundle | undefined, name: string) =>
  * text (`/operator/signup`), and on `/operator/guest` a viewer's or a
  * stranger's letter or text to the space's own address or number and a group
  * text, on the channel the kernel names (operator-trust.ts `ANSWERING`).
+ *
+ * A letter to the space that nobody here answers (`/operator/mailed`) is kept
+ * as it arrived and starts no turn. It names no owner, so every member who
+ * writes in the space reads it.
  */
 export let operatorReply = async (
   store: OperatorStore,
@@ -63,6 +69,21 @@ export let operatorReply = async (
   if (path == '/operator/control') {
     let stopped = await channels.control(args.arrival as Arrival)
     return Response.json({ stopped })
+  }
+  if (path == '/operator/mailed') {
+    let { id, ...options } = args.options as Receiving & { id: string }
+    let [held] = await store.g.get([id], ['mail', 'tombstone'])
+    let fresh = !held?.mail && !held?.tombstone
+    if (fresh) {
+      let { itemOf } = await import('./operator-hearing.ts')
+      let { files = [] } = args.request as Request
+      await store.g.apply([
+        itemOf(id, String(args.say ?? ''), options),
+        ...attachmentRows(id, files.map(attachedOf)),
+      ], { trusted: true })
+      await armed()
+    }
+    return Response.json({ request: id }, { status: fresh ? 202 : 200 })
   }
   let [{ begin, hear, letterOf, textOf }, { receive }] = await Promise.all([
     channels.replies(),

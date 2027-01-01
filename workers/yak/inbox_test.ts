@@ -449,11 +449,6 @@ test(
         await no(`${jeff27}.recipes.old@yaks.app`),
         'no mailbox',
       )
-      // A space whose address is spelled right and has nothing behind it is told
-      // apart from a typo: the sender is told where to write instead.
-      let bare27 = await no(`${bare27Space}@yaks.app`)
-      assertStringIncludes(bare27, 'no front page')
-      assertStringIncludes(bare27, `${bare27Space}.<app>@yaks.app`)
       // Nothing landed anywhere: a refusal writes no row.
       let rows = await client(k, `${jeff27}.yaks.app`, 'recipes').get('.mail')
       assertEquals(rows, [])

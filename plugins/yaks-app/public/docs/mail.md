@@ -476,9 +476,10 @@ and no schedule: see
 [Running code when an email arrives](#running-code-when-an-email-arrives).
 
 **Email to an address with no app is refused**, so the sender gets a bounce
-instead of the email being accepted and dropped. When a space exists but has no
-front page, the refusal says that the space has no front page, so the sender
-knows to write to `<space>.<app>@yaks.app` instead.
+instead of the email being accepted and dropped. A space's own address takes
+email even when the space has no front page: what its Operator does not answer
+is kept in the Operator's store, where the space's owners and editors can ask
+their Operator for it.
 
 ## Running code when an email arrives
 

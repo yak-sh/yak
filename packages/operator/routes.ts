@@ -147,7 +147,7 @@ let handoff: Answer = async ({ request, lent, space }) => {
 }
 
 // Words from someone who holds no writer's seat, a reply to the Operator's
-// letter or text, and a number's own signals.
+// letter or text, a letter nobody here answers, and a number's own signals.
 let reply: Answer = async ({ request, lent, space }) => {
   let { operatorReply } = await import('./operator-reply-door.ts')
   return operatorReply(
@@ -168,6 +168,7 @@ let kernels: Record<string, Answer> = {
   control: reply,
   signup: reply,
   guest: reply,
+  mailed: reply,
   letter: reply,
   replied: reply,
   'proposal-review': async ({ request, lent, space }) => {

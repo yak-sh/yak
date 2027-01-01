@@ -21,6 +21,7 @@ import { mailSend, owedRows } from './channels-host.ts'
 import { markOf } from '@yaks/mail/sent'
 import { signedFor } from '@yaks/mail/letters'
 import { rootOf } from '@yaks/operator/operator-root'
+import { seenBy } from '@yaks/operator/operator-access'
 import { conversationOf } from '@yaks/operator/operator-host'
 import { operatorDoors } from './operator-host.ts'
 import { operatorReply } from '@yaks/operator/operator-reply-door'
@@ -529,8 +530,9 @@ test("a member's reply to the Operator's letter is heard as their words, without
 
 // A viewer of the space writes to its address, answering nothing the
 // Operator sent: the guest helper answers in the letter's thread, in their
-// own conversation with only their permissions. Unvouched, the letter finds
-// nobody, since this space has no front page to file it in.
+// own conversation with only their permissions. Unvouched, the letter is kept in the
+// Operator's store and nobody answers it: this space has no front page to file
+// it in.
 let vic = crypto.randomUUID()
 await dir.apply({
   entities: [
@@ -554,7 +556,10 @@ let cold = async (vouched: boolean) => ({
   }),
 })
 let vicAsked = asked.length
-let unvouched = await arrived(await cold(false), env).catch((e) => e)
+let unvouched = await arrived(await cold(false), env)
+let unvouchedAgain = await arrived(await cold(false), env)
+await service.drain()
+let unansweredTurns = asked.length - vicAsked
 let vicRequest = await arrived(await cold(true), env)
 await service.drain()
 let [vicLetter, vicInput] = await store.g.get([
@@ -563,9 +568,24 @@ let [vicLetter, vicInput] = await store.g.get([
 ])
 let vicTurns = asked.slice(vicAsked)
 
+test('a letter nobody answers is kept once for members, where the space has no front page', async () => {
+  let read = (who: string, member: boolean) =>
+    seenBy(store, { person: who, member }).read(
+      line`.mail.message_id=vic-false&*`,
+    )
+  let rows = await read(person, true)
+  assertEquals(rows.map((b) => b.entity.eid), [unvouched])
+  assertEquals(unvouchedAgain, unvouched)
+  assertEquals((rows[0].mail as { from: string }).from, 'vic@example.com')
+  assertEquals(rows[0].doc, {
+    title: 'Hall hours',
+    body: 'When does the hall open?',
+  })
+  assertEquals(await read(vic, false), [])
+  assertEquals(unansweredTurns, 0)
+})
+
 test("a viewer's letter to the space, answering nothing, is answered by its guest helper in its thread", () => {
-  assert(unvouched instanceof Refused)
-  assertStringIncludes(unvouched.message, 'no front page')
   assertEquals(vicTurns.length, 1)
   assertEquals(
     [

@@ -5,8 +5,9 @@
  * `<space>.<app>@` is that app's, and so is every address at a hostname aimed
  * at one app. A letter to the space itself is its Operator's when a member
  * wrote it or when it answers a letter the Operator sent; anyone else's is
- * filed in the home app and answered by the space's guest helper. The sign-up
- * address signs its writer up.
+ * filed in the home app and answered by the space's guest helper. In a space
+ * with no home app, one the helper does not answer is kept in the Operator's
+ * store. The sign-up address signs its writer up.
  *
  * Only a letter its From domain vouches for (`vouched`, the receiving server's
  * DMARC verdict) signs anybody up, asks an Operator as a member, or is
@@ -25,6 +26,7 @@ import {
   Refused,
   spoken,
   threadOf,
+  words,
   writerOf,
 } from '@yaks/mail/arrivals'
 import { type Box, mailedTo, type Reads } from '@yaks/mail/mailboxes'
@@ -32,7 +34,6 @@ import { writes } from '@yaks/member'
 import type { App, Happened, Role, Space } from '@yaks/platform/directory-types'
 import {
   type Host as Site,
-  mailFrom,
   mailNaming,
   signupAddress,
   url,
@@ -124,6 +125,8 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       thread?: string[]
       signup?: boolean
       channel?: string
+      /** keep all it says, the letter it quotes included */
+      whole?: boolean
     } = {},
   ): Promise<string> => {
     let files = []
@@ -132,7 +135,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
     }
     let id = requestId(space.eid, messageId(mail))
     let signed = arrival.verified ?? mail.verified
-    let said = spoken(mail)
+    let said = extra.whole ? words(mail) : spoken(mail)
     let received: Bundle = inbound(mail, {
       eid: id,
       text: said,
@@ -330,12 +333,8 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       if (!app) {
         let requested = (shared && await operatorMail(mail, box)) ||
           await guestMail(mail, space)
-        if (requested) return requested
-        throw new Refused(
-          `${space.slug} has no front page. Write to ${
-            mailFrom(space.slug, '<app>', site)
-          }.`,
-        )
+        return requested ||
+          await asked(mail, space, '/operator/mailed', {}, {}, { whole: true })
       }
       let id = await host.deposited({ space, app }, mail, { kept: true })
       if (box.app) return id
