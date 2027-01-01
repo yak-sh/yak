@@ -1602,7 +1602,7 @@
         "realtime": {
           "$id": "urn:uuid:b5f833a1-2949-4942-8316-afc908306712",
           "type": "boolean",
-          "description": "a person is waiting on this work (a support thread, a feedback() answer, an outage): it may run on an account over its weekly pace. Work without it waits for an account under pace (@yaks/model `freest`)"
+          "description": "a person is waiting on this work (a support thread, a feedback() answer, an outage): it may run on an account over its weekly pace. Work without it waits for an account 10 points under pace (@yaks/model `freest`)"
         }
       }
     },

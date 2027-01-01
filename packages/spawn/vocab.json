@@ -116,7 +116,7 @@
         },
         "force": {
           "type": "boolean",
-          "description": "for a person starting a run directly: start even when every account is over its weekly pace, as realtime work the person is waiting on (`using.realtime`); it still never runs past a weekly or five-hour limit or spends credits"
+          "description": "a person is waiting on this: start now, ahead of the queue, even when every account is over its weekly pace (`using.realtime`). For a person, or the operator's session talking with one; from any other session it changes nothing. It still never runs past a weekly or five-hour limit or spends credits"
         },
         "instruction": {
           "type": "string",

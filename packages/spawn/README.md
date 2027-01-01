@@ -200,10 +200,10 @@ pays nothing. For anyone else, name a `model` or a `provider`.
 That machine's own router gives each step its account
 ([@yaks/harness](../harness/README.md#answering-another-hosts-model-steps)), so
 `tier` and `work` mean what they do there. A run an agent starts waits in the
-space's queue (`room_wait`) while every account is over its weekly pace. One a
-person starts themselves goes at once, up to the plan's limit, as does one they
-start from their own terminal with `--force`. The account that answered is on
-each request, `using{account}`.
+space's queue (`room_wait`) until an account is 10 points under its weekly pace.
+One a person starts themselves goes at once, up to the plan's limit, as does one
+they start from their own terminal with `--force`. The account that answered is
+on each request, `using{account}`.
 
 Only the person whose machine answers can give such a run words. Another
 member's comment stays on the task, where the run may read it, and a note, a
@@ -238,13 +238,14 @@ The run gets the newest model of that grade its provider serves, the one whose
 grade by its row. A provider that grades none of its models runs its own
 `using{model}`. `--model` names one model and overrides the tier.
 
-[Pace](../model/README.md#routing-a-default) decides where a run starts. Only
-realtime work (`using{realtime}`) starts on an account over pace, and `--force`
-marks a spawn realtime, for a person waiting on it. A session already running,
-or given more words while its prompt cache is warm, goes on up to 20 points over
-pace, told so on its meter line; 5 on the operator's account, the one a person's
-live session runs on. A fork, or a resume once the cache is cold, is routed by
-pace like a new start.
+[Pace](../model/README.md#routing-a-default) decides where a run starts. Work
+nobody waits on starts on an account 10 points or more under pace. Realtime work
+(`using{realtime}`) starts over pace too, and `--force` marks a spawn realtime:
+from a person, or from the operator's live session for the person it talks with.
+A session already running, or given more words while its prompt cache is warm,
+goes on up to 20 points over pace, told so on its meter line; 5 on the
+operator's account, the one a person's live session runs on. A fork, or a resume
+once the cache is cold, is routed by pace like a new start.
 
 ### Accounts
 

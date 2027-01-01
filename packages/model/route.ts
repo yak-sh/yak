@@ -480,14 +480,11 @@ const TIP = 20
 const PACED_TIP = 5
 let tip = (a: { paced?: boolean }) => a.paced ? PACED_TIP : TIP
 
-// The points under pace a `paced` account needs before work nobody waits on
-// starts there. Work goes on there only a few points over pace, so work started
-// at its pace soon leaves and writes its whole conversation to another
-// account's cache. Usage is reported in whole points, so one point of room may
-// be none; more than two keeps work waiting while the account sits unused.
-const START = 2
-let floor = (a: { paced?: boolean }, waited?: boolean) =>
-  a.paced && !waited ? START : 0
+// The points under pace an account needs before work nobody waits on starts
+// there, so a person who asks for something finds room. An account whose week
+// is about to be lost (`soon`) leaves nobody anything by waiting.
+const KEPT = 10
+let floor = (waited?: boolean, soon?: unknown) => waited || soon ? 0 : KEPT
 
 // An account's newest reading of a window, of the plan or of its limit on
 // one model.
@@ -768,7 +765,8 @@ let capacity = (
  * small work goes to Codex first while it is under pace. An account about to
  * lose unused week at its reset ({@link expiring}) comes before either, a
  * `last` one too: what the operator would leave unused is lost.
- * Work nobody is waiting on waits while every account is over pace; only
+ * Work nobody is waiting on waits until an account is 10 points under pace,
+ * which leaves a person room to ask for something; only
  * `realtime` work (a person waiting: support, feedback, an outage) then takes
  * the one with the most room that spends no money, never a `paced` one. An
  * account at its weekly limit or near its five-hour limit is never chosen.
@@ -816,8 +814,8 @@ let capacity = (
  * equal(ask(46, 30, 'a'), 'a')
  * equal(ask(60, 30, 'a'), 'b')
  * equal(ask(60, 50, 'a'), undefined)
- * // So work starts on a `paced` one only with room to stay a while; work
- * // already there, or that a person waits on, needs only to be under pace.
+ * // Work starts 10 points under pace or more, which leaves a person room;
+ * // work already there, or that a person waits on, needs only to be under it.
  * let start = (a: number, more = {}) =>
  *   subscriptionRoute({
  *     offers, accounts, readings: [week('a', a), week('b', 50)],
@@ -1019,13 +1017,15 @@ export let subscriptionDecision = ({
     : []
   // A `last` account only after every other under pace.
   let paced = (ranked: typeof routes) =>
-    ranked.find((r) => r.under > floor(r.a, realtime) && !r.a.last) ??
-      ranked.find((r) => r.under > floor(r.a, realtime))
+    ranked.find((r) => r.under > floor(realtime, r.soon) && !r.a.last) ??
+      ranked.find((r) => r.under > floor(realtime, r.soon))
   let room = (ranked: typeof routes) => ranked.find((r) => !r.a.paced)
   let kept = held &&
     [...routes, ...capped].find((r) =>
       r.route.model == held.model && r.a.account == held.account &&
-      (continuing ? r.under > -tip(r.a) : r.under > 0 && !r.a.last)
+      (continuing
+        ? r.under > -tip(r.a)
+        : r.under > floor(realtime, r.soon) && !r.a.last)
     )
   let chosen = kept ?? paced(routes) ?? paced(capped) ??
     (realtime ? room(routes) ?? room(capped) : undefined)
@@ -1040,10 +1040,10 @@ export let subscriptionDecision = ({
         ? eligible.under == 0
           ? 'at its weekly pace'
           : `${(-eligible.under).toFixed(1)} points over its weekly pace`
-        : eligible.under <= floor(eligible.a, realtime)
+        : eligible.under <= floor(realtime, eligible.soon)
         ? `${
           eligible.under.toFixed(1)
-        } points under its weekly pace, too few to start work on the operator’s account`
+        } points under its weekly pace, kept for work a person waits on`
         : eligible.a.last && chosen && !chosen.a.last
         ? 'reserved for the operator while another account has room'
         : 'another account ranked first'
@@ -1102,10 +1102,10 @@ export let subscriptionDecision = ({
  * // One with room is free now.
  * equal(freed({ accounts, now, readings: [read('a', 300, 100, '2026-12-10T15:00:00Z')] }), '2026-12-10T12:00:00.000Z')
  * equal(freed({ accounts: accounts.slice(0, 1), now, readings: [read('a', 300, 100)] }), undefined)
- * // Over pace, work nobody waits on has room once the week's share gone
- * // reaches its use; realtime work has it now.
+ * // Over pace, work nobody waits on has room once the week's share gone is
+ * // 10 points past its use; realtime work has it now.
  * let over = [read('a', 10080, 50, '2026-12-14T12:00:00Z')]
- * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over }), '2026-12-11T00:00:00.000Z')
+ * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over }), '2026-12-11T16:48:00.000Z')
  * equal(freed({ accounts: accounts.slice(0, 1), now, readings: over, realtime: true }), '2026-12-10T12:00:00.000Z')
  * equal(freed({ accounts: [{ ...accounts[0], resets: ['2026-12-11T00:00:00Z'] }], now, readings: over }), '2026-12-10T12:00:00.000Z')
  * ```
@@ -1136,7 +1136,7 @@ export let freed = (
       ? Math.min(
         Date.parse(week.resets!),
         Date.parse(week.resets!) - week.window * 60_000 *
-            (1 - (week.used + floor(a, asked.realtime)) / 100),
+            (1 - (week.used + floor(asked.realtime)) / 100),
       )
       : now
     return Math.max(
@@ -1161,8 +1161,8 @@ export let freed = (
  * An account whose five hours are
  * spent or nearly so, or whose week is used up, goes after every account
  * with room, however close its week is to resetting, and the answer says
- * `full` where none has any. Unless the work is `realtime`, an account over
- * its weekly pace has no room either; a `paced` account never does over
+ * `full` where none has any. Unless the work is `realtime`, an account less
+ * than 10 points under its weekly pace has no room either; a `paced` account never does over
  * pace, and a `last` one goes after every other with room. Pace only decides
  * where work starts: work `continuing` on an account it already runs on goes
  * on up to 20 points over pace, 5 on a `paced` account. An account a person's
@@ -1323,7 +1323,7 @@ export let freest = (
       weekUsed: week?.used,
       reserve: !!week && current(week) && inReserve(a, week.used, now),
       over: pace.under <
-          (asked.continuing ? -tip(a) : floor(a, asked.realtime)) &&
+          (asked.continuing ? -tip(a) : floor(asked.realtime, soon)) &&
         (!asked.realtime || !!a.paced),
       last: a.last && !pace.more && !soon,
       kept: kept.has(a.account) && !pace.more && !soon,

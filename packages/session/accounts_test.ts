@@ -46,7 +46,7 @@ let box = async () => {
       account: { home, provider: claude, offered: true },
     })),
     week(own, 20),
-    week(teams, 40),
+    week(teams, 30),
     file,
     {
       entity: { eid: mint() },

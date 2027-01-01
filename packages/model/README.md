@@ -429,15 +429,15 @@ weekly pace, then subtracts five-hour usage and 20 points per assigned run. A
 fresh or unread week starts with full headroom. Weekly pace counts all usage,
 including Fable usage. An account whose five hours read 90% used or more, or
 whose week reads 100%, and have not reset, goes after every account with room.
-Over its weekly pace an account has no room for anything automatic; only
-`realtime` work (a person waiting on it) may start over pace, and never on a
-`paced` account. A five-hour window nothing has used yet reports no reset, and
-is room. Work `continuing` on its account goes on up to 20 points over pace and
-to 98% of its five hours, since stopping or moving it leaves its prompt cache
-behind; on a `paced` one, 5 points over and 90%. `leeway()` is the points left
-before the nearest of those limits or the week's end holds it. Work nobody waits
-on starts on a `paced` account only with more than 2 points under pace, room to
-stay a while. A `last` account goes after every other with room. The caller
+An account less than 10 points under its weekly pace has no room for work nobody
+waits on, which leaves a person room to ask for something, unless its week is
+about to reset unused. Only `realtime` work (a person waiting on it) may start
+over pace, and never on a `paced` account. A five-hour window nothing has used
+yet reports no reset, and is room. Work `continuing` on its account goes on up
+to 20 points over pace and to 98% of its five hours, since stopping or moving it
+leaves its prompt cache behind; on a `paced` one, 5 points over and 90%.
+`leeway()` is the points left before the nearest of those limits or the week's
+end holds it. A `last` account goes after every other with room. The caller
 marks the operator's account, the one a person's live session runs on, `paced`
 and `last` (@yaks/session/accounts `reserved`). It answers
 `{account, why, under}`, `under` the chosen account's points under weekly pace

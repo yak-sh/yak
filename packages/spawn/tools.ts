@@ -278,8 +278,11 @@ export let runs = (
         : undefined
       let parent = str(comp(call, ENTRY)?.session) || str(who(call)?.via)
       let owner = parent ? await one(graph, parent) : undefined
-      // A session starting a child cannot make it realtime with force.
-      let realtime = args.force === true && !owner?.session
+      // A person waits on what they start, and on what the operator's live
+      // session starts for them. No other session can say one does.
+      let asking = comp(owner, SESSION)
+      let realtime = args.force === true &&
+        (!asking || asking.operator === true)
       let speaker = owner?.session ? await actorOf(graph, parent) : undefined
       let choose = async (): Promise<Choice> => {
         // A host that lends chats has no subscription here to choose. A run

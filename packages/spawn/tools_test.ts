@@ -253,7 +253,7 @@ test('work names a grade, and the plan with room runs its newest model of it', a
         created: { at },
       },
     ]),
-    ...[[claude, '/u/.claude', 45], [codex, '/u/.codex', 10]].flatMap((
+    ...[[claude, '/u/.claude', 35], [codex, '/u/.codex', 10]].flatMap((
       [provider, home, used],
     ) => [
       {
@@ -571,7 +571,7 @@ test('a forced spawn starts over pace as realtime work, never past a limit', asy
       account: { provider: claude, home, offered: true },
     },
     week(90),
-    ...[task, other, 'plain', 'child'].map((eid) => ({
+    ...[task, other, 'plain', 'child', 'asked'].map((eid) => ({
       entity: { eid },
       task: {},
     })),
@@ -587,11 +587,18 @@ test('a forced spawn starts over pace as realtime work, never past a limit', asy
     'queued',
   )
   await spawn({ task, force: true })
-  let session = String(
-    comp((await g.get([task], ['claim']))[0], 'claim')?.session,
-  )
-  let [request] = await g.read(line`.entry.session=${session} .using *`)
-  assertEquals(comp(request, 'using')?.realtime, true)
+  // What the operator's live session starts is for the person it talks with.
+  let live = mint()
+  await g.apply([{ entity: { eid: live }, session: { operator: true } }])
+  let [theirs] = asked(g, { task: 'asked', provider: claude, force: true })
+  await tools.session_spawn!({ ...theirs, $actor: { via: live } }, g)
+  for (let on of [task, 'asked']) {
+    let session = String(
+      comp((await g.get([on], ['claim']))[0], 'claim')?.session,
+    )
+    let [request] = await g.read(line`.entry.session=${session} .using *`)
+    assertEquals(comp(request, 'using')?.realtime, true)
+  }
   await g.apply([week(100)])
   await assertRejects(
     () => spawn({ task: other, force: true }),

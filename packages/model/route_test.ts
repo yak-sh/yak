@@ -65,6 +65,7 @@ test('the first reading of a new week counts, though its reset is rounded up', (
       grade: 'strong',
       work: 'code',
       now: Date.parse('2026-12-26T23:06:00Z'),
+      realtime: true,
     }).chosen?.account,
     codex.account,
   )
