@@ -711,7 +711,7 @@ its id (`PUT /api/browse`), and the browser types it once it arrives:
 
 ```sh
 yak admin browse /login --stranger --steps \
-  '[{"type":"t1@bot.yak.sh","into":"[name=email]"},{"press":"Enter"},
+  '[{"type":"t1@bot.yak.sh","into":"[name=address]"},{"press":"Enter"},
     {"code":"t1@bot.yak.sh","into":"[name=code]"},{"press":"Enter"},{"wait":2000}]'
 ```
 
