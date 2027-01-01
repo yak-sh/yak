@@ -14,6 +14,7 @@ import {
   pageExternals,
   type Written,
 } from './page.ts'
+import { merged, type Output } from './layers.ts'
 
 let FILE_URLS = {
   name: 'file-urls',
@@ -82,7 +83,8 @@ export let bundle = async (
 }
 
 /** ./page.ts `split`: one build of every entry, its shared modules in
- * chunks the entries import from the site's root. */
+ * chunks the entries import from the site's root, few and large
+ * (./layers.ts). */
 export let split = async (
   entries: Record<string, URL>,
   signal?: AbortSignal,
@@ -113,11 +115,12 @@ export let split = async (
   })
   let built = await finished(build, signal)
   watched(dir)(built)
-  let made = { entries: {}, chunks: {} } as Awaited<ReturnType<typeof split>>
-  for (let { path, text } of built.outputFiles!) {
-    let name = relative(out, path)
-    if (name in entries) made.entries[name] = text
-    else made.chunks[name] = text
-  }
-  return made
+  return await merged(
+    new Map(
+      built.outputFiles!.map(({ path, text }) => [relative(out, path), text]),
+    ),
+    built.metafile!.outputs as Record<string, Output>,
+    Object.keys(entries),
+    signal,
+  )
 }

@@ -28,6 +28,7 @@ let browser = (
   origin = new URL(href).origin,
   nav: typeof navigation & { decodedBodySize?: number } = navigation,
   resources: object[] = [],
+  visibility: { name: string; startTime: number }[] = [],
 ) => {
   let document = Object.assign(new EventTarget(), {
     readyState: 'loading',
@@ -42,7 +43,12 @@ let browser = (
   let performance = {
     timeOrigin: 1795626000000,
     now: () => clock,
-    getEntriesByType: (type: string) => type == 'resource' ? resources : [nav],
+    getEntriesByType: (type: string) =>
+      type == 'resource'
+        ? resources
+        : type == 'visibility-state'
+        ? visibility
+        : [nav],
     getEntriesByName: (name: string) =>
       entries.has(name) ? [entries.get(name)] : [],
     mark: (name: string, { startTime = clock } = {}) =>
@@ -568,6 +574,17 @@ test('an open put behind another tab as it loads is sent as unseen', () => {
   b.document.dispatchEvent(new Event('visibilitychange'))
   b.parsed(7800)
   b.frame(7850)
+  equal(b.sent.map(({ open }) => open?.unseen), [true])
+})
+
+test('a tab opened behind and looked at before its page arrived is sent as unseen', () => {
+  let b = browser(undefined, undefined, undefined, [], [
+    { name: 'hidden', startTime: 0 },
+    { name: 'visible', startTime: 9000 },
+  ])
+  b.run()
+  b.parsed(9800)
+  b.frame(9850)
   equal(b.sent.map(({ open }) => open?.unseen), [true])
 })
 

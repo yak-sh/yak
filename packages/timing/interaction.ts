@@ -252,7 +252,18 @@ export let interactionRows = (
       },
     }],
   ])
-  if (open && opened) {
+  if (open && opened && open.unseen) {
+    // Nobody was looking, so its times are no measure of the page: it is
+    // counted once, apart from every milestone.
+    events.push({
+      kind: OPEN,
+      name: openName(opened.page, open, 'unseen'),
+      stage: 'end',
+      time: 0,
+      duration: 0,
+      counts: { installed: Number(open.installed) },
+    })
+  } else if (open && opened) {
     for (let { name, ms, budget } of openMilestones(open)) {
       events.push({
         kind: OPEN,

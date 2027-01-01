@@ -40,6 +40,15 @@ let rows = (batch: Omit<Batch, 'id' | 'at'>) =>
     { page: 'operator' },
   ) as unknown as Bundle[]
 
+test('an open nobody was looking at is counted apart from every milestone', () => {
+  let unseen = rows({ points: [], open: { ...open, unseen: true } })
+  equal(
+    unseen.map((r) => (r.timing as { name: string }).name),
+    ['operator → open cold desktop unseen'],
+  )
+  equal(interactionSummary(unseen).layout.n, 0)
+})
+
 test('a day’s summary counts page loads and switches to their final layout, apart from presses', () => {
   let summary = interactionSummary([
     ...rows({ points: [], open }),

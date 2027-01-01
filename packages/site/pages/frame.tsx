@@ -116,7 +116,7 @@ let Head = (
     <meta name='twitter:image:alt' {...attr('content', 'frame.alt')} />
     <link rel='apple-touch-icon' href='apple-touch-icon.png' />
     <link rel='stylesheet' href={sheet} />
-    <script src='idle.js' defer />
+    <script src='idle.js' async />
     <script type='module' src='away.js' />
     {children}
   </head>

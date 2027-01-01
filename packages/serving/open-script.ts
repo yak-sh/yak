@@ -285,7 +285,12 @@ export let openProgram: string = `(endpoint, source) => {
     } catch {}
     // Hidden before it was sent, from its start or put behind another tab as
     // it loaded: the browser holds back a hidden page, and nobody waited.
-    if (document.visibilityState == 'hidden') open.unseen = true
+    // This runs once the document arrives, so a tab opened behind and looked
+    // at only then is known by the browser's own record of it.
+    if (document.visibilityState == 'hidden' ||
+      performance.getEntriesByType('visibility-state').some((e) => e.name == 'hidden')) {
+      open.unseen = true
+    }
     document.addEventListener('visibilitychange', () => {
       if (!sent && document.visibilityState == 'hidden') open.unseen = true
     })

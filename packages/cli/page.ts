@@ -172,7 +172,10 @@ export type Written = { code: string; at: URL }
 /** What a build made: its output, and what it read where it says. */
 export type Built = {
   outputFiles?: { path: string; text: string }[]
-  metafile?: { inputs: { [path: string]: unknown } }
+  metafile?: {
+    inputs: { [path: string]: unknown }
+    outputs?: { [path: string]: unknown }
+  }
 }
 
 /** The operations one build owns, independent of its compiler's service. */

@@ -192,7 +192,9 @@
       else img.addEventListener('load', posing, { once: true })
     }
   }
+  // It loads async, so a yak further down the page may not be parsed yet.
   wake()
+  document.addEventListener('DOMContentLoaded', wake, { once: true })
   addEventListener('yak-page', wake)
   addEventListener('yak-viewed', wake)
 }

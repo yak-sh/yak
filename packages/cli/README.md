@@ -1558,10 +1558,12 @@ browser module with esbuild and Deno's module resolver, from a file or from an
 entry written for the host (`Written`: its code, and where its imports resolve
 from). `split(entries, signal)` makes several of a checkout's page scripts in
 one build, what they share in chunks they import from the site's `/_yak/`
-(`imports` reads which). esbuild loads only when a body is made, so a host that
-serves only bodies a release made ahead downloads none. @yaks/web serves the
-application its plugin config chooses through a contributed `./web` facet, such
-as @yaks/browse.
+(`imports` reads which). The chunks are few and large (`layers.ts`), at most
+about one for each script, so a phone waits on fewer files; a page may fetch a
+little code that only another of the scripts uses. esbuild loads only when a
+body is made, so a host that serves only bodies a release made ahead downloads
+none. @yaks/web serves the application its plugin config chooses through a
+contributed `./web` facet, such as @yaks/browse.
 
 ```ts
 import { bundle } from '@yaks/cli/page'

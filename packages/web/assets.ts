@@ -19,9 +19,9 @@
 // `split`): what two of them import is written once, in a chunk under
 // `_yak/` named by its bytes, which each imports from the site's root. A page
 // that loads several runs each shared module once. A group is the bundles
-// that load together: chunks are made for each set of bundles sharing a
-// module, so bundles that never meet on a page cut what they share into
-// pieces no page needs apart.
+// that load together: what they share is merged into a few chunks
+// (@yaks/cli/layers), and a page may fetch a little that only another bundle
+// of the group uses.
 
 import * as io from '@yaks/file/io'
 import { bytes } from '@yaks/api/asset'

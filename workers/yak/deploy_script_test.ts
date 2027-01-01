@@ -60,7 +60,7 @@ test('dashboard pages wear the deploy that drew them, and only where one runs', 
   let drawn = (meta?: { id: string; timestamp: string }) =>
     page({ CF_VERSION_METADATA: meta }, { title: 'Here' }, 'hi').text()
   assert((await drawn({ id: 'v1', timestamp: OLD.at })).includes(
-    `/deploy.js" data-deploy="v1" data-deploy-at="${OLD.at}" defer>`,
+    `/deploy.js" data-deploy="v1" data-deploy-at="${OLD.at}" async>`,
   ))
   assert(!(await drawn()).includes('/deploy.js'))
 })

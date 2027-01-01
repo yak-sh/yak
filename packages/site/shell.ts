@@ -47,7 +47,7 @@ ${previewTags(env, { title, description, at, image })}
 <link rel="apple-touch-icon" href="${asset(env, 'apple-touch-icon.png')}">
 ${importMap((name) => asset(env, name))}
 ${links(env, SHEET, { beforeSheet: island(asset(env, '_ready.js')) })}
-<script src="${asset(env, 'idle.js')}" defer></script>
+<script src="${asset(env, 'idle.js')}" async></script>
 <script type="module" src="${asset(env, 'away.js')}" data-home="${
     esc(apex(env))
   }"></script>`

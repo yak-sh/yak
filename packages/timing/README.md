@@ -432,7 +432,10 @@ first paint, or the last time a part of it moved after that. `moved` counts the
 parts that moved and `moves` names the first few, each when, which part (the
 last steps of its path of tag and first class) and by how many pixels. Each
 milestone is a timing row with its budget's `overBudget` count; the `settled`
-row also counts `moved` and `shifted`, the opens that moved at all.
+row also counts `moved` and `shifted`, the opens that moved at all. An open
+hidden at any point before it was sent (`unseen`) is one row named `unseen`,
+with no milestones: the browser holds a hidden page back, and nobody waited for
+it.
 
 A press on a link to a page or pane of the site (`Point`) is timed to the frame
 that drew its result (`ms`) and, where its page is watched, to that page's final

@@ -34,13 +34,15 @@ export let script = (value: unknown): string =>
   JSON.stringify(value).replaceAll('<', '\\u003c')
 
 // The script that moves an open page onto a newer deploy (static/deploy.js),
-// told the deploy that drew it. None where the runtime names no deploy.
+// told the deploy that drew it. None where the runtime names no deploy. It
+// and idle.js are async: a deferred script holds DOMContentLoaded, and so
+// "usable", for what nobody needs to use the page.
 let deployed = (env: Host) => {
   let v = versionOf(env.CF_VERSION_METADATA)
   return v
     ? `<script src="${asset(env, 'deploy.js')}" data-deploy="${
       esc(v.id)
-    }" data-deploy-at="${esc(v.at)}" defer></script>`
+    }" data-deploy-at="${esc(v.at)}" async></script>`
     : ''
 }
 
@@ -286,7 +288,7 @@ ${
       : ''
   }${
     main.includes('data-idle')
-      ? `<script src="${file('idle.js')}" defer></script>`
+      ? `<script src="${file('idle.js')}" async></script>`
       : ''
   }${
     main.includes('data-save=') || main.includes('data-bind-save')

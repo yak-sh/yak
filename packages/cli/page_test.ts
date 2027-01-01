@@ -236,6 +236,76 @@ test('pages bundled together run what they share from one chunk at the site root
   assertEquals(made.entries['_a.js'].includes('one copy'), false)
 })
 
+// Run entries of a split build in turn, each chunk once, as a page would.
+let ran = async (
+  made: Awaited<ReturnType<typeof split>>,
+  ...names: string[]
+) => {
+  let log: string[] = []
+  let key = `ran${crypto.randomUUID()}`
+  let held = globalThis as unknown as Record<string, unknown>
+  held[key] = (line: string) => log.push(line)
+  let url = (code: string): string =>
+    'data:text/javascript,' + encodeURIComponent(
+      `let say=globalThis[${JSON.stringify(key)}];` +
+        code.replace(
+          /(["'])\/(_yak\/chunk[^"']+)\1/g,
+          (_, _q, at) => JSON.stringify(url(made.chunks[at])),
+        ),
+    )
+  for (let name of names) await import(url(made.entries[name]))
+  delete held[key]
+  return log
+}
+
+test('scripts that share different parts load a few chunks, each run once, and never another script they did not import', async () => {
+  let { at, opts } = held({
+    'x.ts': `say('x')\nexport let it = () => 'from x'\n`,
+    'y.ts': `say('y')\nexport let it = () => 'from y'\n`,
+    'z.ts': `say('z')\nexport let it = () => 'from z'\n`,
+    'a.ts':
+      `import { it } from './x.ts'\nsay('a ' + it())\nexport let made = () => 'of a'\n`,
+    'b.ts':
+      `import './m.ts'\nimport { it } from './y.ts'\nimport { it as z } from './z.ts'\nsay('b ' + it() + z())\n`,
+    'm.ts':
+      `import { made } from './a.ts'\nsay('m ' + made())\nexport let it = () => 'from m'\n`,
+    'e.ts': `import { it } from './m.ts'\nsay('e ' + it())\n`,
+    'c.ts':
+      `import { it } from './x.ts'\nimport { it as y } from './y.ts'\nsay('c ' + it() + y())\n`,
+    'd.ts':
+      `import { it } from './z.ts'\nimport { it as x } from './x.ts'\nsay('d ' + it() + x())\n`,
+  })
+  let made = await split(
+    Object.fromEntries(
+      ['a', 'b', 'c', 'd', 'e'].map((n) => [`_${n}.js`, at(`${n}.ts`)]),
+    ),
+    undefined,
+    opts,
+  )
+  assertEquals((await ran(made, '_c.js')).toSorted(), [
+    'c from xfrom y',
+    'x',
+    'y',
+  ])
+  // A shared module that imports a script runs after it.
+  assertEquals(
+    (await ran(made, '_e.js')).filter((line) => !/^[yz]$/.test(line)),
+    ['x', 'a from x', 'm of a', 'e from m'],
+  )
+  assertEquals((await ran(made, '_d.js')).includes('a from x'), false)
+  let all = await ran(made, '_a.js', '_b.js', '_c.js', '_d.js')
+  assertEquals(all.toSorted(), [
+    'a from x',
+    'b from yfrom z',
+    'c from xfrom y',
+    'd from zfrom x',
+    'm of a',
+    'x',
+    'y',
+    'z',
+  ])
+})
+
 test('a bundled page carries a package it reaches only by a dynamic import', async () => {
   let code = await bundle({
     code: `export let load = () => import('@std/yaml')`,

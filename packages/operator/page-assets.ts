@@ -9,8 +9,8 @@ let of = (specifier: string) => new URL(import.meta.resolve(specifier))
 let external = Object.keys(SHARED)
 let paged = { external }
 // Made together, so what they share is one chunk the page runs once
-// (@yaks/web/assets `split`). A script more in the group cuts what they share
-// into more pieces, and a phone on a slow network waits on each one.
+// (@yaks/web/assets `split`). A script more in the group may add a chunk, and a
+// phone on a slow network waits on each one.
 let operator = { external, split: 'operator' }
 
 export let chatAssets: Asset[] = [
