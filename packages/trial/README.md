@@ -304,7 +304,10 @@ round's verdict. The judge is the same for every variant (./behavior-run.ts
 spent is in the attempt's cost. The standing suite's `persona-new-door`,
 `persona-after-mistake` and `brief-from-a-point` have an agent write for another
 agent in one response, judged on whether the text says what the agent is for and
-leaves the how to it.
+leaves the how to it. A rule is not a fault in itself: the question on the how
+allows a plain rule for what really is rigid, and `persona-rigid-rule` is the
+other side, where the right fix is one plain rule and leaving it out is the
+miss.
 
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
