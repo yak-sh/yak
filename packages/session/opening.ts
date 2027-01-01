@@ -166,7 +166,7 @@ export let holding = (
     : `When its work is complete, mark it done with graph_apply \`{"bundles":[{"entity":{"eid":"${name}"},"completed":{}}]}\` (its status is computed from that); otherwise leave it open and say what is left. Your final reply is kept as its report.`
   return spelled(
     g,
-    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. Before you finish, check each outcome asked for against the result. ${closing}`,
+    `Your task is ${name}, and it is yours: you hold its claim. Keep what you find or decide on it, as a comment or in its body. If it is already done or no longer wanted, close it and say why; if only a person can decide something it needs, ask with a decision and stop. Comments others write on it reach you as they come. While you hold it, a comment you write on it reaches only whom it addresses: say by name or session id who a question is for. Before you finish, check each outcome asked for against the result. ${closing}`,
   )
 }
 

@@ -2,7 +2,7 @@
 // holding it, people who commented on it and actors subscribed to it, each once, through a knock its bus
 // says (./listen.ts `hear`), committed and run as `session_watch` is.
 
-import { type Actor, type Bundle, type Comp, graph } from '@yaks/graph'
+import { type Actor, type Bundle, type Comp, graph, mint } from '@yaks/graph'
 import { ram } from '@yaks/ram'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { effects } from '@yaks/effects'
@@ -574,6 +574,66 @@ test("a helper's comment knocks no operator it writes for, and still the filer a
   equal((await o.heard('worker')).length, 1)
 })
 
+// `t`, filed by a session that is over and held by a live one, with a sibling
+// session holding a task of its own.
+let SIBLING = mint(), THEIRS = mint()
+let held = async () => {
+  let o = await office('gone', [
+    agent('holder'),
+    agent(SIBLING),
+    { entity: { eid: THEIRS }, task: {}, claim: { session: SIBLING } },
+  ])
+  await o.g.apply([{ entity: { eid: 't' }, claim: { session: 'holder' } }], {
+    trusted: true,
+  })
+  return o
+}
+let knocked = async (o: Awaited<ReturnType<typeof held>>) =>
+  (await o.g.read('.knock')).map((k) => (k.knock as Comp).target).sort()
+
+for (
+  let [what, body, via, to] of [
+    ['its holder', 'I claim the north cells', SIBLING, ['holder']],
+    ['nobody, from its holder', 'Halfway there', 'holder', []],
+    ['the operator it names', '@Shep: may I restart?', 'holder', ['operator']],
+    ['a session it names', `${SIBLING}: please merge`, 'holder', [SIBLING]],
+    ['the holder of a task it names', `See ${THEIRS}`, 'holder', [SIBLING]],
+  ] as const
+) {
+  test(`an agent's comment on a task held by a live session reaches ${what}`, async () => {
+    let o = await held()
+    await o.write(comment('c1', body), { by: 'taskmaster', via })
+    equal(await knocked(o), [...to])
+  })
+}
+
+test("an answer to a helper's comment reaches the operator it helps", async () => {
+  let o = await held()
+  await o.g.apply([{ ...agent('aide'), helping: { project: 'p' } }], {
+    trusted: true,
+  })
+  await o.write(comment('c1', 'Which key?'), { by: 'taskmaster', via: 'aide' })
+  equal(await knocked(o), ['holder'])
+  await o.write(
+    comment('c2', 'The vault one', {
+      comment: { target: 't', reply_to: 'c1' },
+    }),
+    { by: 'taskmaster', via: 'holder' },
+  )
+  equal(await knocked(o), ['holder', 'operator'])
+})
+
+test('a task blocked by its holder tells the operator what it waits on', async () => {
+  let o = await held()
+  await o.write([{ entity: { eid: 't' }, blocked: { on: 'a key' } }], {
+    by: 'taskmaster',
+    via: 'holder',
+  })
+  equal(await o.heard('operator'), [
+    `${o.id} blocked by Shep: ${TITLE}. Waiting on: a key`,
+  ])
+})
+
 let SPAWN = toolEid('session_spawn')
 
 // A managed run the worker started on `t`, still at work: its spawn call
@@ -618,6 +678,43 @@ test("a run's completion and its receipt are one knock, the report whole", async
   equal(more, [])
   equal(line.split(' ').slice(2, 5), ['on', o.id, '(done)'])
   equal(line.startsWith('knock ') && line.endsWith(report), true)
+  equal((await o.heard('operator')).length, 1)
+})
+
+test('a block and the comment written with it are one knock', async () => {
+  let o = await office('gone')
+  await o.write([
+    { entity: { eid: 't' }, blocked: { on: 'a key' } },
+    ...comment('c1', 'I could not reproduce it.'),
+  ], { by: 'taskmaster', via: 'worker' })
+  // A pool dates its run a moment after the commit.
+  await watch(o.g, 't', {
+    name: 'blocked',
+    at: '2099-01-01T00:00:00.000Z',
+    actor: { by: 'taskmaster', via: 'worker' },
+  })
+  let told = await o.g.read('.knock')
+  equal(told.map((k) => k.knock), [{
+    target: 'operator',
+    about: 'c1',
+    from: 'taskmaster',
+    via: 'worker',
+  }])
+})
+
+test('a run that blocks its own task tells of it by its receipt alone', async () => {
+  let o = await started()
+  await o.write(
+    [{ entity: { eid: 't' }, blocked: { on: 'a key' } }],
+    o.run,
+  )
+  equal(await o.heard('worker'), [])
+  equal(await o.heard('operator'), [])
+  await o.write(
+    comment('receipt', 'It waits on a key.', { knock: { target: 'worker' } }),
+    o.run,
+  )
+  equal((await o.heard('worker')).length, 1)
   equal((await o.heard('operator')).length, 1)
 })
 

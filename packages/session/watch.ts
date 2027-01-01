@@ -13,6 +13,17 @@
 // agent's comment knocks it nowhere. Once a task session ends, its mention
 // notices reach its operator or project instead.
 //
+// An agent's comment is for whoever is at work on the task and whomever it
+// addresses. While a live session holds the task, the one that filed it is not
+// knocked for what agents say there, and so neither is the operator standing in
+// for a filer that is over. A comment addresses the sessions it names, those
+// holding the tasks it names, the writer of the comment it answers, and the
+// filer or the project's operator where it says their name (`addressees`). A
+// run's receipt is its task's ending, so it reaches every watcher.
+//
+// A task blocked is news to the same watchers as one completed, but not to a
+// session that only named it, or to a person's assistant.
+//
 // A run that finished (its last turn settled, no task held, no helper at work)
 // hears nothing of a task it only filed or named, but the answer to a question
 // it asked: it has reported, and each knock would open another turn.
@@ -86,7 +97,8 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { addressed, argsOf } from '@yaks/graph/call'
 import { Refused } from '@yaks/graph/errors'
 import { derivedEid } from '@yaks/graph/identity'
-import { human } from '@yaks/id'
+import { human, mentions } from '@yaks/id'
+import { eids } from '@yaks/markdown/structural'
 import { answered as personal, carrier, carrying } from './carry.ts'
 import { CLAIM, SESSION } from './comp.ts'
 import {
@@ -220,20 +232,29 @@ let atRest = async (g: Addressing, eid: Eid): Promise<boolean> => {
   return !held.length && !await workingChildren(g as Graph, eid)
 }
 
+// Whether `eid` is a session that can still hear.
+let live = async (g: G, eid: Eid): Promise<boolean> => {
+  let [s] = eid ? await g.get([eid], [SESSION]) : []
+  return !!s?.[SESSION] && !(await ended(g, [s])).has(eid)
+}
+
 /** Everyone watching `task`, as sessions or actors, those muting it, and
- * the sessions watching it by mention (./mention.ts). */
+ * the sessions watching it by mention (./mention.ts). For agents' `talk` on a
+ * task a live session holds, its filer is not among them. */
 export let watchers = async (
   g: Addressing,
   task: Bundle,
+  talk = false,
 ): Promise<{ watching: Eid[]; muting: Set<Eid>; mentioning: Eid[] }> => {
   let made = comp(task, 'created')
   let filer = str(made.via)
   // The answer to a question a finished run asked is still its to hear.
   let rests = !!filer && !task.decision && await atRest(g, filer)
+  let apart = rests || talk && await live(g, holder(task))
   return {
     watching: [
       ...new Set([
-        rests ? '' : filer || str(made.by),
+        apart ? '' : filer || str(made.by),
         holder(task),
         ...await spoke(g, task.entity.eid),
         ...await subscribed(g, task.entity.eid, 'watch'),
@@ -334,6 +355,77 @@ export let targets = async (
     out.add(operators.get(project) ?? project)
   }
   return [...out]
+}
+
+/** Whom an agent's comment `row` on `task` addresses: each live session it
+ * names or that holds a task it names, the writer of the comment it answers
+ * (for a helper, the project it helps), and the task's filer or its project's
+ * operator, or whoever hears for them, where it says their name. */
+let addressees = async (
+  g: Addressing,
+  row: Bundle,
+  task: Bundle,
+  heir?: Telling['heir'],
+): Promise<Eid[]> => {
+  let body = str(comp(row, 'doc').body)
+  let ids = eids(body)
+  let to = str(comp(row, 'comment').reply_to)
+  let [[answers], rows] = await Promise.all([
+    to ? g.get([to], ['created']) : [],
+    ids.length ? g.get(ids, [SESSION, CLAIM]) : [],
+  ])
+  let sessions = [
+    ...new Set([
+      str(comp(answers, 'created').via),
+      ...rows.map((b) => b[SESSION] ? b.entity.eid : holder(b)),
+    ].filter(Boolean)),
+  ]
+  let helps = new Map(
+    (sessions.length && g.vocab.comp(HELPING)
+      ? await g.get(sessions, [HELPING])
+      : []).map((b) => [b.entity.eid, str(comp(b, HELPING).project)]),
+  )
+  let hearing = await Promise.all(
+    sessions.map(async (s) =>
+      !helps.get(s) && await live(g, s) && !await atRest(g, s)
+    ),
+  )
+  let helped = helps.get(str(comp(answers, 'created').via))
+
+  let made = comp(task, 'created')
+  let heads = await targets(
+    g,
+    [
+      ...new Set([
+        str(made.via) || str(made.by),
+        str(comp(task, 'filed').project),
+      ].filter(Boolean)),
+    ],
+    new Set(),
+    true,
+    undefined,
+    () => Promise.resolve(undefined),
+    heir,
+  )
+  let called = await Promise.all(
+    heads.map(async (h) => {
+      if (!g.vocab.comp('persona')) return false
+      let [s] = await g.get([h], [SESSION])
+      let worn = str(comp(s, SESSION).persona)
+      let personas = s?.[SESSION]
+        ? worn ? await g.get([worn], ['doc']) : []
+        : await g.read(line`.persona.home=${h}&.fields=doc.title`)
+      return personas.some((b) => {
+        let name = str(comp(b, 'doc').title)
+        return ids.includes(b.entity.eid) || !!name && mentions(body, name)
+      })
+    }),
+  )
+  return [
+    ...sessions.filter((_, i) => hearing[i]),
+    ...heads.filter((_, i) => called[i]),
+    ...helped ? [helped] : [],
+  ]
 }
 
 // How far a line of sessions is followed up before it stops: a longer one is
@@ -666,6 +758,40 @@ let reopened = (g: G, task: Bundle, moved: Moved): Change | undefined => {
   }
 }
 
+// An open task something outside is in the way of, by whoever said so. The mark
+// names nobody itself, so its commit's actor does. A comment written in the same
+// commit (a fixer's handoff) says why, and is the one knock for both where no
+// live session holds the task, since it then reaches every watcher.
+let stuck = async (
+  g: G,
+  task: Bundle,
+  moved: Moved,
+): Promise<Change | undefined> => {
+  if (!task.blocked || task.completed || task.cancelled) return
+  let touched = comp(task, 'updated')
+  let { by, via } = actorOf(moved.actor, touched)
+  if (!by && !via) return
+  let { on, since } = comp(task, 'blocked')
+  // The pool dates a run by its own clock, so the commit's time is the task's.
+  let at = str(touched.at)
+  if (via && at && g.vocab.comp('comment') && !await live(g, holder(task))) {
+    let [beside] = await g.read(
+      line`.comment.target=${task.entity.eid}&.created.via=${via}&.created.at=${at}&.limit=1&.fields=entity.eid`,
+    )
+    if (beside) return
+  }
+  let title = str(comp(task, 'doc').title)
+  return {
+    key: `${task.entity.eid} blocked ${str(since) || (moved.at ?? at)}`,
+    what: `${human(g.vocab)(task)} blocked`,
+    text: str(on) ? `${title}. Waiting on: ${str(on)}` : title,
+    title,
+    done: 'blocked',
+    by,
+    via,
+  }
+}
+
 // An open task's assignment to a person, as it stands: to whom, and by its
 // last writer. `at` is when the commit that assigned it owed its run, or the
 // task's last write where no pool keeps runs, so each assignment is a change of
@@ -753,10 +879,15 @@ export let knocks = async (
     }
     : moved.kind == 'removed' && MARKS.includes(moved.name ?? '')
     ? reopened(g, task, moved)
+    : moved.name == 'blocked'
+    ? await stuck(g, task, moved)
     : marked(g, task)
   if (!change) return []
   if (!row.comment && !given && await keeps(g, task.entity.eid)) return []
-  let found = await watchers(g, task)
+  let [writer] = change.via ? await g.get([change.via], [SESSION]) : []
+  // What an agent says on a task, but for a run's receipt.
+  let talk = !!row.comment && !row.knock && !!writer?.[SESSION]
+  let found = await watchers(g, task, talk)
   let [watching, mentioning] = await Promise.all([
     conversations(g, found.watching),
     conversations(g, found.mentioning),
@@ -769,15 +900,19 @@ export let knocks = async (
   }
   let { muting } = found
   if (given) watching = [given.to]
+  if (talk) {
+    let named = await addressees(g, row, task, telling.heir)
+    watching = [...new Set([...watching, ...named])]
+  }
   let replied = row.comment ? await answered(g, row) : ''
-  let [writer] = change.via ? await g.get([change.via], [SESSION]) : []
   let [author] = row.comment && !writer?.[SESSION] && change.by &&
       g.vocab.comp('person')
     ? await g.get([change.by], ['person'])
     : []
   // Who watches by mention alone hears the task's state and a person's own
   // words, never an assignment or an agent's comment.
-  let heard = given || (row.comment && !author?.person)
+  let blocks = !row.comment && moved.name == 'blocked'
+  let heard = given || blocks || (row.comment && !author?.person)
     ? []
     : mentioning.filter((w) => !watching.includes(w))
   let worked = !!row.comment && (await taken(g, [eid])).has(eid)
@@ -865,6 +1000,7 @@ export let knocks = async (
   if (row.comment) {
     to = to.filter((t) => [replied, ''].includes(stood.get(t) ?? ''))
   }
+  if (blocks) to = to.filter((t) => !stood.get(t))
   let carries = change.decision && !handed
     ? await carrier(g, task, muting)
     : undefined

@@ -2330,6 +2330,23 @@ A task assigned to a person by anyone else is also written to them as a
 assignment, so it is in their inbox and opens the task whether or not a session
 stands for them. A decision needs none: its question is in their inbox itself.
 
+A task marked `blocked` knocks its watchers too, with what it waits on, but not
+a session that only named it or one standing for a person.
+
+An agent's comment is for whoever is at work on the task and whomever it
+addresses. While a live session holds the task, the session that filed it is not
+knocked for agents' comments there, and neither is the operator who would hear
+for a filer that is over. A comment addresses:
+
+- each live session it names, and each holding a task it names
+- the writer of the comment it answers (`reply_to`); for a helper, the operator
+  it helps
+- the filer, or the operator of the task's project, when it says the name of the
+  persona they wear (`@Shep`, `For Shep:`)
+
+A run's receipt is its task's ending, so it reaches every watcher, and so does a
+comment on a task no live session holds.
+
 A knock about a comment carries the comment's words whole, so its reader needs
 no second command to read it.
 
