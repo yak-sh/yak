@@ -40,7 +40,7 @@
 
 import { slideIn } from './slide.ts'
 import { ARRIVE, depart, LEAVING } from './motion.ts'
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, hedge, system } from '@yaks/fp'
 import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
 import { type Result, result } from './interaction.ts'
@@ -510,6 +510,12 @@ export let FRESH = 10_000
 export let HELD = 24
 /** How long a pointer stays over a link before its page is asked for. */
 export let INTENT = 60
+/** How long a page may take to come, in milliseconds, before it is asked for
+ * again beside the first asking, up to three times; the first whole answer
+ * wins. A connection can die with an answer's body half read, and the read
+ * then never ends, nor does the browser always leave that connection by the
+ * next asking. */
+export let STALLED = 4_000
 /** The mark on a link whose page is kept ready: asked for ahead (`AHEAD`) as
  * soon as the page holding the link is drawn and the browser is idle, and
  * held, so a press on it draws at once and asks for it again after. For a
@@ -786,25 +792,41 @@ export let start = (
     signal: AbortSignal,
     denied: () => void,
   ): Promise<Answer | null> => {
-    let answer = await win.fetch(to.href, {
-      headers: {
-        accept: 'text/html',
-        [NAVIGATE]: '1',
-        ...ahead ? { [AHEAD]: 'prefetch' } : {},
-      },
-      credentials: 'same-origin',
-      signal,
-    }).catch(() => null)
-    if (!answer) return null
+    let stop = new AbortController()
+    let quit = () => stop.abort()
+    signal.addEventListener('abort', quit, { once: true })
+    if (signal.aborted) quit()
+    let read = async () => {
+      try {
+        let answer = await win.fetch(to.href, {
+          headers: {
+            accept: 'text/html',
+            [NAVIGATE]: '1',
+            ...ahead ? { [AHEAD]: 'prefetch' } : {},
+          },
+          credentials: 'same-origin',
+          signal: stop.signal,
+        })
+        let html = answer.headers.get('content-type')?.includes('text/html')
+        return { answer, text: html ? await answer.text() : null }
+      } catch {
+        return null
+      }
+    }
+    // Asked at once, then after one, two and three times `STALLED`.
+    let time = { now, after }
+    let got = await hedge(() => hedge(read, STALLED, time), 2 * STALLED, time)
+    signal.removeEventListener('abort', quit)
+    quit()
+    if (!got) return null
+    let { answer, text } = got
     if ([401, 403, 404, 410].includes(answer.status)) denied()
-    if (!answer.headers.get('content-type')?.includes('text/html')) return null
+    if (text == null) return null
     let url = new URL(answer.url || to.href)
     if (url.origin != to.origin) return null
     let location = answer.ok && answer.headers.get('content-location')
     let at = location && URL.parse(location, url)
     if (at && at.origin == url.origin) url = at
-    let text = await answer.text().catch(() => null)
-    if (text == null) return null
     let received = now()
     let page = new win.DOMParser().parseFromString(text, 'text/html')
     let again = answer.headers.has(AGAIN)

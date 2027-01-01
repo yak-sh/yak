@@ -26,6 +26,7 @@ import {
   PAGE,
   READY,
   SHOWN,
+  STALLED,
   start,
   swap,
   type Swapped,
@@ -258,6 +259,7 @@ let browsing = (
   let again = new Set<string>()
   let statuses = new Map<string, number>()
   let locations = new Map<string, string>()
+  let stalls = new Map<string, number>()
   let slow = false
   let waiting: (() => void)[] = []
   let entries: HistoryEntry[] = []
@@ -299,7 +301,13 @@ let browsing = (
       let to = new URL(url)
       let answer = () => {
         let html = pages[to.pathname]
-        return new Response(html ?? 'gone', {
+        let stall = stalls.get(to.pathname) ?? 0
+        if (stall) stalls.set(to.pathname, stall - 1)
+        // A body half sent on a connection that died: it never ends.
+        let half = new ReadableStream({
+          start: (c) => c.enqueue(new TextEncoder().encode('<html>')),
+        })
+        return new Response(stall ? half : html ?? 'gone', {
           status: statuses.get(to.pathname),
           headers: {
             'content-type': html ? 'text/html' : 'text/plain',
@@ -313,8 +321,13 @@ let browsing = (
       if (!slow) return Promise.resolve(answer())
       // Held back until `answer()`, and refused once its asker stops.
       return new Promise((done, fail) => {
-        waiting.push(() => done(answer()))
+        let answered = false
+        waiting.push(() => {
+          answered = true
+          done(answer())
+        })
         init.signal?.addEventListener('abort', () => {
+          if (answered) return
           stopped.push(url)
           fail(new DOMException('stopped', 'AbortError'))
         })
@@ -382,6 +395,7 @@ let browsing = (
     again,
     statuses,
     locations,
+    stalls,
     // Answers wait until `answer` sends them.
     slow: () => void (slow = true),
     answer: async () => {
@@ -902,6 +916,41 @@ test('a press on a page under a frame draws its frame at once, titled as the lin
   assertEquals(b.drawn.map((d) => d.from), ['framed', 'fresh'])
   assertEquals(b.entries.length, 1, 'the address moved once')
   assertEquals(b.doc.querySelector('.Body > p')?.textContent, 'rows of b')
+})
+
+test('a page whose body never ends is asked for again, and the first whole answer is laid over its frame', async () => {
+  // The next asking may go out on the same dead connection.
+  for (let dead of [1, 2, 3]) {
+    let b = browsing(desks, '/desk/a')
+    b.stalls.set('/desk/b', dead)
+    b.click(`a[${NAMES}]`)
+    await settled()
+    assertEquals(b.drawn.map((d) => d.from), ['framed'])
+    await b.advance(dead * STALLED - 1)
+    await settled()
+    assertEquals(b.drawn.map((d) => d.from), ['framed'])
+    await b.advance(1)
+    await settled()
+    assertEquals(b.drawn.map((d) => d.from), ['framed', 'fresh'])
+    assertEquals(b.doc.querySelector('.Body > p')?.textContent, 'rows of b')
+    let asked = () => b.fetched.filter((f) => f.includes('/desk/b')).length
+    assertEquals(asked(), dead + 1)
+    assertEquals(b.loaded, [])
+  }
+})
+
+test('a page that came, or was let go of, is not asked for again', async () => {
+  let b = browsing(site)
+  b.click('a[href="/updates"]')
+  await settled()
+  assertEquals(b.pending(), 0)
+  let c = browsing(site)
+  c.slow()
+  c.press('mousedown', 'a[href="/updates"]')
+  c.press('mousedown', 'img')
+  c.press('focusout', 'a[href="/apps"]')
+  await settled()
+  assertEquals(c.pending(), 0)
 })
 
 test('a page holding a script that stays draws the frame of the page it loads at once', () => {
