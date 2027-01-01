@@ -6,6 +6,7 @@ import { assertEquals, assertStringIncludes, assertThrows } from '@std/assert'
 import { Unknown } from '@yaks/vocab'
 import { scalar } from '@yaks/query'
 import {
+  fieldsOf,
   matchQuery,
   pageRanked,
   parseQuery,
@@ -115,4 +116,14 @@ test('the browser refuses a value compared with a component, as every door does'
   let error = assertThrows(() => parseQuery('.doc~=spring'), Unknown)
   assertEquals(error.prop, 'doc')
   assertStringIncludes(error.message, '.doc.title~=spring')
+})
+
+test('a component named whole in .fields is each of its columns, as the store answers it', () => {
+  let named = fieldsOf(parseQuery('.task&.fields=doc'))
+  assertEquals(
+    named,
+    fieldsOf(parseQuery(
+      `.task&.fields=${vocab.props('doc').map((p) => `doc.${p}`)}`,
+    )),
+  )
 })

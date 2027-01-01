@@ -567,15 +567,18 @@ let columnOf = (path: string[], directive: string): Hop => {
 }
 
 // A projected column: the row's own, or a path through its references to a
-// column of the entity each one names.
-let fieldOf = (path: string[], wake: boolean): Field => {
+// column of the entity each one names. A component named whole is each of its
+// columns, or its presence where it has none, as the store answers it.
+let fieldOf = (path: string[], wake: boolean): Field[] => {
   let hops = vocab.aim(path.join('.'))
   let [first, ...at] = hops
   if (
-    hops.length == 1 && !first.prop && !vocab.props(first.comp).length &&
-    !vocab.comp(first.comp)?.computed
+    hops.length == 1 && !first.prop && !vocab.comp(first.comp)?.computed
   ) {
-    return { ...first, wake }
+    let props = vocab.props(first.comp)
+    return props.length
+      ? props.map((prop) => ({ comp: first.comp, prop, wake }))
+      : [{ ...first, wake }]
   }
   let through = (h: Hop, i: number) =>
     !!h.prop &&
@@ -585,12 +588,12 @@ let fieldOf = (path: string[], wake: boolean): Field => {
       `.fields names a column, or one through references: ${path.join('.')}`,
     )
   }
-  return {
+  return [{
     comp: first.comp,
     prop: first.prop,
     wake,
     ...at.length ? { at } : {},
-  }
+  }]
 }
 
 // A directive inside an alternative would be read by nobody: orderOf, fieldsOf
@@ -659,7 +662,7 @@ let bindClause = (c: Clause): Pred[] => {
         value: '',
         fields: c.fields
           .filter((f) => f.path.join('.') != 'entity.eid')
-          .map((f) => fieldOf(f.path, f.wake)),
+          .flatMap((f) => fieldOf(f.path, f.wake)),
       }]
     case 'limit':
     case 'after': {
