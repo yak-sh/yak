@@ -25,8 +25,9 @@ preview on demand, even if the draft was not edited. The preview link and its
 data branch stay the same.
 
 A preview link opened while its draft is still building shows a page that says
-so and tries again until the preview is ready. Scripts, stylesheets and other
-files that an open preview page loads during a build wait for that build.
+so and tries again until the preview is ready. Files that need the new build
+wait for it. A compiled script whose URL already names its content can load
+while the next build runs, as long as the preview link still allows access.
 
 `app_preview` never returns that page as the app. If it meets it, when it opens
 the draft or because a file changed while it was looking, it starts again from
