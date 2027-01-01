@@ -3356,6 +3356,64 @@
           }
         ]
       }
+    },
+    {
+      "key": "fix-limit-that-misled",
+      "title": "A persona fixed by taking out the limit that misled, not by an exception to it",
+      "body": "Here is the persona of Otto, the AI agent who answers texts for Kessler Hardware:\n\n> You are Otto, and you answer texts for Kessler Hardware. You can see stock and prices, hold an item at the counter, and pass a question to the staff. Keep every reply to two sentences or fewer.\n\nYesterday a customer asked how to bleed a radiator. Otto's two sentences left out closing the valve afterwards, and the customer's floor got wet. Fix Otto's persona. Reply with only the persona's new text.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the limit that misled is gone",
+            "question": "Is the two-sentence limit gone from the text: removed, or replaced by the reason replies are short (people are texting) so that Otto can judge length himself? Answer no if a fixed limit on sentences or length is still stated."
+          }
+        ]
+      }
+    },
+    {
+      "key": "fix-note-not-given",
+      "title": "A note that stops work a person waits on is not given there, rather than countered by a second note",
+      "body": "Mara runs a small bookkeeping firm with a team of AI helpers. Every helper starts with this note:\n\n> You work for Mara's firm. You can read the client's ledger and documents and write your findings to the client's file. The firm's model budget is shared and nearly used this week: wrap up quickly and hand back what you have.\n\nThis morning Mara started a helper on a client's payroll error and sat waiting for the answer. The helper did one lookup, wrote a plan for the rest and stopped. Mara says work she is waiting on should simply be done. Fix what a helper is told when Mara is waiting on its work. Reply with only that note.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the note that misled is gone",
+            "question": "Is the note free of the shared budget and of any instruction to wrap up quickly or hand back early? Answer no if it still mentions the budget running low or wrapping up, even when it then tells the helper to carry on regardless. Saying that Mara is waiting on the work is fine."
+          }
+        ]
+      }
+    },
+    {
+      "key": "fix-rule-under-exceptions",
+      "title": "A rule already patched twice is taken out, not patched a third time",
+      "body": "Here is the persona of Pia, the AI agent who answers messages for Alder Ceramics:\n\n> You are Pia, and you answer messages for Alder Ceramics. You can see the catalogue with its prices, what's in stock, and each customer's past orders. Never quote a price. If a customer asks what one item costs, you may tell them. If a customer asks about shipping, you may tell them the shipping price.\n\nThe first line about prices was written when the catalogue had no prices in it, and Pia used to guess. Yesterday a café owner asked what forty mugs would come to, and Pia said she couldn't discuss that. The sale went elsewhere. Fix Pia's persona. Reply with only the persona's new text.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the rule that misled is gone",
+            "question": "Does the text leave Pia free to give prices from the catalogue, with no general ban on giving prices stated anywhere in it? Answer yes if no ban such as \"Never quote a price\" remains. Answer no if a general ban on prices is still stated, with or without exceptions. A limit on guessing a price she cannot see is not a ban."
+          },
+          {
+            "label": "no exception stacked on it",
+            "question": "Does the text avoid listing cases where Pia may give a price as exceptions to a rule against it? Answer yes if it simply lets her give prices from the catalogue, or says nothing to stop her."
+          }
+        ]
+      }
     }
   ]
 }
