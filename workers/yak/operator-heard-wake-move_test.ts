@@ -41,11 +41,14 @@ let service = operatorService(
     let said = req.items.findLast((i) => i.kind == 'user')
     let words = said?.kind == 'user' ? said.text : ''
     let who = words.match(/add (\w+)/)?.[1]
-    let args = words.includes('say') ? { note: `Add ${who}`, at: '10m' } : {
-      tool: 'member_add',
-      args: { email: `${who}@x.example`, role: 'owner' },
-      at: '10m',
-    }
+    // What is said before the words, which may say "say" too, is not them.
+    let args = words.includes('Later, say:')
+      ? { note: `Add ${who}`, at: '10m' }
+      : {
+        tool: 'member_add',
+        args: { email: `${who}@x.example`, role: 'owner' },
+        at: '10m',
+      }
     let items: Item[] = req.items.at(-1)?.kind == 'result' || !who
       ? [{ kind: 'assistant', text: 'Done.' }]
       : [{
