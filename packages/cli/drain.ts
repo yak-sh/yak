@@ -73,8 +73,16 @@ export let drain = async (
  * together. */
 export let GRACE = 300_000
 
-// The worker's whole shutdown budget is the steps' grace and 50 seconds for
-// the rest to finish. Reserve its last five to write the handoff.
+// How long the rest of a worker may take to finish after its steps' grace (ms).
+let CLOSING = 50_000
+
+/** The longest a supervised worker takes to exit once it starts leaving (ms):
+ * {@link bound} ends it then. Whoever waits for one to be gone waits longer
+ * than this (./restart.ts). */
+export let LEAVING = GRACE + CLOSING
+
+// The worker's whole shutdown budget is the steps' grace and CLOSING for
+// the rest to finish. Reserve its last five seconds to write the handoff.
 // Systemd's stop hook reports a forced exit with the diagnostic below.
 export let bound = (
   fx: Pick<Effects, 'handoff' | 'running'>,
@@ -84,7 +92,7 @@ export let bound = (
   clock: Clock = system,
   grace = GRACE,
 ): () => void => {
-  let last = grace + 50_000, giving = last - 5_000
+  let last = grace + CLOSING, giving = last - 5_000
   let deadline = () => {}, handoff = () => {}
   let closed = false
   let force = () => {

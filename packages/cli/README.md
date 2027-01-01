@@ -1143,8 +1143,10 @@ cannot be proved, is replaced, and its journal line says why each old unit went.
 The handover is `restart()` in [`restart.ts`](./restart.ts). With stand-ins for
 systemd and the ready files, each role's replacement is started and ready before
 its old unit is stopped. The next `yak-work` handover waits for the previous
-worker to exit. An optional role absent from the active units is started if
-`default.target` wants one of its instances or if the caller selects it:
+worker to exit, for as long as that worker may take to leave
+([`drain.ts`](./drain.ts) `LEAVING`) and a minute more. An optional role absent
+from the active units is started if `default.target` wants one of its instances
+or if the caller selects it:
 
 ```ts
 import { restart } from './restart.ts'

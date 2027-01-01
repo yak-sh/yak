@@ -8,7 +8,9 @@ import {
   queueRestart,
   restart,
   type RestartOptions,
+  VACANCY,
 } from './restart.ts'
+import { LEAVING } from './drain.ts'
 
 // A box running two primary workers and a web, with no tracker; `extra`
 // adds active units to what systemd lists.
@@ -636,6 +638,30 @@ test('restart does not start another worker while the previous worker drains', a
   await restart(f.options)
   assertEquals(started(f).length, 1)
   assertEquals(stopped(f), [['yak-work@old.service']])
+})
+
+test('restart waits out a worker that takes its whole shutdown budget', async () => {
+  let f = fixture()
+  f.options.only = ['work']
+  f.workers.push('yak-work@draining.service loaded deactivating stop-sigterm')
+  let sleep = f.options.sleep!
+  f.options.sleep = async (ms) => {
+    await sleep(ms)
+    if (f.elapsed() >= LEAVING) f.workers.splice(1)
+  }
+  await restart(f.options)
+  assertEquals(started(f).length, 1)
+  assertEquals(stopped(f), [['yak-work@old.service']])
+})
+
+test('restart gives up on a worker that never leaves, and starts no other', async () => {
+  let f = fixture()
+  f.options.only = ['work']
+  f.workers.push('yak-work@stuck.service loaded deactivating stop-sigterm')
+  await assertRejects(() => restart(f.options), Error, 'still draining')
+  assert(f.elapsed() >= VACANCY)
+  assertEquals(started(f), [])
+  assertEquals(stopped(f), [])
 })
 
 test('a worker stop does not create a third worker when a peer is activating', async () => {

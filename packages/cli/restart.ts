@@ -3,6 +3,7 @@ import * as disk from '@yaks/file/io'
 import { command as launchCommand } from '@yaks/process/command'
 import * as system from '@yaks/process/system'
 import { codeFile, stale as codeStale } from './code.ts'
+import { LEAVING } from './drain.ts'
 import { launching } from './release.ts'
 import { read } from './config.ts'
 import { CallError } from '@yaks/tools/errors'
@@ -76,6 +77,10 @@ export let ROLES: Role[] = [
 /** How long the supervised handover waits for its replacements to be ready,
  * from when they start, without holding its caller. */
 export let PATIENCE = 120_000
+
+/** How long a handover waits for the previous worker to be gone: all the time
+ * that worker gives itself to leave, and a minute for its unit's stop hooks. */
+export let VACANCY = LEAVING + 60_000
 
 /** One systemctl or systemd-run call only queues a job, but on a box busy with
  * landings and restarts that alone can take seconds; a tighter bound aborted
@@ -405,7 +410,7 @@ let workerSlot = async (options: RestartOptions): Promise<string[]> => {
   let now = options.now ?? (() => performance.now())
   let sleep = options.sleep ??
     ((ms: number) => new Promise((done) => setTimeout(done, ms)))
-  let deadline = now() + PATIENCE
+  let deadline = now() + VACANCY
   while (true) {
     let listed = await workersAt(options)
     let units = listedUnits(listed)
