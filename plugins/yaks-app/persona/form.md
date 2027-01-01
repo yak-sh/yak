@@ -8,10 +8,18 @@ doc:
 pages: [forms, guests]
 ---
 
-Questions an _App_ asks anyone with the link, whose answers only its owners and
-editors read.
+Questions an _App_ asks anyone with the link, each answer kept as an entry in
+the app.
 
-Each sign-up can email the person who sent it and the people who run the app. A
-form takes something once: someone who comes back to change their own answers,
-as an RSVP does, gets a guest link instead. A reminder days later, or a reply
-that takes judgment, is yours: keep a subscription on the sign-ups.
+- **Who reads an entry**: the app's owners and editors, the people the form
+  emails when one arrives, and whoever the form's own words name. An answer to a
+  question marked shared can also be seen by the app's other people. Look at the
+  form before telling someone who will read what they send.
+- **Sending again**: someone can send the same form more than once, such as a
+  second prayer request, and the first stays as it was. An unfinished entry is
+  resumed.
+- **Changing answers later** without an account, as an RSVP does, takes a guest
+  link.
+- **Afterwards**: a sign-up can email the person who sent it and the people who
+  run the app. A reminder days later, or a reply that takes judgment, is yours:
+  keep a subscription on the sign-ups.
