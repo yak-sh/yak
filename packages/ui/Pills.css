@@ -14,7 +14,9 @@
   min-height: max(var(--control-height), var(--tap, 0px));
   max-width: 100%;
   padding: 0 0.9em;
-  border-radius: 999px;
+  /* Half the tallest one-line pill: its ends are round, and a pill whose
+     words wrap keeps them inside its corners. */
+  border-radius: 1.375rem;
   overflow-wrap: anywhere; /* a long address wraps inside its pill */
   transition: var(--press-transition);
   background: linear-gradient(var(--press-tint) 0 0), var(--card-fill,
