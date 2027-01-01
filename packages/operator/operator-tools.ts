@@ -299,7 +299,9 @@ export let runs = (
           false,
           async (space, who) => {
             let read = await host.read(space, who, asked)
-            return read.capacity ? { ...read, text: read.capacity.text } : read
+            // First, so a queued run is seen to be one, beside what was
+            // already said to it. As `text` it would be the whole answer.
+            return read.capacity ? { capacity: read.capacity, ...read } : read
           },
         ),
       )
