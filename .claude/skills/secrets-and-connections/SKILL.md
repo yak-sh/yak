@@ -177,8 +177,10 @@ one paste and nothing else to think about.
   `yak command store_connection_need
   --space yak --owner yak --app platform --integration <name> --binding <NAME>
   --as admin` (a custom integration also gives `--hosts`, `--title` and
-  `--instructions`), and file his task with the
-  link `https://yaks.app/manage/connections?space=yak`, where he pastes it.
+  `--instructions`), where he pastes it. If other work waits on it, his task
+  says what it unblocks and links to the request,
+  `https://yaks.app/manage/yak/connections#<integration>`, and repeats none of
+  its steps.
   Never send him to 1Password for one, and never copy one into a Worker
   secret: the connection serves within a minute, and the Worker secret of
   the same name is deleted once it does. The rest of this section is for
@@ -196,10 +198,21 @@ one paste and nothing else to think about.
   and a connection with `connection_list`, his person as owner. A yak.sh key
   found in 1Password is imported the way "Writing one on yak.sh" says,
   without asking him at all.
+- **A request holds everything he needs to finish it.** The owner, verbatim:
+  "shouldn't you put the instructions to get it right on the connection, instead
+  of on some task i can't see from here?" and "it just doesn't have enough
+  information for me to actually fulfill the connection request". So its
+  `instructions` give every step from opening the service's page to pasting the
+  last field: the link, which account to sign in with, the words on each button,
+  the exact values to enter, the permissions to tick, and anything that can stop
+  him, such as an approval or an eligibility rule. Check them against the
+  service's current documentation. A test account says which address to sign up
+  with and that it is only for testing. `integration_set` changes them later.
+  The `apple-signin-client` request of the `yak` space is the model.
 - **Ask with `connection_need`, never with steps through 1Password.** A yak.sh
   key only he can get is a task assigned to him and a connection asked for it:
-  file the task (its body says what the key is for and the steps to get it),
-  then call `connection_need` with his person as `owner`, `task` its id, a
+  file the task (its body says what the key is for; the steps go in the
+  request's `instructions`), then call `connection_need` with his person as `owner`, `task` its id, a
   custom integration's `hosts`, `instructions` and `check` (a call that
   answers 2xx once the key works), and `keep`, where the key is used. The task
   shows him a box he pastes the key into, on tasks.yak.sh. Once he pastes it,

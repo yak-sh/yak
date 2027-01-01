@@ -19,6 +19,7 @@ import { cmp } from '@yaks/fp'
 import type { Listing } from './brokers.ts'
 import {
   type Integration,
+  keyed,
   type Marked,
   standIn,
   visitorPolicy,
@@ -66,6 +67,35 @@ export let keyHelp = (i?: Integration): string => {
     ? ''
     : source
 }
+
+/** What an agent asking for a key is told where the person will find no steps
+ * to get it: nothing for a sign-in, or where steps are written. The space or
+ * person who made the integration (`owner`) can still write them.
+ *
+ * ```ts
+ * import { stepless } from './catalog.ts'
+ * import { equal, match } from '@yaks/testing'
+ *
+ * let esv = { name: 'ESV', hosts: ['api.esv.org'], owner: 'space' }
+ * match(stepless(esv, 'space'), /instructions/)
+ * equal(stepless({ ...esv, instructions: '1. Open …' }, 'space'), '')
+ * ```
+ */
+export let stepless = (i: Integration, owner: unknown): string =>
+  !keyed(i) || keyHelp(i)
+    ? ''
+    : `The person asked for ${
+      i.title || i.name
+    } will see no steps to get it: ` +
+      (catalogKey(i)
+        ? 'its dialog has the box to paste into and at most a link to where ' +
+          'keys are issued, not '
+        : 'its dialog has only the box to paste into, not where to sign up, ' +
+          'which page issues it, ') +
+      'what to enter or which permissions to tick. ' +
+      (i.owner && i.owner == owner
+        ? 'Ask again with instructions giving every step.'
+        : 'Tell them every step yourself, with the link to this request.')
 
 /** A link to the credential page or guide, for a listing with no written
  * steps. */

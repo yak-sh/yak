@@ -1349,7 +1349,10 @@ an API the host's Google Cloud project has not enabled as the host's to fix.
 An agent that needs a key only a person can get asks with `connection_need`: the
 person as `owner`, the `task` assigned to them, the custom integration's
 `hosts`, `instructions` and `check`, and `keep` naming where the key is used.
-The key never enters the task, a comment, or an agent's context.
+The key never enters the task, a comment, or an agent's context. `instructions`
+hold every step to get the key, since the person finishes the request from where
+it is pasted; asked without them for a key, the answer says what the person will
+be missing (`@yaks/connections/catalog` `stepless`).
 
 1. The task shows the box the key is pasted in (`@yaks/connections/form`
    `KeyForm`, drawn by @yaks/browse on the task's page). The page writes

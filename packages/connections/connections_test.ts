@@ -8,7 +8,12 @@ import { resolvers } from '@yaks/fp'
 import { env } from '@yaks/process/env'
 import { kernelDoc } from '@yaks/kernel'
 import { provenanceDoc } from '@yaks/provenance'
-import { assert, assertEquals, assertRejects } from '@std/assert'
+import {
+  assert,
+  assertEquals,
+  assertRejects,
+  assertStringIncludes,
+} from '@std/assert'
 import {
   type Bundle,
   type Comp,
@@ -1737,6 +1742,7 @@ test(
         owner: 'space',
         integration: 'weather',
         hosts: ['h'],
+        instructions: '1. Open the keys page.',
         why: { does: 'Shows the forecast.' },
       }),
       g,
@@ -1751,6 +1757,7 @@ test(
         'name',
         'hosts',
         'owner',
+        'instructions',
       ]],
     )
     assertEquals(await run.connection_list(asked({ owner: 'app' }), g), [])
@@ -1765,6 +1772,7 @@ test(
           integration: 'website',
           hosts: ['website.example'],
           fields,
+          instructions: '1. Sign up.',
           why: { does: 'Reads your saved records.' },
         }),
         g,
@@ -1778,6 +1786,35 @@ test(
     assertEquals(await loginCredential(c, row), saved)
   },
 )
+
+test('asking for a key with no steps to get it says what the person will be missing, and nothing once steps are written', async () => {
+  let { g } = await setup()
+  let run = Object.fromEntries(
+    loadTools([connectionsDoc], runs()).map((t) => [t.name, t.run]),
+  )
+  let ask = async (more: Record<string, unknown> = {}) => {
+    let made = await run.connection_need({
+      entity: { eid: 'call' },
+      call: {
+        args: {
+          app: 'app',
+          owner: 'space',
+          integration: 'tides',
+          hosts: ['tides.example'],
+          why: { does: 'Shows the tides.' },
+          ...more,
+        },
+      },
+    }, g)
+    await g.apply(made.filter((b) => !b.output))
+    return made.flatMap((b) => b.output ? [String(of(b, 'content').body)] : [])
+  }
+  let [missing] = await ask()
+  assertStringIncludes(missing, 'will see no steps to get it')
+  assertStringIncludes(missing, 'Ask again with instructions')
+  assertEquals(await ask({ instructions: '1. Open the keys page.' }), [])
+  assertEquals(await ask(), [])
+})
 
 let identity = (email: string) =>
   `e30.${btoa(JSON.stringify({ email }))}.signature`

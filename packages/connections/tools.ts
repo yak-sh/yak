@@ -15,10 +15,12 @@ import { said } from '@yaks/tools/result'
 import { CallError } from '@yaks/tools/errors'
 import { loadTools, type Runs } from '@yaks/graph/tools'
 import { type Ctx, list, need } from './connections.ts'
-import { ABOUT, type About } from './integrations.ts'
+import { ABOUT, type About, type Integration, known } from './integrations.ts'
+import { stepless } from './catalog.ts'
+import { holds } from './answers.ts'
 import { whyFrom, whyOf } from './why.ts'
 import { mintToken } from './minting.ts'
-import { CONNECTION, MINTED } from './identity.ts'
+import { CONNECTION, INTEGRATION, MINTED } from './identity.ts'
 import { named } from './vocab.ts'
 import type { runs as credentials } from './credential-tools.ts'
 import type { runs as mailbox } from './gmail-mailbox-tool.ts'
@@ -102,7 +104,19 @@ export let runs = (host: Host = {}, options: Partial<Lent> = {}): Runs => ({
           'will read it: "Copies new posts to your News page."',
       )
     }
-    return asked
+    // What a person asked for a key with no steps to get it will be missing.
+    let name = str(args.integration)
+    let i = args.instructions ? undefined : await known(graph.read, name) ??
+      asked.find((b) => b[INTEGRATION])?.[INTEGRATION] as
+        | Integration
+        | undefined
+    let missing = i ? stepless(i, str(args.owner)) : ''
+    if (!missing) return asked
+    let eid = asked.find((b) => !b.edge && !b[INTEGRATION])?.entity.eid
+    let [standing] = eid
+      ? await graph.read(line`.entity.eid=${eid}&.${CONNECTION}&*`)
+      : []
+    return holds(standing) ? asked : [...asked, said(call, missing)]
   },
 
   connection_mint: async (call, graph) => {

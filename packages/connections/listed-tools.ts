@@ -10,6 +10,7 @@ import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
 import { line } from '@yaks/query'
 import { holds } from './answers.ts'
+import { stepless } from './catalog.ts'
 import { CONNECTION, INTEGRATION, USES } from './identity.ts'
 import { known, visitorPolicy, visitorsAllowed } from './integrations.ts'
 import { linkRuns } from './link-tools.ts'
@@ -79,7 +80,9 @@ export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({
     let policy = visitorPolicy(integration)
     let { binding, each, direct, anyone: open } = comp(l, USES)
     let anyone = visitorsAllowed(policy, open)
-    let how = howTo(await reach.integrations.instructions(integration))
+    let steps = await reach.integrations.instructions(integration)
+    let missing = steps || !integration ? '' : stepless(integration, space.eid)
+    let how = missing ? `\n\n${missing}` : howTo(steps)
     // An ask nobody gave a reason shows only what is true of any app.
     let reason = connected || whyOf(l)
       ? ''

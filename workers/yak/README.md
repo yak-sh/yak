@@ -1491,12 +1491,13 @@ connected (sell.ts `callback`), so there is nothing to be told.
 ### Test donations alongside live payments
 
 Give `STRIPE_SANDBOX_KEY`, a dedicated restricted sandbox key with Checkout
-Sessions and Customer Portal write permissions on connected accounts, as a
-connection of the `yak` space ("yaks.app's own keys" above). Set
-`STRIPE_SANDBOX_ACCOUNT` to a connected sandbox account with card payments and
-US bank debits enabled. In the same Stripe sandbox, create a Connected accounts
-webhook at `https://yaks.app/stripe/connect-test` for
-`checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+Sessions and Customer Portal write permissions, and PaymentIntents and Shipping
+Rates read permissions, on connected accounts, as a connection of the `yak`
+space ("yaks.app's own keys" above). Set `STRIPE_SANDBOX_ACCOUNT` to a connected
+sandbox account with card payments and US bank debits enabled. In the same
+Stripe sandbox, create a Connected accounts webhook at
+`https://yaks.app/stripe/connect-test` for `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` and `invoice.paid`. Keep its signing
 secret in `STRIPE_SANDBOX_WEBHOOK_SECRET`.
 

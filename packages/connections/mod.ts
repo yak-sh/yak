@@ -174,6 +174,7 @@ export {
   kinds,
   type Offer,
   offerOf,
+  stepless,
 } from './catalog.ts'
 export {
   accountCredential,

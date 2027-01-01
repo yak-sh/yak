@@ -437,7 +437,7 @@
         "done": "Described a service you added",
         "icon": "edit"
       },
-      "description": "Change what a custom integration this space made says about itself: its title, a one-line tagline, its https site, and instructions, markdown for a person and the agent helping them on how to get its key (where to sign up, which page issues the key, what to paste). Only an owner of the space may do this, and only for an integration this space made with store_connection_need; a built one is the platform's. An empty value clears it. Where its key may be sent is named with store_connection_need, and is fixed once a key is saved. The instructions show beside every connection needing that key, on each space's connections page and on the page where a person connects their own, and in store_connection_need and store_connection_list answers. listed: true puts it in the integration directory at https://yaks.app/integrations, apart from any app, where anyone may find it and add it to a space of theirs with their own key; listed: false takes it out. Listing waits for the owner's approval, from the link the answer gives. Nobody else reviews a listing. browser enrolls the service's website sign-in for the space's hosted browser, for an integration whose fields are username and password: its pages, login form, code step and signed-in page, as data; browser_start then signs in with the saved connection. Documentation: https://yaks.app/docs/code.",
+      "description": "Change what a custom integration this space made says about itself: its title, a one-line tagline, its https site, and instructions, markdown giving every step from opening the service's page to pasting the last field, in the words on its buttons, with the exact values to enter and the permissions to tick. Only an owner of the space may do this, and only for an integration this space made with store_connection_need; a built one is the platform's. An empty value clears it. Where its key may be sent is named with store_connection_need, and is fixed once a key is saved. The instructions show beside every connection needing that key, on each space's connections page and on the page where a person connects their own, and in store_connection_need and store_connection_list answers. listed: true puts it in the integration directory at https://yaks.app/integrations, apart from any app, where anyone may find it and add it to a space of theirs with their own key; listed: false takes it out. Listing waits for the owner's approval, from the link the answer gives. Nobody else reviews a listing. browser enrolls the service's website sign-in for the space's hosted browser, for an integration whose fields are username and password: its pages, login form, code step and signed-in page, as data; browser_start then signs in with the saved connection. Documentation: https://yaks.app/docs/code.",
       "input": {
         "space": {
           "type": "string"
@@ -464,7 +464,7 @@
         },
         "instructions": {
           "type": "string",
-          "description": "how a person gets its key, in markdown, written for them and the agent helping them: where to sign up, which page issues the key, what to paste"
+          "description": "how a person gets its key, in markdown: every step from opening the service's page to pasting the last field, in the words on its buttons, with the exact values to enter and the permissions to tick. The connection's dialog shows these and no other steps"
         },
         "browser": {
           "type": "object",
