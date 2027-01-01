@@ -18,6 +18,9 @@ let tracker = {
 let p = within(tracker, {}, () => platform({ CLOCK: time, ...tracker }), time)
 let calls: string[] = []
 let active = 0, peak = 0, limited = false, unavailable = false
+// Cleanup starts when it likes once a save commits, so it is held here until
+// the save has answered: one that waited for it would never answer.
+let held = Promise.withResolvers<void>()
 let store = p.env.STORE
 p.env.STORE = {
   idFromName: store.idFromName,
@@ -26,6 +29,7 @@ p.env.STORE = {
       if (new URL(req.url).pathname != '/face/clear') {
         return await store.get(id, options).fetch(req)
       }
+      await held.promise
       calls.push(String(id))
       peak = Math.max(peak, ++active)
       await Promise.resolve()
@@ -110,6 +114,7 @@ test('a person with many spaces saves recognition settings while cleanup runs se
 
   await save(space.eid, false)
   equal(calls, [])
+  held.resolve()
   await advance(0)
   equal(limited, true)
   equal(unavailable, true)
