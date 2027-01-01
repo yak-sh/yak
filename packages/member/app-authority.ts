@@ -260,8 +260,8 @@ async (req) => {
  *            write it.
  *   builder  an instruction that starts model turns at the account's expense.
  *            Only an editor may write its settings, even in an open app.
- *   step     a rule whose output is written with no floor asked of it, so
- *            whoever may store one may write anything here, a grant included.
+ *   step     a rule that runs on other people's writes, as whoever stored it
+ *            (@yaks/workflow `authored`).
  *            A `workflow` says which steps act together, and its
  *            `workflow_case` and `made` rows say what has already run.
  *   pass     a link that opens the app's rows, writes and uploads to whoever
@@ -326,7 +326,7 @@ let ACTS = [
 /**
  * The floors a visitor stands below in a store of their own (@yaks/visits/visits),
  * where the door makes them its editor: the letter that would leave under the
- * app's address, the steps whose writes are not checked, and the model turns and
+ * app's address, the steps that run on others' writes, and the model turns and
  * builders the owner's space pays for.
  * Only the owner reaches these, and nobody is the owner of a visitor's store
  * until it is installed.

@@ -17,6 +17,8 @@ export {
   type Rows,
 } from './flow.ts'
 export {
+  type Acting,
+  type Authored,
   bindingKey,
   DEPTH,
   DUE,

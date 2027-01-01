@@ -17,9 +17,9 @@ import { facet } from '@yaks/cli/host'
 import { commandsOf } from '@yaks/connector/app-commands'
 import { local, raster, seeing } from '@yaks/documents/document-local'
 import * as disk from '@yaks/file/io'
-import type { Actor } from '@yaks/graph'
+import { type Actor, signed } from '@yaks/graph'
 import type { AppRunner } from '@yaks/host/app-runner'
-import { roleLevel, roleRows } from '@yaks/member'
+import { roleLevel, roleRows, writes } from '@yaks/member'
 import {
   appGuard,
   appReader,
@@ -36,6 +36,7 @@ import { bare, lends } from '@yaks/store/lent'
 import { appDocs, owned, owns } from '@yaks/store/manifest'
 import { commands } from '@yaks/tools/declared'
 import type { Vocab, VocabDoc } from '@yaks/vocab'
+import type { Acting } from '@yaks/workflow'
 import {
   caller,
   type Held,
@@ -237,7 +238,23 @@ export let holding = async (
     let who = await called(req)
     return who && appReader(who)
   }
+  // A step's author as this process knows them: the app, this machine's
+  // person, or whom the parent last vouched. Anyone else holds nothing here.
+  let as = (by: string): Acting | null => {
+    let who = vouches.get(by)
+    let held = level('')(by, { by })
+    if (!writes(held)) return null
+    return {
+      read: (query) =>
+        host!.graph.read(query, {
+          ...who ? appReader(who) : { person: by, level: held },
+          ...by == eid ? { administrative: true } : {},
+        }),
+      write: (bundles) => host!.graph.apply(signed(bundles, { by })),
+    }
+  }
   let more: Record<string, Record<string, unknown>> = {
+    '@yaks/workflow': { as },
     // An upload is read on this machine; a scan or picture is read, and a
     // question about the documents answered, by the model lent.
     '@yaks/documents': {

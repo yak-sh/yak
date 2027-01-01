@@ -132,7 +132,7 @@ When it runs:
 - A step carrying a `wake` or a `watch` ([@yaks/wake](../wake)) runs when the
   wake fires: the firing writes `fired` on the step, which owes the `step_fire`
   effect, and the step's match is asked of the whole graph, written as the
-  step's writer. A workflow's step writes for a case of that firing (below).
+  step's author. A workflow's step writes for a case of that firing (below).
 - A step whose match names a word the store does not have runs nowhere and is
   reported once, to the `report` the host gives `plugins()` (else
   `console.error`). It never refuses a write, the write that fixes it included,
@@ -143,6 +143,32 @@ A step calls out by writing a row: `call{to, args}` for a tool
 row is the runner. The next step matches the answer (`result.call=$c`). A
 person's step writes any task kind, such as a task filed to them, and the next
 step matches its `completed`.
+
+## Whose permission a step has
+
+`step.author` is whoever last changed what a step does: its `match`, `write` or
+`when`, or the `wake` or `watch` on it. `step.shipped` is the host's word that a
+step is its own code. Only the host's own unsigned write may set either, and a
+person's change to a shipped step makes it theirs.
+
+A store whose people have different rights composes this package with
+`authored: true` and lends its effects `as(author)`: how that person reads and
+writes the store now, or null where they hold no access. A step the host did not
+ship is then held to its author:
+
+- It matches only what its author may read when it runs, a row reached through a
+  reference included.
+- Its writes go through the store's ordinary door, signed as its author and
+  asked every floor of them, whoever's write set it off. A `$actor` in its
+  template is ignored.
+- It always runs after the commit, `when: 'write'` included, so a bad output
+  never refuses somebody else's write.
+- An author with no access writes nothing, and the run fails saying so.
+- Words its match brought into a conversation are marked `heard`
+  ([@yaks/session](../session)), never taken as its author's own.
+
+A shipped step, and every step in a store without `authored`, runs as described
+above. `workflow_rerun` reads and writes as whoever calls it.
 
 ## Across stores
 

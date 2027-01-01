@@ -93,6 +93,32 @@ let speech = (at: Stored): Speech => ({
 })
 
 let workflow = (at: Stored): Workflow => ({
+  // A step's author at the standing they hold now, through the app's own door.
+  as: async (author) => {
+    let { STORE } = at.env
+    if (!STORE || !at.app) return null
+    let env = at.env as Env
+    let [
+      { appRoleFor, appStore, directoryOf },
+      { authorAt },
+      { admin },
+    ] = await Promise.all([
+      import('./directory.ts'),
+      import('@yaks/operator/step-author'),
+      import('@yaks/identity/admission'),
+    ])
+    let dir = directoryOf(STORE)
+    let found = at.context ?? await dir.appAt(at.app)
+    if (!found) return null
+    let { space, app } = found
+    return await authorAt(author, app.eid, {
+      person: async (eid) => (await dir.authors([eid])).get(eid) ?? eid,
+      standing: (person) => appRoleFor(env, dir, space, app, person),
+      admin: (person) => admin({ dir, person }),
+      door: () => appStore(STORE, space, app, env),
+      graph: at.graph,
+    })
+  },
   deliver: async (review) =>
     await (await import('./app-operator-host.ts')).reviewHandoff(at)(review),
 })

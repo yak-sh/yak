@@ -57,7 +57,7 @@ import {
 } from '@yaks/graph'
 import type { Actor } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
-import { whole } from '@yaks/query'
+import { type And, and, eq, fields, list, present, whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers, Write } from '@yaks/effects'
 import { OCCURRENCE, occurrenceOf } from '@yaks/wake'
@@ -75,8 +75,26 @@ export type Step = {
   /** it carries a `wake` or a `watch`, so it runs when that fires */
   fires: boolean
   workflow?: Eid
-  /** who wrote it, which a firing writes as */
+  /** who last changed what it does, whom it writes as (`step.author`) */
   by?: Eid
+  /** the host vouches for it as its own code (`step.shipped`) */
+  shipped: boolean
+}
+
+/** A step's author as they stand now: what they may read, and the store's
+ * ordinary write door with them at it, which asks every floor of them. */
+export type Acting = {
+  read: (query: And) => Bundle[] | Promise<Bundle[]>
+  write: (bundles: Bundle[]) => unknown
+}
+
+/** How a store holds a person's steps to that person. */
+export type Authored = {
+  /** the store has people with different rights: a step the host did not ship
+   * runs only after commit, and only as its author */
+  authored?: boolean
+  /** a step's author as they stand now, or null where they hold no access */
+  as?: (author: Eid) => Acting | null | Promise<Acting | null>
 }
 
 /** How deep a chain of after-commit writes may run before it is taken for a
@@ -89,7 +107,62 @@ export const DUE = 'step_due', RUN = 'step_run', FIRE = 'step_fire'
 
 /** A binding of a step, and the firing it runs for where its wake fired: the
  * firing's occurrence is the item of its case. */
-type Row = { step: Step; binding: Binding; firing?: Eid }
+type Row = {
+  step: Step
+  binding: Binding
+  firing?: Eid
+  /** the store's words, for a step held to its author */
+  vocab?: Vocab
+}
+
+// What a person is told through: a line of a conversation, and a wake's brief.
+let SPEAKS = ['entry', 'wake']
+
+// What a person's step may write. Its template's own `$` requests would say
+// who wrote a row or when, and `heard` is never its to say. Words its match
+// brought into a conversation are whoever wrote them, so they are `heard` and
+// never pass as its author's own, whichever bundle of the row holds them.
+let relayed = (
+  tx: ReadTx,
+  v: Vocab,
+  write: Bundle[],
+  filled: Bundle[],
+  fresh: Eid[],
+): Bundle[] | Promise<Bundle[]> => {
+  let out = filled.map((b) =>
+    Object.fromEntries(
+      Object.entries(b).filter(([k]) =>
+        k != 'heard' && (k[0] != '$' || k == '$delete')
+      ),
+    ) as Bundle
+  )
+  let speaks = SPEAKS.filter((c) => v.comp(c))
+  if (!v.comp('heard') || !speaks.length) return out
+  let brought = new Set(
+    out.filter((b, i) =>
+      Object.keys(b).some((k) =>
+        k != 'entity' && k != 'entry' && canon(b[k]) != canon(write[i][k])
+      )
+    ).map((b) => b.entity.eid),
+  )
+  let old = [...new Set(out.map((b) => b.entity.eid))].filter((e) =>
+    !fresh.includes(e)
+  )
+  return after(old.length ? tx.get(old, speaks) : [], (rows) => {
+    let says = (b: Bundle) => speaks.some((c) => b[c])
+    let made = new Set(out.filter(says).map((b) => b.entity.eid))
+    let lines = new Set([
+      ...made,
+      ...rows.filter(says).map((b) => b.entity.eid),
+    ])
+    let heard = (eid: Eid) =>
+      lines.has(eid) && brought.has(eid) ||
+      made.has(eid) && old.includes(eid)
+    return out.map((b) =>
+      !b.$delete && heard(b.entity.eid) ? { ...b, heard: {} } : b
+    )
+  })
+}
 
 let q = <T>(tx: ReadTx, query: string): Bundle[] | Promise<Bundle[]> =>
   tx.read(whole(query)) as Bundle[] | Promise<Bundle[]>
@@ -112,6 +185,16 @@ let onWrite = (tx: ReadTx, v: Vocab) =>
     '.step' + ['wake', 'watch'].filter((n) => v.comp(n))
       .map((n) => `&!${n}`).join(''),
   )
+
+// A step from before authors were kept is its writer's, unless somebody else
+// has written it since.
+let authorOf = (b: Bundle): Eid | undefined => {
+  let by = (comp: string) => (b[comp] as Comp | undefined)?.by as Eid
+  let author = (b.step as Comp).author as Eid | undefined
+  if (author) return author
+  let made = by('created'), last = by('updated')
+  return !last || last == made ? made : undefined
+}
 
 let held = (tx: ReadTx, query: string): Step[] | Promise<Step[]> =>
   after(q(tx, query), (rows) => {
@@ -140,7 +223,8 @@ let held = (tx: ReadTx, query: string): Step[] | Promise<Step[]> =>
               when: s.when == 'write' ? 'write' : 'commit',
               fires: !!(b.wake || b.watch),
               workflow: within.get(b.entity.eid),
-              by: (b.created as Comp | undefined)?.by as Eid | undefined,
+              by: authorOf(b),
+              shipped: s.shipped === true,
             }]
           })
         },
@@ -248,19 +332,28 @@ let wrote = (
   )
   return after(again || newRows(tx, fresh, pending), (create) => {
     if (!create) return []
-    if (!again && (step.when == 'commit' || step.fires)) {
-      bundles = bundles.map((b) =>
-        fresh.includes(b.entity.eid)
-          ? {
-            ...b,
-            $was: { ...b.$was, entity: { ...b.$was?.entity, eid: null } },
-          }
-          : b
-      )
-    }
-    return step.workflow
-      ? forCase(tx, row, step.workflow, bk, pending, again, { bundles, fresh })
-      : bundles
+    return after(
+      row.vocab ? relayed(tx, row.vocab, step.write, bundles, fresh) : bundles,
+      (said) => {
+        bundles = said
+        if (!again && (step.when == 'commit' || step.fires)) {
+          bundles = bundles.map((b) =>
+            fresh.includes(b.entity.eid)
+              ? {
+                ...b,
+                $was: { ...b.$was, entity: { ...b.$was?.entity, eid: null } },
+              }
+              : b
+          )
+        }
+        return step.workflow
+          ? forCase(tx, row, step.workflow, bk, pending, again, {
+            bundles,
+            fresh,
+          })
+          : bundles
+      },
+    )
   })
 }
 
@@ -515,33 +608,36 @@ let owed = (
  * nothing more (each binding once in a write), then the runs the `commit`
  * steps are owed. A batch only checked (`admission`, such as a peer's relayed
  * value) is never kept, so no step acts on it, and it reads nothing. */
-let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
-  let v = (context?.graph as Graph | undefined)?.vocab
-  if (!bundles.length || !v || !tx.bindings || context?.admission) {
-    return bundles
-  }
-  return after(onWrite(tx, v), (all) => {
-    let list = all.filter((s) => s.when == 'write')
-    let commit = all.filter((s) => s.when == 'commit')
-    if (!list.length && !commit.length) return bundles
-    let tell = report && teller(report, bundles)
-    let ran = new Set<string>()
-    let round = (batch: Bundle[]): Bundle[] | Promise<Bundle[]> =>
-      after(bound(tx, v, list, batch, tell), (rows) => {
-        let next = rows.filter((r) => !ran.has(key(r)))
-        for (let r of next) ran.add(key(r))
-        if (!next.length) return batch
-        return after(writing(tx, next, batch), (out) => {
-          if (!out.length) return batch
-          return round([...batch, ...admit(out, v)])
+let inWrite =
+  (report?: Report, authored = false): Hook => (bundles, tx, _err, context) => {
+    let v = (context?.graph as Graph | undefined)?.vocab
+    if (!bundles.length || !v || !tx.bindings || context?.admission) {
+      return bundles
+    }
+    return after(onWrite(tx, v), (all) => {
+      // A person's step never joins another's write: a bad output would refuse it.
+      let joins = (s: Step) => s.when == 'write' && (s.shipped || !authored)
+      let list = all.filter(joins)
+      let commit = all.filter((s) => !joins(s))
+      if (!list.length && !commit.length) return bundles
+      let tell = report && teller(report, bundles)
+      let ran = new Set<string>()
+      let round = (batch: Bundle[]): Bundle[] | Promise<Bundle[]> =>
+        after(bound(tx, v, list, batch, tell), (rows) => {
+          let next = rows.filter((r) => !ran.has(key(r)))
+          for (let r of next) ran.add(key(r))
+          if (!next.length) return batch
+          return after(writing(tx, next, batch), (out) => {
+            if (!out.length) return batch
+            return round([...batch, ...admit(out, v)])
+          })
         })
-      })
-    return after(
-      list.length ? round(bundles) : bundles,
-      (batch) => commit.length ? owed(tx, v, commit, batch, tell) : batch,
-    )
-  })
-}
+      return after(
+        list.length ? round(bundles) : bundles,
+        (batch) => commit.length ? owed(tx, v, commit, batch, tell) : batch,
+      )
+    })
+  }
 
 // What a step does and when it does it. Who last changed any of it is the
 // step's author.
@@ -564,7 +660,8 @@ let moved = (b: Bundle, was: Bundle | undefined, comp: string): boolean => {
  * its caller sent it, so what a declared rule adds to it names nobody. A
  * person's change also ends the host's word for the step (`shipped`). The
  * host's own unsigned write, such as a wake's next instant, changes neither,
- * and a trusted write may say both itself. */
+ * and it alone may say either: a tool's answer is trusted too, and is signed
+ * by whoever called the tool. */
 let authoring: Hook = hook(
   Object.keys(DOES),
   (bundles, tx, _err, context) => {
@@ -574,12 +671,17 @@ let authoring: Hook = hook(
       context?.stamp === false
     ) return bundles
     let comps = Object.keys(DOES).filter((c) => v.comp(c))
+    let writer = writers(bundles)
+    let says = (b: Bundle) =>
+      ['author', 'shipped'].some((k) => k in (b.step as Comp | null ?? {}))
     let touched = bundles.filter((b) =>
       !dead(b) && comps.some((c) => c in b) &&
-      !['author', 'shipped'].some((k) => k in (b.step as Comp | null ?? {}))
+      !(!writer(b.entity.eid).by && says(b))
     )
     if (!touched.length) return bundles
-    let writer = writers(bundles)
+    if (touched.some(says)) {
+      throw new Refused("only the host says a step's author or ships one")
+    }
     return after(
       tx.get([...new Set(touched.map((b) => b.entity.eid))], comps),
       (rows) => {
@@ -619,14 +721,108 @@ let authoring: Hook = hook(
 /** The workflow plugin: runs the graph's steps in each write, and owes the
  * runs of those that run after it commits. A step that cannot run is told
  * to `report`. */
-export let workflows = (report: Report = console.error): Plugin => ({
+export let workflows = (
+  report: Report = console.error,
+  { authored }: Pick<Authored, 'authored'> = {},
+): Plugin => ({
   name: 'workflow',
   requests: [GEN],
   // A check keeps nothing, and the steps leave it alone (`inWrite`), so it
   // needs no dry run of its own.
   admission: () => true,
-  hooks: { precondition: authoring, rules: inWrite(report) },
+  hooks: { precondition: authoring, rules: inWrite(report, authored) },
 })
+
+// What a match read for a binding, pattern by pattern, its brackets included:
+// each pattern's entity under a key its own pattern alone has.
+type Asked = { key: string; pattern: Match['patterns'][number]; eid: Eid }
+let askedOf = (m: Match, b: Binding, at = ''): Asked[] => [
+  ...m.patterns.flatMap((pattern, i) => {
+    let eid = b.entities[i]
+    return eid ? [{ key: `${at}${i}`, pattern, eid }] : []
+  }),
+  ...m.collections.flatMap((c, i) =>
+    (b.collections?.[i]?.members ?? []).flatMap((member) =>
+      askedOf(c, member, `${at}${i}/`)
+    )
+  ),
+]
+
+// The rows whose every pattern still holds as one person reads the store. Each
+// pattern is asked again in their sight, so a row they may not read counts for
+// nothing, whether it is matched itself or only reached through a reference,
+// and so does a property hidden from them that a variable took.
+let visible = async (read: Acting['read'], rows: Row[]): Promise<Row[]> => {
+  let asks = new Map(rows.map((r) => [r, askedOf(r.step.plan, r.binding)]))
+  let by = new Map<string, { pattern: Asked['pattern']; eids: Set<Eid> }>()
+  for (let { key, pattern, eid } of [...asks.values()].flat()) {
+    let one = by.get(key)
+    if (!one) by.set(key, one = { pattern, eids: new Set() })
+    one.eids.add(eid)
+  }
+  let seen = new Map<string, Set<Eid>>()
+  for (let [key, { pattern, eids }] of by) {
+    let found = await read(and(
+      eq('entity.eid', list(...eids)),
+      ...pattern.filter.clauses,
+      ...pattern.binds.map((b) => present(b.path.join('.'))),
+      fields('entity.eid'),
+    ))
+    seen.set(key, new Set(found.map((b) => b.entity.eid)))
+  }
+  return rows.filter((r) =>
+    asks.get(r)!.every(({ key, eid }) => seen.get(key)!.has(eid))
+  )
+}
+
+// The patches that change something. What repeats a stored value would
+// otherwise carry the depth and set off the steps that match it again.
+let changing = (tx: ReadTx, bundles: Bundle[]) =>
+  after(
+    bundles.length
+      ? tx.get([...new Set(bundles.map((b) => b.entity.eid))])
+      : [],
+    (rows) => {
+      let held = new Map(rows.map((r) => [r.entity.eid, r]))
+      return bundles.filter((b) => {
+        let was = held.get(b.entity.eid)
+        return !was || b.$delete ||
+          Object.entries(b).some(([k, patch]) => {
+            if (k == 'entity' || k[0] == '$') return false
+            let comp = was[k] as Comp | undefined
+            if (!patch || !comp) return !!patch != !!comp
+            return Object.entries(patch as Comp).some(([p, v]) =>
+              canon(v) != canon(comp[p])
+            )
+          })
+      })
+    },
+  )
+
+// What a person's step writes, as that person: the bindings they may read now, through the door that asks their floors. Somebody with no
+// access writes nothing, and the run fails saying so. Its output and the end of
+// its owed run are two writes: one repeated between them finds its rows made.
+let authoredWrite = async (
+  tx: ReadTx,
+  vocab: Vocab,
+  step: Step,
+  rows: Row[],
+  as: Authored['as'],
+  depth: number,
+  beside: Bundle[] = [],
+): Promise<void> => {
+  if (!rows.length) return
+  let who = step.by && as ? await as(step.by) : null
+  if (!who) {
+    throw new Refused(
+      `step ${step.eid} writes nothing: its author holds no access here`,
+    )
+  }
+  let shown = await visible(who.read, rows)
+  let made = await writing(tx, shown.map((r) => ({ ...r, vocab })), [])
+  let out = await changing(tx, made.length ? [...made, ...beside] : made)
+  if (out.length) await who.write(out.map((b) => ({ ...b, [GEN]: depth })))
+}
 
 /**
  * The code of `step_run` and `step_fire`, asking matches in `vocab`.
@@ -640,12 +836,19 @@ export let workflows = (report: Report = console.error): Plugin => ({
  * signed as the write that matched (unsigned when nobody signed it), with its
  * `step_due` deleted in the same write, so a run repeated after a crash finds
  * nothing owed. `step_fire` runs a step whose wake or watch fired, its match
- * asked of the whole graph, written as the step's writer. A workflow's step
+ * asked of the whole graph, written as the step's author. A workflow's step
  * writes for that firing's case, with the firing's `occurrence{wake, at}`
  * where the vocabulary has the word, and only when a binding wrote something.
  * A step deleted or changed since does what it now says.
+ *
+ * In an `authored` store, a step the host did not ship is held to its author
+ * (`as`): it acts on what they may read and writes what they may write, at the
+ * access they hold when it runs.
  */
-export let handlers = (vocab: Vocab): Handlers => ({
+export let handlers = (
+  vocab: Vocab,
+  { authored, as }: Authored = {},
+): Handlers => ({
   [RUN]: (e, tx, write) => {
     // Run already, or its step deleted with it: nothing is owed.
     if (!e.comp) return null
@@ -663,7 +866,14 @@ export let handlers = (vocab: Vocab): Handlers => ({
         r.binding.entities.every((x, i) => (x ?? '') == (binding[i] ?? ''))
       return after(
         s ? bound(tx, vocab, [s], anchor, failing) : [],
-        (rows) => perform(write, tx, rows.filter(same), who, depth, done),
+        async (rows) => {
+          let mine = rows.filter(same)
+          if (!s || s.shipped || !authored && !as) {
+            return await perform(write, tx, mine, who, depth, done)
+          }
+          await authoredWrite(tx, vocab, s, mine, as, depth)
+          return await write(done)
+        },
       )
     })
   },
@@ -679,8 +889,11 @@ export let handlers = (vocab: Vocab): Handlers => ({
       )
       return after(at, (at) =>
         after(bound(tx, vocab, [step], [], failing), (rows) => {
+          let own = (authored || as) && !step.shipped
           if (typeof at != 'string') {
-            return perform(write, tx, rows, who, 1)
+            return own
+              ? authoredWrite(tx, vocab, step, rows, as, 1)
+              : perform(write, tx, rows, who, 1)
           }
           let firing = occurrenceOf(step.eid, at)
           let occurrence = step.workflow && vocab.comp(OCCURRENCE)
@@ -689,10 +902,14 @@ export let handlers = (vocab: Vocab): Handlers => ({
               [OCCURRENCE]: { wake: step.eid, at },
             }]
             : []
+          let fired = rows.map((r) => ({ ...r, firing }))
+          if (own) {
+            return authoredWrite(tx, vocab, step, fired, as, 1, occurrence)
+          }
           return perform(
             write,
             tx,
-            rows.map((r) => ({ ...r, firing })),
+            fired,
             who,
             1,
             [],
@@ -707,12 +924,15 @@ export let handlers = (vocab: Vocab): Handlers => ({
  * them before: its match asked of the whole graph, the bindings kept whose
  * case is one of `cases`, and only the one keyed `binding` (`made.binding`)
  * where given. A case a firing opened is rerun as that firing's.
+ * With `read`, one person's sight of the store, only what they may read is
+ * matched.
  */
 export let remaking = (
   g: Pick<Access, 'vocab' | 'outside'>,
   step: Eid,
   cases: Eid[],
   binding?: string,
+  read?: Acting['read'],
 ): Bundle[] | Promise<Bundle[]> => {
   let tx = g.outside
   return after(steps(tx), (all) => {
@@ -746,20 +966,29 @@ export let remaking = (
     return after(
       fired,
       (fired) =>
-        after(bound(tx, g.vocab, [s], [], failing), (rows) =>
-          each(
-            rows.filter((r) => !binding || bindingKey(r.binding) == binding)
-              .flatMap((r): Row[] => [
-                r,
-                ...[...fired.values()].map((firing) => ({ ...r, firing })),
-              ]),
-            [] as Bundle[],
-            (out, row) =>
-              after(caseOf(tx, w, row.binding, out, row.firing), (kase) =>
-                cases.includes(kase.eid) && fired.get(kase.eid) == row.firing
-                  ? after(wrote(tx, row, out, true), (b) => [...out, ...b])
-                  : out),
-          )),
+        after(
+          after(
+            bound(tx, g.vocab, [s], [], failing),
+            (rows) =>
+              read
+                ? visible(read, rows.map((r) => ({ ...r, vocab: g.vocab })))
+                : rows,
+          ),
+          (rows) =>
+            each(
+              rows.filter((r) => !binding || bindingKey(r.binding) == binding)
+                .flatMap((r): Row[] => [
+                  r,
+                  ...[...fired.values()].map((firing) => ({ ...r, firing })),
+                ]),
+              [] as Bundle[],
+              (out, row) =>
+                after(caseOf(tx, w, row.binding, out, row.firing), (kase) =>
+                  cases.includes(kase.eid) && fired.get(kase.eid) == row.firing
+                    ? after(wrote(tx, row, out, true), (b) => [...out, ...b])
+                    : out),
+            ),
+        ),
     )
   })
 }

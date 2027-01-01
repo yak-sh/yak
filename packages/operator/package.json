@@ -6,6 +6,7 @@
     "./operator-app-connections": "./operator-app-connections.ts",
     "./search-door": "./search-door.ts",
     "./app-relay": "./app-relay.ts",
+    "./step-author": "./step-author.ts",
     "./operator-kept": "./operator-kept.ts",
     "./operator-writers": "./operator-writers.ts",
     "./operator-framings": "./operator-framings.ts",

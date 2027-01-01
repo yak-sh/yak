@@ -256,6 +256,8 @@ let appStack: Plug[] = [
   // the effect pool, or when a step's wake fires.
   {
     use: '@yaks/workflow',
+    // A step an editor stores acts as them, never as the store.
+    with: { authored: true },
     words: [
       'step',
       'workflow',

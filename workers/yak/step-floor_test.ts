@@ -1,10 +1,10 @@
-// What a step (@yaks/workflow) writes is asked no floor, so who may store one is
-// who may write anything in the app: an open app's visitor may not nor say
-// which act together. A visitor's ordinary row still
-// sets an owner's step off.
-import { test } from '@yaks/testing'
+// Who may store a step (@yaks/workflow) in an app: its editors. A step runs on
+// everybody's writes, so an open app's visitor stores none, and says nothing of
+// which act together. A visitor's ordinary row still sets an owner's step off,
+// after it commits.
+import { test, until } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
-import { appStore } from './directory.ts'
+import { appStore, storeName } from './directory.ts'
 import { seeded, signedPlatform as platform } from './testing.ts'
 import { ADA_OWNS } from '../../packages/identity/testing.ts'
 
@@ -69,6 +69,11 @@ for (let [who, headers] of VISITORS) {
       ),
       200,
     )
+    await until(async () => {
+      await p.object(storeName(space, app)).alarm()
+      await p.settled()
+      return await titled('answered')
+    }, { label: "the owner's step answered" })
     assertEquals(await titled('answered'), 1)
   })
 }

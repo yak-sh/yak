@@ -5,13 +5,13 @@
 
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers } from '@yaks/effects'
-import { handlers } from './run.ts'
+import { type Authored, handlers } from './run.ts'
 import { type ReviewDelivery, sendReview } from './review.ts'
 
 export { type ReviewDelivery, sendReview } from './review.ts'
 
 /** What a host lends this package's effects. */
-export type Lent = {
+export type Lent = Authored & {
   /** deliver a saved lookup's review to its item's Operator conversation */
   deliver?: (review: ReviewDelivery) => Promise<void>
 }
@@ -20,9 +20,9 @@ export type Lent = {
  * `work_review_send` where the host delivers reviews. */
 export let effects = (
   host: { vocab: Vocab },
-  { deliver }: Lent = {},
+  { deliver, ...own }: Lent = {},
 ): Handlers => ({
-  ...handlers(host.vocab),
+  ...handlers(host.vocab, own),
   ...deliver && host.vocab.comp('work_review_handoff')
     ? { work_review_send: sendReview(deliver) }
     : {},
