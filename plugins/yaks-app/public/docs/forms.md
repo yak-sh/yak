@@ -100,10 +100,11 @@ and every installed copy has the form.
 - `shares` (`{question, is}`): a sign-up whose answer to `question` is `is`
   shares its answers to the questions marked `shared: true` with the app's
   people. They are written to a `shared{form, registration, answers, at}` row
-  that the app's viewers, editors and owners read, and deleting the sign-up
-  deletes it. A prayer form asking "Share with our church or just the prayer
-  team?" shows the church the request and the name, and keeps the email with the
-  team.
+  that the app's viewers, editors and owners read. The row follows the sign-up:
+  changing the answers changes it, and choosing not to share, cancelling or
+  deleting the sign-up removes it. A prayer form asking "Share with our church
+  or just the prayer team?" shows the church the request and the name, and keeps
+  the email with the team.
 
 **`question`** — `form` (the form's eid), `label`, and `kind`, one of:
 
