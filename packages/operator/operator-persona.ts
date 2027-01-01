@@ -298,7 +298,7 @@ export let settled = async (
 
 /** What `space`'s Operator's settings are, after `set` is written on its
  * persona as `by` asked: the `/operator/settings` door its settings page
- * writes and a ring reads them by (build-door.ts `settingsAt`). A name set
+ * writes and reads them by (build-door.ts `settingsAt`). A name set
  * here is `copy`'d to the directory before the door answers, so the page
  * that saved it reads it back at once; `operator_named` copies a name the
  * Operator sets itself. */

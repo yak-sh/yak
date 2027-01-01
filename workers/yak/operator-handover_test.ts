@@ -6,9 +6,12 @@ import type { Request as ModelRequest } from '@yaks/model'
 import { drain } from '@yaks/operator/operator-drain'
 import { operatorModel } from '@yaks/operator/operator-in-memory'
 import type { OperatorStore } from '@yaks/operator/operator-store'
+import { workerAsked, workerDoor } from '@yaks/operator/operator-worker-door'
 import { equal, test } from '@yaks/testing'
 import { personWearing } from '../../packages/operator/operator-phoned.ts'
 import { unwatched } from '../../packages/operator/testing-kernel.ts'
+import { rang } from '@yaks/operator/operator-call-doors'
+import { callsHost } from './calls-host.ts'
 import { handleChannels } from './channels-host.ts'
 import { endpoints } from './endpoints.ts'
 import { operatorDoors } from './operator-host.ts'
@@ -22,7 +25,7 @@ let LINE = '+18885550100'
 let { env, dir } = preparedPlatform('operator-handover', {
   SESSION_SECRET: 'secret',
 })
-let texts: string[] = []
+let texts: string[] = [], acted: string[] = []
 let telnyx = endpoints(globalThis).open(async (req) => {
   let path = new URL(req.url).pathname
   if (path == '/messaging_profiles') {
@@ -30,6 +33,11 @@ let telnyx = endpoints(globalThis).open(async (req) => {
   }
   if (path.endsWith('/phone_numbers')) {
     return Response.json({ data: [{ phone_number: LINE }] })
+  }
+  let act = /^\/calls\/([^/]+)\/actions\/(\w+)$/.exec(path)
+  if (act) {
+    acted.push(`${act[2]} ${act[1]}`)
+    return Response.json({ data: { result: 'ok' } })
   }
   let { to, text } = await req.json()
   texts.push(`${to}: ${text}`)
@@ -39,6 +47,7 @@ Object.assign(env, {
   PHONE_SENDER: { via: 'telnyx' },
   TELNYX_API: telnyx.url,
   TELNYX_API_KEY: 'key',
+  DEEPGRAM_API_KEY: 'key',
 })
 
 let spaceId = crypto.randomUUID(), owner = crypto.randomUUID()
@@ -76,7 +85,9 @@ env.BUILDER = {
   idFromName: (name) => name,
   get: () => ({
     fetch: async (req: Request) =>
-      unwatched(req) ?? await store.handler!(req) as Response,
+      unwatched(req) ??
+        (workerAsked(req) ? await workerDoor(store, req) : undefined) ??
+        await store.handler!(req) as Response,
   }),
 }
 
@@ -197,4 +208,27 @@ test('an answer goes only to a number its asker still has, and is kept', () => {
     kept.map((b) => (b.bounced as { reason?: string } | undefined)?.reason),
     ['The person who asked no longer has this number.'],
   )
+})
+
+// The space's own number rings for someone with no seat there.
+let OWN = '+12695550111'
+await meta(env).apply([
+  { entity: { eid: spaceId }, phone: { number: OWN } },
+  {
+    entity: { eid: crypto.randomUUID() },
+    phone_line: { number: OWN, via: 'telnyx', space: spaceId },
+  },
+], KERNEL)
+let rings = (from: string, id: string) =>
+  rang(callsHost(env), 'telnyx', {
+    id,
+    from,
+    to: OWN,
+    at: new Date().toISOString(),
+  })
+let refusal = await rings('+12695550154', 'guest').then(() => '', String)
+await rings(PENDING, 'member')
+test('a call to a space is answered whether or not its caller writes there', () => {
+  equal(refusal, '')
+  equal(acted, ['answer guest', 'answer member'])
 })

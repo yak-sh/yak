@@ -2,7 +2,7 @@
 // (@yaks/operator/operator-calls): its directory, chat bots, phones, speech
 // account and spaces' objects. Callers load it as a call comes.
 import type { CallsHost } from '@yaks/operator/operator-calls-host'
-import { builderOf, settingsAt } from './build-door.ts'
+import { builderOf, spaceGraph } from './build-door.ts'
 import { chatHost } from './chat.ts'
 import { directoryOf } from './directory.ts'
 import type { Env } from './env.ts'
@@ -24,7 +24,13 @@ export let callsHost = (env: Env): CallsHost => ({
   phoneAt: (...asked) => phoneAt(env, ...asked),
   platformAt: (...asked) => platformAt(env, ...asked),
   speaking: async (...said) => speaking(await keyed(env), ...said),
-  settings: (space, person) => settingsAt(env, space, { person, role: null }),
+  // Read at the kernel's own word: whoever calls hears the space's voice, and
+  // most who do have no seat there to read its settings by.
+  settings: async (space) => {
+    let { held, heldBases } = await import('@yaks/operator/operator-persona')
+    let bases = heldBases(meta(env), env.CLOCK)
+    return (await held(spaceGraph(env, space.eid), bases, space)).space
+  },
   spaceFor: async (...asked) =>
     (await import('./operator-texts.ts')).spaceFor(env, ...asked),
   whereabouts: async () => (await import('./whereabouts.ts')).kept(env),
