@@ -35,7 +35,7 @@ import { call, type Ctx } from './tools.ts'
 import { seeded } from './testing.ts'
 import { visit } from '../../packages/serving/testing.ts'
 import { ADA, ADA_OWNS, as, SECRET } from '../../packages/identity/testing.ts'
-import { preparedPlatform as bindings } from './testing.ts'
+import { kernelTime, preparedPlatform as bindings } from './testing.ts'
 import { operators } from '../../packages/operator/testing-kernel.ts'
 import type { D1Like } from '@yaks/d1'
 import { d1 } from '../../packages/d1/testing.ts'
@@ -283,23 +283,28 @@ let walletDomains = (next: typeof fetch) => {
 
 // What the provider's Connect door did with one signed event about `on`'s
 // account (payment-doors.ts), as Stripe would deliver it.
-let connected =
-  (env: Vars, path = '/stripe/connect', secret = WHSEC) =>
-  async (type: string, object: Record<string, unknown>, on: string) =>
-    (JSON.parse(
-      await delivered(
-        async (path, init) =>
-          (await paymentDoor(
-            new Request(`https://yaks.app${path}`, init),
-            env as Env,
-          ))!,
-        path,
-        secret,
-        type,
-        object,
-        on,
-      ),
-    ) as { did: string }).did
+let connected = (env: Vars, path = '/stripe/connect', secret = WHSEC) =>
+async (
+  type: string,
+  object: Record<string, unknown>,
+  on: string,
+  at?: number,
+) =>
+  (JSON.parse(
+    await delivered(
+      async (path, init) =>
+        (await paymentDoor(
+          new Request(`https://yaks.app${path}`, init),
+          env as Env,
+        ))!,
+      path,
+      secret,
+      type,
+      object,
+      on,
+      at,
+    ),
+  ) as { did: string }).did
 
 // The one button a space can press without a Stripe key set is Stop, and it
 // needs no Stripe call at all: forgetting an account is a write of ours.
@@ -1409,12 +1414,15 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   )
   assert(!monthly.body.includes('application_fee'))
 
+  // Keep the one-time gift's event and the door that receives it in 2026.
+  let eventAt = Date.parse('2026-02-15T12:00:00Z')
+  let webhook = connected(
+    { ...env, CLOCK: { ...kernelTime, now: () => eventAt } },
+    '/stripe/connect-test',
+    env.STRIPE_SANDBOX_WEBHOOK_SECRET,
+  )
   let heard = (type: string, object: Record<string, unknown>) =>
-    connected(env, '/stripe/connect-test', env.STRIPE_SANDBOX_WEBHOOK_SECRET)(
-      type,
-      object,
-      'acct_sandbox',
-    )
+    webhook(type, object, 'acct_sandbox', eventAt / 1000)
   let tags = { space: k.space.eid, app: 'shop', fund: FUND, gift_mode: 'test' }
   let paid = {
     id: 'cs_gift',
@@ -1524,6 +1532,7 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   let statement = (await store.query(line`.mail&?doc`) as unknown as {
     doc: { title: string; body: string }
   }[]).find((l) => l.doc.title.startsWith('Your 2026'))!
+  assertStringIncludes(statement.doc.body, 'February 15, 2026: $103.30')
   assertStringIncludes(statement.doc.body, 'February 1, 2026: $25.00')
   assertStringIncludes(statement.doc.body, '**Total for 2026: $128.30**')
 })

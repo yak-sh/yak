@@ -83,7 +83,9 @@ let login = await spend(
 await change.proof('269-555-0141', code)
 await consentPhone(change.env, change.person, change.space, '+12695550141')
 await consentPhone(change.env, change.person, change.space, '+12695550141')
-let paid = (await change.dir.at(change.space.eid))!.meter!.texts
+// This space sends only these texts. Its all-month total counts both even
+// when the code and welcome land in different UTC months.
+let paid = (await change.dir.at(change.space.eid))!.meter!.drawn
 
 test('a replacement number requires its texted code, preserves the old number until proof, and charges code and one welcome', () => {
   equal(pending?.pending, true)
