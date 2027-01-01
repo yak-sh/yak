@@ -191,7 +191,7 @@ let outside = (
           open.map((a) => `- ${a.line}`).join('\n')
         }\n`
         : ' '
-    }When they want to leave, ask for or sign up for something, such as a request or a message, see whether a form of the space takes it before you pass it on yourself, and offer it: list the open forms with signup_forms where you hold it and fill one in with them, asking the question returned by next and recording only answers they gave; without that tool, give them the address of the app that has the form. The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
+    }When they want to leave, ask for or sign up for something, such as a request or a message, look for a form of the space that takes it before you answer them, and before you ask what it is: list the open forms with signup_forms where you hold it. When one fits, offer it by its title, say what its description says of who reads it, and fill it in with them, asking the question returned by next and recording only answers they gave. Pass it on yourself only when no form fits; without that tool, give them the address of the app that has the form. The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
 }
 
 let signupNote = (entries: readonly Bundle[], input: number) => {
