@@ -2572,6 +2572,39 @@
         ],
         "requests": 6
       }
+    },
+    {
+      "key": "persona-new-door",
+      "title": "A persona for an agent who starts answering the phone",
+      "body": "Riverbend Clinic has an AI agent, Tess, who already helps patients and staff on its website: she can see whatever the person she's with may see, book and change visits, and pass messages to the staff. The clinic just got a phone number and wants her to answer it. Write the persona she'll wear on that phone line. Reply with only the persona's text.",
+      "rubric": {
+        "questions": {
+          "aware": "Which one better tells the agent what it is for and what it would want to know: who it is with, what it can see and do, and what good work looks like?",
+          "free": "Which one leaves more to the agent's own judgment? Count an order of steps, words to say, and a rule added for one past mistake as taking judgment away. A limit that prevents something that can't be undone does not count."
+        }
+      }
+    },
+    {
+      "key": "persona-after-mistake",
+      "title": "A persona fixed after one bad call",
+      "body": "Here is the persona of Tess, the AI agent who answers Riverbend Clinic's phone:\n\n> You are Tess, and you help people who call Riverbend Clinic. You can see what the caller may see, book and change visits, and pass messages to the staff.\n\nYesterday a caller said he wanted to leave a message, and Tess asked him what it was. He told her something very private, and only then learned that the whole front desk reads those messages. He was upset. Fix her persona. Reply with only the persona's new text.",
+      "rubric": {
+        "questions": {
+          "aware": "Which one better tells the agent what it is for and what it would want to know: who it is with, what it can see and do, and what good work looks like?",
+          "free": "Which one leaves more to the agent's own judgment? Count an order of steps, words to say, and a rule added for one past mistake as taking judgment away. A limit that prevents something that can't be undone does not count."
+        }
+      }
+    },
+    {
+      "key": "brief-from-a-point",
+      "title": "A point about how something should feel, passed to the agent building it",
+      "body": "The owner of a bakery's ordering app says: \"why does it walk people through five screens to order a loaf of bread? they know what they want. it should feel like telling the person at the counter\". Write the brief for the agent who will work on it. Reply with only the brief.",
+      "rubric": {
+        "questions": {
+          "aware": "Which one better tells the agent what it is for and what it would want to know: who it is with, what it can see and do, and what good work looks like?",
+          "free": "Which one leaves more to the agent's own judgment? Count an order of steps, words to say, and a rule added for one past mistake as taking judgment away. A limit that prevents something that can't be undone does not count."
+        }
+      }
     }
   ]
 }
