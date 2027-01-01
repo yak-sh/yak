@@ -25,6 +25,7 @@ import {
 } from '@yaks/sql'
 import { sleep } from '@yaks/fp'
 import type { Measure } from '@yaks/graph'
+import { aside, type Said } from './aside.ts'
 import { unit } from './unit.ts'
 
 // One b-tree's bytes, and the cells of its leaf pages.
@@ -128,7 +129,7 @@ export let walk = async (
 }
 
 /** What ./measure_worker.ts answers. */
-export type Measured = { value: Measure } | { error: string }
+export type Measured = Said<Measure>
 
 /**
  * Measure the database: a file in a Worker of its own, which ends when
@@ -139,29 +140,14 @@ export let measure = (
   signal?: AbortSignal,
 ): Promise<Measure | undefined> => {
   let file = located(driver)
-  return file ? aside(file, signal) : walk(driver, signal)
+  return file
+    ? aside<Measure>(
+      () =>
+        new Worker(new URL('./measure_worker.ts', import.meta.url), {
+          type: 'module',
+        }),
+      file,
+      signal,
+    )
+    : walk(driver, signal)
 }
-
-let aside = (file: string, signal?: AbortSignal) =>
-  new Promise<Measure | undefined>((resolve, reject) => {
-    if (signal?.aborted) return resolve(undefined)
-    let worker = new Worker(new URL('./measure_worker.ts', import.meta.url), {
-      type: 'module',
-    })
-    let end = () => {
-      worker.terminate()
-      signal?.removeEventListener('abort', stop)
-    }
-    let stop = () => (end(), resolve(undefined))
-    signal?.addEventListener('abort', stop, { once: true })
-    worker.onmessage = ({ data }: MessageEvent<Measured>) => {
-      end()
-      'value' in data ? resolve(data.value) : reject(new Error(data.error))
-    }
-    worker.onerror = (e) => {
-      e.preventDefault()
-      end()
-      reject(e.error ?? new Error(e.message))
-    }
-    worker.postMessage(file)
-  })

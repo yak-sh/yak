@@ -26,25 +26,28 @@ export let runs = (
   host: {
     storage: {
       checks?: {
-        storage(): Finding[]
-        archetypes(sample: number): Finding[]
+        storage(signal?: AbortSignal): Promise<Finding[]>
+        archetypes(sample: number, signal?: AbortSignal): Promise<Finding[]>
       }
     }
   },
   options: Options = {},
 ): Runs => ({
-  storage_check: (call) =>
+  storage_check: async (call, _graph, signal) =>
     checked(
       call.entity.eid,
       'the file holds no orphaned row and no broken reference',
-      host.storage.checks?.storage() ?? unavailable('storage'),
+      await host.storage.checks?.storage(signal) ?? unavailable('storage'),
     ),
 
-  archetype_check: (call) =>
+  archetype_check: async (call, _graph, signal) =>
     checked(
       call.entity.eid,
       'every archetype pointer matches the components its owner carries',
-      host.storage.checks?.archetypes(options.sample ?? SAMPLE) ??
+      await host.storage.checks?.archetypes(
+        options.sample ?? SAMPLE,
+        signal,
+      ) ??
         unavailable('archetype'),
     ),
 })

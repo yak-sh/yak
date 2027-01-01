@@ -154,8 +154,11 @@ export interface Host {
     screen?: (query: string) => Selection | null
     migrations?: MigrationMonitor
     checks?: {
-      storage: () => Finding[]
-      archetypes: (sample: number) => Finding[]
+      storage: (signal?: AbortSignal) => Promise<Finding[]>
+      archetypes: (
+        sample: number,
+        signal?: AbortSignal,
+      ) => Promise<Finding[]>
     }
   }
   /** where this graph's secrets are kept: the concrete host supplies private

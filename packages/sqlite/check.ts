@@ -29,6 +29,8 @@
 import { tally } from '@yaks/fp'
 import type { Finding } from '@yaks/tools'
 import { drift } from './archetype.ts'
+import { aside } from './aside.ts'
+import { located } from './measure.ts'
 import type { Driver } from '@yaks/sql'
 
 // `pragma foreign_key_check` returns one row per violation: the table holding
@@ -37,56 +39,92 @@ type Violation = { table?: unknown; parent?: unknown; rowid?: unknown }
 
 let broken = tally((r: Violation) => `${String(r.table)} → ${String(r.parent)}`)
 
-/** The adapter's diagnostics, bound to its own connection. */
+/** One check of what the file holds. */
+export type Asked = { check: 'storage' } | {
+  check: 'archetypes'
+  sample: number
+}
+
+/** Run a check on this thread, which it holds until it ends. A caller wants
+ * {@link checks}. */
+export let look = (driver: Driver, asked: Asked): Finding[] =>
+  asked.check == 'storage' ? sound(driver) : pointed(driver, asked.sample)
+
+let sound = (driver: Driver): Finding[] => {
+  let found: Finding[] = Object.entries(broken(
+    driver.query({ t: 'pragma', name: 'foreign_key_check' }),
+  )).map(([said, n]) => ({
+    level: 'fail',
+    text: `${said}: ${n} row(s) point at an entity that is not there — ` +
+      `a component row with no spine, or a reference to a deleted entity`,
+  }))
+  let verdict = driver.query({ t: 'pragma', name: 'integrity_check' })[0]
+  let said = String(Object.values(verdict ?? {})[0] ?? 'unknown')
+  if (said != 'ok') {
+    found.push({
+      level: 'fail',
+      text: `SQLite's own integrity check answers ${said}`,
+    })
+  }
+  return found
+}
+
+let pointed = (driver: Driver, sample: number): Finding[] => {
+  let d = drift(driver, sample)
+  let rest = d.drifted - d.sample.length
+  return d.drifted
+    ? [{
+      level: 'fail',
+      text: `${d.drifted} of ${d.checked} pointer(s) disagree with the ` +
+        `tables their owner has rows in: ${d.sample.join(', ')}` +
+        `${rest > 0 ? `, and ${rest} more` : ''}. Something wrote rows ` +
+        `past the graph without naming the owners it touched, or this ` +
+        `file was never classified at all (./archetype.ts backfill)`,
+    }]
+    : []
+}
+
+// Both checks read the whole database. A file's is read in a Worker over a
+// read-only connection of its own (./check_worker.ts): on the caller's thread,
+// a graph of gigabytes held a worker past its watchdog, which killed it, and
+// the next one took the same call up again. A database in memory has no other
+// connection to give it and is checked where it is.
+let asking = async (
+  driver: Driver,
+  asked: Asked,
+  signal?: AbortSignal,
+): Promise<Finding[]> => {
+  let file = located(driver)
+  if (!file) return look(driver, asked)
+  let found = await aside<Finding[]>(
+    () =>
+      new Worker(new URL('./check_worker.ts', import.meta.url), {
+        type: 'module',
+      }),
+    { file, asked },
+    signal,
+  )
+  // A check that was stopped has no verdict, and must not read as a clean one.
+  if (!found) throw signal!.reason
+  return found
+}
+
+/** The adapter's diagnostics, over the database its connection holds. */
 export let checks = (driver: Driver) => ({
-  storage: (): Finding[] => {
-    let found: Finding[] = []
+  storage: async (signal?: AbortSignal): Promise<Finding[]> => {
     // Enforcement first: every finding below is only as reliable as this
     // pragma, and a file written with it off is how a broken key gets in at
-    // all.
+    // all. It is the connection's own setting, so it is asked here.
     let on = driver.query({ t: 'pragma', name: 'foreign_keys' })[0]
-    if (!Number(Object.values(on ?? {})[0] ?? 0)) {
-      found.push({
-        level: 'warn',
-        text: 'this connection has `foreign_keys` off — the schema stops ' +
-          'orphaned rows and dangling references only while it is on, and a ' +
-          'writer that opened the file this way could have left either',
-      })
-    }
-    for (
-      let [said, n] of Object.entries(broken(
-        driver.query({ t: 'pragma', name: 'foreign_key_check' }),
-      ))
-    ) {
-      found.push({
-        level: 'fail',
-        text: `${said}: ${n} row(s) point at an entity that is not there — ` +
-          `a component row with no spine, or a reference to a deleted entity`,
-      })
-    }
-    let verdict = driver.query({ t: 'pragma', name: 'integrity_check' })[0]
-    let said = String(Object.values(verdict ?? {})[0] ?? 'unknown')
-    if (said != 'ok') {
-      found.push({
-        level: 'fail',
-        text: `SQLite's own integrity check answers ${said}`,
-      })
-    }
-    return found
+    let off: Finding[] = Number(Object.values(on ?? {})[0] ?? 0) ? [] : [{
+      level: 'warn',
+      text: 'this connection has `foreign_keys` off — the schema stops ' +
+        'orphaned rows and dangling references only while it is on, and a ' +
+        'writer that opened the file this way could have left either',
+    }]
+    return [...off, ...await asking(driver, { check: 'storage' }, signal)]
   },
 
-  archetypes: (sample: number): Finding[] => {
-    let d = drift(driver, sample)
-    let rest = d.drifted - d.sample.length
-    return d.drifted
-      ? [{
-        level: 'fail',
-        text: `${d.drifted} of ${d.checked} pointer(s) disagree with the ` +
-          `tables their owner has rows in: ${d.sample.join(', ')}` +
-          `${rest > 0 ? `, and ${rest} more` : ''}. Something wrote rows ` +
-          `past the graph without naming the owners it touched, or this ` +
-          `file was never classified at all (./archetype.ts backfill)`,
-      }]
-      : []
-  },
+  archetypes: (sample: number, signal?: AbortSignal): Promise<Finding[]> =>
+    asking(driver, { check: 'archetypes', sample }, signal),
 })
