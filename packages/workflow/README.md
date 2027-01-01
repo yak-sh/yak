@@ -95,8 +95,13 @@ deno add jsr:@yaks/workflow
 
 `fill(write, vars)` fills a template for one binding: a string `$name` the match
 bound is replaced by its value at any depth, and an entity eid `$name` it did
-not bind is a fresh entity, one per binding. `writes(write)` lists the
-components a template writes.
+not bind is a fresh entity, one per alias per binding. `writes(write)` lists the
+components a template writes. When a step runs, it derives each fresh eid from
+its step eid, `bindingKey(binding)` and the alias. For a scheduled step, the
+firing is also part of the eid so each distinct firing can create its own rows.
+Two stores running the same step over the same binding and firing produce the
+same eids. Graph stamps such as `created.at` are local write metadata, not part
+of the derived eid.
 
 ```ts
 import { equal } from '@yaks/testing'
@@ -160,7 +165,15 @@ of the matched entities, the variables and the brackets' members. Touching a row
 it read starts nothing; changing a value it bound runs it again for that case,
 so an edit reruns only the steps that read what changed. It stamps
 `made{case, step, binding}` on each row it creates. A bare step writes no case
-and no `made`; like a declared rule, its own output must stop it matching.
+and no `made`. A step that only patches existing rows should stop matching when
+those patches are no longer needed.
+
+If any fresh eid from a binding already exists, even as a tombstone, an ordinary
+repeat skips the binding's write. It does not restore an edited or deleted
+output. Legacy workflow outputs with random eids are still recognized by
+`made{case, step, binding}` while at least one matching marker remains. A legacy
+output with no surviving marker and no derived eid cannot be recognized by a
+repeat. A tombstone protects its eid while the store retains it.
 
 `bindingKey` is the same for the same match, whatever order a bracket's members
 come in:
@@ -222,7 +235,8 @@ Editing a step changes what happens next, never what was made.
 read from the journal ([@yaks/journal](../journal)'s `_change` and `_tx`), with
 no fingerprint stored on them. `rerun(graph, step, cases)` runs the step again
 for the cases chosen, whatever it made for them before, as the first example
-does; a fourth argument, a row's `made.binding`, makes that row alone again. The
+does. Fresh aliases get new random eids on every explicit rerun. A fourth
+argument, a row's `made.binding`, runs only that binding again. The
 `workflow_rerun` tool does the same for an agent or a page.
 
 ```ts

@@ -16,7 +16,7 @@ let named = (v: unknown): string | undefined =>
 
 /**
  * `write` with each `$name` the binding holds as its value, and each unbound
- * `$name` eid fresh from `make` (a v4 UUID by default).
+ * `$name` eid fresh from `make(name)` (a v4 UUID by default).
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -34,12 +34,12 @@ let named = (v: unknown): string | undefined =>
 export let fill = (
   write: Bundle[],
   vars: Record<string, unknown>,
-  make: () => Eid = mint,
+  make: (name: string) => Eid = mint,
 ): Filled => {
   let made = new Map<string, Eid>()
   for (let b of write) {
     let name = named(b.entity?.eid)
-    if (name && !(name in vars) && !made.has(name)) made.set(name, make())
+    if (name && !(name in vars) && !made.has(name)) made.set(name, make(name))
   }
   let value = (v: unknown): unknown => {
     let name = named(v)

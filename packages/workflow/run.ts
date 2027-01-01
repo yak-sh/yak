@@ -28,8 +28,8 @@
 // variables and the brackets' members), so touching a row it read starts
 // nothing, and changing a value it bound runs it again for that case. It
 // stamps `made{case, step, binding}` on each row it creates. A bare
-// step writes no case and no `made`; like a declared rule, its own output is
-// what must stop it matching.
+// step writes no case and no `made`. Ordinary runs create a binding's fresh
+// rows once, under ids derived from the step, binding and alias.
 
 import { after, each } from '@yaks/fp'
 import {
@@ -38,6 +38,8 @@ import {
   type Binding,
   type Bundle,
   type Comp,
+  dead,
+  derivedEid,
   type Eid,
   type Graph,
   type Hook,
@@ -57,7 +59,7 @@ import { whole } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import type { Handlers, Write } from '@yaks/effects'
 import { OCCURRENCE, occurrenceOf } from '@yaks/wake'
-import { fill } from './fill.ts'
+import { fill, type Filled } from './fill.ts'
 import { CASE } from './map.ts'
 
 /** A step as the runner holds it: its row, read, with its match parsed and
@@ -148,7 +150,7 @@ let held = (tx: ReadTx, query: string): Step[] | Promise<Step[]> =>
 // workflow, else the one derived from the workflow and the first matched
 // entity. `pending` is what this write already holds, so a case made a moment
 // ago is found. `known` says the case row exists already.
-type Case = { eid: Eid; item: Eid; known: boolean }
+type Case = { eid: Eid; item: Eid; known: boolean; deleted: boolean }
 let caseOf = (
   tx: ReadTx,
   w: Eid,
@@ -161,6 +163,8 @@ let caseOf = (
     return after(tx.get([eid], [CASE]), ([row]) => ({
       eid,
       item: firing,
+      deleted: !!row && dead(row) ||
+        pending.some((b) => b.entity.eid == eid && b.$delete),
       known: !!row?.[CASE] || pending.some((b) => b.entity.eid == eid),
     }))
   }
@@ -180,7 +184,12 @@ let caseOf = (
     return after(tx.get([...cases, derived], [CASE]), (rows) => {
       let found = cases.find((c) => comp(rows, c, CASE, 'workflow') == w)
       let eid = found ?? derived
-      return { eid, item, known: !!comp(rows, eid, CASE, 'workflow') }
+      return {
+        eid,
+        item,
+        known: !!comp(rows, eid, CASE, 'workflow'),
+        deleted: held(rows, eid).some((b) => dead(b) || b.$delete),
+      }
     })
   })
 }
@@ -211,20 +220,60 @@ let said = ({ entities, vars, collections = [] }: Binding): string =>
  * key. */
 export let bindingKey = (b: Binding): string => sha256(said(b)).slice(0, 32)
 
-// What one binding writes, each row it creates stamped with its case, step
-// and binding. A workflow's step writes nothing for a case it already made
-// something for from the same binding, unless `again` (a rerun) says to.
+// One binding creates all of its fresh rows together. An existing identity,
+// even a tombstone, means a repeat must leave that whole write alone.
+let newRows = (tx: ReadTx, fresh: Eid[], pending: Bundle[]) =>
+  fresh.some((eid) => pending.some((b) => b.entity.eid == eid))
+    ? false
+    : fresh.length
+    ? after(tx.get(fresh, ['tombstone']), (rows) => !rows.length)
+    : true
+
 let wrote = (
   tx: ReadTx,
-  { step, binding, firing }: Row,
+  row: Row,
   pending: Bundle[],
   again = false,
 ): Bundle[] | Promise<Bundle[]> => {
-  let { bundles, fresh } = fill(step.write, binding.vars)
-  let w = step.workflow
-  if (!w) return bundles
+  let { step, binding, firing } = row
   let bk = bindingKey(binding)
-  return after(caseOf(tx, w, binding, pending, firing), (kase) => {
+  let { bundles, fresh } = fill(
+    step.write,
+    binding.vars,
+    again
+      ? mint
+      : (alias) => derivedEid(canon(['step', step.eid, bk, alias, firing])),
+  )
+  return after(again || newRows(tx, fresh, pending), (create) => {
+    if (!create) return []
+    if (!again && (step.when == 'commit' || step.fires)) {
+      bundles = bundles.map((b) =>
+        fresh.includes(b.entity.eid)
+          ? {
+            ...b,
+            $was: { ...b.$was, entity: { ...b.$was?.entity, eid: null } },
+          }
+          : b
+      )
+    }
+    return step.workflow
+      ? forCase(tx, row, step.workflow, bk, pending, again, { bundles, fresh })
+      : bundles
+  })
+}
+
+// The made marker also recognizes rows created before ids were derived.
+let forCase = (
+  tx: ReadTx,
+  { step, binding, firing }: Row,
+  w: Eid,
+  bk: string,
+  pending: Bundle[],
+  again: boolean,
+  { bundles, fresh }: Filled,
+): Bundle[] | Promise<Bundle[]> =>
+  after(caseOf(tx, w, binding, pending, firing), (kase) => {
+    if (kase.deleted) return []
     let made = { case: kase.eid, step: step.eid, binding: bk }
     let mine = (b: Bundle) => {
       let m = b.made as Comp | undefined
@@ -246,7 +295,6 @@ let wrote = (
       ]
     })
   })
-}
 
 /** Where a step that cannot run is reported. */
 export type Report = (error: unknown) => void
@@ -551,9 +599,7 @@ export let handlers = (vocab: Vocab): Handlers => ({
       let step = s
       let who = step.by ? { by: step.by } : undefined
       let at = after(
-        step.workflow && vocab.comp(OCCURRENCE)
-          ? tx.get([step.eid], ['fired'])
-          : [],
+        tx.get([step.eid], ['fired']),
         ([row]) => (row?.fired as Comp | undefined)?.at,
       )
       return after(at, (at) =>
@@ -562,10 +608,12 @@ export let handlers = (vocab: Vocab): Handlers => ({
             return perform(write, tx, rows, who, 1)
           }
           let firing = occurrenceOf(step.eid, at)
-          let occurrence = {
-            entity: { eid: firing },
-            [OCCURRENCE]: { wake: step.eid, at },
-          }
+          let occurrence = step.workflow && vocab.comp(OCCURRENCE)
+            ? [{
+              entity: { eid: firing },
+              [OCCURRENCE]: { wake: step.eid, at },
+            }]
+            : []
           return perform(
             write,
             tx,
@@ -573,7 +621,7 @@ export let handlers = (vocab: Vocab): Handlers => ({
             who,
             1,
             [],
-            [occurrence],
+            occurrence,
           )
         }))
     }),
