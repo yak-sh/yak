@@ -20,11 +20,14 @@
 // second greeting in other words. Around the Operator's own model it is
 // spoken here; a talking model's stream opens on it (`talk`'s `opens`).
 //
-// Everyone the platform knows by number is answered. Anyone can show a
-// member's number, and whoever does hears the call, so one the carriers did
-// not vouch for (`vouched`) says nothing private: its voice is told nothing of
-// the person and holds no tool that reads, and what the Operator answers is
-// texted to the number (`voiced`), which only its own phone reads.
+// Anyone can show a number that is someone else's, and whoever does hears the
+// call. So where the person wearing it holds a seat in the space or a role on
+// an app of it (operator-phoned.ts `holdsIn`), a call the carriers did not
+// vouch for (`vouched`) says nothing private: its voice is told nothing of the
+// person and holds no tool that reads, and what the Operator answers is texted
+// to the number (`voiced`), which only its own phone reads. A caller who holds
+// nothing there is a guest, vouched for or not: their turns read only what
+// anyone may, so they are answered aloud, by a voice with no status tools.
 //
 // A call lasts at most MINUTES, and what it costs (the line, what was heard
 // and what was said) is charged to the space as it goes: what is said as it
@@ -83,12 +86,14 @@ import {
   ASK,
   backed,
   FIXED,
+  GUEST,
   instructed,
   opening,
   paged,
   spokenIn,
   TAKE_NOTES,
   type Ticket,
+  UNKNOWN,
   UNPROVEN,
   vouched,
 } from './operator-call-words.ts'
@@ -97,6 +102,7 @@ import { NOTES } from './operator-framings.ts'
 import { looks, recentText } from './operator-glance.ts'
 import { requestId } from './operator-letters.ts'
 import { bases, settled } from './operator-persona.ts'
+import { type Holds, holdsIn } from './operator-phoned.ts'
 import { receive } from './operator-receive.ts'
 import type { Operator } from './operator-runtime.ts'
 import { safetyStance } from './operator-safety.ts'
@@ -122,7 +128,8 @@ let live = new Map<string, Live>()
 let keyOf = (space: string, person: string) => `${space} ${person}`
 
 /** A call as this object keeps it: the provider's name for it, and whether
- * nothing proves who hears it ({@link vouched}), so answers are texted. */
+ * it may not say its person's things ({@link vouched}), so answers are
+ * texted. */
 export type Live = Call & { id: string; unproven?: true }
 
 /** The call a person is on with this space's Operator, if any. */
@@ -245,6 +252,15 @@ export let calling = async (
 ): Promise<OnCall> => {
   let { setup } = o
   let proven = vouched(ticket)
+  // A voice room's people are told apart as they speak, and a browser's call
+  // is opened to those who may talk with the Operator.
+  let holds: Holds = ticket.room || ticket.browser
+    ? 'seat'
+    : await holdsIn(host.directory(), space, ticket.person)
+  let guest = holds == 'nothing'
+  // Whose things the call may tell of, and whether its answers are said on it.
+  let known = proven && !guest
+  let aloud = proven || guest
   let opens = opening(
     proven ? ticket : { ...ticket, first: undefined },
     space.operator ?? 'your Operator',
@@ -265,9 +281,9 @@ export let calling = async (
       report: (error) => defect(error, CALL),
     })
     : undefined
-  // The space's own names, for a proven caller: read while the rest of the
+  // The space's own names, for a known caller: read while the rest of the
   // call is made ready, and a call goes on without names it cannot read.
-  let naming = proven
+  let naming = known
     ? namesOf(host.directory(), space, ticket.person).catch((e) => {
       defect(e, { ...CALL, request: 'call vocabulary' })
       return []
@@ -454,7 +470,7 @@ export let calling = async (
       }) ?? Promise.resolve(undefined),
   }
   let looked = [
-    ...proven ? looks(glance) : [],
+    ...known ? looks(glance) : [],
     ...ticket.browser ? [paged(ticket)] : [],
   ]
   let name = space.operator ?? 'the Operator'
@@ -462,7 +478,12 @@ export let calling = async (
   let roomTitle = ticket.room
     ? host.chat.platforms.get(ticket.room.via)?.title
     : undefined
-  let tools = [ASK, TAKE_NOTES, ...looked.map(({ read: _, ...tool }) => tool)]
+  // Notes are kept in the space, for those who write there.
+  let tools = [
+    ASK,
+    ...holds == 'seat' ? [TAKE_NOTES] : [],
+    ...looked.map(({ read: _, ...tool }) => tool),
+  ]
   // A duplex model whose Operator picked a larger model on its provider's
   // side hands its work there, offered the Operator's own tools through the
   // caller's reach; where those cannot be read, the call goes on handing its
@@ -471,7 +492,7 @@ export let calling = async (
   // A browser that offered to connect itself, to a model that takes it,
   // carries its own audio and lets the model see its camera or screen.
   let sees = !!ticket.browser?.rtc && (t?.duplex ? !!t.webrtc : false)
-  let own = proven && t?.duplex && t.backends.includes(setup.backend)
+  let own = known && t?.duplex && t.backends.includes(setup.backend)
     ? await operator.tools(
       { person: ticket.person },
       space,
@@ -486,18 +507,19 @@ export let calling = async (
   // What a talking model knows as its session opens: the time and the
   // newest of the conversation, in its instructions. Appended to a stream
   // already open, GPT-Live speaks up, and said it aloud after the greeting.
-  let known = !proven
-    ? UNPROVEN
-    : setup.talks
-    ? await recentText(glance)
-    : undefined
+  let told = [
+    aloud ? '' : UNPROVEN,
+    guest ? GUEST : '',
+    guest && !proven ? UNKNOWN : '',
+    proven && setup.talks ? await recentText(glance) : '',
+  ]
   words = callWords([space.operator ?? '', ...await naming])
   let how: How = {
     instructions: [
       instructed(name, setup.duplex, roomTitle, !!ticket.browser, sees),
       spokenIn(ticket.languages?.[0]),
       FIXED,
-      known,
+      ...told,
     ].filter(Boolean).join('\n\n'),
     tools,
     // The names its hearing expects. Words that name it are said to
@@ -537,7 +559,7 @@ export let calling = async (
         ...made,
         id: ticket.call,
         // What the Operator writes as it works is as private as its answer.
-        ...proven ? {} : { unproven: true, typed: () => {} },
+        ...aloud ? {} : { unproven: true, typed: () => {} },
       }
       live.set(key, call)
     },
@@ -591,7 +613,7 @@ let namesOf = async (
   person: string,
 ): Promise<string[]> => {
   let [apps, role] = await Promise.all([
-    dir.reachable(person),
+    dir.reachable(person, true),
     dir.role(space, person),
   ])
   let seats = await seatsAs(dir, space, person, role)

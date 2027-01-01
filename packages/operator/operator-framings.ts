@@ -138,10 +138,11 @@ export let awayFrom = async (
   }
 }
 
-/** What is said before words, by their channel. */
+/** What is said before words, by their channel; `guest` where a caller holds
+ * nothing in the space. */
 export let framings = (host: Pick<ChannelsHost, 'chat' | 'rebuilding'>): Record<
   string,
-  (request: Request, id: string, subject?: Bundle) => string
+  (request: Request, id: string, subject?: Bundle, guest?: boolean) => string
 > => ({
   [SUPPORT_CHANNEL]: () => ANSWERED,
   chat: inChat(host.rebuilding),
@@ -159,7 +160,7 @@ export let framings = (host: Pick<ChannelsHost, 'chat' | 'rebuilding'>): Record<
       withheldFrom(request)
     }${cue({ group: true, to: !!request.addressed })}From ${request.address}: `,
   rcs: (request) => byText(request),
-  voice: (request) => {
+  voice: (request, _id, _subject, guest) => {
     let { hint, context } = besideScreen(request.context)
     let how = request.via == BROWSER_VOICE
       ? `${hint}On a voice call in chat${
@@ -175,12 +176,15 @@ export let framings = (host: Pick<ChannelsHost, 'chat' | 'rebuilding'>): Record<
       ? `In a ${
         roomOf(host.chat.platforms, request)!.title
       } voice room, where everyone there hears you, your voice there asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting).`
-      : !request.attested
+      : !request.attested && !guest
       ? 'By phone, from a number the carriers did not vouch for, so your reply is never said on the call: it is texted to that number, or kept in their chat if they take no texts (answer in a sentence or two, as a text).'
       : request.call
-      ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'
-      : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; text them a link with text_send if they need one).'
-    return `${how} Address the caller as “you” and leave their name out of the reply. They said: `
+      ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; if they need a link, text it with text_send where you hold that tool).'
+      : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; if they need a link, text it with text_send where you hold that tool).'
+    let whose = guest && !request.attested
+      ? ' The carriers did not vouch for their number, so whoever is calling may not be who wrote or called from it before: say nothing of earlier words in this conversation or of whose number it is.'
+      : ''
+    return `${how}${whose} Address the caller as “you” and leave their name out of the reply. They said: `
   },
   letter: (request, id, sent) =>
     !request.about

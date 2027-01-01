@@ -31,8 +31,9 @@ export type Ticket = {
    * it in `call`; none for a call streamed to us */
   carried?: string
   /** the carriers vouched that the caller holds `from` (@yaks/phone `Ring`):
-   * its words are the caller's; any other's are marked unverified, and its
-   * answers are texted to `from` rather than said ({@link vouched}). Either
+   * its words are the caller's; any other's are marked unverified, and where
+   * that person holds anything in the space, its answers are texted to `from`
+   * rather than said ({@link vouched}). Either
    * way its privileged acts wait for a tap on a link texted to `from`
    * (operator-approval-answer.ts) */
   attested?: boolean
@@ -140,6 +141,16 @@ export let FIXED: string =
 /** What a talking model is told on a call nothing proves the caller of. */
 export let UNPROVEN: string =
   'The phone company did not confirm that this caller holds the number they show, so you were told nothing about the person it belongs to and have no status tools. Never say or guess their name, or whether you know anything about them. Take every question about them, their apps, people, messages or work, and anything they want done, to the Operator as usual: its answer goes by text to that number, never to you, and you say only that. If they ask why, say you could not confirm the number they are calling from.'
+
+/** What a talking model is told of a caller who holds nothing in the space:
+ * someone calling its number, heard as a guest. */
+export let GUEST: string =
+  'This caller is a guest: not one of the people of the space you answer for. You have no status tools and take no notes of the call. Take what they ask, or want passed on, to the Operator as usual: it answers with what anyone may know and passes on the rest, and you tell them what it says.'
+
+/** What it is told beside {@link GUEST} where the carriers did not vouch for
+ * the number. */
+export let UNKNOWN: string =
+  'The phone company did not confirm the number they show, so never say or guess whose it is or what was said from it before.'
 
 /** What an unproven caller hears in place of the Operator's answer: where it
  * went, or that it did not go. */

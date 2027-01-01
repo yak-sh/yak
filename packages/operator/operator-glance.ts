@@ -161,7 +161,7 @@ export let updatesList = (g: Glance): Tool => ({
 
 /** Their apps, in every space they are in, as space/app and its title. */
 export let appsText = async (g: Glance): Promise<string> => {
-  let apps = await g.dir.reachable(g.person)
+  let apps = await g.dir.reachable(g.person, true)
   return apps.length
     ? apps.map(({ space, app }) =>
       `- ${space.slug}/${app.slug}: ${app.title || app.slug}`

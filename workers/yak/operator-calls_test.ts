@@ -19,6 +19,7 @@ import { within } from '@yaks/workerd/defects'
 import { callsHost } from './calls-host.ts'
 import {
   APART,
+  GUEST,
   instructed,
   paged,
   type Ticket,
@@ -324,8 +325,38 @@ test('an answer is texted once the call is over, to a caller who agreed to texts
 
 // A call to Ana's Operator, whose conversation holds something private.
 let SECRET = 'The gate code is 4417.'
-let held = async (attested: boolean) => {
-  let { p, ana, own } = await fixture()
+// `holds` says what the caller has in the space: her seat, a role on one app
+// of it, or nothing.
+let held = async (
+  attested: boolean,
+  holds: 'seat' | 'app' | 'nothing' = 'seat',
+) => {
+  let { p, ana: owner, own } = await fixture()
+  let ana = holds == 'seat' ? owner : crypto.randomUUID()
+  let app = crypto.randomUUID()
+  if (holds != 'seat') {
+    await stamp(p.env, {
+      entities: [
+        { entity: { eid: ana }, person: {} },
+        {
+          entity: { eid: app },
+          app: {
+            slug: 'directory',
+            space: own,
+            store: 'ana/directory',
+            access: 'private',
+            version: 1,
+          },
+        },
+        ...holds == 'app'
+          ? [{
+            entity: { eid: crypto.randomUUID() },
+            grant: { app, person: ana, access: 'viewer' },
+          }]
+          : [],
+      ],
+    })
+  }
   let space = (await directoryOf(p.env.STORE).at(own))!
   let operator = operating(
     operatorMemory(),
@@ -485,6 +516,35 @@ test('an answer on a vouched call is said on it', async () => {
     () => Promise.resolve({ id: '1' }),
   )
   equal(said, [SECRET])
+})
+
+test('a caller who holds nothing in the space is answered aloud, with none of its tools or names', async () => {
+  for (let attested of [true, false]) {
+    let { p, c, said, request } = await held(attested, 'nothing')
+    equal(c.how.tools.map((t) => t.name), ['ask'])
+    equal(c.how.words.includes('ana.yaks.app'), false)
+    equal(c.how.instructions.includes(GUEST), true)
+    // What was said from a number before is for whoever proves they hold it.
+    equal(c.how.instructions.includes(SECRET), attested)
+    equal(c.around.hello.includes('Ana'), attested)
+    await voiced(
+      callsHost(p.env),
+      request,
+      'Sunday at ten.',
+      () => Promise.reject(new Error('texted')),
+    )
+    equal(said, ['Sunday at ten.'])
+  }
+})
+
+test('a caller with an app role alone is answered aloud only where the carriers vouch for them', async () => {
+  for (let attested of [true, false]) {
+    let { p, c, said, request } = await held(attested, 'app')
+    equal(c.how.tools.some((t) => t.name == 'apps'), attested)
+    equal(c.how.words.includes('directory'), attested)
+    await voiced(callsHost(p.env), request, SECRET, () => Promise.resolve({}))
+    equal(said, [attested ? SECRET : APART.kept])
+  }
 })
 
 // The speech provider, saying each line as samples of one value a voice.

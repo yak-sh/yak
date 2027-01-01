@@ -68,14 +68,20 @@ export let proofOf = (
   // A number is only claimed, a member's included and whatever the carriers
   // vouch: anyone can spoof one (T-2079). What follows is said beside it: the
   // answer reaches only that number's phone, and an act that waits for a tap
-  // waits for one there (`confirmOf`), so a member's request is done.
+  // waits for one there (`confirmOf`), so a member's request is done. Where an
+  // answer to a call the carriers did not vouch for goes turns on what its
+  // caller holds, which its framing says (operator-framings.ts `voice`).
   return `what a member asks is done as in their chat, though known only by the number they ${
     request.channel == 'voice' ? 'called' : 'texted'
   } from, which anyone can spoof, even a member's${
     request.channel == 'voice' && request.attested
       ? ', though the carriers vouch for it'
       : ''
-  }. Your answer reaches only that number's phone, and an act that waits for a tap waits for one there`
+  }. ${
+    request.channel == 'voice' && !request.attested
+      ? 'An'
+      : "Your answer reaches only that number's phone, and an"
+  } act that waits for a tap waits for one on that number's phone`
 }
 
 /** The chat platform whose voice room words were said in, on the `voice`

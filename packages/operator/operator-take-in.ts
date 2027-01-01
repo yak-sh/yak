@@ -7,7 +7,7 @@ import { heardFirst } from './operator-sent.ts'
 import { refuse } from '@yaks/tools/arguments'
 import { CONTENT_CHAT } from './operator-panel.ts'
 import {
-  ANSWERING,
+  answersGuests,
   confirmOf,
   PAGE,
   proven,
@@ -37,6 +37,7 @@ import {
 import type { Attempt } from '@yaks/effects'
 import { breakTask } from './task-rows.ts'
 import { HANDOFF, handoffTask } from './operator-handoff.ts'
+import { holdsIn } from './operator-phoned.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { attachedTo } from '@yaks/blob/attachment'
 import { attachedOf, keptOf } from './operator-files.ts'
@@ -204,7 +205,7 @@ export let takingIn = (
         : proposalReview
         ? String(request.context?.app ?? '')
         : undefined
-      if (!role && !chat && !contentApp && !ANSWERING.has(request.channel)) {
+      if (!role && !chat && !contentApp && !answersGuests(request)) {
         throw refuse(
           'access',
           'Only a member can ask the operator.',
@@ -249,10 +250,14 @@ export let takingIn = (
         return files
       }
       let framed = async (request: Request) => {
-        let [marked, [subject], away] = await Promise.all([
+        let [marked, [subject], away, guest] = await Promise.all([
           request.group?.length ? heeded(host, g, request) : request,
           request.about ? g.get([request.about]) : [],
           awayFrom(host, space, request),
+          // A caller who holds nothing here hears their answer on the call,
+          // whatever the carriers say of their number (operator-calls.ts).
+          request.channel == 'voice' && !role && !chat &&
+          holdsIn(dir, space, person).then((held) => held == 'nothing'),
         ])
         let speaker = await speakerOf(
           host,
@@ -267,12 +272,13 @@ export let takingIn = (
             : undefined,
         )
         intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
-        return { marked, subject, speaker, away }
+        return { marked, subject, speaker, away, guest: !!guest }
       }
-      let [files, { marked, subject, speaker, away }] = await Promise.all([
-        attachments(request),
-        framed(request),
-      ])
+      let [files, { marked, subject, speaker, away, guest }] = await Promise
+        .all([
+          attachments(request),
+          framed(request),
+        ])
       request = marked
       let framing = (TEXTED.has(request.channel) ||
           LETTERED.has(request.channel)
@@ -289,7 +295,8 @@ export let takingIn = (
           speaker,
           replyContext(row) + away +
             (space?.newcomer && IN_CHAT.has(request.channel) ? UNKEPT : '') +
-            (by[request.channel]?.(request, row.entity.eid, subject) ?? ''),
+            (by[request.channel]?.(request, row.entity.eid, subject, guest) ??
+              ''),
         )
       let body = String(part<Comp>(row, 'doc')?.body ?? '')
       if (request.channel == HANDOFF && request.task) {

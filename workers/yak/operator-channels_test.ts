@@ -1388,6 +1388,85 @@ test("a call's turn reaches the Operator, answered by the call's model", async (
   assertEquals(asks.slice(voiceAsks).map((r) => r.model), ['gpt-5-mini'])
 })
 
+// Someone with no seat, by phone or by text: the apps their roles open are
+// named with the role and read with their tools, and a stranger has neither.
+let noSeat = async (channel: 'voice' | 'texted', granted: boolean) => {
+  let who = crypto.randomUUID()
+  let app = (await f.dir.app(f.space, 'notices'))!
+  await f.dir.apply({
+    entities: [
+      { entity: { eid: who }, person: {} },
+      ...granted
+        ? [{
+          entity: { eid: crypto.randomUUID() },
+          grant: { app: app.eid, person: who, access: 'viewer' },
+        }]
+        : [],
+    ],
+  }, KERNEL)
+  let store = operatorMemory()
+  let asked: Request[] = []
+  let script = [
+    call('graph_query', { q: '.meeting&*' }),
+    [{ kind: 'assistant', text: 'Here it is.' } as Item],
+  ]
+  let guests = operatorOf(
+    store,
+    f.env,
+    (req) => {
+      asked.push(req)
+      return Promise.resolve({
+        id: crypto.randomUUID(),
+        model: req.model,
+        items: script.shift()!,
+        cost: 0,
+      })
+    },
+    f.dir,
+  )
+  handleChannels(guests, f.env, { texted: () => Promise.resolve({}) })
+  let id = await receive(store, {
+    space: f.space.eid,
+    person: who,
+    channel,
+    address: '+12695550177',
+    reply_to: '+18663141594',
+    via: 'telnyx',
+  }, 'When is the road millage meeting?')
+  await drain(store)
+  return { asked, row: await answerOf(store, id) }
+}
+for (let channel of ['voice', 'texted'] as const) {
+  let holder = await noSeat(channel, true)
+  let stranger = await noSeat(channel, false)
+  test(`someone with one app role and no seat is told it and reads that app, by ${channel}`, () => {
+    let [first, second] = holder.asked
+    let told = JSON.stringify(first)
+    assertStringIncludes(told, 'holds a role on apps of it')
+    assertStringIncludes(told, '/notices/ — Notices')
+    assertStringIncludes(told, '(their role: viewer)')
+    assertEquals(
+      ['graph_query', 'escalate', 'graph_apply', 'member_add'].map((t) =>
+        callable(first).includes(t)
+      ),
+      [true, true, false, false],
+    )
+    assertStringIncludes(promptOf(second), 'Road millage: Thursday at 7')
+  })
+  test(`a stranger is taken in as a guest, by ${channel}`, () => {
+    let [first, second] = stranger.asked
+    let told = JSON.stringify(first)
+    assertEquals(!!stranger.row.failed, false)
+    assertStringIncludes(told, 'is not a member of clerk. You are')
+    assertEquals(told.includes('their role:'), false)
+    assertEquals(
+      ['escalate', 'member_add'].map((t) => callable(first).includes(t)),
+      [true, false],
+    )
+    assertEquals(promptOf(second).includes('Road millage: Thursday'), false)
+  })
+}
+
 // A member's words in a Discord room, taken in (`chatHeard`) as the room's
 // bot reads the room back (`room`, oldest first, which each says changes),
 // in a conversation of its own, each answered by a turn of `barnScript`.

@@ -49,6 +49,15 @@ export let ANSWERING: Set<string> = new Set([
   'group',
 ])
 
+/** Whether someone with no seat in the space is answered where their words
+ * came: on the channels of {@link ANSWERING}, and on a phone call. A call
+ * stays out of that set, whose every turn is a guest's, since members call
+ * the same numbers. */
+/// answersGuests({ channel: 'voice', via: 'telnyx' }) -> true
+/// answersGuests({ channel: 'chat' }) -> false
+export let answersGuests = ({ channel, via }: Came): boolean =>
+  ANSWERING.has(channel) || channel == 'voice' && via != BROWSER_VOICE
+
 /** The channels whose turn's answer alerts nobody: what it tells its person
  * it sends with notification_send, so it holds that tool from its first ask
  * (operator-runtime.ts `roster`), as a scheduled helper does. */

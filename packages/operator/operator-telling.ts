@@ -73,6 +73,10 @@ export type Tells = {
   forget: (session: string) => void
 }
 
+/** An app someone with no seat reads, in a line, with the roles they hold on
+ * it; none where anyone may read it. */
+export type Open = { line: string; roles?: string[] }
+
 /** What the host lends for a turn to be told. */
 export type Lent<W extends Work> = {
   store: OperatorStore
@@ -98,8 +102,8 @@ export type Lent<W extends Work> = {
     topic: (work: W, said: string) => Promise<string>
     context: (work: W, topic: string) => Promise<string>
   }
-  /** a line for each app of the space a visitor may read */
-  visible: (work: W, space: Space) => Promise<string[]>
+  /** the apps of the space someone with no seat there reads */
+  visible: (work: W, space: Space) => Promise<Open[]>
   /** what the servers the person connected say of themselves */
   serversSay: (session: string, work: W) => Promise<string>
   integrations: (work: W, space: Space) => Promise<string>
@@ -158,23 +162,37 @@ let serving = (conversation: string, model?: Bundle, provider?: Bundle) => {
 
 // What the Operator is told when the person it is talking with has no seat
 // in its space to write with: it has only their permissions. Someone with no
-// seat at all is answered by the space's helper for visitors, which reads the
-// apps of the space anyone may read (@yaks/connector/app-reach `visiting`), named here so
-// that it looks there first.
+// seat at all is answered by the space's helper for visitors, which reads what
+// @yaks/connector/app-reach `inReach` gives them: the apps they hold a role on,
+// and those anyone may read, each named here so that it looks there first.
 let outside = (
   space: Space,
   role: Role | null = null,
-  apps: string[] = [],
-) =>
-  role
+  apps: Open[] = [],
+) => {
+  let held = apps.filter((a) => a.roles)
+  let open = apps.filter((a) => !a.roles)
+  return role
     ? `Your role in ${space.slug} is ${role}: read only the apps and rows this person can read through your tools. You cannot change them or read the space's private Operator memories, tasks or other people's conversations. You may also help this person sign up through the sign-up tools when they are offered; ask the question returned by next and record only answers they gave.`
-    : `The person you are talking with is not a member of ${space.slug}. You are the space's helper for them, not the Operator that works for its people: you act with only their permissions, so its private apps, conversations and memories are closed to you. Your goal is to answer what they ask, looking it up for them.${
-      apps.length
+    : `The person you are talking with is not a member of ${space.slug}${
+      held.length ? ', but holds a role on apps of it' : ''
+    }. You are the space's helper for them, not the Operator that works for its people: you act with only their permissions, so its ${
+      held.length ? 'other ' : ''
+    }private apps, its conversations and its memories are closed to you. Your goal is to answer what they ask, looking it up for them.${
+      held.length
+        ? ` Their role opens these apps of ${space.slug} to them, and so to you, with your read tools (graph_query, graph_show, search), which show you the rows that role may read:\n${
+          held.map((a) => `- ${a.line} (their role: ${a.roles!.join(', ')})`)
+            .join('\n')
+        }\n`
+        : ''
+    }${
+      open.length
         ? ` What ${space.slug} publishes is its own word, so start there: anyone may read these apps of it, and so may you, with your read tools (graph_query, graph_show, search) and on their pages.\n${
-          apps.map((app) => `- ${app}`).join('\n')
+          open.map((a) => `- ${a.line}`).join('\n')
         }\n`
         : ' '
     }The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
+}
 
 let signupNote = (entries: readonly Bundle[], input: number) => {
   let row = entries[input - 1]
@@ -559,7 +577,8 @@ export let tellingOf = <W extends Work>({
             ctx.role ? [] : await visible(step, space),
           ),
           await reach,
-          await servers,
+          // A caller's own servers are for those with a seat here.
+          ctx.role ? await servers : '',
         ].filter(
           Boolean,
         ).join('\n\n'),

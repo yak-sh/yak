@@ -1858,7 +1858,11 @@ export let runtime = <
       proven(channel)
     let contentApp = o.content_app
     let here = { ...openedFor.here, remote, contentApp }
-    let ctx = openedFor.ctx.then((ctx) => ({ ...ctx, remote, contentApp }))
+    let ctx = openedFor.ctx.then((ctx) => ({
+      ...ctx,
+      remote: remote && !!ctx.role,
+      contentApp,
+    }))
     let apps = inReach(here)
     let google = googleAccounts(env, here, { eid: o.space })
     for (let asked of [reach, apps, platform, space, ctx, google]) {
@@ -2473,7 +2477,8 @@ export let runtime = <
           session,
           connecting,
           appReach: apps,
-          remote,
+          // A guest's words on a call, as in a text, reach no servers.
+          remote: remote && !!ctx.role,
           trials,
           privateHistory: messaging.privateHistory,
           // The roster is listed before the turn's other tools are, so each is
@@ -2913,8 +2918,17 @@ export let runtime = <
         context: async ({ ctx }, topic) =>
           await oracleContext(oracles, await ctx, g, topic),
       },
-      visible: async ({ here, apps }, space) =>
-        (await visible(here, apps, space)).map((app) => described(app, env)),
+      visible: async ({ here, apps }, space) => {
+        let held = new Map(
+          (await apps).flatMap(({ app, who }) =>
+            who.role ? [[app.eid, who.roles ?? [who.role]] as const] : []
+          ),
+        )
+        return (await visible(here, apps, space)).map((e) => ({
+          line: described(e, env),
+          roles: held.get(e.app.eid),
+        }))
+      },
       serversSay: async (session, work) =>
         (await catalogueFor(session, work)).instructions,
       integrations: ({ here }, space) => integrationsTold(env, here, space),
