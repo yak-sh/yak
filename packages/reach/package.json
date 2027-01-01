@@ -12,7 +12,8 @@
     "./views": "./views.ts",
     "./side": "./side.ts",
     "./carry": "./carry.ts",
-    "./effects": "./effects.ts"
+    "./effects": "./effects.ts",
+    "./routes": "./routes.ts"
   },
   "runs": {
     "./home": [
@@ -38,6 +39,7 @@
   "description": "A graph made of graphs: a read asked of every member and merged into one bundle per eid, and a write split by component and routed to the member each word lives in. A row that left for another store says where.",
   "dependencies": {
     "@yaks/alias": "0.2.43",
+    "@yaks/api": "0.2.43",
     "@yaks/archetype": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",

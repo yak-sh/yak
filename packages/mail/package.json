@@ -47,7 +47,8 @@
     "./platform-news": "./platform-news.ts",
     "./notices": "./notices.ts",
     "./notice-post": "./notice-post.ts",
-    "./platform-letter": "./platform-letter.ts"
+    "./platform-letter": "./platform-letter.ts",
+    "./carried": "./carried.ts"
   },
   "runs": {
     ".": [
