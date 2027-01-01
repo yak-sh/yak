@@ -7,6 +7,7 @@ import { edgeDoc, edgeEid, edgeKeywords } from '@yaks/edge'
 import { graph, identityEid } from '@yaks/graph'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
 import { ram } from '@yaks/ram'
+import { census } from '@yaks/fp/census'
 import { clock, test } from '@yaks/testing'
 import { loadVocab } from '@yaks/vocab'
 import {
@@ -327,6 +328,29 @@ test('a step whose answer is cut is asked again by its call, where the host know
   assertEquals((await run).id, 'r1')
   assertEquals(host.calls, ['ask-1', 'ask-1', 'ask-1', 'ask-1'])
   assertEquals(submits, 1)
+})
+
+test('a step is counted with the text it sent until its reply ends', async () => {
+  let reply = Promise.withResolvers<Response>()
+  let body = ''
+  let model = forwarding({
+    fetch: (_at, init) => {
+      body = String(init?.body)
+      return reply.promise
+    },
+  })
+  let was = census()['model sends']
+  let run = model(ask({ account: 'a', stallTimeout: 0 }))
+  await new Promise((go) => setTimeout(go))
+  let now = census()['model sends']
+  assertEquals(
+    [now.sends - was.sends, now.chars - was.chars],
+    [1, body.length],
+  )
+  assertEquals(JSON.parse(body).account, 'a')
+  reply.resolve(new Response(REPLY))
+  await run
+  assertEquals(census()['model sends'], was)
 })
 
 test('a step is asked again only after a cut, before any text, and so many times', async () => {

@@ -90,14 +90,19 @@ let thaw =
     } as Request['items'][number]
   }
 
-/** The request as JSON. With `sources`, an item naming its source keeps that
+/** The text of a request as JSON, which {@link frozenRequest} is read from: a
+ * caller that only sends it builds no second copy. `more` is written beside
+ * the request's own. With `sources`, an item naming its source keeps that
  * and its size in place of its bytes, so the frozen request holds none of
  * them and its executor reads them again (`thawedRequest`) under the
  * originals' own expiry and erasure. */
-export let frozenRequest = (
+export let frozenText = (
   req: Request,
-  { sources = false } = {},
-): FrozenModelRequest => {
+  { sources = false, more = {} }: {
+    sources?: boolean
+    more?: Record<string, unknown>
+  } = {},
+): string => {
   let {
     call,
     model,
@@ -119,7 +124,7 @@ export let frozenRequest = (
     cacheRetention,
     turnContext,
   } = req
-  return JSON.parse(JSON.stringify({
+  return JSON.stringify({
     call,
     model,
     listing,
@@ -140,8 +145,15 @@ export let frozenRequest = (
     cacheRetention,
     ...turnContext ? { turnContext: turnContext.map(freeze(sources)) } : {},
     items: req.items.map(freeze(sources)),
-  }))
+    ...more,
+  })
 }
+
+/** The request as JSON, as {@link frozenText} writes it. */
+export let frozenRequest = (
+  req: Request,
+  options: { sources?: boolean } = {},
+): FrozenModelRequest => JSON.parse(frozenText(req, options))
 
 /** The request a frozen one holds, each item frozen by its source read again
  * by `reread`. */

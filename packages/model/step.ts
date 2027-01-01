@@ -35,10 +35,11 @@
  */
 
 import { backoff, type Clock, sleep, system } from '@yaks/fp'
+import { counted } from '@yaks/fp/census'
 import type { Comp, Eid, Graph } from '@yaks/graph'
 import {
   type FrozenModelRequest,
-  frozenRequest,
+  frozenText,
   thawedRequest,
 } from './inference.ts'
 import {
@@ -53,6 +54,14 @@ import type { Lent } from './provider.ts'
 import { jsonFrames } from './sse.ts'
 import { Stalled, stallMs, watched } from './stall.ts'
 import { began, submitted } from './submission.ts'
+
+// The steps this process has sent and not heard the end of, for a census of it
+// (@yaks/fp/census): each holds its whole request as text until its reply ends.
+let sends = new Set<{ chars: number }>()
+counted('model sends', sends, sends, (held) => ({
+  sends: held.size,
+  chars: [...held].reduce((sum, { chars }) => sum + chars, 0),
+}))
 
 /** Where a serving host answers a step. */
 export const PATH = '/model/step'
@@ -335,12 +344,10 @@ async (req) => {
   }
   req.signal?.throwIfAborted()
   let { account, cacheRetention, stallTimeout } = req
-  let sent: Asked = {
-    ...frozenRequest(req),
-    account,
-    cacheRetention,
-    stallTimeout,
-  }
+  // Its text alone: a parsed copy beside it would stand until the reply ends.
+  let sent = frozenText(req, {
+    more: { account, cacheRetention, stallTimeout },
+  })
   let ask = watched(lent.fetch, stallMs(req), options.clock)
   await submitted(req)
   // Whether an answer was cut, and whether this step may still be asked again.
@@ -353,7 +360,7 @@ async (req) => {
         'content-type': 'application/json',
         accept: 'text/event-stream',
       },
-      body: JSON.stringify(sent),
+      body: sent,
       signal: req.signal,
     }).catch((error) => {
       throw error instanceof Stalled
@@ -394,21 +401,27 @@ async (req) => {
     }
     throw fault('transport', 'the step ended before its reply')
   }
-  for (let tries = 0;; tries++) {
-    try {
-      return await exchange()
-    } catch (error) {
-      // A stop the caller asked for is thrown on as it came, however the
-      // stopped exchange happened to end.
-      req.signal?.throwIfAborted()
-      let passing = error instanceof ModelError &&
-        error.code == 'unreachable' && error.retry
-      if (!cut || !open || !passing || tries >= (options.again ?? 0)) {
-        throw error
+  let sending = { chars: sent.length }
+  sends.add(sending)
+  try {
+    for (let tries = 0;; tries++) {
+      try {
+        return await exchange()
+      } catch (error) {
+        // A stop the caller asked for is thrown on as it came, however the
+        // stopped exchange happened to end.
+        req.signal?.throwIfAborted()
+        let passing = error instanceof ModelError &&
+          error.code == 'unreachable' && error.retry
+        if (!cut || !open || !passing || tries >= (options.again ?? 0)) {
+          throw error
+        }
+        if (tries) await sleep(backoff(tries), req.signal, options.clock)
+        req.signal?.throwIfAborted()
       }
-      if (tries) await sleep(backoff(tries), req.signal, options.clock)
-      req.signal?.throwIfAborted()
     }
+  } finally {
+    sends.delete(sending)
   }
 }
 
