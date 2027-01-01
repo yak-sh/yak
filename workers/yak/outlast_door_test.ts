@@ -1019,6 +1019,10 @@ test('a first draft preview sets up its branch while the draft compiles, and its
         throw new Error(out.text)
       }),
     ])
+    // The write's build can be compiling before the preview has its link.
+    await until(() => asks.includes('branch'), {
+      label: 'the branch asked for while the draft compiles',
+    })
     await time.advance(PATIENCE)
     let progress = await first
     assertEquals(progress.value?.running, true)
@@ -1030,7 +1034,8 @@ test('a first draft preview sets up its branch while the draft compiles, and its
     )
     restart!((name) => name.includes('|app_preview|'))
     replaced = true
-    asks.length = 0
+    let files = () => asks.filter((a) => a == 'files').length
+    let before = files()
     let result = agent.answer('result_wait', {
       result_handle: progress.value?.result_handle,
     })
@@ -1040,11 +1045,8 @@ test('a first draft preview sets up its branch while the draft compiles, and its
         throw Error(text)
       }),
     ])
-    await until(() => asks.includes('branch'), {
-      label: 'the branch asked for while the draft compiles',
-    })
     // The write's own build is under way: the resumed preview joins it.
-    await until(() => asks.includes('files'), {
+    await until(() => files() > before, {
       label: 'the resumed preview asked for the files',
     })
     compiled.resolve()
