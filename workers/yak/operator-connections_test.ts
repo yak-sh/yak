@@ -142,11 +142,13 @@ test('store_connection_need reuses an owner ask and links the named app with the
     { name: 'username', label: 'Username', shown: true },
     { name: 'password', label: 'Password' },
   ]
-  await tools.run('store_connection_need', {
+  let told = await tools.run('store_connection_need', {
     integration,
     fields,
     why: { does: 'Lists your videos.' },
   })
+  // With no steps given, the Operator hears what the person will be missing.
+  assertStringIncludes(told, 'will see no steps to get it')
   let matching = async () =>
     (await connectionsOf(env, space, person)).list
       .filter((c) => c.integration == integration)
