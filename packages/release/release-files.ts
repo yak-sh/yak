@@ -422,6 +422,43 @@ export type Staged = {
   ) => Promise<{ files: Files; index: Index | null }>
 }
 
+// `raw` whose whole files at content addresses are written behind the work that
+// makes them, side by side: each put answers at once, a read of one still on
+// its way waits for it, and `landed` answers once every one is stored, or
+// throws what stopped one. After that a put is waited on as any other.
+let writingBehind = (raw: Objects) => {
+  let going = new Map<string, Promise<unknown>>()
+  let done = false
+  let after = <T>(key: string, work: () => Promise<T>): Promise<T> => {
+    let writing = going.get(key)
+    return writing ? writing.then(work) : work()
+  }
+  let objects: Objects = {
+    ...raw,
+    read: (key) => after(key, () => raw.read(key)),
+    load: (key) => after(key, () => raw.load(key)),
+    open: (key) => after(key, () => raw.open(key)),
+    get: (key) => after(key, () => raw.get(key)),
+    has: (key) => after(key, () => raw.has(key)),
+    put: (key, bytes) => {
+      if (done || !key.startsWith(SHA) || !(bytes instanceof Uint8Array)) {
+        return raw.put(key, bytes)
+      }
+      if (!going.has(key)) {
+        let writing = raw.put(key, bytes)
+        writing.catch(() => {})
+        going.set(key, writing)
+      }
+      return Promise.resolve()
+    },
+  }
+  let landed = async () => {
+    done = true
+    await Promise.all(going.values())
+  }
+  return { objects, landed }
+}
+
 /**
  * A release in the making: the files `from` names, read under `prefix`, with
  * what its compile writes there pinned by their bytes and added, and what it
@@ -434,7 +471,10 @@ export type Staged = {
  * their check, is not read again. `released` is a release whose fingerprints
  * are kept where no `previous` comes before (a preview's live release): only
  * a release's bytes outlive the sweep (written.ts `pruned`), so a preview
- * state's own rewritten files are never taken as already stored.
+ * state's own rewritten files are never taken as already stored. `behind`
+ * stores what the compile makes beside the work that follows it, all of it
+ * before the index: for a preview, whose files nothing else reads until then. A
+ * release's commit reads its files from the bucket beside `finish`.
  */
 export let staged = (
   raw: Objects,
@@ -443,12 +483,14 @@ export let staged = (
   incoming?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>,
   built: Index | null = null,
   released: Index | null = null,
+  behind = false,
 ): Staged => {
   // Bytes at a content address never change, so every reader of this release
   // (its references, its modules, its compile and its index) shares one read
   // of each: read four times over, a release of 150 new scripts queued 600
   // reads behind a Worker's six connections. A push's bytes are in hand.
-  let reader = readOnce(raw, (key) => key.startsWith(SHA), {
+  let writes = behind ? writingBehind(raw) : null
+  let reader = readOnce(writes?.objects ?? raw, (key) => key.startsWith(SHA), {
     seed: new Map(
       [...incoming ?? []].map(([sha, bytes]) => [addressed(sha), bytes]),
     ),
@@ -502,6 +544,8 @@ export let staged = (
       ),
       beforePublish?.(assets),
     ])
+    // The index names only bytes that are stored.
+    await writes?.landed()
     await Promise.all([
       written(raw, prefix, index),
       departed(

@@ -316,6 +316,20 @@ export let buildOf = (source: string, toolkit?: string): string =>
  * preview needs, fivefold (bug 8afb4151). */
 export let SETTLE = 3_000
 
+/// settling([]) -> 0
+/// settling([{ at: '2026-01-01T00:00:09.000Z' }, { at: '2026-01-01T00:00:09.000Z' }]) -> 0
+/// settling([{ at: '2026-01-01T00:00:01.000Z' }, { at: '2026-01-01T00:00:09.000Z' }]) -> 0
+/// settling([{ at: '2026-01-01T00:00:08.000Z' }, { at: '2026-01-01T00:00:09.000Z' }]) -> 3000
+/** How long the build of a draft's newest write waits, in milliseconds:
+ * `SETTLE` where another write landed just before it, as in a burst, and
+ * nothing where it came alone, so the page opened after it finds its build
+ * under way. Files written together share one time. */
+export let settling = (rows: { at: string | null }[]): number => {
+  let [last, before] = [...new Set(rows.flatMap(({ at }) => at ?? []))]
+    .sort().reverse().map(Date.parse)
+  return before != null && last - before < SETTLE ? SETTLE : 0
+}
+
 /** The script one worker of a link runs as, named for the link and the
  * worker's fingerprint. Each worker has its own, as each release does:
  * Cloudflare answers with a replaced script's old code for a while after it

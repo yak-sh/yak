@@ -114,6 +114,56 @@ test('a release names the shas it is made of, and copies none', async () => {
   )
 })
 
+// What a compile makes is stored beside the work that follows it, and the
+// index, which tells readers the release is whole, only after all of it.
+test('a release index is written once every file it names is stored', async () => {
+  let { files, held } = memory()
+  let { promise: stored, resolve: store } = Promise.withResolvers<void>()
+  let slow: Objects = {
+    ...files,
+    put: async (key, body) => {
+      if (key.startsWith(addressed(''))) await stored
+      await files.put(key, body)
+    },
+  }
+  let next = 'alice/.releases/app/next'
+  let stage = staged(slow, {}, next, undefined, null, null, true)
+  await stage.files.put(`${next}/a.js`, bytes('a'))
+  await stage.files.put(`${next}/b.js`, bytes('b'))
+  let reading = stage.files.read(`${next}/a.js`)
+  let finished = stage.finish()
+  await new Promise((done) => setTimeout(done))
+  assertEquals([...held.keys()], [])
+  store()
+  await finished
+  assertEquals(text(await reading), 'a')
+  assertEquals([...held.keys()].at(-1), `${next}${META}`)
+  assertEquals(held.size, 3)
+})
+
+test('a release whose file could not be stored writes no index', async () => {
+  let { files, held } = memory()
+  let next = 'alice/.releases/app/next'
+  let stage = staged(
+    {
+      ...files,
+      put: (key, body) =>
+        key.startsWith(addressed(''))
+          ? Promise.reject(new Error('no bucket'))
+          : files.put(key, body),
+    },
+    {},
+    next,
+    undefined,
+    null,
+    null,
+    true,
+  )
+  await stage.files.put(`${next}/a.js`, bytes('a'))
+  let said = await stage.finish().then(() => 'finished', (e) => e.message)
+  assertEquals([said, held.size], ['no bucket', 0])
+})
+
 // A release made of a preview's build writes only what it adds and its index:
 // bytes it already names are not put again, and none it holds or wrote are
 // read back to be checked or packed (bug ba8e874b).

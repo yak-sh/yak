@@ -106,7 +106,7 @@ import {
   resets,
   scriptOf,
   seeding,
-  SETTLE,
+  settling,
   shows,
   starting,
   stateOf,
@@ -754,7 +754,7 @@ export let appPreviews = <E extends PreviewEnv>(
     // and file of the app twice over, most of 12 to 18 s of a preview (bug
     // 8afb4151).
     let release = app.source ? await atRelease(raw, app.source) : null
-    let files = staged(raw, start, output, undefined, before, release)
+    let files = staged(raw, start, output, undefined, before, release, true)
     let read = (path: string) => files.files.read(`${output}/${path}`)
     let parsed = await configured(read)
     if (parsed.refused.length) {
@@ -1197,9 +1197,10 @@ export let appPreviews = <E extends PreviewEnv>(
 
   /** Start building the state a write left in a draft, so the preview after it
    * finds the compile done or under way rather than starting it. The build runs
-   * in Outlast's preview job, as a preview's does, once the draft's writes
-   * settle (`SETTLE`): of a burst of writes only the last one's state is
-   * compiled, the others' jobs finding their draft moved on. A preview asking
+   * in Outlast's preview job, as a preview's does: at once for a write that
+   * came alone, and for one in a burst once the writes settle (`settling`), so
+   * of a burst only the first and last states are compiled, the others' jobs
+   * finding their draft moved on. A preview asking
    * for the state sooner starts it then. */
   let building = async (
     env: E,
@@ -1213,7 +1214,7 @@ export let appPreviews = <E extends PreviewEnv>(
     let dir = host.directory(env)
     let of = await openDraft(dir, app, draft)
     let ctx = { env, dir, person }
-    let { work } = await draftWork(ctx, space, app, of, link)
+    let { d, work } = await draftWork(ctx, space, app, of, link)
     if (await recorded(env, buildOf(work.source, work.toolkit))) return
     // The build compiles once the writes settle, and a compiler idle for two
     // minutes has slept: it wakes while they settle, not once the build asks
@@ -1229,7 +1230,7 @@ export let appPreviews = <E extends PreviewEnv>(
         ),
       )
     }
-    await prepare(ctx, work, 0, SETTLE).catch((e) => {
+    await prepare(ctx, work, 0, settling(d.rows)).catch((e) => {
       // A draft that does not build is said to the preview that asks for it.
       if (!(e instanceof CallError)) throw e
     })

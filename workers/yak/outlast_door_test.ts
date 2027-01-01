@@ -693,7 +693,7 @@ test('a write builds its draft’s state before a preview asks, previewed or not
   assertEquals(builds, [0, 0])
 })
 
-test('a burst of writes builds its draft once, after the last, and the preview after it compiles nothing', async () => {
+test('a draft builds at its first write and once more after a burst settles, and the preview after it compiles nothing', async () => {
   let time = clock(Date.now())
   let compiles = 0, warms = 0
   let asks: string[] = []
@@ -747,6 +747,11 @@ test('a burst of writes builds its draft once, after the last, and the preview a
     ],
   })
   let draft = String(first.value?.draft)
+  // The first write came alone, so its build waits for nothing.
+  await k.settled()
+  await time.advance(0)
+  await until(() => compiles == made + 1, { label: 'the first write built' })
+  made++
   for (let n of [2, 3]) {
     await agent.answer('app_files', {
       ...scope,
@@ -1025,6 +1030,7 @@ test('a first draft preview sets up its branch while the draft compiles, and its
     )
     restart!((name) => name.includes('|app_preview|'))
     replaced = true
+    asks.length = 0
     let result = agent.answer('result_wait', {
       result_handle: progress.value?.result_handle,
     })
@@ -1036,6 +1042,10 @@ test('a first draft preview sets up its branch while the draft compiles, and its
     ])
     await until(() => asks.includes('branch'), {
       label: 'the branch asked for while the draft compiles',
+    })
+    // The write's own build is under way: the resumed preview joins it.
+    await until(() => asks.includes('files'), {
+      label: 'the resumed preview asked for the files',
     })
     compiled.resolve()
     let preview = await result
