@@ -97,6 +97,15 @@ export let toldOf = async (
   vouched(ticket) && recent ? await recentText(glance) : '',
 ]
 
+/** The time zone `person` lives by, where it is known. */
+export let zoneAt = async (
+  host: Pick<CallsHost, 'whereabouts'>,
+  person: string,
+): Promise<string | undefined> => {
+  let { zoneOf } = await import('@yaks/friends/located')
+  return zoneOf(await host.whereabouts(), person)
+}
+
 /** The first words of the call `ticket` is for, in the Operator's own words,
  * for a model that writes what is spoken. */
 export let firstWords = async (
@@ -114,6 +123,11 @@ export let firstWords = async (
     space: space.eid,
     person: ticket.person,
     dir: host.directory(),
+    zone: () =>
+      zoneAt(host, ticket.person).catch((e) => {
+        defect(e, { request: 'call local time' })
+        return undefined
+      }),
   })
   let reply = await ask({
     model,

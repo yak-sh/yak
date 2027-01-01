@@ -94,7 +94,7 @@ export let picksUp = (operator: string, first?: string, room = false): string =>
       first
         ? `; their first name is ${first}, yours to use in this greeting`
         : ''
-    }. Greet them as you see fit, in your own words: someone new wants to know whom they have reached, someone you were just talking with does not need telling again, and both should hear that you are ready for what they called about. Keep it to a breath or two, then listen.`
+    }. Greet them as you see fit, in your own words: someone new wants to know whom they have reached, someone you were just talking with does not need telling again, and both should hear that you are ready for what they called about. Name the time of day only when you were told their local time: a time in UTC is not theirs. Keep it to a breath or two, then listen.`
 
 // What a talking model is asked for when its line comes back mid-call.
 let RETURNS =

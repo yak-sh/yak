@@ -108,7 +108,12 @@ import {
   vouched,
 } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
-import { callerOf, firstWords, toldOf } from './operator-call-opening.ts'
+import {
+  callerOf,
+  firstWords,
+  toldOf,
+  zoneAt,
+} from './operator-call-opening.ts'
 import { NOTES } from './operator-framings.ts'
 import { looks } from './operator-glance.ts'
 import { requestId } from './operator-letters.ts'
@@ -461,10 +466,7 @@ export let calling = async (
       ...!said && room?.heard() ? { heard: true } : {},
     })
   }
-  let localZone = ticket.room ? undefined : async () => {
-    let { zoneOf } = await import('@yaks/friends/located')
-    return zoneOf(await host.whereabouts(), ticket.person)
-  }
+  let localZone = ticket.room ? undefined : () => zoneAt(host, ticket.person)
   let zone: Promise<string | undefined> | undefined
   let glance = {
     store: operator.store,
