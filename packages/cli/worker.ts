@@ -98,7 +98,10 @@ export let attached = (
           )
         }
       }) as typeof fetch,
-      close: () => socket.close(),
+      // Every run has been answered by now. A request still open is a tool call
+      // its session gave up on as the worker left, and a graceful close would
+      // wait for the tool. Cutting it aborts the request at the store too.
+      close: () => socket.destroy?.(),
     },
     told: (error, context) => shut ? undefined : report(error, context),
   }
