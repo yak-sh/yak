@@ -55,6 +55,7 @@ import { seal } from '@yaks/platform/seal'
 import { installPair, made } from '../../packages/workerd/testing.ts'
 import type { Frame } from '@yaks/api'
 import { frozen, granted } from './providers.ts'
+import { keysOn, platformKeys } from './platform-keys.ts'
 
 // The fixture space's month, set by the platform, and no starter: each case
 // counts against figures it states.
@@ -1499,10 +1500,21 @@ test('a model request and a Store alarm both use the platform vault', async () =
     model: '@cf/zai-org/glm-5.3-flash',
     input: { messages: [{ role: 'user', content: 'Hello.' }], max_tokens: 32 },
   })
+  let detail = { answer: answer.said, posts }
+  if (answer.status != 200) {
+    // Tell a stale or failed key snapshot apart from a provider routing
+    // failure. Read the overlay first and never include the keys themselves.
+    let held = !!keysOn(v.env).OPENAI_MODELS_KEY
+    let stored = await platformKeys(v.env).then(
+      (keys) => Boolean(keys.OPENAI_MODELS_KEY),
+      () => 'read failed',
+    )
+    Object.assign(detail, { modelsKey: { held, stored } })
+  }
   assertEquals(
     [answer.status, answer.said.response],
     [200, 'Welcome.'],
-    JSON.stringify(answer.said),
+    JSON.stringify(detail),
   )
 
   // A turn naming a release takes the price the catalogue holds now.
