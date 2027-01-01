@@ -352,16 +352,19 @@ let gathered = (
                 let next: Eid[] = []
                 for (let id of held) {
                   let b = by.get(id)
+                  // A topic first: a project is its own topic and keeps a
+                  // board, and containing it lists it rather than delivering
+                  // its rows.
+                  if (b?.[TOPIC] && !b[PERSONA]) {
+                    if (!undecided(b)) topics.set(id, b)
+                    continue
+                  }
                   if (b?.[TOOL]) {
                     tools.set(id, b)
                     continue
                   }
                   if (b?.[QUERY]) {
                     queries.set(id, b)
-                    continue
-                  }
-                  if (b?.[TOPIC] && !b[PERSONA]) {
-                    if (!undecided(b)) topics.set(id, b)
                     continue
                   }
                   // `seen` holds the persona itself, so a cycle of

@@ -373,3 +373,12 @@ test('a topic in the glossary is not also a Read, and folds in once', () => {
     'q1',
   ]]])
 })
+
+test('a project that is a topic is listed, its board not delivered', () => {
+  let g = graph(
+    { ...topic('p9', 'Site', 'a project'), board: { query: '.task' } },
+    link('n1', 'contains', 'p9'),
+  )
+  let worn = now(g, 'n1')!
+  assertEquals([shape(worn.topics), ids(worn.queries)], [['p9'], []])
+})
