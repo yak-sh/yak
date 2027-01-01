@@ -576,7 +576,9 @@ test('a letter nobody answers is kept once for members, where the space has no f
   let rows = await read(person, true)
   assertEquals(rows.map((b) => b.entity.eid), [unvouched])
   assertEquals(unvouchedAgain, unvouched)
-  assertEquals((rows[0].mail as { from: string }).from, 'vic@example.com')
+  let { from, verified } = rows[0].mail as { from: string; verified?: boolean }
+  // Its domain signed it (DKIM), and nothing vouched for its From address.
+  assertEquals([from, verified], ['vic@example.com', false])
   assertEquals(rows[0].doc, {
     title: 'Hall hours',
     body: 'When does the hall open?',

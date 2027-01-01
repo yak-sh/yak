@@ -134,7 +134,9 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       files.push(await host.keepFile(space, one))
     }
     let id = requestId(space.eid, messageId(mail))
-    let signed = arrival.verified ?? mail.verified
+    // `verified` in this store says the From address was vouched for, which
+    // DKIM alone (`mail.verified`) does not.
+    let signed = arrival.verified ?? mail.vouched
     let said = extra.whole ? words(mail) : spoken(mail)
     let received: Bundle = inbound(mail, {
       eid: id,
