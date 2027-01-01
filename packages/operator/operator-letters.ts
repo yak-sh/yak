@@ -138,7 +138,9 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
     // DKIM alone (`mail.verified`) does not.
     let signed = arrival.verified ?? mail.vouched
     let said = extra.whole ? words(mail) : spoken(mail)
-    let received: Bundle = inbound(mail, {
+    // Kept in one case, so what matches the address finds every letter to it.
+    let to = mail.to.trim().toLowerCase()
+    let received: Bundle = inbound({ ...mail, to }, {
       eid: id,
       text: said,
       ...arrival.reply ? { reply: arrival.reply } : {},

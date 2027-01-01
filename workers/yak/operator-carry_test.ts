@@ -85,10 +85,15 @@ await g.apply([{
   },
 }], { trusted: true })
 
-let letter = (id: string, from: string, dmarc: string): Inbound => {
+let letter = (
+  id: string,
+  from: string,
+  dmarc: string,
+  at = to,
+): Inbound => {
   let headers = new Headers({
     From: from,
-    To: to,
+    To: at,
     Subject: 'Soup',
     'Message-ID': `<${id}>`,
     'Content-Type': 'text/plain',
@@ -97,7 +102,7 @@ let letter = (id: string, from: string, dmarc: string): Inbound => {
   })
   return {
     from,
-    to,
+    to: at,
     headers,
     raw: new Response(
       [...headers].map(([k, v]) => `${k}: ${v}`).join('\r\n') +
@@ -111,7 +116,13 @@ let arrives = async (...said: Parameters<typeof letter>) =>
 let hers = await arrives('hers', 'ada@example.com', 'pass')
 await arrives('hers', 'ada@example.com', 'pass')
 let forged = await arrives('forged', 'ada@example.com', 'fail').catch((e) => e)
-let stranger = await arrives('stranger', 'bo@example.com', 'fail')
+let stranger = await arrives(
+  'stranger',
+  'bo@example.com',
+  'fail',
+  // An address is the same however its sender capitalised it.
+  to.replace('adas', 'Adas'),
+)
 await service.drain()
 
 let id = (row: Bundle) => String((row.mail as Comp).message_id)
