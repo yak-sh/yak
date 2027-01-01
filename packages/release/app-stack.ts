@@ -250,7 +250,14 @@ export let holding = async (
     '@yaks/blob': { read },
     '@yaks/member': {
       guard: (host: Pick<Host, 'vocab' | 'me'>) =>
-        appGuard(eid, host.vocab, vocab, { level: level(host.me), holder }),
+        appGuard(eid, host.vocab, vocab, {
+          level: level(host.me),
+          holder,
+          commands: () =>
+            Object.keys(
+              commandsOf(source, vocab, slug, host.vocab.all, manifestFile),
+            ),
+        }),
     },
   }
   return {

@@ -26,6 +26,7 @@ import {
 import type { Vocab, VocabDoc } from '@yaks/vocab'
 import { instrumentEid } from '@yaks/platform/instrument'
 import { noticeComponents } from '@yaks/mail/notices-vocab'
+import { toolEid } from '@yaks/tools/result'
 import { APP_ROLES, FRIEND_READER, PASSES } from '@yaks/platform/names'
 export { sessionAccess } from './app-session-access.ts'
 
@@ -281,6 +282,45 @@ export let FLOORS: Floors = {
   shell_job: 'editor',
 }
 
+/** The platform's words whose rows make the store act as itself, past the
+ * floors its writer is held to. Each asks an editor, and the owner in a
+ * visitor's own store. An app that declared a word of its own by one of these
+ * names, before the platform did, keeps its own rules for it.
+ *
+ *   form, question       a completed sign-up sends the form's words to the
+ *                        address answered. A visitor signs up to the app's
+ *                        forms and makes none.
+ *   build, built,        an answer to a build's call is written out as rows
+ *   output, result       with no floor asked, and a call with a result never
+ *                        runs.
+ *   agent_step           work for the person's own agent to do
+ *   watch                its query is read as the store reads, and what it
+ *                        found is written on the row
+ *   hearing              hears a recording at the space's expense: asked
+ *                        through ./api/speech/hear, which checks the budget
+ *   decision             asks the app's people in their Updates
+ *   work_review_handoff  a prompt for an Operator's conversation
+ *   refund_request,      a refund, which the platform writes
+ *   refund_retry
+ *   lease                who holds a duty of the store's
+ */
+let ACTS = [
+  'form',
+  'question',
+  'build',
+  'built',
+  'output',
+  'result',
+  'agent_step',
+  'watch',
+  'hearing',
+  'decision',
+  'work_review_handoff',
+  'refund_request',
+  'refund_retry',
+  'lease',
+]
+
 /**
  * The floors a visitor stands below in a store of their own (@yaks/visits/visits),
  * where the door makes them its editor: the letter that would leave under the
@@ -326,6 +366,9 @@ export let uploadFloor = (manifest: VocabDoc): Floor | undefined => {
  * assertEquals(floorsOf({}, true).deliver, 'owner')
  * assertEquals(floorsOf({ models: 'open' }, true).using, undefined)
  * assertEquals(floorsOf({ blob: { floor: 'editor' } }).attachment, 'editor')
+ * assertEquals([floorsOf({}).form, floorsOf({}, true).form], ['editor', 'owner'])
+ * let own = { $defs: { question: { component: true } } }
+ * assertEquals(floorsOf(own).question, undefined)
  * ```
  */
 export let floorsOf = (manifest: VocabDoc, visit = false): Floors =>
@@ -335,6 +378,12 @@ export let floorsOf = (manifest: VocabDoc, visit = false): Floors =>
       ...(uploadFloor(manifest) ? { attachment: uploadFloor(manifest) } : {}),
       ...(visit ? VISITING : {}),
       ...Object.fromEntries(
+        ACTS.filter((name) => {
+          let own = manifest.$defs?.[name]
+          return !own || own.extends === true
+        }).map((name) => [name, visit ? 'owner' : 'editor']),
+      ),
+      ...Object.fromEntries(
         noticeComponents(manifest).map((name) => [name, 'editor']),
       ),
     }).filter(([k]) => !(manifest.models == 'open' && k == 'using')),
@@ -343,8 +392,10 @@ export let floorsOf = (manifest: VocabDoc, visit = false): Floors =>
 /** The rows an open app's visitor writes only inside a row of their own: a
  * line of a transcript, since after an entry with `using` every line asks for
  * a model's turn the space pays for. A visitor's lines, and so the turns they
- * ask for, stay in transcripts they started. */
-let WITHIN = { entry: 'session' }
+ * ask for, stay in transcripts they started. A call or a transcript answers
+ * the row its `source` names, so a visitor's names only rows of their own: one
+ * naming an owner's build would answer it, or fail it. */
+let WITHIN = { entry: 'session', call: 'source', session: 'source' }
 
 /** How often an open app's visitor may ask its models for a turn: a line of a
  * transcript that is not a `notice`, once a second from one browser, however
@@ -377,6 +428,9 @@ export let appGuard = (
     holder?: Parameters<typeof appRoles>[0]['holder']
     /** The clock a pass's window is read against (@yaks/member/passes). */
     now?: () => number
+    /** the names of the app's own commands now, the only tools a visitor's
+     * stored `call` may name */
+    commands?: () => string[]
   },
   visit = false,
 ): Plugin => {
@@ -387,6 +441,13 @@ export let appGuard = (
     instrumentFloor: visit,
     floors: floorsOf(manifest, visit),
     within: WITHIN,
+    naming: {
+      comp: 'call',
+      prop: 'to',
+      floor: visit ? 'owner' : 'editor',
+      admits: (to) =>
+        (standing.commands?.() ?? []).some((name) => toolEid(name) == to),
+    },
     ...manifest.models == 'open' && !visit ? { asking: ASKING } : {},
     named: (writer) => !!standing.holder?.(writer)?.passes?.length,
     ...standing,

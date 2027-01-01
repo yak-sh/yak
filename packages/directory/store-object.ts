@@ -1686,6 +1686,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
       ignore: this.#vouches.stale,
       now: () => this.#now(),
       kernel: () => this.#kernelWrites.running(),
+      commands: () => Object.keys(readTools(this.#get('tools') || '{}')),
     })
 
   // What a facet may know about this store (@yaks/store/stored), over the graph

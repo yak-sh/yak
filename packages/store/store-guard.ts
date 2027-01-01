@@ -24,6 +24,8 @@ export type StoreGuardHost = {
   /** the grant rows a standing has outlived */
   ignore: (row: Bundle) => boolean
   now: () => number
+  /** the names of the app's own commands now */
+  commands: () => string[]
   /** whether the batch running now came in at the kernel's door */
   kernel: () => boolean
 }
@@ -51,6 +53,7 @@ export let storeGuard = (
     },
     ignore: host.ignore,
     now: host.now,
+    commands: host.commands,
   }
   let plugin = appGuard(app, vocab, manifest, standing)
   let guard = plugin.hooks?.precondition

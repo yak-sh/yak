@@ -561,6 +561,13 @@ Its clock is `_asked{at}`, server-owned, on the instrument's entity, or on the
 app for writers with no `via`. Deleting that entity ends the instrument's asks
 rather than clearing its clock. Members and owners are not held to it.
 
+## `naming`: what a visitor's reference may name
+
+`naming` (`{comp, prop, floor, admits}`) refuses a writer below `floor` a
+reference that `admits` says no to. An app's store sets it on `call.to`, so an
+`open` app's visitor may store a call to one of the app's own commands and to
+none of the platform's tools, whose answers are written with no floor asked.
+
 ## Visitors add, and change only their own rows
 
 A visitor (an anonymous caller, a viewer, a stranger signed in to an `open` app)

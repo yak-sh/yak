@@ -59,7 +59,14 @@ import {
   pacesIn,
   pacing,
 } from './pace.ts'
-import { edits, type Floors, type Level, stands, writes } from './words.ts'
+import {
+  edits,
+  type Floor,
+  type Floors,
+  type Level,
+  stands,
+  writes,
+} from './words.ts'
 
 /** Which app a guard decides for, and whose roster governs it. */
 export type Guard = Where & {
@@ -81,6 +88,16 @@ export type Guard = Where & {
    * at the account's expense. A row created in the same batch is the
    * principal's own. */
   within?: Record<string, string>
+  /** a reference a principal below `floor` may point only at what `admits`
+   * says: `{ comp: 'call', prop: 'to', floor: 'editor', admits }` keeps an
+   * `open` app's visitor to calling the app's own commands, where a stored call
+   * to a tool of the platform's would act with its answer unchecked. */
+  naming?: {
+    comp: string
+    prop: string
+    floor: Floor
+    admits: (eid: Eid) => boolean
+  }
   /** how often a principal holding no writing level may add a row that asks
    * something at the account's expense, by its instrument across every row */
   asking?: Asking
@@ -314,6 +331,22 @@ export let guarding = (where: Guard): Hook => {
             let comp = short(floors, principal, level, bundles)
             if (comp) {
               throw new Denied(who, where.app, floors[comp], 'write', comp)
+            }
+            let { naming } = where
+            if (naming && !stands(principal, level, naming.floor)) {
+              for (let b of bundles) {
+                let to = (b[naming.comp] as Comp | null | undefined)
+                  ?.[naming.prop]
+                if (to != null && !naming.admits(String(to))) {
+                  throw new Denied(
+                    who,
+                    where.app,
+                    naming.floor,
+                    'write',
+                    naming.comp,
+                  )
+                }
+              }
             }
             let via = writer.via
             let deleted = bundles.filter(dead).map((b) => b.entity.eid)
