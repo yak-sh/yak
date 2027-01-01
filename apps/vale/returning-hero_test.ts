@@ -46,7 +46,7 @@ function storePage(likely?: string) {
     }]),
     {
       connect: () => socket as unknown as WebSocket,
-      fetch: async () => Response.json([]),
+      fetch: () => Promise.resolve(Response.json([])),
       timer: () => {},
     },
   )
