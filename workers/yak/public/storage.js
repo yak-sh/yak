@@ -55,7 +55,9 @@
         headers: { 'content-type': 'application/json' },
         body,
         keepalive,
-      }).catch(() => {})
+        // Read to its end: a browser can count an unread answer as a request
+        // still open, and a page with one never looks idle.
+      }).then((r) => r.text()).catch(() => {})
     }
     let later = () => {
       if (saves && !timer) timer = setTimeout(() => send(false), 50)
