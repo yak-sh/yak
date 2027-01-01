@@ -58,12 +58,7 @@ import {
   payerOf,
   planOf,
 } from './plan-rows.ts'
-import {
-  type Ceiling,
-  FILE_PRICE_SAID,
-  PAST_RATE_SAID,
-  share,
-} from './standing.ts'
+import { type Ceiling, FILE_PRICE_SAID, PAST_RATE_SAID } from './standing.ts'
 
 /** What the page says beside the rows: whose it is, which space, and the zone
  * the space answers under. */
@@ -103,7 +98,7 @@ export let billingView = (
     h('p', { role: 'status', key: message }, message)
   ) ?? [],
   planCard(view, rows.plan, rows.payer, period),
-  rows.allowances ? allowances(view, rows.allowances) : null,
+  rows.allowances ? allowances(view, rows.allowances, rows.plan.tier) : null,
 ]
 
 let hostOf = (view: BillingView): Host => ({ APEX: view.apex })
@@ -517,25 +512,14 @@ let billedLine = (plan: PlanCard, payer?: Payer) => {
     )
 }
 
-// Each allowance as the Billing page names it, how its figures read, and what
-// a person needs to know about counting it.
+// Each allowance as the Billing page names it and how its figures read.
+// Request units and compute seconds are an agent's to read, in app_list
+// (./standing.ts `gauged`): a person has nothing to decide by them.
 let ALLOWANCES: [Ceiling, string, (n: number) => string, string][] = [
   ['apps', 'Apps', count, ''],
-  [
-    'requests',
-    'Request units',
-    count,
-    'Visitors are always served, past it too.',
-  ],
   ['bytes', 'App data', size, ''],
   ['files', 'Photos and files', size, ''],
   ['emails', 'Emails', count, 'Sent and received.'],
-  [
-    'seconds',
-    'Compute seconds',
-    count,
-    'The sandbox, and compiling at deploy.',
-  ],
 ]
 
 // One allowance as a row: its name, how much of it is used, and, from four
@@ -559,45 +543,64 @@ let gaugeRow = (name: string, figure: string, hint: string, part: number) =>
       : null,
   )
 
-// The Billing page's month (T-131895): every allowance the space answers to
-// and how much of it is used, with its budget for models and voice.
-let allowances = (view: BillingView, month: Allowances) => {
+// A part of the month's AI use in words, the nearest of these.
+let PARTS: [number, string][] = [
+  [0.1, 'About a tenth'],
+  [0.25, 'About a quarter'],
+  [1 / 3, 'About a third'],
+  [0.5, 'About half'],
+  [2 / 3, 'About two thirds'],
+  [0.75, 'About three quarters'],
+  [0.9, 'Most'],
+]
+
+let partSaid = (part: number) =>
+  part <= 0
+    ? 'None'
+    : part >= 1
+    ? 'All'
+    : part < 0.05
+    ? 'A little'
+    : PARTS.reduce((a, b) =>
+      Math.abs(b[0] - part) < Math.abs(a[0] - part) ? b : a
+    )[1]
+
+// The Billing page's month (T-131895): what the space holds, its emails and
+// its AI use. A paid plan's AI use is sold in dollars, so it is said in them;
+// the Free plan's is said without an amount, as its plan card says it.
+let allowances = (view: BillingView, month: Allowances, tier: Tier) => {
   let rows = ALLOWANCES.filter(([what]) => month.limits[what])
     .map(([what, name, read, hint]) => {
       let g = month.limits[what]!
-      // Request units are read by the hourly sweep, so before its first
-      // reading of the month there is no figure, and zero would be a claim.
-      let figure = what == 'requests' && !month.read
-        ? `None counted yet this month, of ${read(g.limit)}`
-        : `${read(g.used)} of ${read(g.limit)}`
-      return gaugeRow(name, figure, hint, g.used / g.limit)
+      return gaugeRow(
+        name,
+        `${read(g.used)} of ${read(g.limit)}`,
+        hint,
+        g.used / g.limit,
+      )
     })
-  let { spent, held, estimated, limit } = month.budget
-  let drawn = [
-    `${share(spent, limit)} used`,
-    held ? `${share(held, limit)} held by calls still running` : '',
-    estimated
-      ? `${share(estimated, limit)} estimated, which doesn’t count`
-      : '',
-  ].filter(Boolean).join(', ')
-  let read = month.read ? `, last read at ${month.read.slice(11, 16)} UTC` : ''
+  let { spent, limit } = month.budget
+  let part = limit ? spent / limit : 0
+  let whole = paid(tier) && limit >= 1
+    ? amount(Math.round(limit) * 100)
+    : 'allowance'
   return h(
     Card,
     {
       ...heading(billingSections.month),
       subtitle: `What ${
         spaceHost(hostOf(view), view.space.slug)
-      } has used since the 1st, counted hourly${read}. Each starts again on the 1st, except what the space holds.`,
+      } has used. Emails and AI use start again on the 1st.`,
     },
     h(
       Rows,
       { as: 'ul' },
       rows,
       gaugeRow(
-        'Models and voice',
-        drawn,
-        'Your Operator’s and your apps’ models and voices, from this space’s budget.',
-        limit ? (spent + held) / limit : 0,
+        'AI use',
+        `${partSaid(part)} of this month’s ${whole}`,
+        '',
+        part,
       ),
     ),
   )

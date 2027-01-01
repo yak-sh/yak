@@ -15,13 +15,11 @@ import type { Payments } from '@yaks/host/payments'
 import { sentence } from '@yaks/dashboard/page-parts'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { Space } from '@yaks/platform/directory-types'
-import { walkTo } from '@yaks/platform/platform-helpers'
 import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { Billing } from './billing-host.ts'
 import { billedTo, planCard, type Reward } from './billing.ts'
-import { split } from './budget.ts'
-import { budget, monthOf, spent } from './meter.ts'
+import { budget } from './meter.ts'
 import {
   checkout,
   invoice,
@@ -134,26 +132,16 @@ export let planRead = async (
 /** The month of `space` against its allowances, as rows; `apps` counts the
  * apps its owner sees. */
 export let allowancesRead = async (
-  dir: Pick<Directory, 'withBudget' | 'unmeasured'>,
+  dir: Pick<Directory, 'withBudget'>,
   space: Space,
   apps: () => Promise<number>,
 ): Promise<Bundle[]> => {
   let month = await readPart(
     async () => {
       let count = await apps()
-      let now = new Date()
-      let [paying, unsure] = await Promise.all([
-        dir.withBudget(space),
-        dir.unmeasured(walkTo(space.slug, space.eid), monthOf(now)),
-      ])
-      let draw = budget(paying, now)
       return allowancesRow(space.eid, {
         limits: gauges(space, count),
-        budget: {
-          ...split(draw.spent, unsure.get(space.eid)),
-          limit: draw.limit,
-        },
-        read: spent(space).at || null,
+        budget: budget(await dir.withBudget(space)),
       })
     },
     report(space, 'read billing usage'),

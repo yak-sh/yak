@@ -994,9 +994,7 @@ test('billing shows the space’s allowances', async () => {
     let text of [
       'Nothing is billed.',
       '0 of 5',
-      'Models and voice',
-      'from this space’s budget',
-      '0% used',
+      'None of this month’s allowance',
       '30 of 100',
     ]
   ) assertStringIncludes(html, text)

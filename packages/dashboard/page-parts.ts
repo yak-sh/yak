@@ -73,7 +73,7 @@ export let billingSections: {
   month: section(
     'this-month',
     'This month',
-    'usage budget limits models voice',
+    'usage budget limits AI models voice emails storage',
   ),
 }
 export let sellingSections: {

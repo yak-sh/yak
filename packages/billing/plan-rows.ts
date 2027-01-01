@@ -6,7 +6,7 @@
  *   space's plan, and whom the payment provider bills. No store holds them:
  *   the page graph's door answers each line as a server read of the space and
  *   its provider, and reads it again as the space's directory row moves.
- * - `allowances{space, limits, budget, read}`: the space's month against its
+ * - `allowances{space, limits, budget}`: the space's month against its
  *   allowances, which the directory answers from the space's row as a read of
  *   the person, live.
  * - `overageCap{space, cap}`, `filesExtra{space, gb}`,
@@ -26,13 +26,10 @@ import type { Ceiling, Gauge } from './standing.ts'
 import planJson from './vocab/plan.vocab.json' with { type: 'json' }
 
 /** The space's month: each allowance it answers to and how much of it is
- * used, its model budget, and when the hourly sweep last read them. */
+ * used, and its AI budget, counting what running calls hold. */
 export type Allowances = {
   limits: Partial<Record<Ceiling, Gauge>>
-  /** `spent` is measured; holds draw on the limit beside it, and estimates
-   * draw nothing */
-  budget: Budget & { held: number; estimated: number }
-  read: string | null
+  budget: Budget
 }
 
 /** What the Billing page draws from each line. */

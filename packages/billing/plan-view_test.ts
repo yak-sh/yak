@@ -196,10 +196,9 @@ test('billing shows each allowance and whom it bills', () => {
     emails: { used: 12, limit: 100 },
     seconds: { used: 90, limit: 3_600 },
   }
-  let month = (read: string | null = '2026-11-03T14:00:00.000Z') => ({
+  let month = (spent = 0.05, limit = 0.2) => ({
     limits,
-    budget: { spent: 0.05, held: 0, estimated: 0, limit: 0.2 },
-    read,
+    budget: { spent, limit },
   })
   let view = { space: { eid: 'e', slug: 'ada', title: 'Ada’s kitchen' } }
   let one = said(view, {
@@ -216,29 +215,27 @@ test('billing shows each allowance and whom it bills', () => {
     'Get the Plus plan',
     cost('plus', 'month'),
     'Nothing is billed.',
-    'last read at 14:00 UTC',
     '3 of 5',
-    '41,000 of 50,000',
     '12 of 100',
-    '25% used',
-    // Four fifths of request units is near; all of the files is at the limit.
-    'Near the limit',
+    'About a quarter of this month’s allowance',
+    // All of the files is at the limit.
     'At the limit',
   )
-  has(
-    said(view, {
-      allowances: {
-        ...month(),
-        budget: { spent: 0.05, held: 0.02, estimated: 0.1, limit: 0.2 },
-      },
-    }),
-    '25% used, 10% held by calls still running, 50% estimated, which doesn’t count',
-  )
-  has(
-    said(view, { allowances: month(null) }),
-    'None counted yet this month, of 50,000',
-  )
+  // An agent reads these, in app_list.
+  for (let gone of ['Request units', 'Compute seconds', 'UTC']) {
+    equal(one.includes(gone), false, gone)
+  }
   let paying = plan({ tier: 'plus', known: true, provider: 'Paybox' })
+  for (
+    let [spent, limit, text] of [
+      [0, 8, 'None of this month’s $8'],
+      [0.1, 8, 'A little of this month’s $8'],
+      [4.2, 8, 'About half of this month’s $8'],
+      [7, 8, 'Most of this month’s $8Near the limit'],
+      [8, 8, 'All of this month’s $8At the limit'],
+      [30, 107.6, 'About a quarter of this month’s $108'],
+    ] as const
+  ) has(said(view, { plan: paying, allowances: month(spent, limit) }), text)
   has(
     said(view, {
       plan: paying,

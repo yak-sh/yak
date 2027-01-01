@@ -115,13 +115,6 @@
           "$id": "urn:uuid:9da2f7fb-fd7c-4178-a7f7-7b9605af24de",
           "type": "object"
         },
-        "read": {
-          "$id": "urn:uuid:3e40c7e9-3c71-4f1c-b292-2bae606b3779",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "missing": {
           "$id": "urn:uuid:4ca893c1-42d9-47d4-9247-5ef4f904c3a2",
           "type": "string"
