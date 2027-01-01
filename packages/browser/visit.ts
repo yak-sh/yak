@@ -1111,6 +1111,19 @@ let WEBGL_PROBE = `for (let Canvas of [HTMLCanvasElement, OffscreenCanvas]) {
 }`
 class NoWebGL extends Error {}
 
+// A loop keeps the `requestAnimationFrame` it started with, as `frameLoop` in
+// @yaks/stage does, so replacing the global later would not stop it. A lab
+// preview's page gets one that can be stopped (STILL), before its scripts run.
+let STOPPABLE = `{
+  let ask = globalThis.requestAnimationFrame
+  let still = false
+  if (ask) {
+    globalThis.requestAnimationFrame = (frame) =>
+      still ? 0 : ask.call(globalThis, frame)
+    globalThis.yakStill = () => still = true
+  }
+}`
+
 // How long a preview goes on asking for a draft that answers 202 with a
 // Retry-After, from the first such answer: its link while a build runs. A
 // deploy can land between the build app_preview waited for and the browser's
@@ -1775,8 +1788,8 @@ let revealed = async (
 
 // A page that draws WebGL on the CPU can hold its thread for most of every
 // frame, and axe-core gives the thread back between its rules. The pictures
-// are taken by now, so the page's own animation loop asks for no more frames.
-let STILL = 'void (globalThis.requestAnimationFrame = () => 0)'
+// are taken by now, so the page's own animation loop gets no more frames.
+let STILL = 'void globalThis.yakStill?.()'
 
 // The page diagnostics and the audit have their own deadlines. The short reads
 // come first, so an audit that stalls or breaks costs none of them, and a
@@ -2173,6 +2186,7 @@ let loaded = async (
       let settle = view.settle ? settling(page, time, data) : undefined
       signal.throwIfAborted()
       if (probe) await page.evaluateOnNewDocument(WEBGL_PROBE)
+      if (lab && audit !== false) await page.evaluateOnNewDocument(STOPPABLE)
       await page.setViewport(viewport(view))
       signal.throwIfAborted()
       await throttled(page, view, url)

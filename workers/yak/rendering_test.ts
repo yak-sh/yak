@@ -121,6 +121,8 @@ let page = (
     webgl?: 'load' | 'press'
     /** Cloudflare has no lab session to give. */
     noLab?: boolean
+    /** The window what runs in each new document sees. */
+    window?: object
   } = {},
 ) => {
   let log: string[] = []
@@ -150,11 +152,13 @@ let page = (
         ),
     }
     for (let script of scripts.splice(0)) {
-      new Function('HTMLCanvasElement', 'OffscreenCanvas', 'console', script)(
-        Canvas,
-        class extends Canvas {},
-        said,
-      )
+      new Function(
+        'HTMLCanvasElement',
+        'OffscreenCanvas',
+        'console',
+        'globalThis',
+        script,
+      )(Canvas, class extends Canvas {}, said, options.window ?? {})
     }
     new Canvas().getContext('webgl2')
   }
@@ -1563,20 +1567,28 @@ test("a preview drawn on the CPU stops the page's animation after its picture an
   let time = clock()
   let win = { requestAnimationFrame: (_: () => void) => 1 }
   let pictured = false
+  // A loop keeps the function it started with, as `frameLoop` does.
+  let kept = win.requestAnimationFrame
   let p = page({
     webgl: 'load',
+    window: win,
     main: (expression) => {
-      if (!expression.includes('requestAnimationFrame')) return axe(expression)
+      if (!expression.includes('yakStill')) return axe(expression)
       assert(pictured)
       return new Function('globalThis', `return ${expression}`)(win)
     },
-    // The page's frames hold its thread for as long as it asks for them.
+    // The page's frames hold its thread for as long as it is given them.
     world: (expression) =>
-      expression.includes('axe.run(document') &&
-        win.requestAnimationFrame(() => {})
+      expression.includes('axe.run(document') && kept(() => {})
         ? new Promise(() => {})
         : axe(expression),
   })
+  let { goto } = p.p
+  p.p.goto = async (...args) => {
+    let loaded = await goto(...args)
+    kept = win.requestAnimationFrame
+    return loaded
+  }
   let { screenshot } = p.p
   p.p.screenshot = (...args) => (pictured = true, screenshot(...args))
   let result = await capture(
