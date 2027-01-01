@@ -57,7 +57,8 @@ async (addresses) => {
     handles,
     sources: slugs.flatMap((slug) => {
       let read = (q: unknown) => few(() => operator(slug, String(q)))
-      return [{ read }, {
+      return [{ name: slug, read }, {
+        name: slug,
         read: () => [],
         messages: () =>
           alertsTo(read, [...people.map((p) => p.entity.eid), ...handles]),

@@ -201,6 +201,30 @@ export let threadOf = (
   }
 }
 
+/// messageIn({ messages: [{ eid: 'da998311-c6aa-8000-8000-000000000001' }] }, '#da998311c6')?.eid -> 'da998311-c6aa-8000-8000-000000000001'
+/// messageIn({ messages: [{ eid: 'da998311-c6aa-8000-8000-000000000001' }] }, 'da998311c6')?.eid -> 'da998311-c6aa-8000-8000-000000000001'
+/// messageIn({ messages: [{ eid: 'da998311-c6aa-8000-8000-000000000001' }] }, '#ffffffffff') -> undefined
+/** The one message `id` names: its eid, or the handle a thread's reader sees
+ * it under, with or without the `#`. */
+export let messageIn = <M extends { eid: string }>(
+  t: { messages: M[] },
+  id: string,
+): M | undefined => {
+  let whole = t.messages.find((m) => m.eid == id)
+  let start = id.replace(/^#/, '').replaceAll('-', '').toLowerCase()
+  if (whole || !/^[0-9a-f]{6,}$/.test(start)) return whole
+  let hits = t.messages.filter((m) =>
+    m.eid.replaceAll('-', '').startsWith(start)
+  )
+  return hits.length == 1 ? hits[0] : undefined
+}
+
+/** Whether an agent opened this thread, an Operator or a connector, so its
+ * answers go to that agent. What a person sent from a page is their own. */
+export let byAgent = (
+  t: Pick<Thread, 'page' | 'agent' | 'recipient'>,
+): boolean => !t.page && !!(t.agent || t.recipient)
+
 /** Who answers a thread. */
 export let team = (t: Thread): string => forApp(t) ? 'App support' : 'yaks.app'
 

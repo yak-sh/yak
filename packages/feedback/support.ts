@@ -33,16 +33,17 @@ import { joined, line, sub } from '@yaks/query'
 import { forApp } from './routing.ts'
 import type { Capture } from './page.ts'
 import {
+  byAgent,
   type Message,
   noted,
   type Thread,
   threadOf,
   transcript,
 } from './thread.ts'
-import { type Bundle, mint, minted } from '@yaks/graph'
+import { type Bundle, type Comp, mint, minted } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { Stale, token } from '@yaks/graph/guard'
-import { reviewing, seen } from '@yaks/mail/sent'
+import { reviewing, seal, seen } from '@yaks/mail/sent'
 import { link as linked } from '@yaks/edge'
 import {
   FEEDBACK,
@@ -460,6 +461,59 @@ let historyOf = (t: Thread) => ({
       .map((eid) => ({ entity: { eid } }))
     : [],
 })
+
+/** The mark an answer in this thread passes back once its writer has read the
+ * thread ({@link answerAfter}); null while it needs none. */
+export let markFor = (t: Thread): string | null => {
+  let history = historyOf(t)
+  return history.rows.length ? seal(history) : null
+}
+
+/** One answer the platform gave in another thread. */
+export type Earlier = {
+  eid: string
+  thread: string
+  title: string
+  words: string
+  at: string
+}
+
+/** For a thread an agent opened, what support told the same space in its other
+ * threads in the last week, oldest first: what that agent has already heard.
+ * A thread said in no space reads its person's other threads. Null for a
+ * person's own thread, whose history is everything they were sent. */
+export let earlier = async (
+  store: Pick<Meta, 'query'>,
+  t: Thread,
+): Promise<Earlier[] | null> => {
+  if (!byAgent(t)) return null
+  let of = t.space
+    ? line`.comment.target.report.space=${t.space}`
+    : t.person
+    ? line`.comment.target.support.person=${t.person}`
+    : null
+  if (!of) return []
+  let rows = (await store.query(
+    line`${
+      sub(of)
+    }&!support&.created.at>=7-days-ago&.order=created.at&.fields=comment.target,doc.body,created.at`,
+  )).map((r) => ({
+    eid: r.entity.eid,
+    thread: String((r.comment as Comp).target),
+    words: String((r.doc as Comp | undefined)?.body ?? ''),
+    at: String((r.created as Comp).at),
+  })).filter((m) => m.thread != t.eid)
+  if (!rows.length) return []
+  let threads = await store.query(
+    line`.entity.eid=${[
+      ...new Set(rows.map((m) => m.thread)),
+    ]}&.fields=doc.title`,
+  )
+  let titles = new Map(
+    threads.map((r) => [r.entity.eid, (r.doc as Comp | undefined)?.title]),
+  )
+  return rows.map((m) => ({ ...m, title: String(titles.get(m.thread) ?? '') }))
+}
 
 /** Post an admin answer or return mail's review without storing anything.
  * The next answer has one id for the set of preceding answers. If two calls

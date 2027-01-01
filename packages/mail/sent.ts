@@ -45,6 +45,9 @@ export let CHANNELS: Channel[] = [
 export type Source = {
   read: (q: Built) => Bundle[] | Promise<Bundle[]>
   vocab?: Vocab
+  /** Which store this is, such as a space's slug, where a reader opens one of
+   * its messages by naming it; none for the reader's own graph. */
+  name?: string
   /** A recipient-scoped source that already supplies the whole messages. */
   messages?: () => Promise<Bundle[]>
 }
@@ -78,8 +81,13 @@ export let when = (b: Bundle): string =>
  * addresses or numbers, and those addresses and numbers by channel. */
 export type Reach = { eids: Eid[]; at: Map<Channel, string[]> }
 
-/** What a person was sent and said back, oldest first, and who they are. */
-export type History = { rows: Bundle[]; reach: Reach }
+/** What a person was sent and said back, oldest first, and who they are.
+ * `kept` names the store holding each message from a named source. */
+export type History = {
+  rows: Bundle[]
+  reach: Reach
+  kept?: Map<Eid, string>
+}
 
 /** Who `handles` name, in every store: eids, addresses (with an `@`) or
  * numbers (starting `+`), in any mix, widened to every row wearing the same
@@ -211,6 +219,9 @@ export let sentTo = async (
       b != null
     ) as Bundle[],
     reach,
+    kept: new Map(
+      kept.flatMap((p) => p.k.name ? [[p.b.entity.eid, p.k.name]] : []),
+    ),
   }
 }
 

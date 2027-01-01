@@ -10,13 +10,21 @@
 import { screenshot } from '@yaks/feedback/page'
 import { r2RawObjects } from '@yaks/platform/bucket'
 import { vouched } from '@yaks/platform/caller'
-import { context, placed, type Thread, transcript } from '@yaks/feedback/thread'
+import {
+  context,
+  messageIn,
+  placed,
+  type Thread,
+  transcript,
+} from '@yaks/feedback/thread'
 import { placesOf } from '@yaks/directory/commit-place'
 import {
   answerAfter,
   appAddress,
+  earlier,
   link,
   listed,
+  markFor,
   read,
   reportedApp,
 } from '@yaks/feedback/support'
@@ -153,10 +161,19 @@ async (req: Request, env: E): Promise<Response> => {
   if (!form && said('screenshot')) {
     return screenshot(t.page?.screenshot, r2RawObjects(env.BLOBS))
   }
-  if (!form) return Response.json(await shown(env, dir, show, t))
-  let reply_to = said('reply_to')
-  if (reply_to && !t.messages.some((m) => m.eid == reply_to)) {
-    return no(400, 'no_message', `no message ${reply_to} in ${eid}`)
+  // A reader who may answer next gets what they should have read first: the
+  // thread's mark, and what support already told the space an agent wrote from.
+  if (!form) {
+    let [thread, told] = await Promise.all([
+      shown(env, dir, show, t),
+      earlier(store, t),
+    ])
+    return Response.json({ ...thread, seen: markFor(t), earlier: told })
+  }
+  let named = said('reply_to')
+  let reply_to = named && messageIn(t, named)?.eid
+  if (named && !reply_to) {
+    return no(400, 'no_message', `no message ${named} in ${eid}`)
   }
   let words = said('text') ?? '', fix = said('fix')
   let complete = said('complete') == 'true'

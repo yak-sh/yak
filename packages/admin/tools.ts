@@ -1,4 +1,4 @@
-import { supportHistory } from './support-history.ts'
+import { supportReview } from './support-history.ts'
 // Platform operations run as the selected yaks.app connection. Without --as,
 // connections computes the person's own account, else the oldest sign-in.
 
@@ -1140,26 +1140,26 @@ export let runs = (
         let t = await supportNow(at.bearer, thread)
         return [said(call, conversation(t))]
       }
-      let checked = !helper && host.correspondence && await (async () => {
-        let t = await supportNow(at.bearer, thread)
-        return supportHistory(
+      let draft = [
+        text,
+        named && `Fix: ${named}`,
+        complete && 'Mark the thread completed.',
+      ].filter(Boolean).join('\n')
+      let reviewed = (history: string) => [{
+        ...said(call, history),
+        ...valued(call, { review: true }),
+      }]
+      let checking = async (mark?: string) =>
+        supportReview(
           host,
           graph,
-          [t.who?.email ?? '', t.who?.phone ?? ''],
-          [
-            text,
-            named && `Fix: ${named}`,
-            complete && 'Mark the thread completed.',
-          ].filter(Boolean).join('\n'),
-          seen,
+          await supportNow(at.bearer, thread),
+          draft,
+          mark,
         )
-      })()
-      if (checked && checked.review) {
-        return [{
-          ...said(call, checked.review),
-          ...valued(call, { review: true }),
-        }]
-      }
+      let checks = !helper && !!host.correspondence
+      let checked = checks ? await checking(seen) : undefined
+      if (checked?.review) return reviewed(checked.review)
       let t = await supportAnswer(at.bearer, thread, {
         text,
         reply_to,
@@ -1169,11 +1169,9 @@ export let runs = (
         complete,
         seen: checked ? checked.threadMark : seen,
       })
+      // Somebody answered between the read and the write: read it all again.
       if ('review' in t) {
-        return [{
-          ...said(call, checked ? checked.carry(t.review) : t.review),
-          ...valued(call, { review: true }),
-        }]
+        return reviewed((checks && (await checking()).review) || t.review)
       }
       // The owner's copy of what the person was told (./support-copy.ts).
       let copies = await copying(options, graph, t)

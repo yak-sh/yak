@@ -466,11 +466,23 @@ live kernel release. These facts are checked when the thread is read, including
 immediately after posting. If either check is unavailable, the thread says so;
 the reply is still posted as written.
 
-If the thread already has a platform answer, a write returns the conversation,
-the draft, and a `seen` mark without posting or closing the thread. Read the
-earlier answers and revise or drop the draft if it repeats them. To post, repeat
-the command with `--seen <mark>`. If an answer arrived in the meantime, the
-command shows the updated conversation and returns a new mark.
+A write first returns one review, without posting or closing the thread, when
+the thread has a platform answer or its reader was sent something lately. It
+holds the whole conversation, what that reader was sent, the draft and one
+`seen` mark:
+
+- The answer to a thread an agent opened, such as an Operator's report, goes to
+  that agent. The review lists what support told the same space in other threads
+  in the last week.
+- For a person's own thread, it lists the last week of letters, texts and alerts
+  they were sent (or their last 10), with their replies.
+
+Each message is listed by date and title, and each other thread once, by its
+latest answer. The few closest to the thread's subject are shown whole, and the
+review says how to open the others. Revise or drop the draft if it repeats
+something. To post, repeat the command with `--seen <mark>`. If an answer
+arrived in the meantime, the command shows the updated conversation and returns
+a new mark.
 
 ### The owner's copy
 

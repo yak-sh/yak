@@ -9,6 +9,8 @@ export type Correspondence = (
 ) => Promise<{
   handles: string[]
   sources: (Pick<Graph, 'read'> & {
+    /** which store it is, where a reader opens a message by naming it */
+    name?: string
     /** the whole messages, from a source that already picked them */
     messages?: () => Promise<Bundle[]>
   })[]

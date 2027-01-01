@@ -704,6 +704,18 @@ export type SupportThread = {
     test?: boolean
   }
   completed: { at: string | null; by: string | null } | null
+  /** read alone: the mark an answer passes back once the thread is read, null
+   * while it needs none */
+  seen?: string | null
+  /** read alone, for a thread an agent opened: what support told its space in
+   * other threads in the last week, oldest first */
+  earlier?: {
+    eid: string
+    thread: string
+    title: string
+    words: string
+    at: string
+  }[] | null
   messages?: {
     eid: string
     words: string

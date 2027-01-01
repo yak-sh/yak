@@ -613,6 +613,46 @@ test('a support follow-up shows the previous answers before posting or closing',
   equal(after.messages.at(-1)?.fixes, [draft.fix])
 })
 
+test('a thread an agent opened is read with what support told its space, and reply_to takes a handle', async () => {
+  let { cookie } = await helped()
+  let agent = connector(k, undefined, await bearerFor(k, cookie))
+  let opened = async (text: string) =>
+    (await feedback(agent, { app: 'board', text })).value
+  let first = await opened('The moon is upside down.')
+  await support({ thread: first.thread, text: 'The moon is turned.' })
+  let second = await opened('The sun is square.')
+  let at = async (thread: string) =>
+    (await k.at(k.host, `/api/support?thread=${thread}`, {
+      headers: { cookie: k.owner.cookie },
+    })).json()
+  let read = await at(second.thread)
+  equal(read.seen, null)
+  let told = read.earlier.find((m: { thread: string }) =>
+    m.thread == first.thread
+  )
+  equal(told.words, 'The moon is turned.')
+  ok(told.title)
+  ok(!read.earlier.some((m: { thread: string }) => m.thread == second.thread))
+  ok((await at(first.thread)).seen)
+
+  let said = (await feedback(agent, { thread: second.thread, text: 'Still.' }))
+    .value.messages.at(-1)!.message
+  let handle = said.replaceAll('-', '').slice(0, 10)
+  for (let reply_to of [handle, `#${handle}`]) {
+    let r = await acknowledge({ thread: second.thread, text: 'Ok.', reply_to })
+    equal((await r.json()).messages.at(-1).reply_to, said)
+  }
+  equal(
+    (await support({
+      thread: second.thread,
+      text: 'No.',
+      reply_to: '#ffffffffff',
+    }))
+      .status,
+    400,
+  )
+})
+
 test('nobody else reads a thread, and nobody writes its owner', async () => {
   let { thread } =
     (await feedback(agent, { app: 'board', text: 'Mine alone.' }))
