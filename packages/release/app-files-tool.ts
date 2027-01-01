@@ -702,7 +702,6 @@ let operated = async (
   let facts = () =>
     Promise.all([
       lent.directory.members(space),
-      writes(),
       lent.directory.given(app),
       of ? lent.directory.appAt(of) : null,
       of ? lent.directory.deploys({ eid: of }) : [],
@@ -710,7 +709,9 @@ let operated = async (
   let facing: ReturnType<typeof facts> | undefined
   let around = () => facing ??= facts()
   let outside = async (files: Files, said: Version[] = []) => {
-    let [members, rows, given, source, theirs] = await around()
+    let [members, given, source, theirs] = await around()
+    if (who.administrative && !members.includes(person)) return true
+    let rows = Object.keys(files).length ? await writes() : []
     return fromOutside(
       {
         person,
@@ -813,11 +814,10 @@ let operated = async (
   }
   if (op == 'list') {
     around().catch(() => {})
-    let [d, notes, head, rows, working] = await Promise.all([
+    let [d, notes, head, working] = await Promise.all([
       draft(),
       lent.directory.deployNotes(app),
       lent.directory.deployHead(app),
-      writes(),
       filing.working?.({ space, app, who }),
     ])
     let live = head.live
@@ -838,9 +838,16 @@ let operated = async (
     // Each open draft as who holds it, which paths it changed and since
     // when: the presence of everyone else editing the app (D-414), which
     // nobody locks.
-    let wrote = (eid: string) => rows.filter((w) => w.draft == eid)
     let of = d.of
     let others = (await drafts()).filter((o) => o.eid != of?.eid)
+    let edits = new Map(
+      await Promise.all(
+        others.map(async (o) =>
+          [o.eid, await lent.directory.written(app, o.eid)] as const
+        ),
+      ),
+    )
+    let wrote = (eid: string) => eid == of?.eid ? d.rows : edits.get(eid) ?? []
     let names = new Map(
       await Promise.all(
         [...new Set(others.flatMap((o) => o.by ? [o.by] : []))].map(
