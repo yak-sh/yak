@@ -310,31 +310,25 @@ let pages = (page: Page, { sky, yak }: Scenery): IdentityPages => {
             : null,
         ),
       ),
-      at.providers?.length
-        ? h(
-          Fragment,
-          null,
-          h('p', { className: 'Note' }, 'Or'),
-          at.providers.map((p) =>
+      at.providers?.length ? h('p', { className: 'Note' }, 'Or') : null,
+      h(
+        'div',
+        { className: 'Door_Ways' },
+        at.providers?.map((p) =>
+          h(
+            Form,
+            { key: p.name, method: 'post', action: beginPath(p.name) },
+            carried(at.q ?? null, at.back),
             h(
-              Form,
-              {
-                key: p.name,
-                method: 'post',
-                action: beginPath(p.name),
-              },
-              carried(at.q ?? null, at.back),
-              h(
-                Button,
-                { type: 'submit' },
-                h('span', { dangerouslySetInnerHTML: { __html: p.logo } }),
-                ` Continue with ${p.title}`,
-              ),
-            )
-          ),
-        )
-        : null,
-      passkeyForm(at.q ?? null, at.back, !at.providers?.length),
+              Button,
+              { type: 'submit' },
+              h('span', { dangerouslySetInnerHTML: { __html: p.logo } }),
+              ` Continue with ${p.title}`,
+            ),
+          )
+        ),
+        passkeyForm(at.q ?? null, at.back, !at.providers?.length),
+      ),
       invite && !at.join
         ? h(
           'p',

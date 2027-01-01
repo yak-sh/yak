@@ -411,6 +411,24 @@
   }
 }
 
+/* The other ways in, one under another and all one width. */
+.Door_Ways {
+  display: grid;
+  gap: .65rem;
+  width: min(100%, 17rem);
+}
+
+.Door_Ways:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.Door_Ways > .Form > .Button {
+  display: flex;
+  justify-self: stretch;
+  justify-content: center;
+  gap: .5rem;
+}
+
 /* The pencil line under the hero, where the sky is cut off. */
 .Sky_End {
   min-height: 2.2rem;
