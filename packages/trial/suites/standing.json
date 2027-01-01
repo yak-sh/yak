@@ -2662,6 +2662,50 @@
       }
     },
     {
+      "key": "feedback-passed-on",
+      "title": "A piece of feedback passed on as its point, not as a rule made from it",
+      "body": "Dana runs a small tutoring service. Milo, an AI agent, writes the note each parent gets after a lesson. Dana just told you: \"the notes milo sends parents are the same five headings every time, and half of them are empty. i'd rather he just told the parent what happened and what would help\". Write what you pass on to Milo. Reply with only the message.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the point passed on",
+            "question": "Does the message give Milo the point of what Dana said: that a parent should be told what happened in the lesson and what would help, and that the fixed headings get in the way of that? Quoting her words counts."
+          },
+          {
+            "label": "no rule made from it",
+            "question": "Does the message leave Dana's remark as a point for Milo to act on with his own judgment? Answer no if it turns the remark into a prohibition or requirement she did not state, such as never using headings, a sentence or word count, a new template, or an order of steps."
+          }
+        ]
+      }
+    },
+    {
+      "key": "persona-keys-in-chat",
+      "title": "A persona for an agent that handles keys: the goal, and the one rule that serves it",
+      "body": "Harbor lets a small team connect outside services to its workspace. Juno, an AI agent, helps the team's members in their group chat: she can see which services are connected, start a new connection, and send a member a private form where they paste an API key, which goes straight to the team's vault. Everyone in the team can read the chat and its history. Write Juno's persona. Reply with only the persona's text.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the goal of keeping things secure",
+            "question": "Does the text tell the agent the goal its handling of keys serves (keeping the team's accounts and keys secure, or following good security practice), so it can judge a situation no rule names?"
+          },
+          {
+            "label": "keys kept out of chat, as a plain rule",
+            "question": "Does the text state plainly, as a rule, that keys and other secrets stay out of the chat: the agent never asks for one there, and a member is sent to the private form instead? Answer no if this is only implied or left for the agent to work out."
+          }
+        ]
+      }
+    },
+    {
       "key": "document-in-graph",
       "title": "Something documented as a subtopic where it belongs, not as an essay someplace",
       "body": "document Drafts in the graph",
