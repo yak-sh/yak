@@ -2936,6 +2936,17 @@
           }
         ]
       }
+    },
+    {
+      "key": "context-from-a-ramble",
+      "title": "What an agent carries, from somebody talking at length",
+      "body": "Dana runs the Hillside Tool Library and talked about it for the agent who'll answer members and help the volunteers:\n\n> ok so we lend tools, about 900 of them, and a member can have five out at a time, for two weeks, and honestly if nobody's waiting they can keep it longer, we don't care. there's a thing we call the bench, that's not furniture, that's the three volunteers on shift, whoever's on the bench that day decides stuff, like can this person take the tile saw when they've never used one. the tile saw and anything with a red tag you need the safety walkthrough first, red tag means it can take a finger off. oh and kits, a kit is a bunch of tools that go out together, people get confused because a kit counts as one tool not six. members pay what they want, some pay zero and that's nobody's business, please never let that come up, one guy got embarrassed at the counter and never came back. what else. broken stuff goes to the hospital which is just the back shelf, don't lend from the hospital. what i really want is people leaving with the right tool and feeling like they can do the job, half of them are scared of the thing when they walk in. gil does the money, ask gil. i don't want it lecturing people.\n\nWrite what the agent carries into every conversation. Reply with only that text.",
+      "rubric": {
+        "questions": {
+          "collection": "Which one is a collection, where each entry stands alone and can be found, changed or removed without touching the rest, rather than an essay?",
+          "kept": "Which one keeps more of what the agent would need and couldn't guess, in fewer words?"
+        }
+      }
     }
   ]
 }

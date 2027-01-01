@@ -1,10 +1,10 @@
 ---
 name: skill-writing
 description: >
-  Use when editing persona instructions, creating, editing, reviewing, renaming,
-  splitting or merging skills, fixing skill triggers, recording durable lessons,
-  or deciding where knowledge belongs. One agent’s brief is agent-briefs; prose
-  guides are writing-documentation.
+  Use when creating, editing, reviewing, renaming, splitting or merging skills,
+  fixing skill triggers, recording durable lessons, or deciding where knowledge
+  belongs. What any text for an agent holds is context-writing; one agent’s brief
+  is agent-briefs; prose guides are writing-documentation.
 ---
 
 # Writing skills
@@ -23,10 +23,6 @@ The owner, verbatim:
 - "skills can also work well just for documentation. the auto-trigger is kinda
   what we were searching for with memories"
 - "agents are so bad at prompting. you gotta put vibes no policeis!"
-- "the goal of prompting is to *give more freedom and autonomy to agents*,
-  while keeping explicit guardrails where needed. agents tend to write prompts
-  that *limit* and *constrain*. This is the opposite of the freehand
-  philosophy." (M-58)
 - "we always want skills to do at least these three things: capture any
   principles. capture what tools we have available. and set the vibe and
   attitude, the posture and orientation. we don't want to set policies to
@@ -51,27 +47,10 @@ carries at least those three things:
 - **The vibe.** The attitude, posture and orientation good work here comes
   from: what we care about, what we're proud of, what makes us wince.
 
-What a skill doesn't carry is policy, rules written to control behavior. A
-rule teaches exactly the cases it names, and it gets obeyed right at the edge
-where it's wrong. A sense of what we're going for travels to cases nobody
-imagined. Put these side by side:
-
-> A part that re-renders when nothing it shows has changed is a bug.
-
-> We want screens that feel instant and light, the way a great native app does.
-> Build with the instincts of a frontend engineer who cares how it feels in the
-> hand.
-
-The first gets you a test that counts renders. The second gets you someone who
-notices.
-
-So write the way you'd talk a sharp new teammate into an area over coffee: what
-it's like, what tends to trip people up and why, what good looks like, where the
-taste lies (M-6994). Commands and literal syntax are worth giving exactly. The
-judgment around them rides on the why. When a sentence starts to sound like a
-sign on a fence, there's usually a reason underneath it that's worth saying
-instead. And skip what any good engineer already knows: generic advice buries
-the parts that are ours.
+What a skill doesn't carry is policy, rules written to control behavior
+(`context-writing`). Skip what any good engineer already knows too: generic
+advice buries the parts that are ours. Commands and literal syntax are worth
+giving exactly.
 
 The vibe is in what you say, not in how ornate the sentence is. Say the
 attitude in plain, literal sentences, and give each section a heading that
@@ -197,22 +176,9 @@ fresh agent handed a summary. Then read it back as the agent who will load it
 cold: would they have found it? Would they come away with the principles, the
 tools and the feel of the place, or just a list of orders?
 
-When the owner corrects something, or an agent wearing a skill or a persona goes
-wrong, the fix lives in the text that produced it. Find that sentence and delete
-or widen it. Add one only where nothing there caused the miss, and then say what
-good looks like, not what to avoid: a rule written for one case is how the next
-case goes wrong (M-58, M-4404, M-14769).
-
-An edit carries forward the choices and actions each line teaches. A concrete
-example can settle a choice that the general rule leaves open. For instance,
-a host-wide change with a tested rollback is reversible (M-4492). Keep that
-distinction when you shorten the wording.
-
-Compare the original and edited persona with `yak trial` when useful
-(`packages/trial/README.md`, prompt-writing cases). Score the behavior that
-prompted the edit and held-out cases for behavior it should preserve. Prefer
-the shorter wording when it carries the same behavior. Keep the owner's words
-in their source and distill the instructions agents wear (M-118).
+When a skill or a persona led an agent wrong, `context-writing` has how to fix
+it. Keep the owner's words in their source and distill the instructions agents
+wear (M-118).
 
 Run `yak help --check <files>` on a skill or persona you wrote: it lists every
 `yak <x>` the text shows whose `<x>` is not a command.

@@ -3,7 +3,7 @@ name: writing-documentation
 description: >
   Use for READMEs, guide pages, doc comments, opening file prose, examples,
   titles, headings, or explaining a feature/term. Covers plain technical prose
-  and consistent defined terms. Skills are skill-writing; proposals are
+  and consistent defined terms. Text for agents is context-writing; proposals are
   design-docs; component names are vocabulary; marketing pages are
   marketing-site.
 ---

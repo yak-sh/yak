@@ -3,8 +3,9 @@ name: agent-briefs
 description: >
   Use when delegating work, filing an agent task, sending a running agent more
   input, stopping or rebriefing one, or reviewing its report. Covers
-  Agent/SendMessage, codex exec, session_spawn and yak session new. Native
-  session operation is native-sessions; owner-facing proposals are design-docs.
+  Agent/SendMessage, codex exec, session_spawn and yak session new. What the
+  words hold is context-writing; native session operation is native-sessions;
+  owner-facing proposals are design-docs.
 ---
 
 # Briefing an agent
@@ -24,25 +25,9 @@ for an agent running in our own harness, `testing` and `end-to-end-checks` are
 how the agent will prove what it did, and what every agent in an area should
 know belongs in that area's skill (`skill-writing`), not in a longer brief.
 
-## A brief is a prompt
-
-The owner, on prompting: "agents are so bad at prompting. you gotta put vibes no
-policeis!", and "the goal of prompting is to *give more freedom and autonomy to
-agents*, while keeping explicit guardrails where needed" (M-58). Briefs are
-where we prompt most, so it's truest here. Hand an agent a list of orders and it
-does exactly what they name, right up to the edge where they're wrong. Hand it
-what should be true, why the owner wants it, and what good looks like, and it
-makes the calls neither of you foresaw. It is usually the same model as you and
-already knows the craft you're tempted to explain: name what to attend to ("use
-good game design principles"), not the book.
-
-So write a brief the way you'd hand work to a sharp colleague over a desk:
-here's what should be true when you're done, here's why it matters to him,
-here's where things are, here's how you'll know it works, here's what I need
-back. Say how the result should feel (instant, calm, obvious to a stranger), not
-only what it must pass. Commands, ids and syntax stay exact; the judgment around
-them rides on the why, and a "never" in your brief usually has a reason under it
-that would serve the agent better.
+Write it as `context-writing` says: what should be true when it's done, why it
+matters to him, where things are, and what you need back. Commands, ids and
+syntax stay exact.
 
 ## Which agent
 
@@ -96,11 +81,9 @@ that can drift. His words: "let's not do data-modeling just off-the-cuff like
 that in briefs. let the agents research and design the data-model. that's their
 job".
 
-**Guardrails only where a mistake can't be undone**: one shape after the change
-(M-17871), no yaks app brought down, fail closed, a package boundary it mustn't
-cross. The persona and the skills carry the rest, and repeating them buries what
-matters. When a run comes back wrong, find the line of the brief (or the skill)
-that produced it and delete or widen it before you add another.
+**What can't be undone here**: one shape after the change (M-17871), no yaks app
+brought down, fail closed, a package boundary it mustn't cross. The persona and
+the skills carry the rest.
 
 **Pointers, not copies**: the task, the design, shas, files, memory ids. A
 pointer stays true; a pasted excerpt goes stale.
