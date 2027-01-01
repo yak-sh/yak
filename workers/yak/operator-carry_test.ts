@@ -104,6 +104,7 @@ await g.apply([{
     match: '$l .mail, !mail, !deliver',
     write: [],
     when: 'write',
+    shipped: true,
   },
 }], { trusted: true })
 
@@ -180,9 +181,9 @@ test('each letter to the address reaches the machine once, and starts no turn he
 })
 
 let refused: [string, () => Bundle][] = [
-  ['a step', () => ({
-    entity: { eid: mint() },
-    step: { match: '$e .entry', write: [] },
+  ['a system step, rewritten', () => ({
+    entity: { eid: step },
+    step: { match: '$e .entry' },
   })],
   ['a changed step', () => ({ entity: { eid: step }, doc: { title: 'x' } })],
   ['a deleted step', () => ({ entity: { eid: step }, $delete: true })],

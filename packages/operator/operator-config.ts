@@ -52,6 +52,8 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
     // Rules kept as rows, such as one that carries new letters to a machine.
     {
       use: '@yaks/workflow',
+      // A person's step acts as them (./operator-stored-step.ts).
+      with: { authored: true },
       facets: ['vocab', 'graph', 'effects'],
       words: [
         'step',

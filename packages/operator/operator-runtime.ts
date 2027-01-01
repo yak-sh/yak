@@ -138,6 +138,8 @@ import { writes } from '@yaks/member'
 import { connectedClients } from '@yaks/connections/mcp'
 import { refuse } from '@yaks/tools/arguments'
 import { rowQuery } from '@yaks/reach/wanted'
+import { handlers as stepping } from '@yaks/workflow'
+import { stepAs } from './operator-stored-step.ts'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { transferEmail } from '@yaks/directory/app-transfer-tool'
 import { HEED_OPERATOR } from '@yaks/store/door'
@@ -3290,6 +3292,16 @@ export let runtime = <
     // A helper on its person's machine stopped here is stopped there, and words
     // it is given here are said there (@yaks/operator/operator-machine-helper).
     fx.handle({
+      // A person's step acts as them, at the seat they hold when it runs.
+      ...stepping(g.vocab, {
+        authored: true,
+        as: async (person) => {
+          let at = await spaceOf(store)
+          return at
+            ? stepAs(store, person, await dir().role({ eid: at }, person))
+            : null
+        },
+      }),
       text_post: operatorTexts(env, store, dir),
       operator_machine_stop: async (event) => {
         let { stopOnMachine } = await import(

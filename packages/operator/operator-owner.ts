@@ -73,10 +73,11 @@ export const OWNED: [string, string, string?][] = [
   ): [string, string, string] => [name, 'assignee', 'filed']),
 ]
 /** What names its person only where the property is there: a memory of theirs,
- * and a text sent for them, beside texts that name nobody. */
+ * a text sent for them, beside texts that name nobody, and a step they set. */
 export const NAMED: [string, string][] = [
   ['operator_memory', 'person'],
   ['text', 'for'],
+  ['step', 'author'],
 ]
 /** What is nobody's to read as a person: the store's own tally of what every
  * person's conversations spent (@yaks/spend). */

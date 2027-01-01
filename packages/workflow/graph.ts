@@ -8,7 +8,7 @@ import { type Authored, type Report, workflows } from './run.ts'
  * step that cannot run is the host's to report. */
 export let plugins = (
   host: { report?: Report } = {},
-  options: Pick<Authored, 'authored'> = {},
+  options: Pick<Authored, 'authored' | 'author'> = {},
 ): Plugin[] => [
   workflows(host.report, options),
 ]

@@ -164,8 +164,12 @@ ship is then held to its author:
 - It always runs after the commit, `when: 'write'` included, so a bad output
   never refuses somebody else's write.
 - An author with no access writes nothing, and the run fails saying so.
-- Words its match brought into a conversation are marked `heard`
-  ([@yaks/session](../session)), never taken as its author's own.
+- Words its match brought into a conversation, a comment or a knock are marked
+  `heard` ([@yaks/session](../session)), never taken as its author's own. Where
+  `as` answers `heard: true`, all its words are.
+
+A host whose agents write for people gives `plugins()` `author(actor, tx)`,
+which says whom a writer writes for.
 
 A shipped step, and every step in a store without `authored`, runs as described
 above. `workflow_rerun` reads and writes as whoever calls it.

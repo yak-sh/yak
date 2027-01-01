@@ -8,6 +8,7 @@
  */
 import type { Source } from '@yaks/mail/sent'
 import type { Graph, Storage } from '@yaks/graph'
+import { writesFor } from './operator-stored-step.ts'
 import type { Vocab } from '@yaks/vocab'
 import type { Meta } from '@yaks/sqlite'
 import type { Extension } from '@yaks/sql'
@@ -166,6 +167,8 @@ export let operatorBinding = (bound: Bound): {
         ? { ...options, ...bound.embedding }
         : plugin == '@yaks/wake'
         ? { ...options, run: true, singleOwner: true }
+        : plugin == '@yaks/workflow'
+        ? { ...options, author: writesFor }
         : plugin == '@yaks/operator'
         ? { ...options, lent: () => doors, marks: bound.marks }
         : plugin == '@yaks/durable-object' && bound.bells

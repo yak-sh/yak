@@ -36,18 +36,24 @@ const ANSWERS = [
   'cancelled',
 ]
 
-// What sends rows out of the store or acts on every row in it. A step matches
-// rows whoever they are, so one a member wrote could copy another person's.
-const MOVES = ['step', 'step_due', 'carry']
+// What sends rows out of the store.
+const MOVES = ['carry']
+
+// A step of the system's own. A person's acts only as them
+// (./operator-stored-step.ts).
+let ours = (b: Bundle | undefined) => {
+  let step = b?.step as Comp | null | undefined
+  return !!step && (!step.author || step.shipped === true)
+}
 
 let wants = (b: Bundle | undefined) =>
   (b?.watch as Comp | null | undefined)?.carry === true
 
-/** Only a trusted write makes or changes a step, a delivery or a subscription
- * that wants rows themselves (its person may end it), or
- * says a letter's From address was vouched for (`mail.verified`) and what such
- * a letter says: the machine a letter is carried to takes its word for who
- * wrote it. */
+/** Only a trusted write changes the system's steps, makes or changes a
+ * delivery or a subscription that wants rows themselves (its person may end
+ * it), or says a letter's From address was vouched for (`mail.verified`) and
+ * what such a letter says: the machine a letter is carried to takes its word
+ * for who wrote it. */
 export let carrying = (): Plugin => ({
   name: 'operator-carrying',
   authorize: (bundles, tx, _err, context) => {
@@ -62,7 +68,7 @@ export let carrying = (): Plugin => ({
       )
     ) throw altered()
     let touched = bundles.filter((b) =>
-      dead(b) || ['mail', 'doc', 'wake', 'watch'].some((c) => c in b)
+      dead(b) || ['mail', 'doc', 'wake', 'watch', 'step'].some((c) => c in b)
     )
     if (!touched.length) return bundles
     let says = new Set(
@@ -77,7 +83,7 @@ export let carrying = (): Plugin => ({
       ]),
       (rows) => {
         if (
-          rows.some((b) => b?.step || b && says.has(b.entity.eid) && wants(b))
+          rows.some((b) => ours(b) || b && says.has(b.entity.eid) && wants(b))
         ) throw unmoved()
         if (
           rows.some((b) =>
@@ -93,8 +99,8 @@ export let carrying = (): Plugin => ({
 
 let unmoved = () =>
   new Refused(
-    'Only the system writes a step, a delivery, or a subscription that ' +
-      'sends rows to a machine, here.',
+    'Only the system changes its own steps, or writes a delivery or a ' +
+      'subscription that sends rows to a machine, here.',
   )
 
 let altered = () =>
