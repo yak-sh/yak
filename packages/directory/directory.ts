@@ -3246,6 +3246,11 @@ export let directoryRows = (rows: {
           sub(draft ? line`&.written.draft=${draft}` : NONE)
         }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by,written.commit`,
       ),
+    // An indexed marker for a draft's current contents, not its history.
+    draftHead: async (app: App, draft: string) =>
+      (await one(
+        line`.written.app=${app.eid}&.written.draft=${draft}&.order=-written.at&.limit=1&.fields=written.at`,
+      ))?.entity.eid ?? null,
     // What every row an app's history keeps names, and no more: each write's
     // path, the shas it left and replaced, when, and in which draft. The
     // daily sweep marks from every app's whole history (written.ts

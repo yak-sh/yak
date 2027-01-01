@@ -1236,6 +1236,27 @@ export let appPreviews = <E extends PreviewEnv>(
     })
   }
 
+  // The directory still admits every request. The marker names the already
+  // built files without replaying all of the draft's writes for each asset.
+  let draftAsset = (space: Space, app: App, of: AppDraft) =>
+    `${space.store}/.draft-builds/${app.eid}/${of.eid}.json`
+  let assetRevision = (
+    app: App,
+    of: AppDraft,
+    link: string,
+    head: string | null,
+    toolkit: string,
+  ) =>
+    JSON.stringify([
+      app.source,
+      app.version,
+      app.commit,
+      of.commit,
+      link,
+      head,
+      toolkit,
+    ])
+
   /** The app as a draft stands now, built for the link where no isolate has
    * served this state before, or as released once it is closed; or as an
    * earlier `release` shipped it, built the same way over the live rows. */
@@ -1289,6 +1310,41 @@ export let appPreviews = <E extends PreviewEnv>(
         }),
         script: app.script,
         worker: app.worker ?? '',
+      }
+    }
+    let raw = r2RawObjects(ctx.env.BLOBS)
+    let key = draftAsset(space, app, of)
+    let [head, toolkit] = await Promise.all([
+      ctx.dir.draftHead(app, of.eid),
+      maker(ctx.env),
+    ])
+    let revision = assetRevision(app, of, link, head, toolkit)
+    if (staticFile) {
+      let kept = await raw.read(key).then((bytes) =>
+        bytes && JSON.parse(decode(bytes)!) as {
+          revision: string
+          source: string
+          state: Built
+        }
+      ).catch((error) => {
+        caught(error, { request: 'read draft asset build', app: app.eid })
+        return null
+      })
+      if (kept?.revision == revision && !kept.state.worker) {
+        let candidate = previewing(
+          space,
+          app,
+          link,
+          kept.state.output ?? buildOf(kept.source, toolkit),
+          mount,
+          of.branch,
+          { draft: of.eid },
+          kept.state,
+        )
+        candidate.files = `${kept.source}/private`
+        return kept.state.frontend
+          ? { ...candidate, frontend: kept.state.frontend }
+          : candidate
       }
     }
     let drafted = ctx.clock?.since()
@@ -1375,6 +1431,21 @@ export let appPreviews = <E extends PreviewEnv>(
         candidate,
         who,
       )
+    }
+    if (!state.worker) {
+      // A write during a paged history read can change the snapshot. Do not
+      // publish it under the earlier head. The next page can publish its build.
+      ctx.dir.reread()
+      try {
+        if (await ctx.dir.draftHead(app, of.eid) == head) {
+          await raw.put(
+            key,
+            encode(JSON.stringify({ revision, source, state })),
+          )
+        }
+      } catch (error) {
+        caught(error, { request: 'keep draft asset build', app: app.eid })
+      }
     }
     return state.frontend
       ? { ...candidate, frontend: state.frontend }

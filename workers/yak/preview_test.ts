@@ -506,6 +506,7 @@ test('the link follows the draft: each write is told to its pages and served on 
   let at = (path = '') => kernel(new Request(new URL(path, link)), env)
   let page = await (await at()).text()
   ok(page.includes(`data-yak-draft="${draft}"`), page)
+  equal(await (await at('style.css')).text(), 'body { color: plum }')
   let sent = await heard(draft)
   await write('style.css', 'body { color: tomato }')
   await write(

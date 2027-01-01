@@ -58,6 +58,10 @@ for (
       writes[1],
     ]],
     ['.written.app=notes&.written.draft=late&.order=written.at&.limit=5', late],
+    [
+      '.written.app=notes&.written.draft=late&.order=-written.at&.limit=1&.fields=written.at',
+      late.slice(-1),
+    ],
   ] as const
 ) {
   test(`${query} reads a page from an existing write history`, async () => {
