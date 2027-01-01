@@ -410,7 +410,11 @@ addEventListener('pagehide', (e) => {
   chatTriggers.abort()
   chat?.close()
 })
-let m = map(h.panels.map, (to) => g.travel(to, camp.known()), fine ? v : undefined)
+let m = map(
+  h.panels.map,
+  (to) => g.travel(to, camp.known()),
+  fine ? v : undefined,
+)
 let p = pack(h.panels.bag, {
   wear: g.wear,
   take: g.take,

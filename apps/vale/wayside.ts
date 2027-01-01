@@ -374,7 +374,11 @@ let crossroadKind = (land: string) => {
 }
 
 /** The same roof site drawn by the scenery, tested only for a visible point. */
-export const chartShelter = (v: Vale, land: string, show: (at: Spot) => boolean) => {
+export const chartShelter = (
+  v: Vale,
+  land: string,
+  show: (at: Spot) => boolean,
+) => {
   if (crossroadKind(land) != 'roof') return undefined
   const at = arriveOf(land)
   return show(at) && roofPosts(v, land, at).length >= 3 ? at : undefined

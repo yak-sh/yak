@@ -39,8 +39,12 @@
   transform-origin: top left;
 }
 
-.Map_Trails { pointer-events: none; }
-.Map_Trails[hidden] { display: none; }
+.Map_Trails {
+  pointer-events: none;
+}
+.Map_Trails[hidden] {
+  display: none;
+}
 
 .Map_Key,
 .Map_Condition {
@@ -49,7 +53,9 @@
   font-size: 0.72rem;
 }
 
-.Map_Key { margin-top: 0.2rem; }
+.Map_Key {
+  margin-top: 0.2rem;
+}
 
 .Map_Return {
   border-radius: 50%;
