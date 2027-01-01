@@ -1,7 +1,6 @@
 /**
  * A text as a model is given it, in its parts, with a margin beside each:
- * `<Printed><Printed.Sheet>` holds `Printed.Part`s, each its `Text` (the words as printed,
- * in the code face, on a sheet of their own) and its `Margin` (what a page
+ * `<Printed><Printed.Sheet>` holds `Printed.Part`s, each its `Prose` (formatted on a sheet) or `Text` (verbatim, in the code face) and its `Margin` (what a page
  * says about that part, in the page's own type: its cost, where it came
  * from, its controls). The sheet runs unbroken down the text column, so the
  * printed words read as one document and nothing in the margin reads as part
@@ -27,6 +26,7 @@ import { createElement as h } from 'react'
 import { block, type Part } from './el.ts'
 import type { Colors, Specimen } from './theme.ts'
 import { Diff } from './Diff.ts'
+import { Body } from './Body.ts'
 
 /** A printed text, in parts, each with its margin. */
 export let Printed:
@@ -35,6 +35,7 @@ export let Printed:
     | 'Sheet'
     | 'Part'
     | 'Text'
+    | 'Prose'
     | 'Margin'
     | 'Fact'
     | 'Rule'
@@ -47,16 +48,19 @@ export let Printed:
     Sheet: 'div',
     Part: 'section',
     Text: 'pre',
+    Prose: Body,
     Margin: 'aside',
     Fact: 'span',
-    Rule: 'div',
+    Rule: Body.Rule,
     Proposal: 'div',
     Line: 'button',
     Peek: 'div',
     Label: 'span',
   })
 
+let Prose = Printed.Prose
 Printed.Line = toggle(Printed.Line)
+Printed.Prose = (props) => h(Prose, { ...props, mod: 'flow' })
 
 /** What it is, in a line. */
 export let description =
@@ -70,6 +74,7 @@ export let sheet = (c: Colors): Styles => ({
   Printed_Sheet: { gap: true },
   Printed_Part: { block: true },
   Printed_Text: { fg: c.text },
+  Printed_Prose: { fg: c.text },
   Printed_Margin: { fg: c.muted, indent: 2 },
   Printed_Fact: { block: true, spaced: true },
   Printed_Rule: { fg: c.dim },
@@ -80,8 +85,19 @@ export let sheet = (c: Colors): Styles => ({
   Printed_Label: { fg: c.caution, italic: true },
 })
 
-let { Sheet, Part: P, Text, Margin, Fact, Rule, Proposal, Line, Peek, Label } =
-  Printed
+let {
+  Sheet,
+  Part: P,
+  Text,
+  Prose: Formatted,
+  Margin,
+  Fact,
+  Rule,
+  Proposal,
+  Line,
+  Peek,
+  Label,
+} = Printed
 
 let margin = (cost: string, from: string) =>
   h(
@@ -106,10 +122,25 @@ export let specimens = (): Specimen[] => [
         h(
           P,
           {},
-          h(Text, {}, '# N-1 Graph common persona\n\nOne graph, many doors.'),
+          h(
+            Formatted,
+            {},
+            h(Body.Heading, {}, 'Graph common persona'),
+            h(Body.Paragraph, {}, 'One graph, many doors.'),
+            h(
+              Body.Unordered,
+              {},
+              h(
+                Body.Item,
+                {},
+                h(Body.Link, { href: '/Q-81' }, 'Stack'),
+                h(Body.Unordered, {}, h(Body.Item, {}, 'Plugin')),
+              ),
+            ),
+          ),
           margin('12 tokens', 'its own words'),
         ),
-        h(Rule, {}, '---'),
+        h(Rule, {}),
         h(
           P,
           { mod: 'pending' },
@@ -129,14 +160,14 @@ export let specimens = (): Specimen[] => [
           ),
           margin('19 tokens', 'M-58, the owner’s words'),
         ),
-        h(Rule, {}, '---'),
+        h(Rule, {}),
         h(
           P,
           { mod: 'gone' },
           h(Text, {}, '# M-4522 A rule nobody needs\n\nSay it twice.'),
           margin('11 tokens', 'proposed out'),
         ),
-        h(Rule, {}, '---'),
+        h(Rule, {}),
         h(
           P,
           {},

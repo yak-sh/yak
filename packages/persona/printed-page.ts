@@ -4,8 +4,8 @@
  * prints for a session wearing it, composed by `wear` over what the page
  * holds, and drawn in the parts `printed` splits it into (./voice.ts), so
  * what shows in full is what an agent gets in full and a Read shows as the
- * one line it is given. It sits on its own sheet in the code face
- * (@yaks/ui `Printed`); everything the page says about it (what each part
+ * one line it is given. It renders as Markdown on a sheet
+ * (@yaks/ui `Printed`), with the exact source available separately; everything the page says about it (what each part
  * costs, where it came from, what it holds up, its controls) is in the
  * margin beside it, in the page's own type.
  *
@@ -40,11 +40,19 @@ import {
   useReading,
 } from '@yaks/inspect'
 import { mint } from '@yaks/graph/identity'
+import { human } from '@yaks/id'
+import {
+  blocks,
+  parse,
+  reactNode,
+  useHost as useMarkdownHost,
+} from '@yaks/markdown'
 import { EDGE, relations } from '@yaks/edge'
 import { PERSONA } from './comp.ts'
 import {
   bodyIn,
   changed,
+  type Listed,
   type Printed,
   printed,
   type Said,
@@ -57,6 +65,30 @@ import { CONTAINS, wear } from './worn.ts'
  * counts what is put in front of an agent. */
 /// cost('a'.repeat(9)) -> 3
 export let cost = (text: string): number => Math.ceil(text.length / 4)
+
+let Prose = (
+  { text, links }: { text: string; links?: Map<string, string> },
+) => {
+  let host = useMarkdownHost()
+  return h(
+    ui.Printed.Prose,
+    {},
+    ...blocks(
+      parse(text, { breaks: false }),
+      reactNode,
+      { ...host, refs: (id) => links?.get(id) ?? host.refs?.(id) },
+    ),
+  )
+}
+
+let listedText = ({ head, lines }: Listed) =>
+  `${head}\n\n${lines.map((s) => s.text).join('\n')}`
+
+let ListedProse = ({ io, list }: { io: Io; list: Listed }) => {
+  let id = human(io.vocab)
+  let links = new Map(list.lines.map(({ b }) => [id(b), io.link(b.entity.eid)]))
+  return h(Prose, { text: listedText(list), links })
+}
 
 /** How many corrections, proposals and links a persona's page reads. */
 export let SHELF = 5000
@@ -424,7 +456,7 @@ let Part = (
       'data-part': eid,
       mod: gone ? 'gone' : waits.length ? 'pending' : undefined,
     },
-    h(ui.Printed.Text, {}, s.text),
+    h(Prose, { text: s.text }),
     ...waits.map((c) =>
       h(Proposed, {
         key: c.proposal.entity.eid,
@@ -520,7 +552,7 @@ let Reads = (
   return h(
     ui.Printed.Part,
     { id: 'part-reads', 'data-part': 'reads' },
-    h(ui.Printed.Text, {}, reads.head),
+    h(Prose, { text: reads.head }),
     ...reads.lines.map((s) => h(ReadLine, { key: s.b.entity.eid, page, s })),
     h(
       ui.Printed.Margin,
@@ -552,14 +584,7 @@ let Topics = (
   return h(
     ui.Printed.Part,
     { id: 'part-topics', 'data-part': 'topics' },
-    h(ui.Printed.Text, {}, topics.head),
-    ...topics.lines.map((s) =>
-      h(
-        ui.Printed.Text,
-        { key: s.b.entity.eid, 'data-topic': s.b.entity.eid },
-        h('a', { href: page.io.link(s.b.entity.eid) }, s.text),
-      )
-    ),
+    h(ListedProse, { io: page.io, list: topics }),
     h(
       ui.Printed.Margin,
       {},
@@ -588,14 +613,7 @@ let Goals = (
   return h(
     ui.Printed.Part,
     { id: 'part-goals', 'data-part': 'goals' },
-    h(ui.Printed.Text, {}, goals.head),
-    ...goals.lines.map((s) =>
-      h(
-        ui.Printed.Text,
-        { key: s.b.entity.eid, 'data-goal': s.b.entity.eid },
-        h('a', { href: page.io.link(s.b.entity.eid) }, s.text),
-      )
-    ),
+    h(ListedProse, { io: page.io, list: goals }),
     h(
       ui.Printed.Margin,
       {},
@@ -705,6 +723,8 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
     [...around.proposals.values()].flat().map((c) => c.proposal.entity.eid),
   ).size
   let project = str(e, PERSONA, 'home')
+  let sourceAt = openAt(persona, 'source', persona)
+  let source = isOpen(io.state(sourceAt))
   return h(
     'article',
     { 'data-printed': persona },
@@ -716,7 +736,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
         ui.Head.Sub,
         {},
         project ? `Works for ${io.name(project)}. ` : '',
-        'What an agent wearing it is given, as it is printed for the agent. Edit a part to propose a change; nothing an agent is given moves until a proposal is adopted.',
+        'Instructions an agent receives. Edit a part to propose a change; agents receive the change only after the proposal is adopted.',
       ),
       ready
         ? h(
@@ -730,41 +750,60 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
           ...pending ? [count(pending, 'proposal') + ' waiting'] : [],
         )
         : null,
-    ),
-    !ready && !said.length ? h(ui.Loading, {}) : h(
-      ui.Stack,
-      {},
-      h(Bar, { page, said, topics, goals, reads }),
-      h(
-        ui.Printed,
-        {},
-        h(
-          ui.Printed.Sheet,
+      ready
+        ? h(
+          ui.Head.Facts,
           {},
-          ...said.flatMap((s, i) => [
-            i ? h(ui.Printed.Rule, { key: `rule-${i}` }, '---') : null,
-            h(Part, { key: s.b.entity.eid, page, s, own: i == 0 }),
-            !i && topics
+          h(ui.Button, {
+            type: 'button',
+            mod: 'quiet',
+            'data-persona-source': '',
+            onClick: () =>
+              io.set([disclosed({ entity: { eid: sourceAt } }, !source)]),
+          }, source ? 'Show rendered Markdown' : 'Show Markdown source'),
+        )
+        : null,
+    ),
+    !ready && !said.length ? h(ui.Loading, {}) : source
+      ? h(
+        ui.Body,
+        { mod: 'source' },
+        h(ui.Body.Source, { 'data-persona-text': '' }, value.text),
+      )
+      : h(
+        ui.Stack,
+        {},
+        h(Bar, { page, said, topics, goals, reads }),
+        h(
+          ui.Printed,
+          {},
+          h(
+            ui.Printed.Sheet,
+            {},
+            ...said.flatMap((s, i) => [
+              i ? h(ui.Printed.Rule, { key: `rule-${i}` }) : null,
+              h(Part, { key: s.b.entity.eid, page, s, own: i == 0 }),
+              !i && topics
+                ? [
+                  h(ui.Printed.Rule, { key: 'rule-topics' }),
+                  h(Topics, { key: 'topics', page, topics }),
+                ]
+                : null,
+            ]),
+            goals
               ? [
-                h(ui.Printed.Rule, { key: 'rule-topics' }, '---'),
-                h(Topics, { key: 'topics', page, topics }),
+                h(ui.Printed.Rule, { key: 'rule-goals' }),
+                h(Goals, { key: 'goals', page, goals }),
               ]
               : null,
-          ]),
-          goals
-            ? [
-              h(ui.Printed.Rule, { key: 'rule-goals' }, '---'),
-              h(Goals, { key: 'goals', page, goals }),
-            ]
-            : null,
-          reads
-            ? [
-              h(ui.Printed.Rule, { key: 'rule-reads' }, '---'),
-              h(Reads, { key: 'reads', page, reads }),
-            ]
-            : null,
+            reads
+              ? [
+                h(ui.Printed.Rule, { key: 'rule-reads' }),
+                h(Reads, { key: 'reads', page, reads }),
+              ]
+              : null,
+          ),
         ),
       ),
-    ),
   )
 }

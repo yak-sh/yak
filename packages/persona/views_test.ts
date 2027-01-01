@@ -53,6 +53,7 @@ let trialish = {
   },
   title: 'trial',
   $defs: {
+    topic: { component: true, type: 'object', kind: true, prefix: 'Q' },
     variant: {
       $id: 'urn:uuid:83b9db92-d33b-46a8-a618-0477a6cb48e2',
       component: true,
@@ -109,6 +110,22 @@ let memory = (eid: string, title: string, scope?: string) =>
     memory: scope ? { scope } : {},
     created: { at: `2026-10-0${eid.length}T00:00:00Z` },
   })
+let signal = [
+  '## What to keep',
+  '',
+  'Keep **the signal** and [read the guide](/guide).',
+  '',
+  '> Listen first.',
+  '',
+  '```ts',
+  'say("hello")',
+  '```',
+].join('\n')
+let topic = (num: number, title: string, body: string) => ({
+  entity: { eid: `abc123def${num}`, prefix: 'Q', num },
+  doc: { title, body },
+  topic: {},
+})
 let seed = [
   { entity: { eid: 'tasks' }, project: {}, doc: { title: 'Task Graph' } },
   doc('common', 'tasks-v2 common persona', {
@@ -126,7 +143,15 @@ let seed = [
     skill: {},
     content: { body: 'Build with the kit.' },
   }),
-  { ...memory('m1', 'signal over noise', 'tasks'), feedback: { by: 'jeff' } },
+  {
+    ...memory('m1', 'signal over noise', 'tasks'),
+    doc: { title: 'signal over noise', body: signal },
+    feedback: { by: 'jeff' },
+  },
+  topic(1, 'Stack', 'A **bundle** of plugins.'),
+  topic(2, 'Plugin', 'A package.'),
+  link('common', 'contains', 'abc123def1'),
+  link('abc123def1', 'requires', 'abc123def2'),
   { entity: { eid: 'jeff' }, person: {}, doc: { title: 'Jeff' } },
   // a correction m1 was the fact for, the behavior it shapes, and an edit
   // proposed to m22
@@ -397,11 +422,11 @@ test('a persona opens beside the desk, lit, as it is printed, its try-out beside
 })
 
 test("a persona's page shows each document it contains and reads, title and body, in the order an agent is given them", () => {
-  equal(carried(body, 'Contains'), ['m1', 'fleet', 'm22'])
+  equal(carried(body, 'Contains'), ['m1', 'abc123def1', 'fleet', 'm22'])
   equal(carried(body, 'Reads'), ['m22', 'm333'])
   let doc = part(body, 'Contains')?.querySelector('[data-carried="m1"]')
   ok(doc?.textContent?.includes('signal over noise'))
-  ok(doc?.textContent?.includes('What signal over noise says.'))
+  ok(doc?.textContent?.includes('Keep the signal'))
 })
 
 test('a click types into a carried document where it shows, and nothing on it drags', () => {
@@ -418,7 +443,14 @@ test('a new document is written into the list after the others, its title open f
     entity: { eid: writing.made },
     doc: { title: '', body: '' },
   })
-  equal(writing.lists.contains, ['m1', 'fleet', 'grep', 'm22', writing.made])
+  equal(writing.lists.contains, [
+    'm1',
+    'abc123def1',
+    'fleet',
+    'grep',
+    'm22',
+    writing.made,
+  ])
 })
 
 test('a skill opens at the desk on its description and instructions', () => {
@@ -431,7 +463,7 @@ test('a skill opens at the desk on its description and instructions', () => {
 test("a persona's Markdown view is the whole text an agent wearing it is given", () => {
   equal(personaMd, said)
   let at = (words: string) => said.indexOf(words)
-  ok(at('What signal over noise says.') < at('What fleet base says.'))
+  ok(at(signal) < at('What fleet base says.'))
   ok(at('What fleet base says.') < at('## Reads'))
 })
 
@@ -443,22 +475,46 @@ test("a skill's Markdown view is its SKILL.md", () => {
   )
 })
 
-test("a persona's page draws the very text an agent is given, part by part, each Read as its one line", () => {
-  let texts = [...shown.querySelectorAll('.Printed_Text')].map((n) =>
-    n.textContent
-  )
-  let lines = [...shown.querySelectorAll('[data-read]')].map((n) =>
-    n.textContent
-  )
-  let rules = shown.querySelectorAll('.Printed_Rule').length
-  let [own, ...rest] = texts.slice(0, -1)
+test('the persona page renders Markdown while Reads still show only their titles', () => {
+  let part = shown.querySelector('[data-part="m1"]')!
+  equal(part.querySelector('h2')?.textContent, 'What to keep')
+  equal(part.querySelector('strong')?.textContent, 'the signal')
+  equal(part.querySelector('a[href="/guide"]')?.textContent, 'read the guide')
+  equal(part.querySelector('blockquote p')?.textContent, 'Listen first.')
+  equal(part.querySelector('pre code')?.textContent?.trim(), 'say("hello")')
   equal(
-    [own, ...rest].join('\n\n---\n\n') +
-      '\n\n---\n\n' + texts.at(-1) + '\n\n' + lines.join('\n') + '\n',
-    said,
+    shown.querySelector('[data-read="m333"]')?.textContent,
+    '- #m333 one idea',
   )
-  equal(rules, texts.length - 1)
   equal(shown.querySelector('[data-peek]'), null)
+})
+
+test('the glossary renders as a nested list with links to the topics', () => {
+  let glossary = shown.querySelector('[data-part="topics"]')!
+  equal(
+    glossary.querySelector('ul > li > a[href="/abc123def1"]')?.textContent,
+    'Stack',
+  )
+  equal(
+    glossary.querySelector('ul > li > ul > li > a[href="/abc123def2"]')
+      ?.textContent,
+    'Plugin',
+  )
+  equal(glossary.querySelector('li strong')?.textContent, 'bundle')
+})
+
+let switched = (await mounted('common', 'Context', async (root) => {
+  let toggle = () => press(root, root.querySelector('[data-persona-source]'))
+  toggle()
+  await settle()
+  let text = root.querySelector('[data-persona-text]')?.textContent
+  toggle()
+  await settle()
+  return { text, rendered: !!root.querySelector('[data-part="m1"] h2') }
+})).did
+
+test('the persona page toggles between rendered Markdown and the exact source agents receive', () => {
+  equal(switched, { text: said, rendered: true })
 })
 
 test("each part's margin says what it costs, whose words they are and the corrections that needed it", () => {
@@ -469,8 +525,8 @@ test("each part's margin says what it costs, whose words they are and the correc
   equal(
     cost,
     Math.ceil(
-      shown.querySelector('[data-part="m1"] .Printed_Text')!
-        .textContent!.length / 4,
+      said.split('\n\n---\n\n').find((text) => text.endsWith(signal))!.length /
+        4,
     ),
   )
   ok(margin('m1').textContent?.includes('Jeff’s correction'))
@@ -518,7 +574,9 @@ let proposed = await (async () => {
   let { did } = await mounted('common', 'Context', async (root, ux) => {
     press(root, root.querySelector('[data-edit="m1"]'))
     await settle()
-    let field = root.querySelector('[data-editing="m1"] textarea')
+    let field = (root.querySelector('[data-editing="m1"] textarea') as
+      | HTMLTextAreaElement
+      | null)?.value
     ux.drafts.type(draftAt('common', 'm1'), 'Signal, shorter.')
     await settle()
     press(root, root.querySelector('[data-save="m1"]'))
@@ -528,14 +586,14 @@ let proposed = await (async () => {
     press(root, root.querySelector('[data-read="m333"]'))
     await settle()
     return {
-      field: !!field,
+      field,
       closed: !root.querySelector('[data-editing]'),
       draft: ux.drafts.text(draftAt('common', 'm1')),
       peek: root.querySelector('[data-peek="m333"]')?.textContent ?? '',
     }
   }, wrote)
   return {
-    ...did as { field: boolean; closed: boolean; draft: string; peek: string },
+    ...did as { field: string; closed: boolean; draft: string; peek: string },
     wrote,
   }
 })()
@@ -557,7 +615,7 @@ test('an edit saves as a proposal: the persona as it would be printed, and what 
     sets: [{ entity: { eid: 'm1' }, doc: { body: 'Signal, shorter.' } }],
   })
   equal(made.proposed, {})
-  equal([proposed.field, proposed.closed, proposed.draft], [true, true, ''])
+  equal([proposed.field, proposed.closed, proposed.draft], [signal, true, ''])
   equal(said.includes('Signal, shorter.'), false)
 })
 

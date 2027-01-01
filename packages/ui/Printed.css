@@ -1,8 +1,7 @@
 /* A printed text, in parts, each with its margin, on a `Sheet` whose width
    the margin's place is measured by. The text column is one
    sheet: the card's paper with a hairline round it, painted behind the whole
-   column, so the parts read as one document; the words are in the code face,
-   as written. The margin sits outside the sheet in the page's own type,
+   column, so the parts read as one document; the words can be formatted prose or verbatim source. The margin sits outside the sheet in the page's own type,
    small and muted, top-aligned with its part and kept in view while a long
    part scrolls past. A part with a proposal wears
    the accent down its edge; one a proposal takes out is struck through and
@@ -50,10 +49,17 @@
   transition: color var(--motion) var(--ease-out),
     opacity var(--motion) var(--ease-out);
 }
+.Printed_Part > .Printed_Prose {
+  font-family: var(--font);
+  font-size: var(--size);
+  max-width: none;
+  padding-block: calc(var(--gap) / 2);
+}
 .Printed_Rule {
-  padding-block: calc(var(--gap) * .75);
-  color: var(--dim);
-  user-select: none;
+  border: 0;
+  block-size: var(--gap);
+  background: linear-gradient(var(--border), var(--border)) center /
+    calc(100% - 3 * var(--gap)) 1px no-repeat;
 }
 .Printed_Margin {
   grid-column: 2;
@@ -91,7 +97,7 @@
   box-shadow: inset 3px 0 0 var(--accent);
 }
 /* A part a proposal takes out: struck and faded, still legible. */
-.Printed_Part-gone > .Printed_Text {
+.Printed_Part-gone > :is(.Printed_Text, .Printed_Prose) {
   text-decoration: line-through;
   text-decoration-color: var(--negative);
   opacity: .55;
