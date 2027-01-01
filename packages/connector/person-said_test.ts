@@ -72,3 +72,49 @@ test('a store that could not keep them is reported, and the machine still hears'
   equal(sent.length, 1)
   equal(reported, ['store down'])
 })
+
+// Words yaks.app told a session: kept once as an entry of that conversation's
+// session, framed as told by yaks.app, and never in another conversation.
+import { keepTold, saidSession } from './person-said.ts'
+
+test('words told to a session are kept once, in that conversation only', async () => {
+  let store = new Map<string, Record<string, unknown>>()
+  let g = {
+    get: (eids: string[], _comps: string[]) =>
+      Promise.resolve(eids.map((e) => store.get(e) ?? { entity: { eid: e } })),
+    apply: (bundles: { entity: { eid: string } }[]) => {
+      for (let b of bundles) {
+        store.set(b.entity.eid, b as Record<string, unknown>)
+      }
+      return Promise.resolve()
+    },
+  }
+  let said = {
+    person: 'ada',
+    agent: 'ChatGPT',
+    conversation: 'c1',
+    words: 'Plaid is live',
+  }
+  let first = await keepTold(g as never, 'ledger', said)
+  let again = await keepTold(g as never, 'ledger', said)
+  equal([first.fresh, again.fresh, first.entry == again.entry], [
+    true,
+    false,
+    true,
+  ])
+  let row = store.get(first.entry) as {
+    channel: { framing: string }
+    entry: { session: string }
+    content: { body: string }
+  }
+  equal([
+    row.content.body,
+    row.entry.session == saidSession(said),
+    /yaks\.app/.test(row.channel.framing),
+  ], ['Plaid is live', true, true])
+  let other = await keepTold(g as never, 'ledger', {
+    ...said,
+    conversation: 'c2',
+  })
+  equal(other.entry == first.entry, false)
+})

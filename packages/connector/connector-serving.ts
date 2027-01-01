@@ -117,7 +117,7 @@ export type ServingHost<C extends Served, E> = {
   /** keep what the person said in the space's Operator store */
   keep: (
     ctx: C,
-    ...said: Parameters<Keeping['keep']>
+    ...said: [...Parameters<Keeping['keep']>, told?: true]
   ) => ReturnType<Keeping['keep']>
   /** the way to the person's own machine through the space's tunnel */
   machine: (ctx: C, space: Space) => ReturnType<Keeping['machine']>
@@ -162,7 +162,18 @@ export type Serving<C extends Served, E> = {
     tool: string,
     refusal?: Refusal,
   ) => Promise<string | undefined>
-  noticed: (ctx: C, asked: Asked, c: Clock) => Promise<Notice | undefined>
+  told: (
+    ctx: C,
+    words: string,
+    args: Record<string, unknown>,
+    space?: Space,
+  ) => Promise<void>
+  noticed: (
+    ctx: C,
+    asked: Asked,
+    c: Clock,
+    invocation: Invocation,
+  ) => Promise<Notice | undefined>
 }
 
 // Everything this connector serves that is not a tool, registered on the same
@@ -484,12 +495,27 @@ export let servingOf = <C extends Served, E>(
         : undefined
     }
 
+  // Record only words carried to a named conversation, as the Operator's
+  // words, through the same kernel-only write as the person's words.
+  let told: Serving<C, E>['told'] = async (ctx, words, args, space) => {
+    if (!ctx.talk || !ctx.who?.agent || !ctx.person || !words.trim()) return
+    let role = space &&
+      await ctx.dir.role(space, ctx.person) as Who['role'] | undefined
+    let at = space
+      ? role && writes(role) ? { space, role } : undefined
+      : await actsIn(ctx, args)
+    if (at) {
+      await host.keep(ctx, at, { person: ctx.person, ...ctx.talk, words }, true)
+    }
+  }
+
   // What the person's Wire has for this result, asked beside the tool.
   // The Wire forgets a notice only when a result carries it.
   let noticed = (
     ctx: C,
     asked: Asked,
     c: Clock,
+    invocation: Invocation,
   ): Promise<Notice | undefined> => {
     let heard = c.time('roster', () => rostered(ctx.env, ctx.person, asked))
     let { activity: _, ...held } = asked
@@ -500,11 +526,10 @@ export let servingOf = <C extends Served, E>(
           line,
           said: () =>
             background(
-              said(ctx.env, ctx.person, {
-                ...held,
-                notices,
-                replies,
-              }).catch((
+              (async () => {
+                await told(ctx, line, argsOf(invocation.call))
+                await said(ctx.env, ctx.person, { ...held, notices, replies })
+              })().catch((
                 e,
               ) => caught(e, { request: 'POST /mcp roster said' })),
             ),
@@ -513,5 +538,5 @@ export let servingOf = <C extends Served, E>(
     )
   }
 
-  return { current, extend, ahead, hears, retryAdvice, noticed }
+  return { current, extend, ahead, hears, retryAdvice, noticed, told }
 }

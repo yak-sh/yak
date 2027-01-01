@@ -145,23 +145,27 @@ export type Kept = { entry: string; fresh: boolean }
 export let personSaid = (
   space: string,
   { agent, conversation, words }: Omit<Said, 'person'>,
+  told?: true,
 ): Bundle => ({
   entity: { eid: space },
-  personSaid: { agent, conversation, words },
+  personSaid: { agent, conversation, words, ...told && { told } },
 })
 
 /** The message `bundles` pass on, when they are one and nothing else. */
 export let saidAsked = (
   bundles: Bundle[],
-): Omit<Said, 'person'> | undefined => {
+): (Omit<Said, 'person'> & { told?: true }) | undefined => {
   let [b, ...rest] = bundles
-  let { agent, conversation, words } = (b?.personSaid ?? {}) as Partial<Said>
+  let { agent, conversation, words, told } = (b?.personSaid ?? {}) as
+    & Partial<Said>
+    & { told?: true }
   return !rest.length &&
       Object.keys(b ?? {}).every((k) => k == 'entity' || k == 'personSaid') &&
       typeof agent == 'string' && agent &&
       typeof conversation == 'string' && conversation &&
-      typeof words == 'string' && words.trim()
-    ? { agent, conversation, words }
+      typeof words == 'string' && words.trim() &&
+      (told == null || told === true)
+    ? { agent, conversation, words, ...told && { told } }
     : undefined
 }
 
@@ -176,11 +180,14 @@ export let keptOf = ([row]: Bundle[]): Kept => row.personSaid as Kept
 
 /** Keeps `said` in an Operator store, once: what it holds already is not
  * written again. The entry's eid, and whether this wrote it. */
-export let keepSaid = async (
+export let keepSaid = (
   g: Pick<Graph, 'get' | 'apply'>,
   said: Said,
 ): Promise<Kept> => {
-  let rows = saidRows(said)
+  return keepRows(g, saidRows(said))
+}
+
+let keepRows = async (g: Pick<Graph, 'get' | 'apply'>, rows: Bundle[]) => {
   let held = new Set(
     (await g.get(rows.map((b) => b.entity.eid), ['session', 'entry']))
       .filter((b) => b?.session || b?.entry).map((b) => b.entity.eid),
@@ -265,3 +272,36 @@ async (
     h.report(error)
   }
 }
+
+/** The entry for words yaks.app told a session (an opening brief, passed-on
+ * words, platform news), in the session standing for one outside
+ * conversation. Written by the Operator of `space`; its framing says yaks.app
+ * told this session, so it is not taken for the person's own words. */
+export let toldRows = (said: Said, space: string): Bundle[] => {
+  let { agent, words } = said
+  let session = saidSession(said)
+  return [
+    saidRows(said)[0],
+    {
+      entity: {
+        eid: derivedEid(JSON.stringify(['platform told', session, words])),
+      },
+      entry: { session },
+      content: { body: words },
+      channel: {
+        name: CONNECTOR,
+        framing: `Told to ${agent} by yaks.app, which passed it on ` +
+          'with the answer to a call.',
+      },
+      $actor: { by: space, via: session },
+    },
+  ]
+}
+
+/** Keeps words yaks.app told a session in `space`'s Operator store, once. The
+ * entry's eid, and whether this wrote it. */
+export let keepTold = (
+  g: Pick<Graph, 'get' | 'apply'>,
+  space: string,
+  said: Said,
+): Promise<Kept> => keepRows(g, toldRows(said, space))

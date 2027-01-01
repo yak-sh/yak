@@ -1,4 +1,10 @@
 import { equal, test } from '@yaks/testing'
+import type { Bundle } from '@yaks/graph'
+import { log } from '@yaks/mcp/stream'
+import type { Space } from '@yaks/platform/directory-types'
+import { within } from '@yaks/workerd/defects'
+import { clock } from '@yaks/workerd/timing'
+import { saidSession, toldRows } from './person-said.ts'
 import { protocol } from '@yaks/mcp'
 import {
   type Served,
@@ -174,4 +180,63 @@ test('an address whose listing is viewless neither lists nor reads an app view',
   }
   equal(await offered({}), [[uri], true])
   equal(await offered({ viewless: true }), [[], false])
+})
+
+test('an owed reply is kept in the receiving conversation before it is paid', async () => {
+  let keys = new Map<string, unknown>()
+  let wire = log({
+    mark: 'test',
+    keys: {
+      get: <T>(key: string) => Promise.resolve(keys.get(key) as T | undefined),
+      put: (key, value) => Promise.resolve(void keys.set(key, value)),
+    },
+  })
+  await wire.owe({ agent: 'Claude', id: 'm1', line: 'The colors changed.' })
+  let space = { slug: 'ada' } as Space
+  let kept: Bundle[] = []
+  let retained: Promise<void>[] = []
+  let { noticed } = servingOf<Served, E>({
+    defaultSpace: () => Promise.resolve(space),
+    apart: () => undefined,
+    rostered: (_, __, asked) => wire.roster(asked),
+    said: (_, __, said) => {
+      equal(kept.length, 2)
+      return wire.said(said)
+    },
+    keep: (_, at, words, told) => {
+      equal(told, true)
+      kept.push(...toldRows(words, at.space.slug))
+      return Promise.resolve()
+    },
+  } as Partial<ServingHost<Served, E>> as ServingHost<Served, E>)
+  let ctx = {
+    env: {},
+    dir: {
+      role: () => Promise.resolve('owner'),
+      holding: () => Promise.resolve(null),
+    },
+    person: 'ada',
+    who: { agent: 'Claude' },
+    talk: { agent: 'Claude', conversation: 'first' },
+  } as Served
+  let asked = { session: 'a', agent: 'Claude', version: '1', names: [] }
+  let invocation = { call: { entity: { eid: 'c' } }, started: 0 }
+  await within(
+    {},
+    {},
+    async () => {
+      let notice = await noticed(ctx, asked, clock(), invocation)
+      equal(notice?.line, 'The colors changed.')
+      equal(kept, [])
+      notice?.said?.()
+      await Promise.all(retained)
+    },
+    undefined,
+    { retain: (work) => void retained.push(work) },
+  )
+  equal(kept[1].entry, {
+    session: saidSession({ person: 'ada', ...ctx.talk! }),
+  })
+  equal(kept[1].content, { body: 'The colors changed.' })
+  equal(await wire.roster({ ...asked, session: 'b' }), {})
 })

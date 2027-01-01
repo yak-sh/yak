@@ -11,7 +11,7 @@ import { followsApp, type Target } from '@yaks/feedback/session'
 import { unseenBlock } from '@yaks/tracker/unseen'
 import { type Clock, clock } from '@yaks/workerd/timing'
 import { routed } from '@yaks/workerd/hops'
-import { caught } from '@yaks/workerd/defects'
+import { background, caught } from '@yaks/workerd/defects'
 import { doing } from '@yaks/workerd/waits'
 import type { Answer } from '@yaks/platform/app-answer'
 import type { Who } from '@yaks/platform/caller'
@@ -38,6 +38,7 @@ export type Calling = {
     routed: number | undefined
   }
   mcpSession?: string
+  telling?: (words: string, space: Space) => Promise<void>
   /** hears each app the call read or wrote */
   activityApp?: (app: App) => void
   /** hears the stages a call named */
@@ -220,6 +221,14 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
       riding('ceiling', () => host.ceiling(ctx, space, roster)),
       riding('news', () => host.news(ctx, space)),
     ])).join('')
+    if (space && news.trim() && ctx.telling) {
+      let at = space
+      background(
+        ctx.telling(news, at).catch((e) => {
+          caught(e, { request: 'reply transcript', space: at.slug })
+        }),
+      )
+    }
     // A call to say it came from, where there is one.
     let output = {
       ...(call ? { source: call } : {}),

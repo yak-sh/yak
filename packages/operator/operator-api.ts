@@ -182,7 +182,7 @@ export type Asker = {
   inspect?: (asked: Inspecting) => Promise<Inspected>
   /** what they said to an assistant elsewhere, on the kernel's own write
    * alone */
-  said?: (said: Omit<Said, 'person'>) => Promise<Kept>
+  said?: (said: Omit<Said, 'person'> & { told?: true }) => Promise<Kept>
   /** words sent as theirs, on the kernel's own write alone (./operator-kernel-marks.ts `KEPT`);
    * nothing where they name what is not theirs */
   send?: (

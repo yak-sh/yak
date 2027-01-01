@@ -3,9 +3,11 @@
 import { equal, ok, test, throws } from '@yaks/testing'
 import {
   keepSaid,
+  keepTold,
   keptOf,
   personSaid,
   saidFrom,
+  saidSession,
 } from '@yaks/connector/person-said'
 import { requestAsk } from '@yaks/selling/support-contract'
 import { state } from '../durable-object/testing.ts'
@@ -45,7 +47,10 @@ let kernel: Asker = {
   ...browser,
   kept: true,
   send: (s) => sentIn(store, held, { store: 'ada' }, s, () => undefined),
-  said: (s) => keepSaid(store.g, saidFrom(ada, s)),
+  said: (s) =>
+    s.told
+      ? keepTold(store.g, space, saidFrom(ada, s))
+      : keepSaid(store.g, saidFrom(ada, s)),
   call: (c) => Promise.resolve({ ran: c.to }),
   history: (asked) => historyIn(store, held, asked),
 }
@@ -242,6 +247,31 @@ test('words a person said elsewhere are kept once, and never from a browser', as
       (b.created as { by: string }).by,
     ]),
     [[said.words, ada]],
+  )
+})
+
+test('a told entry belongs to the person, not the Operator or another conversation', async () => {
+  let words = { agent: 'ChatGPT', conversation: 'told', words: 'Delivered.' }
+  let row = personSaid(space, words, true)
+  let { entry } = keptOf(await apply([row]))
+  equal(await refused([row]), 403)
+  let session = saidSession({ person: ada, ...words })
+  let [told] = await query(`.entry.session=${session}&*`, browser)
+  equal(told.entity.eid, entry)
+  equal((told.created as { by: string }).by, space)
+  equal(told.request, undefined)
+  equal(
+    await query(`.entry.session=${session}&*`, { ...browser, person: id() }),
+    [],
+  )
+  equal(
+    await query(
+      `.entry.session=${
+        saidSession({ person: ada, ...words, conversation: 'other' })
+      }&*`,
+      browser,
+    ),
+    [],
   )
 })
 

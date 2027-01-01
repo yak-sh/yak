@@ -194,6 +194,7 @@ export type ConnectorCtx<E> = {
   talk?: Outside
   /** keeps the person's words a call passed on */
   saying?: (words: string, space: string) => void
+  telling?: (words: string, space: Space) => Promise<void>
   roster?: { version: string; names: string[] }
   listed?: () => NamedTool[]
   standing?: () => Promise<string>
@@ -375,7 +376,7 @@ export let connectorDoor = <E extends ConnectorEnv>(
     standing,
     version,
   } = host
-  let { current, extend, ahead, hears, retryAdvice, noticed } = servingOf<
+  let { current, extend, ahead, hears, retryAdvice, noticed, told } = servingOf<
     ConnectorCtx<E>,
     Entry
   >({
@@ -530,13 +531,18 @@ export let connectorDoor = <E extends ConnectorEnv>(
           await retry(call, tool, refusal) ??
             (landed ? await settled(ctx, tool) : undefined),
         roster: (_names, invocation) =>
-          noticed(ctx, {
-            session,
-            ...listed,
-            how: callNow(names),
-            agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
-            ...observation ? { activity: observation.start(invocation) } : {},
-          }, c),
+          noticed(
+            ctx,
+            {
+              session,
+              ...listed,
+              how: callNow(names),
+              agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
+              ...observation ? { activity: observation.start(invocation) } : {},
+            },
+            c,
+            invocation,
+          ),
         awaitNotice: true,
         news: ctx.env.WIRE && ((publish) => {
           let ask = wireOf(ctx.env, ctx.person!)
@@ -870,6 +876,7 @@ export let connectorDoor = <E extends ConnectorEnv>(
     }
     if (rpc.method == 'tools/call') {
       ctx.talk = talkOf(auth, rpc, agent, instrument || undefined)
+      ctx.telling = (words, space) => told(ctx, words, {}, space)
       followed(ctx, workOf(rpc, ctx.talk, agent, instrument || undefined))
     }
     // The session id, per the transport: minted at `initialize` and sent back by

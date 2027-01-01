@@ -97,7 +97,7 @@ let door = connectorDoor<Env>({
     inApp,
     seatIn,
     defaultSpace,
-    keep: async (ctx, { space, role }, said) => {
+    keep: async (ctx, { space, role }, said, told) => {
       let { storeSaid } = await import('./build-door.ts')
       let agent = ctx.who?.agent
       return await storeSaid(
@@ -105,6 +105,7 @@ let door = connectorDoor<Env>({
         space,
         { person: ctx.person, role, ...agent ? { agent } : {} },
         said,
+        told,
       )
     },
     machine: async (ctx, space) => {

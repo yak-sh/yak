@@ -294,3 +294,11 @@ server-side code, and error handling. Add `.md` to any page's address for the
 markdown an assistant reads.
 
 Report an error on this page to <hello@yaks.app>.
+
+## Connected agent conversations
+
+The Operator keeps a private transcript of the words passed to and from a
+connected agent. Each outside conversation has its own transcript, even if
+several conversations use the same agent. The transcript includes platform news
+and queued messages appended to tool results, not the agent's private chat or
+ordinary tool output. Recording those words doesn't start an Operator turn.

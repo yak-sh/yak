@@ -210,11 +210,14 @@ export let personDoor = (lent: PersonLent): PersonDoor => {
           }
           return sent
         },
-        said: async (said: Omit<Said, 'person'>) => {
-          let { keepSaid, saidFrom } = await import(
+        said: async (said: Omit<Said, 'person'> & { told?: true }) => {
+          let { keepSaid, keepTold, saidFrom } = await import(
             '@yaks/connector/person-said'
           )
-          return keepSaid(read.store.g, saidFrom(person, said))
+          let words = saidFrom(person, said)
+          return said.told
+            ? keepTold(read.store.g, spaceId, words)
+            : keepSaid(read.store.g, words)
         },
         ...kernel && {
           join: async (joining: Joining) => {

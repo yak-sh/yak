@@ -479,6 +479,11 @@
           "$id": "urn:uuid:773ee276-8532-4bdd-a248-f8eb0ab5b911",
           "type": "string"
         },
+        "told": {
+          "$id": "urn:uuid:1ad7cba4-7a51-473d-9e82-b24ffd0354ab",
+          "type": "boolean",
+          "description": "These words were told to the assistant on a result, not said by the person."
+        },
         "entry": {
           "$id": "urn:uuid:3400aa35-afd8-4ef4-93e2-7729c340a88b",
           "type": "string"

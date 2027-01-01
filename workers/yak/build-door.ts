@@ -847,6 +847,7 @@ export let storeSaid = async (
   space: Space,
   who: Who,
   said: Omit<Said, 'person'>,
+  told?: true,
 ): Promise<Kept> =>
   keptOf(
     await storeDoor(
@@ -854,7 +855,7 @@ export let storeSaid = async (
       space,
       who,
       'apply',
-      [personSaid(space.eid, said)],
+      [personSaid(space.eid, said, told)],
       { replayable: true },
       { [KEPT]: '1' },
     ) as Bundle[],

@@ -76,3 +76,29 @@ let rejoined = async (idempotent: boolean) => {
 test('a rejoined call is asked again where repeating it is safe, and only how it ended where it is not', async () => {
   equal([await rejoined(true), await rejoined(false)], [false, true])
 })
+
+test('space news on a connector answer is passed to that call’s transcript', async () => {
+  let told: string[] = []
+  let { answered } = callsOf<Calling>({
+    serve: () => Promise.resolve([]),
+    ceiling: () => Promise.resolve(''),
+    news: () => Promise.resolve('\nA new tool is available.'),
+  } as unknown as CallingHost<Calling>)
+  let result = await answered(
+    {
+      env: {},
+      dir: { role: () => Promise.resolve('owner') },
+      person: 'ada',
+      telling: (words, space) =>
+        Promise.resolve(void told.push(space.slug + ':' + words.trim())),
+    } as Calling,
+    { text: 'Done.', space: { slug: 'chores' } } as Parameters<
+      typeof answered
+    >[1],
+  )
+  equal(
+    (result[0].content as { body: string }).body,
+    'Done.\nA new tool is available.',
+  )
+  equal(told, ['chores:A new tool is available.'])
+})
