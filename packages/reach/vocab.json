@@ -44,6 +44,35 @@
         }
       },
       "description": "This entity now lives in another store, where it has the same eid. What stays here keeps its eid and its number, so links, edges and an id like T-123 still resolve to it."
+    },
+    "carry": {
+      "$id": "urn:uuid:dbab9109-b6f7-4000-a424-fdb3c05bd96e",
+      "component": true,
+      "type": "object",
+      "description": "This entity is owed to a person's own graph too, such as their linked machine's, which takes it in under the same eid. Without `at` it is still waiting to be taken.",
+      "properties": {
+        "to": {
+          "$id": "urn:uuid:8bdd0f60-8baa-4797-977c-9c789b1afd1e",
+          "type": "string",
+          "description": "the person whose own graph should hold it"
+        },
+        "at": {
+          "$id": "urn:uuid:a6c74075-a617-41b6-abe8-08526c834b2c",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when that graph took it"
+        }
+      }
+    },
+    "carry_send": {
+      "effect": true,
+      "created": [
+        "carry"
+      ],
+      "target": ".carry !carry.at",
+      "tries": 6,
+      "description": "Send an entity wearing `carry` to the graph of the person it names, and record when that graph took it. While the graph is away the run waits without spending a try."
     }
   }
 }

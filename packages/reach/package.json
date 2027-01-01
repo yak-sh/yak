@@ -10,7 +10,9 @@
     "./vocab": "./vocab.ts",
     "./graph": "./graph.ts",
     "./views": "./views.ts",
-    "./side": "./side.ts"
+    "./side": "./side.ts",
+    "./carry": "./carry.ts",
+    "./effects": "./effects.ts"
   },
   "runs": {
     "./home": [
@@ -38,6 +40,7 @@
     "@yaks/alias": "0.2.43",
     "@yaks/archetype": "0.2.43",
     "@yaks/edge": "0.2.43",
+    "@yaks/effects": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/key": "0.2.43",
