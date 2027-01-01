@@ -600,11 +600,12 @@ equal(sent, [['app:a']])
 
 `@yaks/workerd/fetch` bounds a call to a service binding (`Bound`). A call can
 be lost without answering or throwing: `resending` sends an unanswered read once
-more, `hedged` adds a second send after a grace period, and `retrying` sends
-again while the runtime refuses the read. `answerBy` and `before` end a wait at
-a deadline, `readWithFallback` gives a primary read a head start over a
-fallback, and `budgeted` and `timeLeft` tell the next hop how long its caller
-still waits. A write or an upgrade is sent once.
+more, `hedged` adds a second send after a grace period, once its caller's
+`again` agrees, and `retrying` sends again while the runtime refuses the read.
+`answerBy` and `before` end a wait at a deadline, `readWithFallback` gives a
+primary read a head start over a fallback, and `budgeted` and `timeLeft` tell
+the next hop how long its caller still waits. A write or an upgrade is sent
+once.
 
 ```ts
 import {

@@ -516,6 +516,34 @@ export let GRAPH_WAIT = 10_000
  * second would queue behind it. */
 let DIRECTORY_GRACE = 2_000
 
+// What this isolate has seen of the directory, by the clock it runs on: how
+// many reads it sent, the latest sent of those answered, and when a read was
+// last sent again with no later one answered.
+type Seen = { sent: number; answered: number; probed: number }
+let directorySeen = new WeakMap<Clock, Seen>()
+let seenOn = (clock: Clock): Seen => {
+  let seen = directorySeen.get(clock)
+  if (!seen) {
+    seen = { sent: 0, answered: 0, probed: -Infinity }
+    directorySeen.set(clock, seen)
+  }
+  return seen
+}
+
+// Whether the directory read sent `nth` is worth sending again. One sent after
+// it was answered: this one was lost. Otherwise the directory may be stalled,
+// and sending every waiting read twice doubles the queue it must work off
+// (bug dbe06394, 2027-01-01: 560 second sends from 02:28:19 to 02:28:33 UTC,
+// and the first refusal logged at 02:28:36). Then one read a grace period goes
+// again for the whole isolate, which still saves a lost read nobody else is
+// asking beside.
+let lostRead = (seen: Seen, nth: number, now: number): boolean => {
+  if (seen.answered > nth) return true
+  if (now - seen.probed < DIRECTORY_GRACE) return false
+  seen.probed = now
+  return true
+}
+
 /** How long a write waits for its receipt. A write is never cancelled: its one
  * send commits whether or not anyone still listens. A Store that restarts onto
  * a deploy's code, or whose directory does, can hold a write's directory reads
@@ -913,25 +941,32 @@ export let storeOf = (
       : reached(req)
   let reached = (req: Request): Promise<Response> => {
     let sends = 0
-    let ask = (req: Request) =>
-      name == PLATFORM_STORE && read
-        ? hedged(
-          {
-            fetch: (req) => {
-              if (++sends == 2) {
-                console.info('yak store read sent again', {
-                  store: name,
-                  asked: maskPath(new URL(req.url)).slice(0, 512),
-                })
-              }
-              return send(req)
-            },
+    let time = clock ?? system
+    let ask = (req: Request) => {
+      if (name != PLATFORM_STORE || !read) return send(req)
+      let seen = seenOn(time), first: number | undefined
+      return hedged(
+        {
+          fetch: async (req) => {
+            let nth = ++seen.sent
+            first ??= nth
+            if (++sends == 2) {
+              console.info('yak store read sent again', {
+                store: name,
+                asked: maskPath(new URL(req.url)).slice(0, 512),
+              })
+            }
+            let response = await send(req)
+            seen.answered = Math.max(seen.answered, nth)
+            return response
           },
-          req,
-          DIRECTORY_GRACE,
-          hearing(clock),
-        )
-        : send(req)
+        },
+        req,
+        DIRECTORY_GRACE,
+        hearing(clock),
+        () => lostRead(seen, first ?? seen.sent, time.now()),
+      )
+    }
     let answer = async (req: Request, received?: () => void) => {
       let response = await ask(req)
       received?.()

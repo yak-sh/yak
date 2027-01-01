@@ -260,13 +260,16 @@ export let readWithFallback = async (
 /** Give a read one more route to an answer after its grace period. The first
  * answer wins, even if it is the original read finishing during the retry. When
  * both fail, the first one's own error is thrown, so a caller can still tell a
- * reset it may send again on.
+ * reset it may send again on. `again` is asked as each grace period ends, and
+ * the second send waits for it to say yes: a caller that can tell a busy door
+ * from a lost read adds nothing to the busy one's queue.
  * Cancel the other hop and discard its response if the binding still sends it. */
 export let hedged = async (
   door: Bound,
   req: Request,
   grace: number,
   time: Clock = system,
+  again: () => boolean = () => true,
 ): Promise<Response> => {
   if (!readable(req)) return door.fetch(req)
   req.signal.throwIfAborted()
@@ -283,7 +286,14 @@ export let hedged = async (
   }
   let first = send()
   let elapsed = resolvers<null>()
-  let cancel = time.after(grace, () => elapsed.resolve(null))
+  let cancel = () => {}
+  let waiting = () => {
+    cancel = time.after(
+      grace,
+      () => again() ? elapsed.resolve(null) : waiting(),
+    )
+  }
+  waiting()
   let left = resolvers<never>()
   let leave = () => left.reject(req.signal.reason)
   req.signal.addEventListener('abort', leave, { once: true })

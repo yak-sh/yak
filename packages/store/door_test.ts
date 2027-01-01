@@ -197,3 +197,37 @@ test('a directory read lost on its way is sent again, an app read is not', async
   let app = { eid: 'printbound', access: 'member' } as unknown as Served
   equal(await ask('checks/printbound.c0b772', app), [504, 1, true])
 })
+
+// A stalled directory was sent every waiting read twice, and refused calls as
+// overloaded (bug dbe06394). A read is sent again once a later one is answered.
+test('a stalled directory is not sent every waiting read again', async () => {
+  let held: ((answer: Response) => void)[] = []
+  let ns = {
+    idFromName: (name: string) => name,
+    get: () => ({
+      fetch: () => new Promise<Response>((resolve) => held.push(resolve)),
+    }),
+  } as unknown as Namespace
+  let time = clock()
+  let door = storeOf(
+    children({ binding: ns }),
+    DIRECTORY,
+    undefined,
+    undefined,
+    undefined,
+    time,
+  )
+  let answers = Array.from({ length: 20 }, () => door('/query?q=.space'))
+  // In steps, as the door's waits are each set when the last has run.
+  for (let s = 0; s < 3; s++) await time.advance(1_000)
+  equal(held.length, 21, 'one read asks whether the directory answers')
+  held[19](new Response('[]'))
+  equal((await answers[19]).status, 200)
+  for (let s = 0; s < 2; s++) await time.advance(1_000)
+  equal(held.length, 39, 'reads sent before the answered one were lost')
+  for (let answer of held) answer(new Response('[]'))
+  equal(
+    (await Promise.all(answers)).map((answer) => answer.status),
+    answers.map(() => 200),
+  )
+})
