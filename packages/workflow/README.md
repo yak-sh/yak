@@ -139,6 +139,17 @@ row is the runner. The next step matches the answer (`result.call=$c`). A
 person's step writes any task kind, such as a task filed to them, and the next
 step matches its `completed`.
 
+## Across stores
+
+A step matches and writes in the store that holds it, and never names a store.
+`when: 'write'` is one transaction in one store. Rows a step needs from
+elsewhere, and rows it makes that someone elsewhere wants, travel as deliveries
+owed to subscriptions: `wake{for}` with `watch{query, carry: true}`
+([@yaks/wake](../wake/README.md)), and each delivery is
+`carry{row, wanted, at}`. See
+[rows carried to another graph](../reach/README.md#rows-carried-to-another-graph)
+in @yaks/reach.
+
 ## Cases and `made`
 
 A step a workflow contains acts for a case: the case one of the matched entities

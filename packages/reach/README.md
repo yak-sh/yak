@@ -323,3 +323,7 @@ equal(homeOf({ entity: { eid: 'a' }, _stores: { entity: 'far' } }), 'far')
 A batch is not one transaction across members: a refusal after the rehearsal can
 leave some members written, and is marked `partial`. The package opens no store
 and no connection; the caller supplies every member.
+
+Reach joins no `$variable` between members: a variable a query binds in one
+member is not matched against another's rows. A peer lacking a word keeps the
+rest of a read or write, and is not sent that word later.
