@@ -249,12 +249,13 @@ call only between them and the Operators' numbers; never a person's number.
 | number         | role                                                                                                      |
 | -------------- | --------------------------------------------------------------------------------------------------------- |
 | +12694929622   | the checks person's phone: the number checks texts and calls from (`test-call.ts --from`), held by no space |
-| +12692383446   | the `checks` space's own number (`number_status --space checks --as checks`): checks' Operator answers texts on it |
+| +12692383446   | the `checks` space's own number (`number_status --space checks --as checks`): checks' Operator answers texts and calls on it |
 
 A test call goes to yaks.app's retiring number, +18663141594 (Telnyx streaming; PHONE_SENDER's +18557292688 rings OpenAI's SIP path), with
-`.claude/skills/yaks-app/scripts/test-call.ts --from +12694929622`; a call to
-+12692383446 is not answered. checks' Operator answers calls with its own
-model, turn by turn, which keeps no line of the call and takes no notes. A
+`.claude/skills/yaks-app/scripts/test-call.ts --from +12694929622`, or to
++12692383446, which is routed to the same webhook. checks' Operator answers
+calls with its own model, turn by turn, which keeps no line of the call and
+takes no notes. A
 check of a call's lines or notes sets a voice way whose model hears and speaks
 itself ("Quickest", `gpt-realtime-2.1-mini`) on `/manage/checks/operator`
 first, and sets checks' own back after.
