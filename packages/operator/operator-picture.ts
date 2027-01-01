@@ -17,6 +17,7 @@ import {
   type ActiveWork,
   activitySteps,
   OPERATOR,
+  workNames,
 } from './operator-tool-work.ts'
 
 /** A helper's recorded work and execution location, before display labels. */
@@ -52,7 +53,7 @@ export let drawHelper = (
     who: OPERATOR,
     ...runs ? { runs } : {},
     ...label ? { model: String(label) } : {},
-  }, names)
+  }, workNames(names))
 }
 
 /** The transcript of an outside chat, only when its fold is read whole. */

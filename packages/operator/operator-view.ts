@@ -43,7 +43,6 @@ import { Rows } from '@yaks/ui/parts'
 import { pretty } from '@yaks/ui/relative'
 import {
   asked,
-  briefs,
   cameBy,
   drawLines,
   type Helper,
@@ -544,8 +543,7 @@ export let talk = (
 }
 
 /** The conversation {@link talk} draws, as data for a page that reads it
- * again: the same last `take` lines, each with the entries it is drawn from,
- * or as drawn where it draws what a model was sent. */
+ * again: the same last `take` lines, each with the entries it is drawn from. */
 export let talkRead = (
   task: Bundle,
   entries: Bundle[],
@@ -573,18 +571,8 @@ export let talkRead = (
   let earlier = Math.max(0, settled.length - take)
   let before = new Set(settled.slice(0, earlier))
   let rows = drawn.filter((l) => !before.has(l))
-  let closed = new Set(rows.filter((l) => briefs(l, shown, seen)))
-  let html = ({ id, node }: Line) =>
-    renderToString(h(
-      Host.Provider,
-      { value: opening(seen.mentions) },
-      called(
-        seen.ids,
-        h(Folds, { line: id }, parted(id, node, drawnParts(seen.parts))),
-      ),
-    ))
   let { lines: _, entries: read, ...beside } = wire(
-    rows.filter((l) => !closed.has(l)),
+    rows,
     shown,
     seen,
     names,
@@ -616,7 +604,7 @@ export let talkRead = (
       ...l.live ? { live: true } : {},
       ...l.tone == 'on' ? { transient: true } : {},
       ...l.running ? { running: l.running } : {},
-      ...closed.has(l) ? { html: html(l) } : { uses: l.uses },
+      uses: l.uses,
     })),
     beside,
     entries: read,

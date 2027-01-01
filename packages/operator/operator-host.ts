@@ -761,7 +761,6 @@ let seenOf = async (
   let helpers = await helpersOf(store, sessions, calls)
   return {
     helpers,
-    ...await askedOf(store, entries),
     files: await drawnFiles(store, entries),
     calls: await drawnCalls(store, entries, channels),
     // A fault stopped it, and the fault's fix takes it up again
@@ -1766,6 +1765,8 @@ let conversationPicture = async (
       mentions,
       // The admin's page has no script to fetch a fold as it opens.
       whole: !!everyone,
+      // What the model was given is drawn only for the admin.
+      ...everyone ? await askedOf(store, entries) : {},
       ...naming,
       chat,
     })
@@ -1867,6 +1868,8 @@ let conversationPicture = async (
     opens,
     mentions,
     whole: !!everyone,
+    // What the model was given is drawn only for the admin.
+    ...everyone ? await askedOf(store, entries) : {},
     ...naming,
     chat: await personalMarks(store.g, entries),
   })
@@ -2080,7 +2083,6 @@ export let frameOf = async (
           opens,
         ),
         ...await channels.rooms?.(store, changed),
-        ...await askedOf(store, entries),
         files: await drawnFiles(store, changed),
         ...(threaded || workingFrom(row)?.person) &&
             changed.some((b) =>

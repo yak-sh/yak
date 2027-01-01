@@ -3,6 +3,7 @@ import {
   type ActivityStep,
   inOrderOfWork,
   launching,
+  preparing,
   whyStep,
 } from './operator-tool-work.ts'
 import type { Actor, Entity } from '@yaks/graph/bundle'
@@ -102,7 +103,7 @@ import {
 export { cameBy } from './operator-source.ts'
 import { type Details, detailsOf, drawDetails } from './operator-step.ts'
 import { approvalCard, contactCard } from './views.ts'
-import { RECALL_SOURCE, remembered } from './operator-recall.ts'
+import { RECALL_SOURCE } from './operator-recall.ts'
 
 let comp = (b: Bundle | undefined, name: string) =>
   b?.[name] as Comp | undefined
@@ -321,13 +322,9 @@ let helper = (
     }
 }
 
-// What a model was told before anything was said to it, closed until
-// opened, and drawn only then where the page can fetch it as it opens (the
-// chat page's script, operator-talk-browser.ts): a conversation's contexts
-// were three quarters of its page's 990 KB (T-2087). A page with no script
-// draws them `whole`.
-let instructing = (whole = false) => (said: string, ...inside: Node[]) =>
-  (whole ? step : lazyStep)('read', said, '', ...inside)
+// A part of what a model was told, closed until opened.
+let instructed = (said: string, ...inside: Node[]) =>
+  step('read', said, '', ...inside)
 
 // What a model was told is Markdown, drawn the way a reply is.
 let written = markdown
@@ -399,13 +396,10 @@ export type Offers = Map<string, Tool[]>
 /** The instructions asks name (`sending{told}`), by their sha. */
 export type Instructions = Map<string, string>
 
-/** What asks name of what they sent: their tools and their instructions;
- * and whether what they were told is drawn `whole`, for a page with no
- * script to fetch it as it opens. */
+/** What asks name of what they sent: their tools and their instructions. */
 export type Asked = {
   offers?: Offers
   instructions?: Instructions
-  whole?: boolean
 }
 
 /** A layer of what a model was told: its name, what it holds drawn on a page
@@ -498,12 +492,11 @@ let layered = (said: string): Layer[] =>
     .map((l) => prose(l.name, l.text))
 
 // What a prompt entry is, by where it came from (@yaks/session `spawn`).
-let RECALL_LABEL = 'What the person said before on this'
 let NOTES: Record<string, string> = {
   'harness:fork': 'That it is a fork of the conversation',
   'delegation:instructions': 'The guidance it was started with',
   'harness:task': 'That the task is its own',
-  [RECALL_SOURCE]: RECALL_LABEL,
+  [RECALL_SOURCE]: 'What the person said before on this',
   'operator:reads': 'Reads opened for these words',
   'operator:decisions': 'The decisions waiting on the person',
 }
@@ -528,10 +521,8 @@ let context = (
   layers: Layer[],
   page: Drawn,
   was?: Layers,
-  whole?: boolean,
-) => {
-  let instructed = instructing(whole)
-  return was
+) =>
+  was
     ? instructed(
       `The context ${who} was given changed here`,
       changes(new Map(layers.map((l) => [l.key, l])), was).map((c) =>
@@ -542,7 +533,6 @@ let context = (
       `The context ${who} was given`,
       layers.map((l) => instructed(l.name, l.inside(page))),
     )
-}
 
 /** What a transcript's model was told, from the record: at its first ask, one
  * entry holding each layer of its system prompt (`sending{told}`, or the text
@@ -557,7 +547,7 @@ let context = (
 let briefed = (
   entries: Bundle[],
   who: string,
-  { offers = new Map(), instructions = new Map(), whole }: Asked = {},
+  { offers = new Map(), instructions = new Map() }: Asked = {},
   page: Drawn = new Set(),
   sources: Map<string, string[]> = new Map<string, string[]>(),
 ): Told[] => {
@@ -600,15 +590,11 @@ let briefed = (
     ]
     let now = new Map(layers.map((l) => [l.key, l]))
     last.set(session, now)
-    let publicLayers = was ? [] : layers.filter((l) => l.name != RECALL_LABEL)
     return layers.length && (!was || changes(now, was).length)
       ? [{
         id,
         uses,
-        draw: () => context(who, layers, page, was, whole),
-        ...publicLayers.length
-          ? { first: () => context(who, publicLayers, page, undefined, whole) }
-          : {},
+        draw: () => context(who, layers, page, was),
       }]
       : []
   })
@@ -617,7 +603,7 @@ let briefed = (
     ? [...rows, {
       id: notes[0].id,
       uses: notes.map((n) => n.id),
-      draw: () => context(who, notes, page, undefined, whole),
+      draw: () => context(who, notes, page),
     }]
     : rows
 }
@@ -632,7 +618,6 @@ type Told = {
   id: string
   uses: string[]
   draw: () => Node
-  first?: () => Node
 }
 
 /** A helper the Operator started: its session, the call that started it,
@@ -676,8 +661,8 @@ export type Seen = {
   /** each call, by the entry it began at (@yaks/operator/operator-docs
    * `callsOf`) */
   calls?: Record<string, Call>
-  /** what models were told drawn whole, for a page with no script to
-   * fetch it as it opens */
+  /** outside chats drawn whole, for a page with no script to fetch one as
+   * its fold opens */
   whole?: boolean
   /** that a fault stopped it, and its fix takes it up again
    * (operator-rerun.ts) */
@@ -1027,7 +1012,7 @@ let drawing = (
 ) => {
   let page: Drawn = new Set()
   let told = new Map(
-    briefed(entries, called, { offers, instructions, whole }, page)
+    briefed(entries, called, { offers, instructions }, page)
       .map((
         r,
       ) => [r.id, r]),
@@ -1050,7 +1035,7 @@ let drawing = (
   // A helper's context, each line of it drawn and framed as the
   // conversation's are.
   let context = (one: Helper) => {
-    let briefs = helped(one, { offers, instructions, whole }, page)
+    let briefs = helped(one, { offers, instructions }, page)
     let byAsk = new Map(briefs.map((r) => [r.id, r]))
     return briefs.flatMap((r) => {
       let b = one.entries.find((b) => b.entity.eid == r.id)
@@ -1488,6 +1473,7 @@ let own = (summary: boolean): Kind<Heard>[] => [
   // Each file a step made or read, named in a quiet line that opens to
   // what it holds: "Made export.pdf", "Read notes.txt".
   kind('.call', (b, heard) => {
+    if (summary && preparing(b)) return null
     let why = whyStep(heard.result) ?? whyStep(b)
     let result = heard.result ?? (why ? { ...b, failed: {} } : undefined)
     let step = draw(conversation, b, {
@@ -1563,8 +1549,8 @@ let own = (summary: boolean): Kind<Heard>[] => [
 
 // What a model was given, at the ask that sent it, or at the first of the
 // notes no ask has sent yet: a step opening on each layer.
-let given = (face: 'draw' | 'first'): Kind<Heard>['draw'] => (b, { told }) => {
-  let show = told?.get(b.entity.eid)?.[face]
+let given: Kind<Heard>['draw'] = (b, { told }) => {
+  let show = told?.get(b.entity.eid)?.draw
   return show && {
     node: show(),
     preview: h(StepLabel, { icon: 'read' }, 'Model context'),
@@ -1575,8 +1561,8 @@ let given = (face: 'draw' | 'first'): Kind<Heard>['draw'] => (b, { told }) => {
 /** The line of the context a model was given, a conversation's and each
  * helper's: a view without it draws none. */
 export let CONTEXT: Kind<Heard>[] = [
-  kind('.ask', given('draw')),
-  kind('.prompt', given('draw')),
+  kind('.ask', given),
+  kind('.prompt', given),
 ]
 
 /** The admin transcript has every change to the model's context. */
@@ -1586,11 +1572,10 @@ export let DEBUG: Kind<Heard>[] = [
   ...conversation.renderers,
 ]
 
-/** The person's transcript shows recall separately from the initial context. */
+/** The person's transcript: what was said and done. What the model was given
+ * and how it got ready are for agents, which read them with `operator_read`. */
 export let PERSON: Kind<Heard>[] = [
   ...own(true),
-  kind('.ask', given('first')),
-  kind<Heard>('.prompt', remembered),
   ...conversation.renderers,
 ]
 let person = define(PERSON)
@@ -1859,28 +1844,6 @@ export let put = <
     next.splice(at, 0, line)
   }
   return next.filter((l, i) => i == at || !taken(l))
-}
-
-/** Whether drawing `line` reads what a model was sent: its instructions and
- * tools, which run to many times the rest of a conversation and which a page
- * draws in a closed fold. */
-export let briefs = (
-  line: Line,
-  entries: Bundle[],
-  seen: Seen = {},
-): boolean => {
-  let used = new Set(line.uses)
-  let sent = (b: Bundle) => {
-    let sending = b.ask && comp(b, 'sending')
-    return !!sending &&
-      !!(sending.offer || sending.told || sending.instructions)
-  }
-  return entries.some((b) => used.has(b.entity.eid) && sent(b)) ||
-    (seen.helpers ?? []).some((h) =>
-      (h.call && used.has(h.call) ||
-        h.entries.some((b) => b.entity.eid == line.id)) &&
-      h.entries.some(sent)
-    )
 }
 
 /** These lines of `entries`, as {@link Lines}: only what they read. A

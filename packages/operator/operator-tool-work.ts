@@ -18,6 +18,14 @@ export let launching = (b: Bundle): boolean => {
   return !!c && (launches.has(String(c.name)) || launchIds.has(String(c.to)))
 }
 
+// The calls a model readies itself with: the tools it loads and the
+// instructions it opens.
+let readying = new Set(['tool_load', 'read_open'].map(toolEid))
+
+/** Whether a call only got the model ready, which a person is never shown. */
+export let preparing = (b: Bundle): boolean =>
+  readying.has(String(comp(b, 'call')?.to))
+
 /** Public explanation of a tool failure. Provider diagnostics and raw
  * tool output stay in the original transcript. */
 export let whyStep = (result?: Bundle): string | undefined => {
@@ -62,7 +70,9 @@ export let activitySteps = (
 ): ActivityStep[] =>
   joined(entries).flatMap(({ entry, result }) => {
     let call = comp(entry, 'call')
-    if (!call || entry.archived || launching(entry)) return []
+    if (!call || entry.archived || launching(entry) || preparing(entry)) {
+      return []
+    }
     let named = names(String(call.to), call.args as Comp)
     let why = whyStep(result) ?? whyStep(entry)
     let running = !result && !why && !entry.returned
@@ -120,8 +130,11 @@ export let activeWork = (steps: ActivityStep[]): ActiveWork => {
 /** Who a notice says is answering, on an Operator's own page. */
 export let OPERATOR = 'The Operator'
 
-/** Keep delegation bookkeeping out of the turn status, not just its rows. */
+/** Keep delegation bookkeeping and getting ready out of the turn status, not
+ * just its rows. */
 export let workNames = (names: Names): Names => (tool, args) =>
   launchIds.has(tool)
     ? { doing: 'Preparing the work…', done: '', icon: 'run' }
+    : readying.has(tool)
+    ? { doing: 'Thinking…', done: '', icon: 'think' }
     : names(tool, args)

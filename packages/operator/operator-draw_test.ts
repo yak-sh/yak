@@ -24,6 +24,7 @@ import {
 import { margins, metadata } from './operator-metadata.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { define } from '@yaks/render'
+import { toolEid } from '@yaks/tools/result'
 import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { namer } from '@yaks/session/conversation-data'
 import { HEARD, rows, sentRows } from './operator-view.ts'
@@ -165,22 +166,19 @@ test('each line sent alone draws from its own entries what the conversation draw
   let drawn = lines(conversation, names, seen)
   assertEquals(drawn.map((l) => l.of ?? l.id), [
     'in',
-    ['ask1', 'c4'],
+    'c4',
     ['h', 'q', 'c9', 'a'],
     'no',
-    'gask',
   ])
   assertEquals(whole.map((r) => r.id), drawn.map((l) => l.id))
   for (let line of drawn) {
     let sent = JSON.parse(JSON.stringify(wire([line], conversation, seen)))
     assertEquals(sentRows(sent), whole.filter((r) => r.id == line.id))
   }
-  // What a line sends is what it reads (a helper's step, the ask before it
-  // too), and the tools, helpers and offers those name.
+  // What a line sends is what it reads, and the tools, helpers and offers
+  // those name.
   let sent = wire([drawn[1]], conversation, seen)
   assertEquals(sent.entries.map((b) => b.entity.eid), [
-    'fork',
-    'ask1',
     'c4',
     'r5',
   ])
@@ -247,10 +245,10 @@ test('a view draws what it loads: the context a model was given, a margin beside
       [...s.matchAll(/data-sequence[^>]*>([^<]*)/g)].at(-1)?.[1]
     )
   let briefless = define(DEBUG.filter((k) => !CONTEXT.includes(k)))
-  assertEquals(drawn().join('').match(/The context/g)!.length, 2)
+  assertEquals(drawn().filter((s) => /context(?!-menu)/.test(s)), [])
   assertEquals(drawn(briefless).filter((s) => /context(?!-menu)/.test(s)), [])
   assertEquals(drawn(briefless).length, 4)
-  assertEquals(numbers(), Array(5).fill(undefined))
+  assertEquals(numbers(), Array(4).fill(undefined))
   let admin = define([...DEBUG, margins(metadata(conversation, [], [], []))])
   assertEquals(numbers(admin), ['#1', '#6', '#7', '#11', undefined])
 })
@@ -497,7 +495,7 @@ test('a note stays in what every later ask in its session was given, until a not
   )
 })
 
-test('the reader sees the recalled items as a quiet list, while the admin sees the context change', () => {
+test('what was recalled and how the Operator got ready are the admin’s to see, never the person’s', () => {
   let entries = [
     entry('a1', 1, told('# Base\nBe kind.')),
     entry('recall', 2, {
@@ -513,28 +511,22 @@ test('the reader sees the recalled items as a quiet list, while the admin sees t
       },
     }),
     entry('a2', 3, told('# Base\nBe kind.')),
+    entry('load', 4, { call: { to: toolEid('tool_load'), args: {} } }),
+    entry('open', 5, { call: { to: toolEid('read_open'), args: {} } }),
+    entry('made', 6, { call: { to: 'files', args: {} } }),
+    entry('said', 7, { output: {}, content: { body: 'Sent.' } }),
   ]
   let context = { opens: '/manage/mill/operator', whole: true }
-  let draw = (view?: View) =>
+  let draw = (view: View) =>
     parseHTML(
-      rows(entries, namer({}), context, view).map((r) => r.html).join(''),
+      `<main>${
+        rows(entries, namer({}), context, view).map((r) => r.html).join('')
+      }</main>`,
     ).document
-  let person = draw()
-  let recall = person.querySelector('#row-recall details')!
   assertEquals(
-    recall.querySelector('summary')?.textContent,
-    'Remembered 2 earlier items',
+    rows(entries, namer({}), context).map((r) => r.id),
+    ['made', 'said'],
   )
-  assertEquals(recall.textContent?.includes('M-1'), false)
-  assertEquals(recall.querySelector('pre'), null)
-  assertEquals(recall.querySelector('a'), null)
-  assertEquals(
-    [...recall.querySelectorAll('.Rows-quiet .Rows_Item')].map((li) =>
-      li.textContent
-    ),
-    ['Send the summary on Fridays.', 'Send the Friday summary'],
-  )
-  assertEquals(person.querySelector('#row-a2'), null)
   let admin = draw(define(DEBUG))
   assertStringIncludes(
     admin.querySelector('#row-a2')!.textContent!,
@@ -572,9 +564,9 @@ test('the lines sent paint natively, each step one line until pressed', async ()
   let main = (painted as unknown as Box).children[0] as Box
   let words = main.children.map(said).map((s) => s.replace(/\|+$/, ''))
   assertEquals(words[0], 'Make me a notes app')
-  assertStringIncludes(words[1], 'Read notes for Jeff, and 1 more')
+  assertStringIncludes(words[1], 'Read notes for Jeff')
   assertEquals(
-    words.at(-2),
+    words.at(-1),
     'Your message is saved. The Operator stopped before completing the reply. Review the completed steps before asking to continue.',
   )
   free()

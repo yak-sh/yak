@@ -19,7 +19,6 @@ let ask = (eid: string, seq: number, offer: string) => ({
   ask: {},
   sending: { offer },
 })
-// A person's view draws a session's first ask, so a frame holds its offer.
 let entries = [ask('one', 1, 'b'), ask('two', 2, 'a')]
 let seen = seePicture({ offers })
 let steps = [{
@@ -38,13 +37,13 @@ test('a picture sends each distinct tool once, and draws every offer whole', () 
   equal(drawSeen(plain(seen)).offers, offers)
 })
 
-test('a step drawn by the kernel holds the tools of the ask it draws', async () => {
+test('a step drawn by the kernel is the one drawn here, without what its model was offered', async () => {
   let paint = paintWith({ fetch: (req) => operatorRender(req)! })
   let drawn = await paint('steps', steps, () => {
     throw new Error('drawn here')
   })
   equal(drawn, here)
-  equal(here[0].operator.lines.offers, { b: offers.get('b') })
+  equal(here[0].operator.lines.offers, {})
 })
 
 test('a kernel that does not know this form of picture leaves the drawing here', async () => {

@@ -1,5 +1,5 @@
 // What a conversation's page reads of its lines (operator-host.ts `drawnOf`):
-// a call's completion without its answer, and what each ask's model was told.
+// a call's completion without its answer, and never what a model was told.
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { toolEid } from '@yaks/tools/result'
@@ -47,7 +47,7 @@ test('a conversation shows a completed call without exposing its answer or value
   }
 })
 
-test('the helper’s instructions stay on its own transcript', async () => {
+test('a helper’s instructions are on neither its page nor its parent’s', async () => {
   let sent = JSON.stringify(read.lines())
   equal(
     ['Roll the dice.', 'Roll them again.'].map((s) => sent.includes(s)),
@@ -55,5 +55,5 @@ test('the helper’s instructions stay on its own transcript', async () => {
   )
   let own = await conversationOf(store, '/operator', helper)
   let details = JSON.stringify(own.lines())
-  equal(details.includes('Roll the dice.'), true)
+  equal(details.includes('Roll the dice.'), false)
 })

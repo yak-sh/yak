@@ -9,9 +9,7 @@ import type { ReactNode } from 'react'
 // (`Conversation{take, away}`) and which of its folds are open
 // (`Disclosure{open}`). A line a step or a later read sent is drawn here from
 // the entries it reads, as the server draws it. The lines the page opened with
-// stay as the server drew them, and so does a line that draws what a model was
-// sent (operator-draw.ts `briefs`), whose instructions and tools can be
-// several times the rest of the read. The reply being written is a page-only
+// stay as the server drew them. The reply being written is a page-only
 // row of the shape the harness streams one in
 // (packages/harness/streaming_test.ts): an `output` whose `content` grows,
 // drawn as a settled reply is.
@@ -100,8 +98,7 @@ export type Held = {
 }
 
 /** The conversation read again, or its earlier lines, as the page holds it,
- * with the entries its lines are drawn from. A line that draws what a model
- * was sent (operator-draw.ts `briefs`) comes as drawn, its fold closed. */
+ * with the entries its lines are drawn from. */
 export type TalkRead = Held & { entries: Bundle[] }
 
 /** A line of the conversation, and what it is when it is not the Operator's

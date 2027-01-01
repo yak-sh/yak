@@ -22,7 +22,7 @@ import {
   talk,
   talkRead,
 } from '@yaks/operator/operator-view'
-import { lines, type Seen } from '@yaks/operator/operator-draw'
+import { lines, type Seen, wire } from '@yaks/operator/operator-draw'
 import {
   mountTalk,
   type Talking,
@@ -53,6 +53,20 @@ let answer = entry('answer', 4, {
   output: {},
   content: { body: 'It is the **lentil** soup.' },
 })
+// An outside agent's chat, which the page is sent closed and reads as its fold
+// opens.
+let told = entry('told', 1, {
+  notice: { child: 'chat' },
+  delivery: { child: 'chat', outcome: 'settled', through: 'base' },
+  content: { body: 'Closed.' },
+})
+let threads = { told: { session: 'chat', who: 'An outside agent' } }
+let chatted = () => {
+  let said = [entry('base', 1, { output: {}, content: { body: 'Base' } })]
+  return {
+    told: { ...threads.told, lines: wire(lines(said, names), said) },
+  }
+}
 let words = (n: number) =>
   Array.from(
     { length: n },
@@ -95,7 +109,7 @@ let page = (
     `<html><body><header>${markup(find?.search)}</header><main id="content">${
       markup(find?.results)
     }<div data-conversation>${
-      talk(task, entries, names, { chat }, { take, more: !!older })
+      talk(task, entries, names, { chat, threads }, { take, more: !!older })
     }</div></main></body></html>`,
   )
   let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
@@ -800,7 +814,10 @@ let store = (all: Bundle[], n: number) => {
     )
       .slice(-n)
     return Promise.resolve(
-      talk(task, read, names, {}, { take: n, more: read[0] != all[0] }),
+      talk(task, read, names, { threads }, {
+        take: n,
+        more: read[0] != all[0],
+      }),
     )
   }
   return { asked, older }
@@ -861,12 +878,8 @@ test("a read of the newest lines and an app's older exchanges keeps the lines be
   equal(p.rows(), rowsOf(talk(task, [app, ...all.slice(5)], names)))
 })
 
-// A page whose first line is what the model was told, and that line's fold
-// as the person presses it: what it shows, and what the page asked for.
-let told = entry('told', 1, {
-  ask: {},
-  sending: { instructions: '# Base\nBe kind.' },
-})
+// A page whose first line is an outside agent's chat, and that line's fold as
+// the person presses it: what it shows, and what the page asked for.
 let telling = (fails = 0, tab: 'new' | 'same' = 'new', fetches = true) => {
   let all = [told, entry('said', 2, { content: { body: 'Hello' } })]
   let asked: string[] = []
@@ -880,7 +893,8 @@ let telling = (fails = 0, tab: 'new' | 'same' = 'new', fetches = true) => {
       ? ({ line }, signal) => {
         asked.push(line)
         reads.push(signal)
-        let { lines } = frame('task-1', all, names, 0).operator
+        let { lines } =
+          frame('task-1', all, names, 0, { threads: chatted() }).operator
         let one = { ...lines, lines: lines.lines.filter((l) => l.id == line) }
         let failsThisRead = asked.length <= fails
         return new Promise((done, fail) =>
@@ -918,7 +932,8 @@ let telling = (fails = 0, tab: 'new' | 'same' = 'new', fetches = true) => {
       }
       return {
         open: fold().hasAttribute('open'),
-        says: body.textContent!.trim(),
+        says: (body.querySelector('.Transcript_Reply') ?? body).textContent!
+          .trim(),
       }
     },
   }
@@ -1359,7 +1374,7 @@ test('a fold in an earlier line reads that line in the earlier lines it came in'
   p.box.querySelector('#row-told [data-lazy] summary')!.dispatchEvent(
     new p.Event('click', { bubbles: true, cancelable: true }),
   )
-  equal(folds, [{ line: 'told', before: '2' }])
+  equal(folds, [{ line: 'told', chat: 'chat', before: '2' }])
 })
 
 test('retry takes up a saved request once, without a new message', () => {
@@ -1418,7 +1433,7 @@ test('earlier lines answered as data go before those the page holds', async () =
   equal(p.rows(), rowsOf(talk(task, all, names, {}, { take: 9 })))
 })
 
-test('a line that draws what a model was sent comes drawn with its fold closed, without its tools or instructions', () => {
+test('what a model was sent is no line of the page, and is never sent to it', () => {
   let sent = entry('sent', 2, { ask: {}, sending: { offer: 'o1', told: 't1' } })
   let seen: Seen = {
     offers: new Map([['o1', [{
@@ -1433,7 +1448,7 @@ test('a line that draws what a model was sent comes drawn with its fold closed, 
   let said = JSON.stringify(read)
   equal(said.includes('Its long account'), false)
   equal(said.includes('Its long instructions'), false)
-  equal(read.lines.filter((l) => l.html != null).length, 1)
+  equal(read.lines.map((l) => l.id), ['asked', 'answer'])
   using p = page([asked])
   p.talk.read(read)
   equal(p.rows(), rowsOf(talk(task, entries, names, seen)))

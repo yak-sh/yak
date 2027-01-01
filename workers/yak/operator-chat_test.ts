@@ -302,8 +302,7 @@ test('a conversation opens in the chat app: its words, each step in plain words,
     ),
     [
       'Tried texting Jeff',
-      ', and 3 more',
-      `The context ${space.operator} was given`,
+      ', and 2 more',
       'Checked what the data looks like',
       'Tried listing the files of notices',
       'Tried texting Jeff',
@@ -325,11 +324,6 @@ test('a conversation opens in the chat app: its words, each step in plain words,
     true,
   ) as Element
   assertEquals(said.querySelector('.Transcript_Error details'), null)
-  said.querySelectorAll('.More').forEach((d) => {
-    if (d.querySelector('summary')!.textContent!.startsWith('The context')) {
-      d.remove()
-    }
-  })
   assertEquals(said.innerHTML.includes('<pre'), false)
   assertEquals(said.textContent?.includes('"'), false)
   assertEquals(text('.Transcript_Error > p'), [

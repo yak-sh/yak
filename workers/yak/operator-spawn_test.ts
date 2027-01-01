@@ -140,7 +140,7 @@ test('a successful report can stay in Activity while a failed helper resumes its
   assertEquals(parentAsks, 2)
 })
 
-test('the helper keeps its own context, not a copy on the parent page', async () => {
+test('what a model was given is on neither the conversation’s page nor the helper’s', async () => {
   let parent = await conversationOf(
     store,
     '/manage/claude/operator',
@@ -157,10 +157,9 @@ test('the helper keeps its own context, not a copy on the parent page', async ()
       called: space.operator,
     },
   )
-  assertStringIncludes(parent.html, `The context ${space.operator} was given`)
-  assertEquals(parent.html.includes('The context the helper was given'), false)
+  assertEquals(parent.html.includes('The context'), false)
   assertEquals(parent.html.includes('Started a helper'), false)
-  assertStringIncludes(own.html, 'The context')
+  assertEquals(own.html.includes('The context'), false)
 })
 
 test('parallel tool calls from a helper survive the socket frame and conversation read', async () => {
