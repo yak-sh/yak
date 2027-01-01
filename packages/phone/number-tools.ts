@@ -35,7 +35,15 @@ import { next } from '@yaks/wake'
 import { caught } from '@yaks/workerd/defects'
 
 import { shown } from './mod.ts'
-import type { Near, Numbers, Offer, PhoneLine, TollFree } from './numbers.ts'
+import {
+  answerer,
+  type Calls,
+  type Near,
+  type Numbers,
+  type Offer,
+  type PhoneLine,
+  type TollFree,
+} from './numbers.ts'
 import type { Phone } from './plugin.ts'
 import type { Own } from './provider.ts'
 import { numberPrice, uses } from './resale.ts'
@@ -311,15 +319,43 @@ let unworn = async (host: Carrying, number: string) => {
   if (on) await host.stamp({ entities: [unwear(on)] })
 }
 
-let where = (space: Spaced, apps: Apped[], line: PhoneLine) => {
+// Whether calls to a number come to the host, to be answered; else they ring
+// a softphone, as voip.ms's do.
+let heard = async (host: Pick<Numbering, 'phone'>, line: PhoneLine) =>
+  !!(await host.phone(line.via))?.caller
+
+// Where calls to a number go, `worn` while the space itself texts from it.
+let callsTo = (
+  space: Spaced,
+  line: PhoneLine,
+  worn: boolean,
+  here: boolean,
+) =>
+  !line.voice
+    ? 'it takes no calls'
+    : !here
+    ? 'calls ring its softphone'
+    : answerer(line, worn) == 'operator'
+    ? `calls go to ${space.slug}'s Operator`
+    : 'calls hear one greeting'
+
+// Where a number's texts and its calls go.
+let where = (
+  space: Spaced,
+  apps: Apped[],
+  line: PhoneLine,
+  here: boolean,
+) => {
   let app = apps.find((a) => a.phone == line.number)
-  return app
-    ? `texts for ${space.slug}/${app.slug}, and calls hear one greeting`
-    : space.sender?.number == line.number
-    ? `texts for ${space.slug}, and calls to its Operator`
-    : line.pool
+  let worn = !app && space.sender?.number == line.number
+  let texts = line.pool
     ? "in yaks.app's shared pool"
+    : app
+    ? `texts for ${space.slug}/${app.slug}`
+    : worn
+    ? `texts for ${space.slug}`
     : 'not assigned yet'
+  return `${texts}, and ${callsTo(space, line, worn, here)}`
 }
 
 let priced = (l: Pick<PhoneLine, 'upfront' | 'monthly'>) =>
@@ -624,6 +660,14 @@ let buying = async <R extends Rows>(
   }
 }
 
+let pointedTo = (value: unknown): Calls => {
+  let to = text(value, 'calls')
+  if (to != 'operator' && to != 'greeting') {
+    throw refuse('arguments', "Set calls to 'operator' or 'greeting'.")
+  }
+  return to
+}
+
 let assigning = async <R extends Rows>(
   reach: Spaces<R>,
   host: Numbering<R>,
@@ -638,7 +682,37 @@ let assigning = async <R extends Rows>(
       "Only yaks.app's own space puts a number in the shared pool, and a pool number is on no app.",
     )
   }
-  if (args.campaign != null || pool != line.pool) {
+  let calls = args.calls == null ? undefined : pointedTo(args.calls)
+  // `calls` alone points them and leaves the texts where they are.
+  let only = !!calls && args.app == null && !pool && args.campaign == null
+  let here = await heard(host, line)
+  if (calls) {
+    if (pool || only && line.pool) {
+      throw refuse(
+        'arguments',
+        "A number in yaks.app's shared pool hears one greeting; leave calls out.",
+      )
+    }
+    if (!line.voice || !here) {
+      throw refuse(
+        'unavailable',
+        `yaks.app does not answer calls to ${shown(line.number)}: ` +
+          (line.voice ? 'calls ring its softphone.' : 'it takes none.'),
+      )
+    }
+  }
+  if (only) {
+    await host.stamp({
+      entities: [{ entity: { eid: line.eid }, phone_line: { calls } }],
+    })
+    let apps = await host.directory.apps(space)
+    return {
+      text: `${shown(line.number)} — ${
+        where(space, apps, { ...line, calls }, here)
+      }.`,
+    }
+  }
+  if (args.campaign != null || pool != line.pool || calls) {
     await host.stamp({
       entities: [{
         entity: { eid: line.eid },
@@ -647,6 +721,7 @@ let assigning = async <R extends Rows>(
             ? { campaign: text(args.campaign, 'campaign') }
             : {},
           pool,
+          ...pool ? { calls: null } : calls ? { calls } : {},
         },
       }],
     })
@@ -655,7 +730,8 @@ let assigning = async <R extends Rows>(
     await unworn(host, line.number)
     return {
       text: `${shown(line.number)} is in yaks.app's shared pool: ` +
-        'the apps of every paid space that have no number of their own text from it.',
+        'the apps of every paid space that have no number of their own text ' +
+        'from it, and calls to it hear one greeting.',
     }
   }
   let app = null
@@ -679,6 +755,26 @@ let assigning = async <R extends Rows>(
       pending = true
     })
   }
+  // Moving texts off the space leaves the calls with its Operator: this
+  // number's, moved to an app, or those of the one it takes the space from.
+  let worn = space.sender?.number
+  let leaving = app
+    ? worn == line.number ? line : undefined
+    : (await host.directory.lines(space)).find((l) =>
+      l.number == worn && l.number != line.number
+    )
+  let kept = leaving && !(calls && leaving == line) && !leaving.calls &&
+      leaving.voice && await heard(host, leaving)
+    ? leaving
+    : undefined
+  if (kept) {
+    await host.stamp({
+      entities: [{
+        entity: { eid: kept.eid },
+        phone_line: { calls: 'operator' },
+      }],
+    })
+  }
   await unworn(host, line.number)
   await host.stamp({
     entities: [
@@ -690,10 +786,19 @@ let assigning = async <R extends Rows>(
     ],
   })
   let on = app ? `${space.slug}/${app.slug}` : space.slug
+  let now = {
+    ...line,
+    calls: calls ?? (kept?.eid == line.eid ? 'operator' : line.calls),
+  }
   return {
-    text: `${on} texts from ${shown(line.number)}, and texts to it reach ` +
-      `${app ? 'the app' : "the space's Operator"}. It texts only people ` +
+    text: `${on} texts from ${shown(line.number)}. Texts to it reach ` +
+      `${app ? 'the app' : "the space's Operator"}, and ` +
+      `${callsTo(space, now, !app, here)}. It texts only people ` +
       'who agreed to its texts.' +
+      (kept && kept.eid != line.eid
+        ? ` Calls to ${shown(kept.number)} still go to ${space.slug}'s ` +
+          'Operator.'
+        : '') +
       (pending
         ? ' The phone company is still setting it to bring texts here; ' +
           'texts sent to it arrive once it has, within the hour.'
@@ -782,7 +887,9 @@ let stating = async <R extends Rows>(
         (v.reason ? `: ${v.reason}` : '')
     }
     said.push(
-      `${shown(line.number)} — ${where(space, apps, line)}; ` +
+      `${shown(line.number)} — ${
+        where(space, apps, line, await heard(host, line))
+      }; ` +
         `${priced(line)}; ` +
         (free(line.number) ? state : 'a local number') +
         `; approved for ${uses(line, verified).join(', ')}`,

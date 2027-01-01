@@ -31,7 +31,7 @@ export type Channel = (
   answer: Answer,
   subject: string,
   about?: Bundle,
-) => Promise<{ id?: string; sent?: string; via?: string }>
+) => Promise<{ id?: string; sent?: string; via?: string; from?: string }>
 
 /**
  * Refuses a text to a number its asker no longer holds: they took it off their

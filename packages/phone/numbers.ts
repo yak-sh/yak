@@ -263,6 +263,27 @@ export let shelf = (offers: Offer[] = []): Shelf => {
 }
 
 /** A number a space holds, as its `phone_line` row says. */
+/** Who answers a held number's calls: the space's Operator, or one greeting. */
+export type Calls = 'operator' | 'greeting'
+
+/**
+ * Who answers calls to a held number: where its owner pointed them
+ * (`calls`), else they follow its texts, to the Operator while the space
+ * itself wears the number (`worn`) and to the greeting otherwise.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { answerer } from '@yaks/phone'
+ * equal(answerer({}, true), 'operator')
+ * equal(answerer({}, false), 'greeting')
+ * equal(answerer({ calls: 'operator' }, false), 'operator')
+ * ```
+ */
+export let answerer = (
+  line: { calls?: Calls | null },
+  worn: boolean,
+): Calls => line.calls ?? (worn ? 'operator' : 'greeting')
+
 export type PhoneLine = {
   eid: string
   number: string
@@ -281,6 +302,8 @@ export type PhoneLine = {
   campaign: string | null
   /** in the shared pool of numbers */
   pool: boolean
+  /** where its owner pointed its calls, where they have ({@link answerer}) */
+  calls?: Calls | null
   legacySeat?: string | null
   ordering?: string | null
   returned?: string | null

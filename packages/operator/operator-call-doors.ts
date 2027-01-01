@@ -4,7 +4,7 @@
 // streamed both ways to `/<via>/stream` (`streamDoor`), which carries a sealed
 // ticket to the space's object (operator-calls.ts `answering`). The provider
 // opens the stream with nothing but that ticket, and again after a restart.
-import type { Ring } from '@yaks/phone'
+import { answerer, type Ring } from '@yaks/phone'
 import type { Phone } from '@yaks/phone/plugin'
 import type { Space } from '@yaks/platform/directory-types'
 import { publicName } from '@yaks/identity/space-name'
@@ -62,8 +62,8 @@ export let greeting = (name: string | null): string =>
   `Hello${name ? `, you have reached ${name}` : ''}. ` +
   "We can't take calls at this number yet. Goodbye."
 
-// A call to a number its space wears is answered for that space's Operator, as
-// a text to it is (operator-text-arrivals.ts `arrived`): the caller is the
+// A call a space's number takes to its Operator is answered as a text to one
+// on the space is (operator-text-arrivals.ts `arrived`): the caller is the
 // person wearing their number, and the call's minutes are charged to the
 // space when its stream opens (operator-calls.ts `calling`).
 let spaceRang = async (
@@ -105,9 +105,11 @@ let spaceRang = async (
 /**
  * A call rang on `via`'s webhook. One to the platform's number from someone
  * it reaches is answered with its audio streamed to `/<via>/stream`; one from
- * anybody else is rejected. One to a number a space holds hears the space's
- * public name in one plain greeting and is hung up; nothing rings and nothing is
- * recorded. A call to any other number is left to ring.
+ * anybody else is rejected. One to a number a space holds goes where its
+ * calls are pointed (@yaks/phone `answerer`): to that space's Operator,
+ * whoever the number texts for, or to the space's public name in one plain
+ * greeting and a hang-up, where nothing rings and nothing is recorded. A call
+ * to any other number is left to ring.
  */
 export let rang = async (
   host: CallsHost,
@@ -122,8 +124,11 @@ export let rang = async (
   let phone = await host.phoneAt()
   if (held && !await host.platformAt(ring.to, phone)) {
     let own = await host.phoneAt({ via })
-    let space = await host.directory().textSpace(ring.to)
-    if (space) return await spaceRang(host, via, own, space, ring)
+    let worn = !held.line.calls &&
+      !!await host.directory().textSpace(ring.to)
+    if (answerer(held.line, worn) == 'operator') {
+      return await spaceRang(host, via, own, held.space, ring)
+    }
     let name = await publicName(host.directory(), held.space)
     return await own?.caller?.().greet(ring.id, greeting(name))
   }

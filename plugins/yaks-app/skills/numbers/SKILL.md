@@ -23,8 +23,10 @@ verify or release one.
     number_buy(space, number: '+12695550100')
     number_assign(space, number, app)        the app texts from it
     number_assign(space, number)             the space's Operator texts from it
-    number_status(space)                     where each texts from, its price,
-                                             what it is approved for
+    number_assign(space, number, calls: 'operator')
+                                             the space's Operator answers it
+    number_status(space)                     where its texts and calls go, its
+                                             price, what it is approved for
 
 `number_find` lists up to five numbers (`limit`, at most 20), each with where it
 is local to, both of its prices, and whether it takes texts and calls. A local
@@ -41,8 +43,8 @@ it has gone through.
 
 A number texts nothing until `number_assign` puts it somewhere. On an app, the
 app's texts go from it and texts to it arrive in the app's store. On the space,
-the Operator texts from it and texts to it reach the Operator. A number is in
-one place at a time: assigning it moves it off wherever it was.
+the Operator texts from it and texts to it reach the Operator. A number texts
+for one place at a time: assigning it moves it off wherever it was.
 
 Call `number_status(space)` without `number` to list what the space holds. To
 check one number, pass its E.164 number from that list, not one on offer from
@@ -53,12 +55,27 @@ minutes are charged to the space’s budget. Outgoing calls are disabled when th
 number is in the trash or the hourly budget check finds no budget left.
 Toll-free softphone calls also share a carrier spending limit.
 
-Toll-free softphones do not receive incoming calls. Someone who calls a number
-its space holds is answered by the space's Operator, as a text to it is, and the
-minutes are charged to the space. A number on an app, in the shared pool, or not
-yet assigned hears one short greeting, with the name of the space's public front
-page when it has one, and the call ends. Nothing rings. A new number starts
-answering within the hour after it is bought.
+## Where calls go
+
+A local number's calls ring its softphone. A toll-free number's softphone only
+makes calls: yaks.app answers the calls to it, and `calls` says how, apart from
+where it texts. `'operator'` is the space's Operator, which answers as it does a
+text, with the minutes charged to the space. `'greeting'` is one short greeting,
+with the name of the space's public front page when it has one, and the call
+ends. Nothing rings.
+
+    number_assign(space, number, calls: 'operator')
+    number_assign(space, number, calls: 'greeting')
+
+With `number` and `calls` alone, the texts stay where they are, so a number can
+text for an app while the space's Operator answers it. Answering its calls
+doesn't make the Operator text from it or read its texts.
+
+Until `calls` is set, the Operator answers a number on the space, and a number
+on an app, or not yet assigned, hears the greeting. Moving a number's texts off
+the space leaves its calls with the Operator. A number in the shared pool always
+hears the greeting. A new number starts answering within the hour after it is
+bought.
 
 A person can also connect a number they already have, from their own voip.ms
 account, on the connections page, and their Operator texts from it. yaks.app

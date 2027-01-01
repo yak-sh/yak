@@ -485,6 +485,7 @@ export let lineOf = (r: Row): PhoneLine => {
     voice: l.voice ?? true,
     campaign: l.campaign ?? null,
     pool: !!l.pool,
+    calls: l.calls ?? null,
     legacySeat: l.legacy_seat,
     ordering: l.ordering,
     returned: l.returned,

@@ -382,6 +382,7 @@ export type Row = MeteredRow & {
     order_reported?: string | null
     returned?: string | null
     pool?: boolean | null
+    calls?: 'operator' | 'greeting' | null
   }
   pool_pair?: { number: string; to: string; app: Id }
   sms_consent?: { person: Id; consent: string; at: string; space?: Id }

@@ -1,5 +1,6 @@
-// A call rang on a number: answered for the space that wears it, greeted on an
-// app's number, and rejected once its line is trashed. Driven through `rang`
+// A call rang on a number: answered for the space's Operator where its calls
+// are pointed there or the space wears it, greeted on an app's number or where
+// pointed at the greeting, and rejected once its line is trashed. Driven through `rang`
 // with a fake directory and caller.
 import { equal, test } from '@yaks/testing'
 import { rang } from './operator-call-doors.ts'
@@ -68,6 +69,20 @@ test('a call to an app number keeps the plain greeting', async () => {
   let { host, did } = fake({ held: live, textSpace: false })
   await rang(host, 'telnyx', ring)
   equal(did.length, 1)
+  equal(did[0].startsWith('greet C-1 '), true)
+})
+
+test('a call pointed at the Operator is answered though an app has its texts', async () => {
+  let held = { ...live, line: { trashed: false, calls: 'operator' } }
+  let { host, did } = fake({ held, textSpace: false })
+  await rang(host, 'telnyx', ring)
+  equal(did[0].startsWith('answer C-1 wss://'), true)
+})
+
+test('a call pointed at the greeting is greeted though the space texts from it', async () => {
+  let held = { ...live, line: { trashed: false, calls: 'greeting' } }
+  let { host, did } = fake({ held, textSpace: true })
+  await rang(host, 'telnyx', ring)
   equal(did[0].startsWith('greet C-1 '), true)
 })
 

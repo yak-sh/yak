@@ -71,6 +71,9 @@ let telnyx = endpoints(globalThis).open(async (req) => {
   let body = req.method == 'GET' || req.method == 'DELETE'
     ? {}
     : await req.json()
+  if (path == '/calls/pointed/actions/answer') {
+    return Response.json({ data: {} })
+  }
   if (path == '/calls/retired/actions/reject') {
     return Response.json({ data: {} })
   }
@@ -167,6 +170,8 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       PHONE_SENDER: { via: 'telnyx', number: '+18005550199' },
       TELNYX_API: telnyx.url,
       TELNYX_API_KEY: 'a-key',
+      // Speech is on, so a call to the Operator is answered.
+      DEEPGRAM_API_KEY: 'a-key',
     })
   })
   try {
@@ -232,7 +237,8 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     assertEquals(filed[0].isvReseller, 'yaks.app')
     assertEquals(
       await tool('number_status'),
-      '(833) 555-0100 — not assigned yet; $1.00 up front and $2.00 per month; ' +
+      '(833) 555-0100 — not assigned yet, and calls hear one greeting; ' +
+        '$1.00 up front and $2.00 per month; ' +
         'verification needed (Waiting For Customer): Add a picture of the ' +
         'sign-up card; approved for calls, texts to people who know it',
     )
@@ -248,13 +254,38 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       via: 'telnyx',
       number: FREE,
     })
-    await tool('number_assign', { number: FREE, app: 'members' })
+    // Moving its texts to an app leaves its calls with the Operator, and
+    // calls alone points them back and forth with the texts left there.
+    let operator = `calls go to ${slug}'s Operator`
+    let rings = async () => {
+      await rang(callsHost(env), 'telnyx', {
+        id: 'pointed',
+        from: '+12695550142',
+        to: FREE,
+        at: new Date().toISOString(),
+      })
+      return calls.at(-1)
+    }
+    assertStringIncludes(
+      await tool('number_assign', { number: FREE, app: 'members' }),
+      operator,
+    )
     assertEquals(await k.dir.textSpace(FREE), null)
     assertEquals((await k.dir.lined(FREE))?.app.slug, 'members')
     assertStringIncludes(
       await tool('number_status'),
-      `texts for ${slug}/members`,
+      `texts for ${slug}/members, and ${operator}`,
     )
+    assertEquals(await rings(), 'POST /calls/pointed/actions/answer')
+    assertStringIncludes(
+      await tool('number_assign', { number: FREE, calls: 'greeting' }),
+      `texts for ${slug}/members, and calls hear one greeting`,
+    )
+    assertStringIncludes(
+      await tool('number_assign', { number: FREE, calls: 'operator' }),
+      `texts for ${slug}/members, and ${operator}`,
+    )
+    assertEquals((await k.dir.lined(FREE))?.app.slug, 'members')
 
     let space = (await k.dir.space(slug))!
     let [owned] = await k.dir.lines(space)
@@ -400,6 +431,8 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       'POST /messaging_tollfree/verification/requests',
       'GET /messaging_tollfree/verification/requests/tfv-1',
       'GET /messaging_tollfree/verification/requests/tfv-1',
+      // Its calls still went to the Operator once its texts were an app's.
+      'POST /calls/pointed/actions/answer',
       'POST /calls/retired/actions/reject',
       // Restored: its calls are routed here again.
       'GET /phone_numbers',
@@ -914,6 +947,12 @@ test('a space buys a local voip.ms number by area code at its price and our marg
       [],
     )
 
+    // Its calls ring a softphone, so there are none to point.
+    await assertRejects(
+      () => tool('number_assign', { number: LOCAL, calls: 'operator' }),
+      Error,
+      'calls ring its softphone',
+    )
     await tool('number_assign', { number: LOCAL, campaign: 'CX1' })
     assertStringIncludes(
       await tool('number_status'),

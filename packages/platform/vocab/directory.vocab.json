@@ -1707,7 +1707,7 @@
       "$id": "urn:uuid:1c666135-6bf6-4ba1-9a00-785012ca6ab2",
       "component": true,
       "type": "object",
-      "description": "A number the platform holds for a space: bought through the phone lent as `via`, on the platform's account, at `upfront` dollars once and `monthly`, with the toll-free `verification` filed for it by the provider's id. What it is approved for: calls where `voice`, texts to people who know it where `sms`, and texts to many once its 10DLC `campaign` is registered, by the campaign's id. `called` is when the last call charged to the space began. Whichever space or app row wears it as `phone{number}` is where it texts from; the line says only who holds it. The row wears the wake that charges each later month. A space's erasure leaves the line for the return job to release, with the platform paying any carrier charges after erasure. Only the number tools write it.",
+      "description": "A number the platform holds for a space: bought through the phone lent as `via`, on the platform's account, at `upfront` dollars once and `monthly`, with the toll-free `verification` filed for it by the provider's id. What it is approved for: calls where `voice`, texts to people who know it where `sms`, and texts to many once its 10DLC `campaign` is registered, by the campaign's id. `called` is when the last call charged to the space began. Whichever space or app row wears it as `phone{number}` is where it texts from; the line says who holds it, and `calls` where its calls go once the owner has pointed them. The row wears the wake that charges each later month. A space's erasure leaves the line for the return job to release, with the platform paying any carrier charges after erasure. Only the number tools write it.",
       "properties": {
         "number": {
           "$id": "urn:uuid:97f343c0-3171-459a-ac72-0287729f33fd",
@@ -1818,6 +1818,16 @@
           "type": "boolean",
           "stamped": true,
           "description": "in the platform's shared pool: held by the platform's own space and worn by no row, it texts for the apps of every paid space that have no number of their own, one app for each person it texts (pool_pair)"
+        },
+        "calls": {
+          "$id": "urn:uuid:0a2ecec9-45d7-4379-a70f-a670a50236ae",
+          "type": "string",
+          "enum": [
+            "operator",
+            "greeting"
+          ],
+          "stamped": true,
+          "description": "who answers calls to it, once pointed: the space's Operator, or one greeting. Absent, calls follow where it texts from: the Operator while the space itself wears it, else the greeting"
         }
       },
       "$comment": "@yaks/phone/resale `uses`, @yaks/phone/number-upkeep, meter-graph.ts `lines`. Stamped, all of it, for the reason `seller` is: it is money the platform spends."

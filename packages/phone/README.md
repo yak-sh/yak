@@ -551,9 +551,11 @@ A host that resells numbers lends them to each space: `number_find`,
 `number_status`, `named` in `@yaks/phone/vocab` and run by `@yaks/phone/tools`
 where a host lends their reach. A number is bought through the lent phone whose
 `sells` names its kind, held as a `phone_line` row in the host's directory, and
-worn as `phone{number}` by the space or app that texts from it. What the tools
-read of a space, an app, the directory and the caller, the host lends them as
-their `reach` option (`Numbering`).
+worn as `phone{number}` by the space or app that texts from it. Who answers
+calls to it is apart from that: where `number_assign`'s `calls` pointed them,
+else the Operator while the space itself wears the number (`answerer`). What the
+tools read of a space, an app, the directory and the caller, the host lends them
+as their `reach` option (`Numbering`).
 
 `@yaks/phone/resale` is what a space pays over the provider's charges
 (`MARKUP`): for a number (`numberPrice`) and for each minute and text (`usage`).

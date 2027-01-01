@@ -385,6 +385,7 @@ export let handleChannels = (
         return
       }
       let at = new Date().toISOString()
+      let from = request.channel == 'voice' ? receipt.from : request.reply_to
       await g.apply([
         {
           entity: row.entity,
@@ -406,7 +407,9 @@ export let handleChannels = (
             delivered: { at },
             text: {
               to: request.address,
-              ...request.reply_to ? { from: request.reply_to } : {},
+              // A call's answer leaves the number the space texts from,
+              // which need not be the one called.
+              ...from ? { from } : {},
               at,
               ...request.via ? { via: request.via } : {},
               ...receipt.id ? { message_id: receipt.id } : {},
