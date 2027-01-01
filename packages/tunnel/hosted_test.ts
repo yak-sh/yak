@@ -206,6 +206,27 @@ test('a pair whose gateway cannot be put is taken down again', async () => {
   ])
 })
 
+test('rotating with a port sends the same tunnel there, and an adopted one is left alone', async () => {
+  let { ask, made, space } = platform()
+  let rotate = { space: 'ada', do: 'rotate', port: '5174' }
+  await ask(ADA, connect)
+  made.length = 0
+  assertEquals((await ask(ADA, { ...rotate, port: '0' })).code, 'bad_port')
+  assertEquals(made, [])
+  assertEquals((await ask(ADA, rotate)).body.token, 'a-new-token')
+  assertEquals(made, [
+    `PUT /connectivity/directory/services/${S}`,
+    `PATCH /cfd_tunnel/${T}`,
+    `put tunnel-e1 ${S}`,
+  ])
+  assertEquals(space.tunnel, { id: T, service: S, adopted: false })
+  let theirs = platform()
+  await theirs.ask(JEFF, adopt)
+  theirs.made.length = 0
+  assertEquals((await theirs.ask(ADA, rotate)).code, 'adopted')
+  assertEquals(theirs.made, [])
+})
+
 test('an adopted pair rotates only its gateway, and disconnecting leaves the tunnel alone', async () => {
   let { ask, made } = platform({ account: false })
   assertEquals((await ask(JEFF, adopt)).body.tunnel, {

@@ -166,16 +166,16 @@ example here.
   yaks.app). A GET answers the space's tunnel to its owner. A POST changes it:
   `connect` with the machine's `port` makes the pair and its gateway and answers
   the token once, `rotate` puts the gateway again with a new token for a pair
-  the platform made. `disconnect` puts the pair in the trash with its names
-  held, removing only the generated gateway. `restore` reconnects that pair, and
-  `purge` asks its owner to permanently remove it through the shared
-  confirmation page. `adopt` records a pair made elsewhere. The space’s owner
-  changes it; adopting names the platform's own resources, so only the
-  platform's owner does it. `tell` is the machine telling its owner what changed
-  there (`@yaks/tunnel/effects`, the `tunnel_tell` effect), by their own
-  connection to the platform: it names the conversation it is news for and the
-  knock that says it, and the platform takes it in (yaks.app's Operator hears it
-  on its `machine` channel).
+  the platform made, and with a `port` sends that pair to it. `disconnect` puts
+  the pair in the trash with its names held, removing only the generated
+  gateway. `restore` reconnects that pair, and `purge` asks its owner to
+  permanently remove it through the shared confirmation page. `adopt` records a
+  pair made elsewhere. The space’s owner changes it; adopting names the
+  platform's own resources, so only the platform's owner does it. `tell` is the
+  machine telling its owner what changed there (`@yaks/tunnel/effects`, the
+  `tunnel_tell` effect), by their own connection to the platform: it names the
+  conversation it is news for and the knock that says it, and the platform takes
+  it in (yaks.app's Operator hears it on its `machine` channel).
 - `reach` is an app's own worker asking for its space's machine, at a path under
   `TUNNELED`. Only the app itself does, never its visitor, and only an app built
   in the space (`barred`): an installed copy's code was written elsewhere.

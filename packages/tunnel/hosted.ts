@@ -46,6 +46,7 @@ import {
   connect,
   disconnect,
   type Gateways,
+  services,
   tunnels,
 } from './cloudflare.ts'
 import type { Told } from './effects.ts'
@@ -363,6 +364,12 @@ let heard = async (
   )
 }
 
+let BAD_PORT = 'port is the one the machine serves on'
+let portOf = (said: string): number | undefined => {
+  let port = Number(said)
+  return Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined
+}
+
 // A change to `space`'s tunnel, by its owner or the platform's.
 let changed = async (
   host: Keeping,
@@ -408,10 +415,8 @@ let changed = async (
     if (held) {
       return refused(409, 'has_tunnel', `${space.slug} has a tunnel already`)
     }
-    let port = Number(said('port'))
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      return refused(400, 'bad_port', 'port is the one the machine serves on')
-    }
+    let port = portOf(said('port'))
+    if (!port) return refused(400, 'bad_port', BAD_PORT)
     let { account, gateways } = host
     if (!account) return refused(503, 'no_token', NO_ACCOUNT)
     if (!gateways) return refused(503, 'no_token', NO_UPLOAD)
@@ -462,6 +467,25 @@ let changed = async (
     return shown(space, held)
   }
   if (act == 'rotate') {
+    // The same tunnel, sent to another port: its id, and so what is linked at
+    // it, stays.
+    if (said('port')) {
+      let port = portOf(said('port'))
+      if (!port) return refused(400, 'bad_port', BAD_PORT)
+      if (held.adopted || !account) {
+        return refused(
+          409,
+          'adopted',
+          "an adopted tunnel's port is changed where it was made",
+        )
+      }
+      await services(account).update(
+        held.service,
+        `space-${space.eid}`,
+        held.id,
+        { port },
+      )
+    }
     // An adopted tunnel is rotated where it was made; its gateway is ours.
     let token = account && !held.adopted
       ? await tunnels(account).rotate(held.id)

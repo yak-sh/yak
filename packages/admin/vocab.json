@@ -775,7 +775,7 @@
         },
         "port": {
           "type": "string",
-          "description": "connect: the port the machine's server listens on"
+          "description": "connect, or rotate to change it: the port the machine's server listens on"
         },
         "tunnel": {
           "type": "string",

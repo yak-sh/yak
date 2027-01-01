@@ -147,9 +147,31 @@ export let tunnels = (api: Api) => ({
     gone(call(api, 'DELETE', `/cfd_tunnel/${id}`)),
 })
 
+// A service as Cloudflare is told of it.
+let described = (name: string, tunnel: string, to: Target) => ({
+  type: 'http',
+  name,
+  http_port: to.port,
+  host: { ipv4: to.host ?? '127.0.0.1', network: { tunnel_id: tunnel } },
+})
+
 /** The account's Workers VPC Services, each one host and port behind one
  * tunnel. */
 export let services = (api: Api) => ({
+  /** The service sent to another port or address, under the id it has. */
+  update: async (
+    id: string,
+    name: string,
+    tunnel: string,
+    to: Target,
+  ): Promise<void> => {
+    await call(
+      api,
+      'PUT',
+      `/connectivity/directory/services/${id}`,
+      described(name, tunnel, to),
+    )
+  },
   /** A new HTTP service behind a tunnel; answers its id. */
   create: async (
     name: string,
@@ -157,12 +179,12 @@ export let services = (api: Api) => ({
     to: Target,
   ): Promise<string> =>
     field(
-      await call(api, 'POST', '/connectivity/directory/services', {
-        type: 'http',
-        name,
-        http_port: to.port,
-        host: { ipv4: to.host ?? '127.0.0.1', network: { tunnel_id: tunnel } },
-      }),
+      await call(
+        api,
+        'POST',
+        '/connectivity/directory/services',
+        described(name, tunnel, to),
+      ),
       'service_id',
     ),
   /** The service gone. One that is already gone is not a failure. */
