@@ -13,6 +13,7 @@ import { textControl, textStopped } from '@yaks/phone/opt-out'
 import { textRoute } from '@yaks/operator/operator-signup'
 import { signupArrived, signupTools, spaceArrived } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
+import { receive } from '@yaks/operator/operator-receive'
 import { rootOf } from '@yaks/operator/operator-root'
 import { declared } from './testing.ts'
 import { appStore, url } from './directory.ts'
@@ -447,4 +448,59 @@ test("in a space with no form, a stranger's text to its own number is the guest 
   equal(bareAsked[3][1].to, bareOwner)
   equal(bareAsked[3][1].words, 'Looks good')
   equal(bareAsked[3][1].heard, true)
+})
+
+// A stranger calls the space's number, never having texted it. What is filled
+// in on a call the carriers vouched for is theirs; on one they did not, whoever
+// is calling may not hold the number, so it is that call's own.
+let phoned = crypto.randomUUID()
+await dir.apply({
+  entities: [{
+    entity: { eid: phoned },
+    person: {},
+    phone: { number: '+12695550146' },
+  }, {
+    // The app anyone may read holds a form too, so a stranger is told of it.
+    entity: { eid: board.eid },
+    forms: {},
+  }],
+}, { 'x-yak-kernel': '1' })
+let calledIn = async (id: string, attested: boolean) => {
+  let from = seen.length, had = registrations.length
+  script = [
+    call('signup_forms', {}),
+    [{ kind: 'assistant', text: 'There is a form for that.' }],
+  ]
+  await receive(store, {
+    space: spaceId,
+    person: phoned,
+    channel: 'voice',
+    address: '+12695550146',
+    reply_to: '+12695550111',
+    via: 'telnyx',
+    call: id,
+    ...attested ? { attested } : {},
+  }, 'I would like to leave a request')
+  await drain(store)
+  return {
+    told: JSON.stringify(seen[from]),
+    tools: tools(from),
+    as: registrations.slice(had).map((r) => r.person),
+  }
+}
+let vouchedCall = await calledIn('call-1', true)
+let shownCall = await calledIn('call-2', false)
+let shownAgain = await calledIn('call-2', false)
+let shownLater = await calledIn('call-3', false)
+
+test("a stranger's call is offered the space's forms, and one the carriers did not vouch for opens no earlier answers", () => {
+  for (let one of [vouchedCall, shownCall]) {
+    ok(one.told.includes('it has a form people can fill in'))
+    for (let name of FORMS) ok(one.tools.includes(name))
+  }
+  ok(vouchedCall.as.length > 0 && shownCall.as.length > 0)
+  ok(vouchedCall.as.every((p) => p == phoned))
+  ok(shownCall.as.every((p) => p != phoned))
+  equal(new Set([...shownCall.as, ...shownAgain.as]).size, 1)
+  ok(shownLater.as[0] != shownCall.as[0])
 })

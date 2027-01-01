@@ -5,7 +5,7 @@ import {
   listedUnder,
 } from './operator-filing.ts'
 import { named, toolsNamed } from './operator-named.ts'
-import { SIGNUP } from './operator-signup.ts'
+import { formsAs, SIGNUP } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
 import { asker } from './operator-approval-ask.ts'
 import {
@@ -192,7 +192,6 @@ import {
 } from './operator-model.ts'
 import { BASE } from '@yaks/model/app-models'
 import { attachmentKey } from '@yaks/serving/space-file'
-import { lastTexted } from './operator-arrival.ts'
 import type { Directory } from '@yaks/directory/directory'
 import type { Reach } from '@yaks/store/store-reach'
 import type {
@@ -2507,7 +2506,9 @@ export let runtime = <
         acts ? accounts.then((t) => reached('google', t)) : [],
         !heard && channel != HANDOFF &&
         admin({ dir: whole, person: ctx.person! }),
-        member ? undefined : lastTexted(g, await topOf(g, session)),
+        member
+          ? undefined
+          : formsAs(g, await topOf(g, session), ctx.person!, PLATFORMS),
         roomsOf(store, PLATFORMS, session),
         acts ? spaceRooms(store) : [],
       ])
@@ -2807,7 +2808,7 @@ export let runtime = <
           ? [consulting]
           : [],
         ...roster,
-        ...texter ? signupTools(env, space, ctx.person, texter) : [],
+        ...texter ? signupTools(env, space, texter.person, texter.phone) : [],
         ...member ? [...mine(), ...google] : [],
         // One tool speaks to any other session: a thread, a helper, or, from a
         // member's proven turn, another space's Operator (operator-session-send.ts).
@@ -2928,7 +2929,8 @@ export let runtime = <
           ),
         )
         return (await visible(here, apps, space)).map((e) => ({
-          line: described(e, env),
+          line: described(e, env) +
+            (e.app.forms ? '; it has a form people can fill in' : ''),
           roles: held.get(e.app.eid),
         }))
       },

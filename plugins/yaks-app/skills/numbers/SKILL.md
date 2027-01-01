@@ -115,9 +115,15 @@ nothing. What needs one of the space's people it raises in their Updates, and it
 tells the sender it passed it on. A number approved only for texts to people who
 know it is a personal line, and is answered this way. Once its campaign or
 verification stands it is the space's public line, and where the space holds a
-form, a stranger's text signs them up for it with the Operator instead. A member
-who writes in the space texts the Operator as themselves. STOP, START and HELP
-are answered in the number's own words, whoever sends them.
+form, a stranger's text signs them up for it with the Operator instead. A caller
+who does not write in the space is answered by the same guest helper, aloud. By
+text or by call, it knows which of the apps they can read have a form, offers
+the form to someone who wants to leave a request or sign up, and fills it in
+with them, one question at a time. When the carriers did not confirm a caller's
+number, what they fill in belongs to that call alone, and it opens no earlier
+answers from that number. A member who writes in the space texts the Operator as
+themselves. STOP, START and HELP are answered in the number's own words, whoever
+sends them.
 
 A number connected from a person's own voip.ms account knows its senders only by
 their number, and any of them may be its owner, so a text there that is no group

@@ -160,7 +160,7 @@ export let UNPROVEN: string =
 /** What a talking model is told of a caller who holds nothing in the space:
  * someone calling its number, heard as a guest. */
 export let GUEST: string =
-  'This caller is a guest: not one of the people of the space you answer for. You have no status tools and take no notes of the call. Take what they ask, or want passed on, to the Operator as usual: it answers with what anyone may know and passes on the rest, and you tell them what it says.'
+  'This caller is a guest: not one of the people of the space you answer for. You have no status tools and take no notes of the call. Take what they ask, or want passed on, to the Operator as usual: it answers with what anyone may know and passes on the rest, and you tell them what it says. When they want to leave or sign up for something, such as a request or a message, ask the Operator at once how it is taken here, before you ask them for it: there may be a form, whose questions it gives you one at a time. Give it each answer in their words.'
 
 /** What it is told beside {@link GUEST} where the carriers did not vouch for
  * the number. */

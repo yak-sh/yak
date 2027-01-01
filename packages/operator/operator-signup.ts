@@ -5,6 +5,7 @@ import { costOf } from '@yaks/billing/text-spend'
 import type { Door } from '@yaks/durable-object/door'
 import { formKeyword } from '@yaks/forms/text'
 import type { Graph } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
 import { apart } from '@yaks/identity/admission'
 import { writes } from '@yaks/member'
 import {
@@ -24,10 +25,12 @@ import { KERNEL } from '@yaks/store/meta'
 import { type Starter, wake } from '@yaks/store/starting'
 import { refuse } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
+import { lastAsked, lastTexted } from './operator-arrival.ts'
 import { reachOf } from './operator-beyond.ts'
 import { requestId } from './operator-letters.ts'
 import type { LineCtx, OperatorLines } from './operator-line.ts'
 import type { KernelAsk } from './operator-seat.ts'
+import { confirmOf } from './operator-trust.ts'
 
 type Came = Arrival & { via: string }
 
@@ -106,7 +109,32 @@ export let formApps = async (
     a.forms && !a.trashed && a.version != null
   )
 
-/** Form operations, bound to the vouched person's identity. */
+/** Whose registrations the form tools of a conversation keep, and the number
+ * they came from: its person's, by text or on a call the carriers vouched for.
+ * Anyone can show another's number on a call they did not vouch for, so what
+ * is filled in there is that call's own, and opens no earlier answers. None
+ * for someone no number is known for. */
+export let formsAs = async (
+  g: Pick<Graph, 'read'>,
+  session: string,
+  person: string,
+  rooms: Parameters<typeof confirmOf>[1],
+): Promise<{ person: string; phone: string } | undefined> => {
+  let asked = (await lastAsked(g, session))?.asked as
+    | Parameters<typeof confirmOf>[0] & { call?: string }
+    | undefined
+  let phone = asked?.channel == 'voice' ? confirmOf(asked, rooms) : undefined
+  if (asked && phone) {
+    if (asked.attested) return { person, phone }
+    return asked.call
+      ? { person: derivedEid(`operator-caller|${asked.call}`), phone }
+      : undefined
+  }
+  let texted = await lastTexted(g, session)
+  return texted ? { person, phone: texted } : undefined
+}
+
+/** Form operations, bound to the person {@link formsAs} names. */
 export let signupTools = (
   host: SignupHost,
   space: Space,
