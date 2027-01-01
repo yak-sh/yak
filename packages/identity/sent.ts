@@ -1,7 +1,7 @@
 // The private directory supplement to an Operator's correspondence history.
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Source } from '@yaks/mail/sent'
-import type { Built } from '@yaks/query'
+import { type Built, line } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
 import { addressesIn } from './addresses.ts'
 
@@ -48,4 +48,23 @@ export let platformSent = async (
     handles: [person, ...addresses],
     sources: [{ vocab, read: async (q) => (await read(q)).map(message) }],
   }
+}
+
+/**
+ * When whoever wears `number` now took it, or undefined when nobody does: what
+ * was texted with it before then was an earlier holder's. A number put on
+ * before its date was kept counts from the later of its person's first row and
+ * the consent a change of number asks for.
+ */
+export let numberSince = async (
+  read: (q: Built) => Promise<Bundle[]>,
+  number: string,
+): Promise<string | undefined> => {
+  let [who] = await read(line`.person&.phone.number=${number}&?created`)
+  if (!who) return
+  let at = (who.phone as Comp).at
+  if (at) return String(at)
+  let [agreed] = await read(line`.sms_consent.person=${who.entity.eid}`)
+  return [(who.created as Comp)?.at, (agreed?.sms_consent as Comp)?.at]
+    .flatMap((t) => t ? [new Date(String(t)).toISOString()] : []).sort().at(-1)
 }

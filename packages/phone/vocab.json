@@ -22,6 +22,13 @@
           "examples": [
             "+12695550142"
           ]
+        },
+        "at": {
+          "$id": "urn:uuid:f27578e5-c138-425b-a33b-65f64a4b7d2d",
+          "type": "string",
+          "format": "date-time",
+          "stamped": true,
+          "description": "when the number was put on the person wearing it; texts with it from before then were somebody else's. Absent on a space's or an app's, and on one put on before this was kept"
         }
       }
     },

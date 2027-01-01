@@ -65,6 +65,8 @@ export type OperatorStore = Graphed & {
     person: string,
     handles: string[],
   ) => Promise<{ handles: string[]; sources: Source[] } | undefined>
+  /** When whoever wears a phone number now took it (@yaks/identity/sent). */
+  numberSince?: (number: string) => Promise<string | undefined>
   marks?: Meta & { under?: (prefix: string) => [string, string][] }
   upkeep?: () => number | null
   /** Whether its spine holds a number in each series, not one across them

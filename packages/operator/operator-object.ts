@@ -121,6 +121,7 @@ export type SpaceHost = {
     acting: Acting,
   ) => Promise<Acted>
   sentSources?: OperatorStore['sentSources']
+  numberSince?: OperatorStore['numberSince']
   logos: NonNullable<OperatorStore['logos']>
   chatApps: (space: Space) => ReturnType<ChatApps>
   settings: (
@@ -388,6 +389,7 @@ export let spaceObject = (host: SpaceHost) => (object: Durable): Spec => {
   ): Promise<Stored> => {
     store.logos = host.logos
     store.sentSources = host.sentSources
+    store.numberSince = host.numberSince
     owing.owing(store.fx, work)
     store.lend(own.doors(store, work, () => arming, {
       took: (request, turn, space) => {

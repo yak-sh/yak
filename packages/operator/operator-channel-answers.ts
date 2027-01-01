@@ -3,16 +3,18 @@ import type { Bundle } from '@yaks/graph'
 import type { Request } from './operator-receive.ts'
 import type { ChannelsHost } from './operator-channels-host.ts'
 import type { Source } from '@yaks/mail/sent'
+import type { Space } from '@yaks/platform/directory-types'
 import { ended, introduced } from './operator-sent.ts'
 import { DISCLOSURE, textSigned } from './operator-text-words.ts'
 import { answerTextEid } from './operator-whole.ts'
-import { Denied } from '@yaks/phone'
+import { Blocked, Denied } from '@yaks/phone'
 import { refuse } from '@yaks/tools/arguments'
 import { CONTENT_CHAT } from './operator-panel.ts'
 import { PAGE, SUPPORT_CHANNEL, THREAD } from './operator-trust.ts'
 import { CHANNEL as PLATFORM } from '@yaks/mail/platform-news'
 import { PROPOSAL_REVIEW } from './operator-arrival.ts'
 import { EVENT } from './operator-event.ts'
+import { writerOf } from './operator-writers.ts'
 
 /** An answer the Operator wrote, as a channel sends it. */
 export type Answer = {
@@ -31,6 +33,19 @@ export type Channel = (
   about?: Bundle,
 ) => Promise<{ id?: string; sent?: string; via?: string }>
 
+/**
+ * Refuses a text to a number its asker no longer holds: they took it off their
+ * account, or it is somebody else's now, and the answer stays in their own
+ * conversation. Someone writing to a line connected from a person's own
+ * account is known only to that line and wears no number, so that line's
+ * texts go (@yaks/phone/number-door `lineSender`).
+ */
+let stillTheirs = async (host: ChannelsHost, space: Space, r: Request) => {
+  if (await host.directory().phoneAt(writerOf(r)) == r.address) return
+  if (!(await host.lineFor(space, r.reply_to ?? '', r.via)).paid) return
+  throw new Blocked('The person who asked no longer has this number.')
+}
+
 /** How the Operator answers on each channel, signing a text only when `g`,
  * its store, holds none that reached the number before (operator-sent.ts
  * `introduced`). */
@@ -45,6 +60,7 @@ export let channels = (
   ) => {
     let space = await host.directory().at(request.space)
     if (!space) throw new Error('Operator reply has no space')
+    await stillTheirs(host, space, request)
     let { wholeLine } = await import('./operator-whole.ts')
     let { charged, sentCost, unpaid } = await import('@yaks/billing/text-spend')
     let { phone, paid } = await host.lineFor(
@@ -140,6 +156,7 @@ export let channels = (
     texted: async (request, answer, _, sent) => {
       let space = await host.directory().at(request.space)
       if (!space) throw new Error('Operator reply has no space')
+      await stillTheirs(host, space, request)
       return host.answerText(space, request, answer.text, {
         sent,
         whole: answer.id,
@@ -151,6 +168,7 @@ export let channels = (
     signup: async (request, answer) => {
       let space = await host.directory().at(request.space)
       if (!space) throw new Error('Operator sign-up has no space')
+      await stillTheirs(host, space, request)
       return host.answerText(space, request, answer.text, {
         whole: answer.id,
         introduced: await introduced(g, request.address!),

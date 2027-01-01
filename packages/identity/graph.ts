@@ -244,7 +244,32 @@ let wearing = (tx: Tx, person: string) =>
       after(tx.read(earlierLine(person)), (earlier) => ({ row, earlier })),
   )
 
+// A number newly on a person is dated, so what was texted with it before is
+// known to be an earlier holder's (./sent.ts `numberSince`).
+let dated = hook(['phone'], (bundles, tx, _err, context) => {
+  let numberOf = (b?: Bundle) =>
+    (b?.phone as { number?: string } | null | undefined)?.number
+  let some = bundles.filter(numberOf)
+  if (!some.length || context?.stamp === false) return bundles
+  return after(
+    tx.get(some.map((b) => b.entity.eid), ['person', 'phone']),
+    (rows) => {
+      let held = new Map(rows.map((r) => [r.entity.eid, r]))
+      let at = context?.now?.() ?? new Date().toISOString()
+      return bundles.map((b) => {
+        let was = held.get(b.entity.eid), number = numberOf(b)
+        return number && (b.person || was?.person) && numberOf(was) != number
+          ? { ...b, phone: { ...b.phone as object, at } }
+          : b
+      })
+    },
+  )
+})
+
 export let plugins = (_host: unknown, options: Options): Plugin[] => [{
+  name: '@yaks/identity/numbers',
+  hooks: { precondition: dated },
+}, {
   name: '@yaks/identity',
   requests: [
     '$guess',

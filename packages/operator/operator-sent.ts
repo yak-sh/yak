@@ -26,6 +26,7 @@ import {
   sentTo,
   type Source,
   told,
+  when,
 } from '@yaks/mail/sent'
 import { alertsTo } from '@yaks/notify/sent'
 import type { Directory } from '@yaks/platform/directory-client'
@@ -48,7 +49,33 @@ export let heardBy = async (
     read: () => [],
     messages: () => alertsTo((q) => store.g.read(q), named),
   }
-  return sentTo([store.g, ...extra?.sources ?? [], alerts], named)
+  let history = await sentTo(
+    [store.g, ...extra?.sources ?? [], alerts],
+    named,
+  )
+  return { ...history, rows: await theirsOf(store, history) }
+}
+
+// A number changes hands: of the texts with one, only those since whoever
+// wears it now took it are theirs.
+let theirsOf = async (
+  store: OperatorStore,
+  { rows, reach }: History,
+): Promise<Bundle[]> => {
+  let numbers = [...reach.at].flatMap(([c, at]) =>
+    c.message == 'text' ? at : []
+  )
+  let since = new Map(
+    await Promise.all(
+      numbers.map(async (n) => [n, await store.numberSince?.(n)] as const),
+    ),
+  )
+  return rows.filter((b) => {
+    let text = b.text as Comp | undefined
+    return ![text?.from, text?.to].some((n) =>
+      when(b) < (since.get(String(n)) ?? '')
+    )
+  })
 }
 
 /** Before a send tool sends: the person's history and the draft, unless the

@@ -38,6 +38,11 @@ let person = crypto.randomUUID()
 let ctx: Ctx = { env, dir: directoryOf(env.STORE), person }
 let space = await owned(ctx, 'texted-home')
 let NUMBER = '+12695550143'
+let wears = (phone: { number: string } | null) =>
+  ctx.dir.apply({ entities: [{ entity: { eid: person }, phone }] }, {
+    'x-yak-person': person,
+  })
+await wears({ number: NUMBER })
 // Telnyx at its HTTP boundary, every text posted to it kept.
 let texted: { to: string; text: string }[] = []
 let telnyx = endpoints(globalThis).open(async (req) => {
@@ -325,4 +330,19 @@ test('an act asked for approval in chat waits for a press on its card in the con
   equal(armed, 2)
   equal(await invited(), before + 1)
   equal((await drawn()).includes('Approved.'), true)
+})
+
+test('the link to approve an act is not texted to a number its asker gave up', async () => {
+  await wears(null)
+  let before = texted.length
+  await asked(
+    'text',
+    'Call member_add {"email":"fay@bot.yak.sh","role":"owner"}\nby text',
+  )
+  await wears({ number: NUMBER })
+  equal(texted.length, before)
+  equal(answered.get('text')!.includes('no link was texted'), true)
+  let waiting = await store.g.read('.operator_approval&?decision&?decided')
+  let held = waiting.filter((b) => JSON.stringify(b).includes('fay@'))
+  equal(held.map((b) => [!!b.decision, !!b.decided]), [[true, false]])
 })

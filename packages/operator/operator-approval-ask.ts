@@ -305,11 +305,16 @@ async ({ tool, args, say, terms, need, of }) => {
       `[Approve: ${say}](${link})\nIt opens only for them, signed in, so ` +
       `it is safe to show where others read.${vouched} ${only}`
   }
-  await text(
+  let went = await text(
     at.number,
     `${say}? Tap to approve: ${link}\n\n` +
       "If you didn't ask for this, ignore this text.",
   )
+  if (went === false) {
+    return `Nothing has happened yet. The person who asked no longer has ` +
+      `${at.number}, so no link was texted. It waits for them to approve it ` +
+      `("${say}") in their Updates, signed in. ${only}`
+  }
   return `Nothing has happened yet. A link to approve it ("${say}") was ` +
     `texted to ${at.number}, and the tap ${
       first

@@ -124,6 +124,22 @@ their number, and any of them may be its owner, so a text there that is no group
 text and signs nobody up is told to the space's Operator, which tells the owners
 when it matters to them, and nobody answers it.
 
+### A phone two people share, or a number that changes hands
+
+The Operator knows who texts or calls by their number alone, and a mobile number
+is on one account at a time. So two people who share a phone are one person to
+the Operator by text and by call: whoever picks it up is answered as the person
+whose account has the number, and can read what that person may read. Adding the
+number to a second account is refused. The other person reaches the Operator as
+themselves by signing in to chat with their own email address, or by writing
+from it.
+
+Once a person takes a number off their account, whoever texts or calls a space
+from it next is somebody new. The Operator is not shown what was texted with the
+number before, and an answer or a link to approve something that the earlier
+person was waiting for is not texted to it. The answer stays in the earlier
+person's conversation, and the approval in their Updates.
+
 ## Texting from an app's number
 
 An app texts from the number assigned to it, the way it emails: a text is a row

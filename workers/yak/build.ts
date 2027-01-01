@@ -122,6 +122,13 @@ let lending = (env: Env): SpaceHost => {
       }
       return found
     },
+    numberSince: async (number) => {
+      let [{ numberSince }, { meta }] = await Promise.all([
+        import('@yaks/identity/sent'),
+        import('./speaks.ts'),
+      ])
+      return numberSince((q) => meta(env).query(q, { live: true }), number)
+    },
     // As the platform keeps them (@yaks/connections/connection-reads).
     logos: async (named) => {
       let { ctxOf, logosOf } = await import('./connections.ts')

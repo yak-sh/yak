@@ -2686,7 +2686,10 @@ export let runtime = <
                   ? { room: { ...room, connection: room.connection } }
                   : {},
               },
-              (to, words) =>
+              // The link acts for whoever asked, so it goes only to a number
+              // they still have.
+              async (to, words) =>
+                await ctx.dir.phoneAt(ctx.person!) == to &&
                 textPerson(env, space, to, words, ctx.person, store),
               {
                 seats: () => ctx.dir.roles(space),
