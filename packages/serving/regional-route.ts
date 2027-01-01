@@ -67,6 +67,12 @@ export type RegionalJournal = {
   until: Partial<Record<Region, number>>
 }
 
+type InvalidationTimeout = {
+  epoch: number
+  calledAt: number | undefined
+  until: number
+}
+
 type AuthorityOptions = {
   read(): RegionalJournal | undefined
   /** Durably record the journal before any grant leaves the authority. */
@@ -74,7 +80,7 @@ type AuthorityOptions = {
   committed(): number
   door(region: Region): RegionalDoor
   clock?: Clock
-  failed?(error: unknown, region: Region): void
+  failed?(error: unknown, region: Region, timeout?: InvalidationTimeout): void
 }
 
 /** The sole issuer. Holds cover every write of a regional route's source. */
@@ -137,9 +143,12 @@ export class RegionalAuthority {
     this.options.write({ epoch, until: was.until })
     let regions = Object.keys(was.until) as Region[]
     let failures = new Set<Region>()
+    let calledAt = new Map<Region, number>()
+    let clock = this.options.clock ?? system
     let copies = regions.map((region) => ({
       until: was.until[region]!,
       invalidate: async () => {
+        calledAt.set(region, clock.now())
         try {
           await this.options.door(region).regionalInvalidate(epoch)
         } catch (e) {
@@ -149,7 +158,7 @@ export class RegionalAuthority {
         }
       },
     }))
-    let revoked = await fenceRegionalCopies(copies, this.options.clock)
+    let revoked = await fenceRegionalCopies(copies, clock)
     revoked.forEach((ok, index) => {
       if (!ok && !failures.has(regions[index])) {
         this.options.failed?.(
@@ -157,6 +166,11 @@ export class RegionalAuthority {
             'Regional route lease expired before invalidation was confirmed',
           ),
           regions[index],
+          {
+            epoch,
+            calledAt: calledAt.get(regions[index]),
+            until: copies[index].until,
+          },
         )
       }
     })

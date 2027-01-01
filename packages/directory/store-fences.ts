@@ -18,7 +18,7 @@ import {
   fenceScope,
 } from '@yaks/store/fenced-graph'
 import type { Vocab } from '@yaks/vocab'
-import { caught, stopped } from '@yaks/workerd/defects'
+import { caught, caughtAs, stopped } from '@yaks/workerd/defects'
 import { elapsed } from '@yaks/workerd/hops'
 import {
   appCopyOf,
@@ -241,8 +241,27 @@ export let storeFences = (host: StoreFencesHost): StoreFences => {
         return door
       },
       clock: host.clock(),
-      failed: (e, region) =>
-        caught(e, { request: 'regional route invalidation', region }),
+      failed: (error, region, timeout) => {
+        let tags = { request: 'regional route invalidation', region }
+        if (!timeout) return caught(error, tags)
+        let { epoch, calledAt, until } = timeout
+        let timing = {
+          epoch: String(epoch),
+          lease_until_ms: String(until),
+          rpc_called_at_ms: calledAt?.toString(),
+        }
+        let occurrence = caughtAs(error, { ...tags, ...timing })
+        // Name the tracker row in Workers Logs so its trace can be found
+        // even when this write ran without an incoming request's ray.
+        console.warn(
+          'yak regional route invalidation timeout',
+          JSON.stringify({
+            occurrence,
+            region,
+            ...timing,
+          }),
+        )
+      },
     })
 
   let fenced = <T>(

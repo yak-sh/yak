@@ -81,3 +81,39 @@ test('writes that fence at once share one round of invalidations', async () => {
   holds.forEach((release) => release())
   assertEquals([sent, journal], [[1], { epoch: 1, until: {} }])
 })
+
+test('an unconfirmed regional invalidation reports how much lease time the call had', async () => {
+  let time = clock(1000)
+  let journal: RegionalJournal | undefined
+  let failures: unknown[] = []
+  let authority = new RegionalAuthority({
+    read: () => journal,
+    write: (next) => journal = next,
+    committed: () => 1,
+    door: () => ({
+      regionalRead: () => Promise.resolve(null),
+      regionalPublish: () => Promise.resolve(true),
+      regionalInvalidate: () => new Promise<void>(() => {}),
+    }),
+    clock: time,
+    failed: (error, region, timeout) =>
+      failures.push([(error as Error).message, region, timeout]),
+  })
+  await authority.publish('apac', 1, 'page', 'public')
+  let until = journal!.until.apac!
+  await time.advance(REGIONAL_LEASE_MS - 10)
+  let release = authority.hold()
+  let fence = authority.fence()
+  await time.advance(9)
+  assertEquals(failures, [])
+  assertEquals(journal, { epoch: 1, until: { apac: until } })
+  await time.advance(1)
+  await fence
+  release()
+  assertEquals(failures, [[
+    'Regional route lease expired before invalidation was confirmed',
+    'apac',
+    { epoch: 1, calledAt: until - 10, until },
+  ]])
+  assertEquals(journal, { epoch: 1, until: {} })
+})
