@@ -139,6 +139,11 @@ let afterUpdate = async <T>(read: () => Promise<T>, clock = system) => {
 export let STATUS_SILENT =
   'The sandbox did not answer a process status read in time.'
 
+/** Whether a call failed on a status read its container did not answer. The
+ * read changes nothing, so it may be asked again. */
+export let silent = (error: unknown): boolean =>
+  error instanceof Error && error.message.includes(STATUS_SILENT)
+
 /** What a container still saving its files says to a caller whose wait is
  * over. The save goes on, and asking again waits for the same one. */
 export let SAVING =

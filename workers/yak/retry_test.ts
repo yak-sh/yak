@@ -24,6 +24,7 @@ import {
   cloudflareProvider,
   named,
   type Sandboxes,
+  STATUS_SILENT,
 } from '@yaks/sandbox/cloudflare'
 import { backoff, evicted, retried } from '@yaks/durable-object'
 import { listen, rostered, said, told } from '@yaks/connector/person-wire'
@@ -541,6 +542,34 @@ test('sandbox cleanup and initial sleep also retry evictions', async () => {
   )
   assertEquals(sleep, 2)
   assertEquals(destroy, 2)
+})
+
+test('a command outlives status reads its busy container did not answer', async () => {
+  let reads = 0
+  let box = sandboxes()
+  let ns: Sandboxes = {
+    idFromName: (name) => name,
+    get: (id) => {
+      let one = box.WORKBENCH.get(id)
+      return {
+        ...one,
+        getProcess: (process: string) =>
+          ++reads < 4
+            ? Promise.reject(new Error(STATUS_SILENT))
+            : one.getProcess(process),
+      }
+    },
+  }
+  let { workspace } = await settled(workbench(
+    { WORKBENCH: ns, CLOCK: time },
+    space,
+    who.person,
+    { since: null },
+  ))
+  let id = await settled(workspace.start('make'))
+  assertEquals((await settled(workspace.look(id)))?.exit, { code: 0 })
+  assertEquals(reads, 4)
+  assertEquals(box.ran.filter((cmd) => cmd == 'make').length, 1)
 })
 
 // A Builder POST that wrote a letter and then rethrew what an overloaded

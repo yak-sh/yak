@@ -88,6 +88,7 @@ import {
   NAP,
   POOL_BUSY,
   type Sandboxes,
+  silent,
   slept,
   TIMEOUT,
 } from './cloudflare.ts'
@@ -227,13 +228,20 @@ export type Egress = {
 }
 
 // A call into a box or its workspace, sent again while the runtime resets
-// the object, each pause waited out on the env's clock.
+// the object or its container answers no status read, each pause waited out on
+// the env's clock. A busy container can be silent for half a minute, and its
+// command runs on meanwhile.
 let retrying = (env: Bound) => <T>(send: () => T | Promise<T>) =>
   elapsed(
     'workbench_wait',
     async () => {
       try {
-        return await retried(send, true, evicted, jittered(env.CLOCK))
+        return await retried(
+          send,
+          true,
+          (error) => evicted(error) || silent(error),
+          jittered(env.CLOCK),
+        )
       } catch (error) {
         if (error instanceof Error && error.message == POOL_BUSY) {
           throw refuse('unavailable', POOL_BUSY)
