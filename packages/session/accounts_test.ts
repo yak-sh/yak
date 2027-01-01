@@ -135,6 +135,12 @@ test('a native step goes on over pace on its account, told how far, up to a hard
     home: '/u/.claude-teams',
     over: { account: '.claude-teams', points: 2, left: 18 },
   })
+  // Work a person waits on isn't held to pace, so it is told nothing of it.
+  equal(
+    (await sign({ provider: claude, account: teams, realtime: true }, true))
+      .over,
+    undefined,
+  )
   // The account a person's live session runs on is theirs: a run there has
   // only a few points to finish in.
   equal((await sign({ provider: claude, account: own }, true)).over, {

@@ -388,21 +388,19 @@ export type Signed = {
 
 // The points an account a step was given runs over its weekly pace and has
 // left before the step's session is held, where it is over or nearly held.
+// Pace doesn't hold work a person waits on, so nothing is said of it there.
 let tenth = (n: number) => Math.round(n * 10) / 10
 export let overOf = (
   name: string,
   under: number,
   left: number,
-  waited = false,
-): Over | undefined =>
-  under < 0 || left < NEAR
-    ? {
-      account: name,
-      points: tenth(Math.max(0, -under)),
-      left: tenth(left),
-      ...waited ? { waited } : {},
-    }
+  realtime = false,
+): Over | undefined => {
+  let over = realtime ? 0 : Math.max(0, -under)
+  return over > 0 || left < NEAR
+    ? { account: name, points: tenth(over), left: tenth(left) }
     : undefined
+}
 
 export let PLAN_SPENT = 'Plan capacity unavailable'
 

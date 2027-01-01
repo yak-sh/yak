@@ -20,27 +20,19 @@ import { type Line, lineText } from './long.ts'
 
 /** An account running over its weekly pace or near a limit: its name, the
  * points over pace (0 where it is not), and the points `left` before the
- * session is held (@yaks/model/route `leeway`); `waited` where a person is
- * waiting on its work, which pace does not hold. */
-export type Over = {
-  account: string
-  points: number
-  left?: number
-  waited?: boolean
-}
+ * session is held (@yaks/model/route `leeway`). */
+export type Over = { account: string; points: number; left?: number }
 
 /** Fewer points left than this, and a session is told to hand off: enough to
  * commit and write down what is left while its prompt cache is warm. */
 export const NEAR = 5
 
-let overText = ({ account, points, left, waited }: Over): string[] => [
+let overText = ({ account, points, left }: Over): string[] => [
   ...points > 0
     ? [
       `this session runs on ${account}, ${points} points over its weekly ` +
-      'pace, ' + (waited
-        ? 'and a person is waiting on this work: carry it through to done'
-        : 'and may go on: finish the work in hand, what it was handed ' +
-          'included, rather than widen it'),
+      'pace, and may go on: finish the work in hand, what it was handed ' +
+      'included, rather than widen it',
     ]
     : [],
   ...left != null && left < NEAR
@@ -108,8 +100,6 @@ export let amountText = (a: { dollars?: unknown; points?: unknown }): string =>
 ///   -> 'Meter: a 200,000-token context window, not yet counted; the oldest lines are summarized past 100,000 tokens; 10% of the budget is left.'
 /// meterLine({ window: 200_000, over: { account: '.claude-teams-bob', points: 3.2 } })
 ///   -> 'Meter: a 200,000-token context window, not yet counted; this session runs on .claude-teams-bob, 3.2 points over its weekly pace, and may go on: finish the work in hand, what it was handed included, rather than widen it.'
-/// meterLine({ window: 200_000, over: { account: '.codex', points: 1, waited: true } })
-///   -> 'Meter: a 200,000-token context window, not yet counted; this session runs on .codex, 1 points over its weekly pace, and a person is waiting on this work: carry it through to done.'
 /// meterLine({ window: 200_000, over: { account: '.codex', points: 0, left: 2 } })
 ///   -> 'Meter: a 200,000-token context window, not yet counted; .codex has about 2 points left before this session is held, so commit what is done and hand off the rest now, while its context is cached.'
 export let meterLine = (f: Figures, more: string[] = []): string =>
