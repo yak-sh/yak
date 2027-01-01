@@ -473,6 +473,97 @@ test('browse reads bounded visible text and both kinds of timing from the page',
   ])
 })
 
+test('the timing read takes the long frames of a page that never runs a callback', async () => {
+  let url = 'https://checks.yaks.app/game'
+  let long = 'data:text/javascript,' + 'a'.repeat(5000)
+  let frames = [{
+    startTime: 100,
+    duration: 900,
+    renderStart: 600,
+    styleAndLayoutStart: 950,
+    scripts: [{
+      invoker: long,
+      sourceFunctionName: 'draw',
+      sourceURL: 'https://checks.yaks.app/js/game.js?v=1',
+      sourceCharPosition: 7,
+      duration: 500,
+      forcedStyleAndLayoutDuration: 2,
+    }],
+  }]
+  let watching = 0
+  class Observer {
+    static supportedEntryTypes = ['long-animation-frame']
+    observe() {
+      watching++
+    }
+    takeRecords() {
+      return frames
+    }
+    disconnect() {
+      watching--
+    }
+  }
+  let p = page({
+    world: (expression) =>
+      expression.includes('getEntriesByType')
+        ? new Function(
+          'performance',
+          'PerformanceObserver',
+          'location',
+          'setTimeout',
+          `return (${expression})`,
+        )(
+          { getEntriesByType: () => [], getEntriesByName: () => [] },
+          Observer,
+          { href: url },
+          () => {},
+        )
+        : axe(expression),
+  })
+  let result = await capture(p.browsing, { url, view, audit: false })
+  assertEquals(result.diagnosticsIncomplete, undefined)
+  assertEquals(result.timings, [{
+    name: 'frame',
+    url,
+    ms: 900,
+    parts: {
+      at: 100,
+      render: 400,
+      layout: 50,
+      script1: `${long.slice(0, 200)} draw@game.js:7 500ms forced 2ms`,
+    },
+    server: {},
+  }])
+  assertEquals(watching, 0)
+})
+
+test('a read that runs out of time says what the reads before it took', async () => {
+  let time = clock()
+  let p = page({
+    webgl: 'load',
+    world: (expression) =>
+      expression.includes('combobox')
+        ? new Promise((done) => time.after(4000, () => done(['button#go'])))
+        : expression.includes('PerformanceObserver')
+        ? new Promise(() => {})
+        : axe(expression),
+  })
+  let running = capture(
+    p.browsing,
+    { url: 'https://x.invalid/', view },
+    undefined,
+    time,
+  )
+  await time.advance(4000)
+  await time.advance(DRAWN_READ - 4000)
+  let result = await running
+  assertEquals(
+    result.diagnosticsIncomplete,
+    "The browser's own read while reading page timings timed out after 10 seconds (before it: reading visible controls 4.0 s)",
+  )
+  assertEquals(time.pending(), 0)
+})
+
 // What a visit tells DevTools beyond reading its page, in order, from a
 // browser whose site has one service worker registered.
 let told = (p: ReturnType<typeof page>) => {
@@ -1347,9 +1438,7 @@ let sandboxed = (scripted: boolean) => {
         return new Promise(() => {})
       }
       if (expression.includes('getEntriesByType')) {
-        return expression.includes('let frames = true ||')
-          ? []
-          : new Promise(() => {})
+        return expression.includes('if (!(true ||') ? [] : new Promise(() => {})
       }
       return expression.includes("querySelector('script')")
         ? scripted

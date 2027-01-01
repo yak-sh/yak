@@ -597,10 +597,11 @@ export type Timing = {
 // each long frame (a `frame`), saying how much of it was style and layout and
 // which scripts held it, with the style and layout each forced. Written as
 // the script it runs, since a bundler's helpers would not come along with a
-// function's own text. Long frames arrive by callback, so a document that runs
-// no script is not asked for them.
+// function's own text. It waits for nothing: a page drawn on the CPU can hold
+// its thread, and the callbacks queued behind it, past the read's deadline. A
+// document that runs no script is not asked for its long frames.
 let timeline = (scripts: boolean) =>
-  `(async () => {
+  `(() => {
   let round = (n) => Math.round(n * 10) / 10
   let server = (url) => {
     let last = performance.getEntriesByName(url)
@@ -726,16 +727,19 @@ let timeline = (scripts: boolean) =>
       server: server(String(url)),
     })
   }
-  let frames = ${!scripts} || typeof PerformanceObserver == 'undefined' ||
-      !PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame')
-    ? []
-    : await new Promise((done) => {
-      let seen = new PerformanceObserver((list) => done(list.getEntries()))
-      seen.observe({ type: 'long-animation-frame', buffered: true })
-      setTimeout(() => done([]), 200)
-    })
-  // A script's address can be a data: URL the page built, megabytes long.
-  let file = (url) => url.split('/').pop().split('?')[0].slice(0, 200)
+  let frames = []
+  if (!(${!scripts} || typeof PerformanceObserver == 'undefined' ||
+    !PerformanceObserver.supportedEntryTypes?.includes('long-animation-frame'))) {
+    // \`observe\` fills the observer's queue with the buffered frames itself.
+    let seen = new PerformanceObserver(() => {})
+    seen.observe({ type: 'long-animation-frame', buffered: true })
+    frames = seen.takeRecords()
+    seen.disconnect()
+  }
+  // A script's address can be a data: URL the page built, megabytes long, and
+  // so can its invoker: each is cut before anything copies it.
+  let file = (url) =>
+    url.slice(url.lastIndexOf('/') + 1).slice(0, 200).split('?')[0]
   for (let f of frames) {
     let end = f.startTime + f.duration
     let scripts = [...f.scripts]
@@ -752,7 +756,7 @@ let timeline = (scripts: boolean) =>
         ...Object.fromEntries(scripts.map((s, i) => [
           'script' + (i + 1),
           [
-            s.invoker,
+            (s.invoker || '').slice(0, 200),
             (s.sourceFunctionName || '?') + '@' + file(s.sourceURL || '') +
             ':' + s.sourceCharPosition,
             round(s.duration) + 'ms',
@@ -1809,19 +1813,31 @@ let checked = async (
     }
   }
   let stage = 'opening the diagnostics context'
+  // What each read took, so one that runs out of time says whether it stalled
+  // or the reads before it had spent the time.
+  let since = time.now()
+  let spent: string[] = []
+  let reading = (name: string) => {
+    let now = time.now()
+    if (now - since >= 100) {
+      spent.push(`${stage} ${((now - since) / 1000).toFixed(1)} s`)
+    }
+    since = now
+    stage = name
+  }
   let diagnose = async (
     signal: AbortSignal,
     context: Awaited<ReturnType<typeof isolated>>,
   ) => {
     let ask = async (name: string, expression: string) => {
       signal.throwIfAborted()
-      stage = name
+      reading(name)
       let value = await context.evaluate(expression)
       signal.throwIfAborted()
       return value
     }
     if (drawn && !inert) {
-      stage = "stopping the page's animation"
+      reading("stopping the page's animation")
       await evaluate(page, STILL, time, READ)
       signal.throwIfAborted()
     }
@@ -1869,8 +1885,10 @@ let checked = async (
       },
     )
   } catch (e) {
-    if (e instanceof BrowserTimeout) read.diagnosticsIncomplete = e.message
-    else report(e)
+    if (e instanceof BrowserTimeout) {
+      read.diagnosticsIncomplete = e.message +
+        (spent.length ? ` (before it: ${spent.join(', ')})` : '')
+    } else report(e)
   }
   if (axe && inert) {
     read.accessibility = {

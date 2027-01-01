@@ -245,8 +245,8 @@ test('app_preview says when browser diagnostics are incomplete, outside page err
       String(said.text),
       'Errors: []\nBrowser diagnostics incomplete (not a page error):',
     )
-    equal(
-      said.value?.diagnosticsIncomplete,
+    assertStringIncludes(
+      String(said.value?.diagnosticsIncomplete),
       "The browser's own read while reading page timings timed out after 2.5 seconds",
     )
   } finally {
