@@ -540,10 +540,16 @@ export let ownedDomain = (
           Form.Line,
           { 'data-domain-target-line': '' },
           h(
+            Form.Label,
+            { for: `domain-destination-${domain.name}` },
+            'App this address opens',
+          ),
+          h(
             Select,
             {
               name: 'destination',
-              'aria-label': `App for ${domain.name}`,
+              id: `domain-destination-${domain.name}`,
+              'aria-label': `App this address opens for ${domain.name}`,
             },
             option('', 'Unattached', domain.destination),
             domain.destination == 'space' &&
@@ -555,6 +561,8 @@ export let ownedDomain = (
           h(Button, {
             type: 'submit',
             'aria-label': `Save destination for ${domain.name}`,
+            'data-domain-save': '',
+            hidden: true,
           }, 'Save'),
           menu,
         ),

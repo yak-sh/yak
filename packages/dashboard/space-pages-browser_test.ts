@@ -2,7 +2,11 @@ import { clock, equal, test } from '@yaks/testing'
 import process from 'node:process'
 import type { Bundle } from '@yaks/graph'
 import { WriteRefused } from '@yaks/client'
-import { bindSpace, RESTS } from './space-pages-browser.ts'
+import {
+  bindSpace,
+  domainDestinationChanged,
+  RESTS,
+} from './space-pages-browser.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import {
   accountRows,
@@ -277,6 +281,29 @@ test('without the Plus plan, attaching a domain says so instead of asking for on
     root.querySelector('#domain-attach')!.textContent!.includes('Plus plan'),
     true,
   )
+})
+
+test('a domain destination picker names what it chooses and detects changed choices', () => {
+  let recipes = { eid: 'app-recipes', slug: 'recipes', title: 'Recipes' }
+  let { root } = bound({
+    on: 'domains',
+    rows: held({ apps: [recipes], domains: [domain()] }),
+  })
+  let form = root.querySelector<HTMLFormElement>('[data-domain-target]')!
+  let select = form.querySelector<HTMLSelectElement>(
+    'select[name="destination"]',
+  )!
+  equal(
+    form.querySelector('label')!.textContent,
+    'App this address opens',
+  )
+  equal(
+    select.getAttribute('aria-label'),
+    'App this address opens for ada.test',
+  )
+  equal(domainDestinationChanged('', ''), false)
+  equal(domainDestinationChanged(recipes.eid, ''), true)
+  equal(domainDestinationChanged('', recipes.eid), true)
 })
 
 test('a domain keeps the app it opens chosen as the page draws again', () => {

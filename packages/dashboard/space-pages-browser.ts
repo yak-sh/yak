@@ -135,6 +135,12 @@ let valuesOf = (form: HTMLFormElement): Record<string, string> => {
   return out
 }
 
+/** Whether a domain destination differs from the value it was drawn with. */
+export let domainDestinationChanged = (
+  selected: string,
+  saved: string,
+): boolean => selected != saved
+
 /** How long typing rests before a search asks the registrar. */
 export let RESTS = 325
 
@@ -190,6 +196,18 @@ export let bindSpace = (
     })
     for (let form of root.querySelectorAll<SavingForm>('form[data-save]')) {
       form[SAVE_THROUGH] = save
+    }
+    for (
+      let form of root.querySelectorAll<HTMLFormElement>('[data-domain-target]')
+    ) {
+      let select = form.querySelector<HTMLSelectElement>(
+        'select[name="destination"]',
+      )
+      let button = form.querySelector<HTMLButtonElement>('[data-domain-save]')
+      if (select && button && select.dataset.saved === undefined) {
+        select.dataset.saved = select.value
+        button.hidden = true
+      }
     }
     shown(root)
   }
@@ -264,6 +282,16 @@ export let bindSpace = (
       e.preventDefault()
       return await buy(form, e)
     }
+    let select = form.matches('[data-domain-target]')
+      ? form.querySelector<HTMLSelectElement>('select[name="destination"]')
+      : null
+    let save = form.querySelector<HTMLButtonElement>('[data-domain-save]')
+    if (select && save) {
+      save.hidden = !domainDestinationChanged(
+        select.value,
+        select.dataset.saved ?? '',
+      )
+    }
     let fields = valuesOf(form)
     let mine = DOMAIN_WRITES.find(([field]) => field in fields)
     if (!mine) return
@@ -279,6 +307,16 @@ export let bindSpace = (
         entity: { eid: mint() },
         [word]: { space, name, ...rest(fields) },
       }, word)
+      if (form.matches('[data-domain-target]')) {
+        let select = form.querySelector<HTMLSelectElement>(
+          'select[name="destination"]',
+        )
+        let save = form.querySelector<HTMLButtonElement>('[data-domain-save]')
+        if (select && save) {
+          select.dataset.saved = select.value
+          save.hidden = true
+        }
+      }
     } catch (error) {
       say(`${key}:${name}`, (error as Error).message, true)
     }
@@ -357,6 +395,22 @@ export let bindSpace = (
   let all = Object.values(watches)
   let off = all.map((w) => w.subscribe(draw))
   root.addEventListener('click', click)
+  root.addEventListener('change', (e) => {
+    let select = e.target as HTMLSelectElement
+    if (
+      select.name != 'destination' ||
+      !select.closest('[data-domain-target]')
+    ) return
+    let save = select.form?.querySelector<HTMLButtonElement>(
+      '[data-domain-save]',
+    )
+    if (save) {
+      save.hidden = !domainDestinationChanged(
+        select.value,
+        select.dataset.saved ?? '',
+      )
+    }
+  })
   root.addEventListener('submit', submit)
   root.addEventListener('input', typed)
   let uncopy = copying(root)
