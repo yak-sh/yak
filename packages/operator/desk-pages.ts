@@ -17,7 +17,6 @@ import {
   Stack,
   Toolbar,
 } from '@yaks/ui/parts'
-import { SearchButton } from '@yaks/dashboard/site-header'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
 import { sideTree } from '@yaks/dashboard/side-tree'
 import { accountPage, accountTools } from '@yaks/identity/account-view'
@@ -638,28 +637,18 @@ export let deskPages = (host: DeskHost): Desk => {
         title: titles[view],
         sub: over,
         search,
-        actions: makes && !inspection ? h(Toolbar.New, makes) : undefined,
+        actions: view == 'operator'
+          ? h(
+            Button,
+            { mod: 'go', href: chatPath(at.space) },
+            h(Icon, { of: icons['message-circle'] }),
+            'Open chat',
+          )
+          : makes && !inspection
+          ? h(Toolbar.New, makes)
+          : undefined,
         tabs: visits?.tabs,
-        // A press on another of the space's pages draws its heading at once,
-        // and the page under it as it comes.
         framed,
-        head: h(
-          Head.Page,
-          {
-            className: 'Desk_Head',
-            eyebrow: over,
-            title: titles[view],
-            actions: [
-              h(SearchButton, { key: 'search' }),
-              view == 'operator' && h(
-                Button,
-                { key: 'chat', mod: 'go', href: chatPath(at.space) },
-                h(Icon, { of: icons['message-circle'] }),
-                'Open chat',
-              ),
-            ],
-          },
-        ),
         content: [
           notice,
           visits ? h(Head.Period, {}, `Last ${at.viewDays ?? 30} days`) : null,

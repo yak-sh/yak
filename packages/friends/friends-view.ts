@@ -29,7 +29,7 @@ export let friendsView = (
 ): ReactElement[] => [
   h(
     Card,
-    { title: 'Friends' },
+    null,
     h(
       Form.Hint,
       { as: 'p' },

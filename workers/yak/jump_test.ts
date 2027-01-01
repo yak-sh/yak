@@ -86,7 +86,7 @@ test('a visitor can search from guide pages and a signed-in person from a Profil
   let doc = await open(section.href, owner.cookie)
   assert(doc.querySelector('#passkeys'))
   assert(doc.querySelector('.Frame_Bar [data-jump]'))
-  assert(doc.querySelector('.Desk_Head [data-jump]'))
+  assertEquals(doc.querySelectorAll('[data-jump]').length, 1)
   await search('connections', owner.cookie)
 })
 

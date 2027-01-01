@@ -851,7 +851,7 @@ test("the settings heading opens the Operator's chat without listing conversatio
   let hrefs = [...content.querySelectorAll('a')].map((a) =>
     a.getAttribute('href')
   )
-  let action = settings.querySelector('.Desk_Head a.Button-go')
+  let action = settings.querySelector('.Frame_Bar a.Button-go')
   assertEquals(action?.getAttribute('href'), chatPath('clerk'))
   assertEquals(action?.textContent, 'Open chat')
   assertEquals(hrefs.includes(chatPath('clerk')), false)

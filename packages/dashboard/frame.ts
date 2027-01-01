@@ -20,8 +20,8 @@
  * own, the panes beside are the page's, and what stands over every page at the
  * window's corner is the host's (`corner`, @yaks/friends/sidecar-view).
  *
- * `deskFrame` is the frame as a dashboard page wears it: a sheet under the
- * head that names it, with what is on the page beside it.
+ * `deskFrame` is the frame as a dashboard page wears it: a sheet under its
+ * title bar.
  *
  * @module
  */
@@ -105,10 +105,10 @@ export type DeskFrame = {
  * has no `Desk_Body` of its own to draw into (the Operator's). */
 export let deskTemplate = (
   at: DeskFrame,
-  opts: { class?: string; body?: boolean } = {},
+  opts: { class?: string; body?: boolean; noHeading?: boolean } = {},
 ): El => {
   let kids = [
-    h(Head.Page, {
+    !opts.noHeading && h(Head.Page, {
       key: 'head',
       className: 'Desk_Head',
       eyebrow: at.eyebrow,
@@ -267,6 +267,7 @@ export let frame = (at: {
   updates?: Across
   // Search controls the body or, on a page with several views, its own view.
   search?: Kids
+  globalSearch?: boolean
   // Page actions and tabs follow search, before the aside toggle.
   tools?: Kids
   // the page names itself in its own head, so the bar shows only on a phone
@@ -330,7 +331,9 @@ export let frame = (at: {
               : null,
           ),
           pageParts(at.search, { controls: 'content' }),
-          h(SearchButton, { besideFilter: !!at.search }),
+          at.globalSearch === false
+            ? null
+            : h(SearchButton, { besideFilter: !!at.search }),
           at.tools,
           at.aside ? asideTools(at.aside) : null,
         ),
@@ -373,15 +376,7 @@ export let frame = (at: {
   ]
 }
 
-// A dashboard page in the frame, as every one is drawn: a sheet under the
-// head that names it, the side beside it, and on a phone the frame's bar
-// naming it too, whose Menu opens the side over the whole screen. A page of
-// more than a few sections wears what is on it beside it, or at its top on a
-// phone (@yaks/ui `Contents`): made from the page's own section headings, a
-// card's title or a group's, but not those of the cards in a grid, which are
-// the things a section lists. They are found in the page's markup as it is
-// sent, so it arrives with them in place and its
-// columns are laid out once.
+// Admin still uses a separate head and may list its sections.
 let SECTIONS =
   '.Desk_Content :is(.Card_Title, .Group):not(:is(.Cards, .Modal) *)'
 
@@ -393,7 +388,8 @@ export let deskFrame = (
     search?: Kids
     actions?: Kids
     tabs?: Kids
-    head: Kids
+    /** A separate page head (Admin). Manage names the page in the bar. */
+    head?: Kids
     content: Kids
     class?: string
     person?: string
@@ -411,14 +407,21 @@ export let deskFrame = (
     sub: at.sub,
     search: at.search,
     tools: pageParts([at.tabs, at.actions]),
-    headed: !at.tabs && !at.search,
+    headed: !!at.head && !at.tabs && !at.search,
+    globalSearch: !!at.head || !at.search,
+    class: at.head ? undefined : 'Frame-desk',
     sheet: true,
     content: h(
       Stack,
-      { className: 'Desk_Body', 'data-contents-root': '' },
-      at.framed?.map((f) => deskTemplate(f, { class: at.class })),
+      {
+        className: 'Desk_Body',
+        'data-contents-root': at.head ? '' : undefined,
+      },
+      at.framed?.map((f) =>
+        deskTemplate(f, { class: at.class, noHeading: !at.head })
+      ),
       at.tabs || at.search ? null : at.head,
-      contents({ class: 'Desk_Contents', from: SECTIONS }),
+      at.head ? contents({ class: 'Desk_Contents', from: SECTIONS }) : null,
       h(Shell.Content, {
         as: Stack,
         className: ['Desk_Content', at.class].filter(Boolean).join(' '),

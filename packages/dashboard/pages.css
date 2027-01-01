@@ -336,6 +336,31 @@
   .Frame_Heading {
     flex-grow: 1;
   }
+  .Frame-desk .Frame_Bar {
+    flex-wrap: wrap;
+    row-gap: var(--half-gap);
+  }
+  .Frame-desk .Frame_Bar > .Frame_Heading {
+    flex: 1 1 auto;
+    position: static;
+    clip-path: none;
+    max-block-size: none;
+  }
+  .Frame-desk .Toolbar_Title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .Frame-desk .Toolbar_Sub {
+    contain: inline-size;
+  }
+  .Frame-desk .Toolbar_Actions {
+    margin-inline-start: auto;
+  }
+  @container toolbar (width < 36rem) {
+    .Frame-desk .Toolbar_Actions:has(> .Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) {
+      flex-basis: 100%;
+    }
+  }
   .Frame_Menu {
     position: relative;
     display: none;

@@ -4,7 +4,7 @@
 import { createElement as h } from 'react'
 import type { Bundle } from '@yaks/graph'
 import { writes } from '@yaks/member'
-import { Head, Toolbar } from '@yaks/ui/parts'
+import { Toolbar } from '@yaks/ui/parts'
 import { type TaskPaths, tasksNew, tasksSearch } from '@yaks/task/page'
 import { PRIVATE, tasksAt } from '@yaks/task/door'
 import { updateAnchor } from '@yaks/dashboard/update-rows'
@@ -142,7 +142,9 @@ export let tasksPages =
             title,
             sub: space.title,
             search: item ? null : tasksSearch(),
-            actions: item || who.administrative || !host.add
+            actions: item
+              ? h('a', { href: here }, 'All tasks')
+              : who.administrative || !host.add
               ? null
               : h(Toolbar.New, tasksNew),
             person: who.person,
@@ -150,12 +152,6 @@ export let tasksPages =
               person: who.person,
               apex: apex(env),
               fold: at.panes?.sidecar,
-            }),
-            head: h(Head.Page, {
-              className: 'Desk_Head',
-              eyebrow: space.title,
-              title,
-              actions: item ? h('a', { href: here }, 'All tasks') : null,
             }),
             content,
           }),

@@ -338,7 +338,7 @@ test('a space’s pages share a frame, so a press on another draws its heading a
   let { document } = await drawn(managePath('connections', slug))
   let frame = document.querySelector(`template[data-frame="/manage/${slug}"]`)
   assertEquals(
-    frame?.innerHTML.includes(`>${slug}<`) &&
+    frame?.innerHTML.includes('Desk_Content') &&
       !!document.querySelector(`a[data-hold][href="/manage/${slug}/apps"]`),
     true,
   )
@@ -406,21 +406,17 @@ test('every signed-in page holds the person’s own pages’ frame, so a press o
   for (let from of [managePath('billing', slug), profile, home]) {
     let frame = await frameFrom(from, friends)
     assertEquals(
-      [
-        frame?.querySelector('.Desk_Head')?.textContent?.includes(
-          'Your account',
-        ),
-        frame?.querySelector('[role="status"]')?.textContent,
-      ],
-      [true, 'Loading…'],
+      frame?.querySelector('[role="status"]')?.textContent,
+      'Loading…',
       from,
     )
   }
 })
 
-test('the person’s own pages name the side’s space over a press on its pages', async () => {
+test('the person’s own pages keep a frame for a press on the space’s pages', async () => {
   let frame = await frameFrom(profile, apps)
-  assertEquals(frame?.querySelector('.Desk_Head')?.textContent, slug)
+  assert(frame?.querySelector('.Desk_Content'))
+  assertEquals(frame?.querySelector('h1'), null)
 })
 
 test('Manage uses the platform icons for a space that has a logo', async () => {
@@ -445,31 +441,6 @@ test('Manage uses the platform icons for a space that has a logo', async () => {
   }
 })
 
-// A page's contents list as it arrives, before any script: whether it shows,
-// and each entry's words where its heading is the anchor it links to.
-let arrives = async (path: string) => {
-  let { document } = await drawn(path)
-  let nav = document.querySelector('.Desk_Contents') as HTMLElement
-  let entries = [...nav.querySelector('.Contents_List')!.querySelectorAll('a')]
-    .map((a) =>
-      document.getElementById(a.getAttribute('href')!.slice(1))?.textContent ==
-        a.textContent &&
-      a.textContent
-    )
-  return { shown: !nav.hidden, entries }
-}
-
-test('a page arrives with its contents filled, beside it only once it has a few sections', async () => {
-  assertEquals(await arrives(settings), {
-    shown: true,
-    entries: ['Logo', 'General', 'Face recognition', 'Delete this space'],
-  })
-  assertEquals(await arrives(managePath('billing', slug)), {
-    shown: false,
-    entries: ['Plan', 'This month'],
-  })
-})
-
 // A space picker opens the same page in another owned space: its frame
 // draws at once, never the old space's rows.
 let switchFrames = (page: Setting, opens: Setting, title: string) =>
@@ -483,7 +454,7 @@ let switchFrames = (page: Setting, opens: Setting, title: string) =>
       let loading = document.querySelector<HTMLTemplateElement>(
         `template[${FRAME}~="${path}"]`,
       )?.content
-      assertEquals(loading?.querySelector('h1')?.textContent, title)
+      assertEquals(loading?.querySelector('h1'), null)
       assertEquals(
         loading?.querySelector('[role="status"]')?.textContent,
         `Loading ${title.toLowerCase()}…`,
@@ -1066,14 +1037,27 @@ test('the Manage pages put their primary actions beside the page title', async (
       ['domains', 'Domains', 'New domain'],
       ['operator', 'Operator settings', 'Open chat'],
       ['billing', 'Billing', null],
+      ['selling', 'Selling', null],
+      ['settings', 'Space settings', null],
+      ['trash', 'Trash', null],
+      ['visits', 'Visits', null],
     ] as const
   ) {
     let { status, document } = await drawn(managePath(view, slug))
     assertEquals(status, 200)
-    let searchable = view != 'operator' && view != 'billing'
-    let heading = document.querySelector(
-      searchable ? '.Frame_Bar' : '.Desk_Head',
-    )!
+    let searchable = [
+      'apps',
+      'connections',
+      'people',
+      'domains',
+      'trash',
+      'visits',
+    ]
+      .includes(view)
+    let heading = document.querySelector('.Frame_Bar')!
+    assertEquals(document.querySelectorAll('h1').length, 1, view)
+    assert(!document.querySelector('nav.Contents'), view)
+    assertEquals(!!heading.querySelector('[data-jump]'), !searchable, view)
     assert(
       heading.querySelector('.Head_Eyebrow, .Toolbar_Sub')?.textContent?.trim(),
     )

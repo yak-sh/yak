@@ -49,6 +49,12 @@ export let trashRows = (held: TrashHeld): TrashRows | undefined => {
 export let trashSearch = (): El =>
   h(Search, { label: 'Search trash', items: '.Rows > li' })
 
+let kinds: Record<Binned['kind'], string> = {
+  app: 'App',
+  domain: 'Domain',
+  number: 'Phone number',
+}
+
 // One app, domain or number in the trash: what it is, Restore, and for a
 // domain or a number the page that gives it up for good.
 let binnedRow = (view: TrashView, slug: string, b: Binned) =>
@@ -62,7 +68,7 @@ let binnedRow = (view: TrashView, slug: string, b: Binned) =>
       h(
         Rows.Meta,
         null,
-        `${
+        `${kinds[b.kind]} · ${
           b.goes
             ? `Erased for good on ${b.goes}`
             : 'Kept until you restore or erase it'
@@ -102,9 +108,11 @@ export let trashView = (view: TrashView, rows: TrashRows): ReactNode => {
   return h(
     Card,
     {
-      title: 'Trash',
-      subtitle:
-        'You can restore anything here until its date. Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
+      subtitle: [
+        'You can restore anything here until its date.',
+        binned.some((b) => b.kind == 'number') &&
+        ' Numbers stop taking calls and texts, and still cost their monthly price until returned to the phone company. Restoring a number brings back its assignment.',
+      ],
     },
     note,
     h(
