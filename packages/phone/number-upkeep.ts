@@ -4,7 +4,8 @@
 // - `minutes`: every call a number took or made, read from its provider's
 //   records, charged to the space's budget under its texts at what the
 //   provider charged us with our share (./resale.ts `usage`). The
-//   line keeps when its last charged call began (`phone_line.called`), so
+//   line keeps the last charged timestamp and, for providers with late records,
+//   the IDs it has charged in the overlap window, so
 //   each call is charged once. A provider that bills no calls
 //   (./numbers.ts `Numbers.calls`) is read for none.
 // - `allowed`: every number's calls let go only the ways its space allows
@@ -27,10 +28,11 @@
 import { Unsent } from '@yaks/host/senders'
 import { line as q } from '@yaks/query'
 import { caught } from '@yaks/workerd/defects'
-import { idOf, type Keeping } from './number-host.ts'
+import { type CallMarks, idOf, type Keeping } from './number-host.ts'
 import { purchaseConfirmed } from './number-tools.ts'
 import { SHUT, syncVoice } from './number-voice.ts'
 import { usage } from './resale.ts'
+import type { Numbers } from './numbers.ts'
 
 type Line = {
   number: string
@@ -38,6 +40,7 @@ type Line = {
   space: string
   at?: string | null
   called?: string | null
+  call_marks?: CallMarks | null
   charged?: string | null
   monthly?: number | null
   returned?: string | null
@@ -144,6 +147,55 @@ export let pointed = async (host: Keeping): Promise<number> => {
   return n
 }
 
+let earlier = (at: string, overlap: number) =>
+  new Date(Date.parse(at) - overlap).toISOString()
+
+let chargeCalls = async (
+  host: Keeping,
+  eid: string,
+  line: Line,
+  now: Date,
+  numbers: Numbers,
+) => {
+  let start = line.at ?? now.toISOString()
+  let last = line.called ?? start
+  let overlap = numbers.callOverlap ?? 0
+  let since = overlap && line.call_marks
+    ? [start, earlier(last, overlap)].sort()[1]
+    : last
+  let seen = new Set(line.call_marks?.map((c) => c.id))
+  let took = (await numbers.calls!(line.number, since)).filter((c) => {
+    if (c.at <= since || seen.has(c.id)) return false
+    seen.add(c.id)
+    return true
+  })
+  if (!took.length) return 0
+  let through = [last, took.at(-1)!.at].sort()[1]
+  let marks = [
+    ...line.call_marks ?? [],
+    ...took.map(({ id, at }) => ({ id, at })),
+  ]
+  let paid = await host.spendLine(
+    { eid, space: idOf(line.space), number: line.number },
+    now,
+    took.reduce((sum, c) => sum + usage(c.cost), 0),
+    {
+      mark: 'called',
+      before: line.called,
+      through,
+      ...overlap
+        ? {
+          calls: {
+            before: line.call_marks,
+            through: marks.filter((c) => c.at > earlier(through, overlap)),
+          },
+        }
+        : {},
+    },
+  )
+  return paid ? took.length : 0
+}
+
 /** Charge every number's calls since its last charged one, at `now`; the
  * number of calls charged. */
 export let minutes = async (
@@ -153,21 +205,15 @@ export let minutes = async (
   let charged = 0
   for (let row of await lines(host)) {
     let line = row.phone_line as Line
-    let calls = (await host.phone(line.via))?.numbers?.().calls
-    if (!calls) continue
-    let since = line.called ?? line.at ?? now.toISOString()
-    let took = await calls(line.number, since).catch((error) => {
-      if (!(error instanceof Unsent)) throw error
-      return []
-    })
-    if (!took.length) continue
-    let paid = await host.spendLine(
-      { eid: row.entity.eid, space: idOf(line.space), number: line.number },
-      now,
-      took.reduce((sum, c) => sum + usage(c.cost), 0),
-      { mark: 'called', before: line.called, through: took.at(-1)!.at },
-    )
-    if (paid) charged += took.length
+    let numbers = (await host.phone(line.via))?.numbers?.()
+    if (!numbers?.calls) continue
+    charged += await chargeCalls(host, row.entity.eid, line, now, numbers)
+      .catch((error) => {
+        if (!(error instanceof Unsent)) {
+          caught(error, { request: 'charge phone minutes', provider: line.via })
+        }
+        return 0
+      })
   }
   return charged
 }

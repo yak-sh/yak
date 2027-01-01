@@ -344,7 +344,7 @@
         },
         "login": {
           "type": "boolean",
-          "description": "with number, the sign-in a softphone uses to call and take calls on it; for owners of the space"
+          "description": "with number, the sign-in an owner uses to make calls with a SIP softphone; local numbers can also receive softphone calls"
         }
       }
     }

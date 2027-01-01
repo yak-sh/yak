@@ -39,7 +39,7 @@ export type Offer = {
   place?: string
 }
 
-/** A call a number took or made, as its provider billed it: when it began,
+/** A call a number took or made, as its provider billed it: the time used for reconciliation,
  * how long it took, and the dollars it cost. */
 export type Call = { id: string; at: string; seconds: number; cost: number }
 
@@ -173,7 +173,9 @@ export type Numbers = {
   verify: (form: TollFree) => Promise<Verification>
   /** where a filed verification stands now */
   verification: (id: string) => Promise<Verification>
-  /** for a provider whose numbers ring softphones, the owner's sign-in */
+  /** this provider’s softphone sign-ins can only make outgoing calls */
+  outboundOnly?: boolean
+  /** the owner’s softphone sign-in */
   login?: (
     number: string,
     seat: string,
@@ -185,6 +187,8 @@ export type Numbers = {
   /** for a provider that bills each call, the calls a number took or made
    * after `since`, oldest first */
   calls?: (number: string, since: string) => Promise<Call[]>
+  /** reread recent records for this many milliseconds to catch late arrivals */
+  callOverlap?: number
 }
 
 /** A provider's {@link Numbers} kept in memory. */

@@ -111,12 +111,14 @@ export let revealVoice = async (
   line: PhoneLine,
   person: string,
 ): Promise<Login | null> => {
-  let login = (await host.phone(line.via))?.numbers?.().login
+  let numbers = (await host.phone(line.via))?.numbers?.()
+  let login = numbers?.login
   if (!line.voice || !login) return null
   let ways = () => host.ways(line.space, new Date())
   let voice = await policy(host, line, await ways())
   let seat = await seatOf(host, line.space, person)
-  if (!seat || !voice.in || !voice.seats.includes(seat)) return null
+  let open = (v: Voice) => v.in && (!numbers?.outboundOnly || v.out)
+  if (!seat || !open(voice) || !voice.seats.includes(seat)) return null
   await boundLegacy(host, line, voice)
   let eid = derivedEid(`phone-login|${line.eid}|${seat}`)
   await host.stamp({
@@ -127,7 +129,7 @@ export let revealVoice = async (
   })
   let current = async () => await policy(host, line, await ways())
   let canReveal = (v: Voice) =>
-    v.in && v.seats.includes(seat) && v.requested?.includes(seat)
+    open(v) && v.seats.includes(seat) && v.requested?.includes(seat)
   voice = await current()
   if (!canReveal(voice)) return null
   let latest = voice

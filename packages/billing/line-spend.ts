@@ -4,6 +4,7 @@ import { Stale } from '@yaks/graph/errors'
 import { PLATFORM_SPACE } from '@yaks/platform/names'
 import { line as q } from '@yaks/query'
 import { monthOf } from './meter.ts'
+import type { Mark } from '@yaks/phone/number-host'
 import type { Ledger } from './model-spend.ts'
 
 /** Spend `dollars` on the space holding a line, and in the same write move
@@ -15,11 +16,7 @@ export let spendLine = async (
   line: { eid: string; space: string; number: string },
   now: Date,
   dollars: number,
-  { mark, before, through }: {
-    mark: 'called' | 'charged'
-    before?: string | null
-    through: string
-  },
+  { mark, before, through, calls }: Mark,
 ): Promise<boolean> => {
   let stillHeld: Bundle = {
     entity: { eid: line.eid },
@@ -29,9 +26,13 @@ export let spendLine = async (
         number: token(line.number),
         returned: null,
         [mark]: token(before ?? null),
+        ...calls ? { call_marks: token(calls.before ?? null) } : {},
       },
     },
-    phone_line: { [mark]: through },
+    phone_line: {
+      [mark]: through,
+      ...calls ? { call_marks: calls.through } : {},
+    },
   }
   while (true) {
     let [payer] = await ledger.query(q`.entity.eid=${line.space}&.space`, {

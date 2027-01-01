@@ -1776,6 +1776,20 @@
           "format": "date-time",
           "stamped": true
         },
+        "call_marks": {
+          "$id": "urn:uuid:2b76f736-b535-4d32-bb8d-1f14c9a9c2c9",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "at": { "type": "string", "format": "date-time" }
+            },
+            "required": ["id", "at"]
+          },
+          "stamped": true,
+          "description": "Recent carrier call record IDs and timestamps, written with their charge to deduplicate records that arrive out of order."
+        },
         "legacy_seat": {
           "$id": "urn:uuid:88e725b8-4fa0-4c3f-865c-a2eb0ceeead1",
           "type": "string",

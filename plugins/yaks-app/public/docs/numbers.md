@@ -62,14 +62,18 @@ one place at a time: assigning it moves it off wherever it was.
 Call `number_status(space)` without `number` to list what the space holds. To
 check one number, pass its E.164 number from that list, not one on offer from
 `number_find`. With a held `number` and `login: true`, an owner gets the sign-in
-a softphone uses to make and take calls on a local number.
+a softphone uses to make and take calls on a local number or to call US numbers
+from a toll-free number. Outgoing calls show the held number as caller ID. Call
+minutes are charged to the space’s budget. Outgoing calls are disabled when the
+number is in the trash or the hourly budget check finds no budget left.
+Toll-free softphone calls also share a carrier spending limit.
 
-A toll-free number has no softphone sign-in and makes no calls. Someone who
-calls a number its space holds is answered by the space's Operator, as a text to
-it is, and the minutes are charged to the space. A number on an app, in the
-shared pool, or not yet assigned hears one short greeting, with the name of the
-space's public front page when it has one, and the call ends. Nothing rings. A
-new number starts answering within the hour after it is bought.
+Toll-free softphones do not receive incoming calls. Someone who calls a number
+its space holds is answered by the space's Operator, as a text to it is, and the
+minutes are charged to the space. A number on an app, in the shared pool, or not
+yet assigned hears one short greeting, with the name of the space's public front
+page when it has one, and the call ends. Nothing rings. A new number starts
+answering within the hour after it is bought.
 
 A person can also connect a number they already have, from their own voip.ms
 account, on the connections page, and their Operator texts from it. yaks.app
@@ -88,8 +92,8 @@ budget models and voice spend from
   is bought, and charged on the day of the month it was bought (the 28th for a
   number bought on the 29th, 30th or 31st), for as long as the space holds it,
   including while it is in the trash.
-- **Calls**: by the minute, at what the provider charged plus 25%, counted each
-  hour.
+- **Softphone calls**: by the minute, at what the provider charged plus 25%,
+  counted each hour. Operator calls are metered as they run.
 - **Texts**: $0.01 per segment, sent or received. A segment is 160 characters,
   or 70 when the text uses characters outside the basic GSM set (an emoji, for
   one); a longer text is sent as parts of 153 or 67 characters each. A group

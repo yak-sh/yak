@@ -24,6 +24,8 @@ export type Transport = {
   /** the provider's application whose webhook hears calls here: a number
    * bought with no route for its calls is put on it */
   calls?: string
+  /** the carrier profile for held numbers’ outbound softphone calls */
+  outbound?: string
   api?: string
   /** the only API methods a person's own account may be asked, as the
    * integration they connected it through lists them (@yaks/connections

@@ -31,6 +31,7 @@ import {
   Unanswered,
   type Verification,
 } from '@yaks/phone'
+import { type Said, softphones } from './number-voice.ts'
 import { stateName } from './states.ts'
 
 /** Telnyx as data: its API, and the error codes that mean a carrier will not carry a text, in a person's words. */
@@ -63,11 +64,6 @@ export type Telnyx = {
 
 // The toll-free area codes of the North American plan.
 let free = (number: string) => /^\+18(00|33|44|55|66|77|88)\d{7}$/.test(number)
-
-type Said = {
-  data?: Record<string, unknown> & { id?: string }
-  errors?: { code?: unknown; title?: string; detail?: string }[]
-}
 
 type Account = Pick<Telnyx, 'key' | 'api' | 'fetch' | 'observe'>
 
@@ -120,7 +116,11 @@ async (
       let error = said.errors?.[0]
       let code = String(error?.code ?? '')
       let words = `Telnyx answered ${status} to ${path}: ${
-        [code, error?.title, error?.detail].filter(Boolean).join(' ') ||
+        [
+          code,
+          error?.title,
+          !path.startsWith('/credential_connections') && error?.detail,
+        ].filter(Boolean).join(' ') ||
         'no reason given'
       }`
       if (quiet(status) && !TELNYX.blocked[code]) {
@@ -543,10 +543,14 @@ type Available = {
  * https://developers.telnyx.com/docs/numbers/phone-numbers/number-orders
  */
 export let numbers = (
-  { profile, calls, ...account }: Account & Pick<Telnyx, 'profile'> & {
-    /** the Call Control application that brings a number's calls here */
-    calls?: string
-  },
+  { profile, calls, outbound, ...account }:
+    & Account
+    & Pick<Telnyx, 'profile'>
+    & {
+      /** the Call Control application that brings a number's calls here */
+      calls?: string
+      outbound?: string
+    },
 ): Numbers => {
   let call = requester(account)
   let holding = async (number: string) => {
@@ -565,7 +569,9 @@ export let numbers = (
     if (!id) throw new Error(`Telnyx holds no number ${number} here`)
     return id
   }
+  let voice = outbound ? softphones(call, outbound) : undefined
   return {
+    ...voice,
     find: async (s) => {
       let q = new URLSearchParams({
         'filter[country_code]': s.country ?? 'US',
@@ -631,8 +637,9 @@ export let numbers = (
     // Only a number whose calls go nowhere is given a route: one routed
     // elsewhere by hand keeps its own. Shutting calls needs nothing here, as
     // the host refuses a call to a number in the trash when it rings.
-    allow: async (number, voice) => {
-      if (!calls || !voice.in) return
+    allow: async (number, ways, submit) => {
+      await voice?.allow?.(number, ways, submit)
+      if (!calls || !ways.in) return
       let held = await holding(number)
       if (!held?.id || held.connection_id) return
       let found = await call(
@@ -652,6 +659,7 @@ export let numbers = (
       )
     },
     release: async (number) => {
+      await voice?.cleanup?.(number)
       await call(`/phone_numbers/${await held(number)}`, undefined, 'DELETE')
     },
     verify: async (f) =>

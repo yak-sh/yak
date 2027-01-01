@@ -11,11 +11,15 @@ import type { Own } from './provider.ts'
 export let idOf = (v: string | { eid: string }): string =>
   typeof v == 'string' ? v : v.eid
 
+/** Recent carrier record IDs and their reconciliation timestamps. */
+export type CallMarks = { id: string; at: string }[]
+
 /** What moves on a line as it is charged, and what it stood at. */
 export type Mark = {
   mark: 'called' | 'charged'
   before?: string | null
   through: string
+  calls?: { before?: CallMarks | null; through: CallMarks }
 }
 
 /** What a host lends the upkeep, the release and the softphone sign-ins. */

@@ -126,6 +126,7 @@ export let phoneConfig: Config = {
       tollFree: true,
       sells: ['toll_free'],
       calls: 'yaks.app Operator',
+      outbound: '3127956822577644735', // Held-number softphones, US only, $5/day.
       api: { secret: 'TELNYX_API' },
       door: { key: { secret: 'TELNYX_PUBLIC_KEY' } },
     }),
