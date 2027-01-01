@@ -338,9 +338,6 @@ export let contactAdd = (
         contact: {
           id,
           number: address,
-          // For a tab opened before the card wrote to the store's `/apply`.
-          // W-524 deletes it.
-          action: `${managePath('operator', space.slug)}?texts=1`,
         },
         next:
           'The inline form asks them to agree to texts. Wait for them to confirm; you cannot do it for them.',

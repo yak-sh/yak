@@ -4,10 +4,6 @@ import { calls } from './panel-page.ts'
 import { type Panelled, wordsSent } from './chat-form.ts'
 import { fileAnswer, formSent } from './chat-files.ts'
 import { capturedOf, SNAPSHOT, SNAPSHOT_BYTES } from './operator-panel.ts'
-import { approvalPress, pressedOf, type Pressing } from './operator-press.ts'
-import { confirmedOf, contactConfirm } from './operator-consent.ts'
-import { operatorRetry, retryOf } from './operator-retry.ts'
-import { operatorStop } from './operator-stop.ts'
 import { attachmentAt } from './operator-attachments.ts'
 import { browserPart, browserParts } from './operator-timing.ts'
 import { fromOurs } from '@yaks/platform/host'
@@ -192,7 +188,7 @@ async (
             ) ||
           q.has('voice') &&
             [...q.keys()].every((key) => ['voice', 'rtc'].includes(key))) ||
-      req.method == 'POST' && (!q.size || q.size == 1 && q.has('retry')))
+      req.method == 'POST' && !q.size)
   ) return undefined
   // A conversation's address from before the chat app (`?open=`), sent on
   // to its page there.
@@ -215,10 +211,8 @@ async (
       },
     })
   }
-  // Kept for pages and phones from before 2026-12-24 (W-524). Workers Logs
-  // drops query strings, so each use is said here.
-  let old = ['talk', 'retry', 'texts', 'approval', 'stop'].find((k) => q.has(k))
-  if (old) console.log(`old operator door ?${old}`)
+  // Keep observing the conversation door while its remaining clients migrate.
+  if (q.has('talk')) console.log('old operator door ?talk')
   if (q.has('attachment')) {
     let file = who.person && await attachmentAt(
       (line) => host.query(env, space, who, line),
@@ -235,29 +229,6 @@ async (
     let kept = await env.BLOBS.get(attachmentKey(space, file.address))
     if (!kept) throw new Error('Operator attachment is missing: ' + file.name)
     return fileAnswer(file, kept, q.has('shown'))
-  }
-  // A number a contact card in the chat agrees to texts at
-  // (@yaks/operator/operator-contacts); the settings page writes its own through the
-  // page graph (@yaks/operator/operator-settings).
-  if (q.has('texts') && req.method == 'POST') {
-    let form = await req.formData()
-    if (!form.has('contact')) {
-      return Response.json({ message: 'Not found' }, { status: 404 })
-    }
-    // A page's opened before the card's form went to the store.
-    let standing = confirmedOf(
-      await host.apply(env, space, who, [
-        contactConfirm({
-          contact: String(form.get('contact')),
-          number: String(form.get('number') ?? ''),
-          agreed: form.get('agreed') == 'yes',
-          code: String(form.get('code') ?? '').trim(),
-        }),
-      ]),
-    )
-    return 'refused' in standing
-      ? Response.json({ message: standing.refused }, { status: 400 })
-      : Response.json(standing)
   }
   // A choice pressed beside a row of their lists (operator-lists.ts).
   if (q.has('asks') && req.method == 'POST') {
@@ -388,36 +359,6 @@ async (
     if (panel?.app) q.set('app', panel.app)
     return host.socket(env, space, req, who, '/operator/voice?' + q, {
       'x-yak-kernel': '1',
-    })
-  }
-  // Approve or Decline on an approval's card
-  // (@yaks/operator/views `approvalCard`), pressed by whoever
-  // is signed in.
-  if (q.has('approval') && req.method == 'POST') {
-    // A page's opened before the press went to the store.
-    return Response.json(pressedOf(
-      await host.apply(env, space, who, [
-        approvalPress(await req.json() as Pressing),
-      ]),
-    ))
-  }
-  if (q.has('retry') && req.method == 'POST') {
-    let { request } = await req.json() as { request?: string }
-    // The iOS shell's, and a page's opened before Retry went to the store.
-    return Response.json(retryOf(
-      await host.apply(env, space, who, [
-        operatorRetry(request ?? '', { chat: true }),
-      ]),
-    ))
-  }
-  if (q.has('stop') && req.method == 'POST') {
-    let { task } = await req.json() as { task?: string }
-    // A page opened before Stop went to the store's own door.
-    let [row] = await host.apply(env, space, who, [operatorStop(task ?? '')])
-    return Response.json({
-      task,
-      session: row.entity.eid,
-      stopped: !!row.stop,
     })
   }
   if (req.method == 'POST') {

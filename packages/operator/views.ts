@@ -191,21 +191,6 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
   )
 }
 
-// The address a tab opened before the form wrote to the store's `/apply`
-// posts it to, off the entry's words. W-524 deletes it.
-let oldAction = (b: Bundle): string | undefined => {
-  try {
-    let action = JSON.parse(
-      String((b.content as { body?: string } | undefined)?.body),
-    )?.contact?.action
-    return /^\/manage\/[^/?]+\/operator\?texts=1$/.test(action)
-      ? action
-      : undefined
-  } catch {
-    return undefined
-  }
-}
-
 type Confirm = {
   status?: string
   error?: string
@@ -276,7 +261,6 @@ let ContactCard = ({ e: b }: { e: Bundle }): ReactNode => {
     Form,
     {
       method: 'dialog',
-      action: oldAction(b),
       'data-contact-form': '',
       onSubmit: (event: Parameters<typeof sent>[0]) => void sent(event),
     },

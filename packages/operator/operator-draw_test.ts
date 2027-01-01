@@ -259,7 +259,6 @@ test('a contact request stays inline in the person’s conversation through conf
   let contact = {
     id: 'contact-request',
     number: '+12695550142',
-    action: '/manage/mill/operator?texts=1',
   }
   let proposed = entry(contact.id, 2, {
     operator_contact: {
@@ -280,7 +279,6 @@ test('a contact request stays inline in the person’s conversation through conf
   let form = parseHTML(html).document.querySelector('form')!
   assertEquals(form.closest('details'), null)
   assertEquals(form.getAttribute('method'), 'dialog')
-  assertEquals(form.getAttribute('action'), contact.action)
   assertEquals(
     form.querySelector('[name=number]')!.getAttribute('value'),
     contact.number,
