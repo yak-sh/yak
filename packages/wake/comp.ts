@@ -103,6 +103,8 @@ export type Watch = {
   changes?: string | null
   /** keep successful changes as activity without waking a conversation */
   record_only?: boolean | null
+  /** deliver the rows themselves to its person's own graph, waking nobody */
+  carry?: boolean | null
   /** why its reader refused the query at the last look, until a look reads
    * it again */
   refused?: string | null

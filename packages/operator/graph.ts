@@ -10,6 +10,8 @@ import { after } from '@yaks/fp'
 import { absent, and } from '@yaks/query/core'
 import { writes } from '@yaks/member'
 import type { Options } from '@yaks/host'
+import { wanting } from '@yaks/reach/wanted'
+import { caught } from '@yaks/workerd/defects'
 import { owning } from './operator-owner.ts'
 import { sight } from './operator-access.ts'
 
@@ -38,7 +40,11 @@ const ANSWERS = [
 // rows whoever they are, so one a member wrote could copy another person's.
 const MOVES = ['step', 'step_due', 'carry']
 
-/** Only a trusted write makes or changes a step or what a step carries, or
+let wants = (b: Bundle | undefined) =>
+  (b?.watch as Comp | null | undefined)?.carry === true
+
+/** Only a trusted write makes or changes a step, a delivery or a subscription
+ * that wants rows themselves (its person may end it), or
  * says a letter's From address was vouched for (`mail.verified`) and what such
  * a letter says: the machine a letter is carried to takes its word for who
  * wrote it. */
@@ -46,18 +52,24 @@ export let carrying = (): Plugin => ({
   name: 'operator-carrying',
   authorize: (bundles, tx, _err, context) => {
     if (context?.trusted || !bundles.length) return bundles
-    if (bundles.some((b) => MOVES.some((c) => c in b))) throw unmoved()
+    if (bundles.some((b) => wants(b) || MOVES.some((c) => c in b))) {
+      throw unmoved()
+    }
     let mail = (b: Bundle) => b.mail as Comp | null | undefined
     if (bundles.some((b) => mail(b) && 'verified' in mail(b)!)) throw altered()
-    let touched = bundles.filter((b) => dead(b) || 'mail' in b || 'doc' in b)
+    let touched = bundles.filter((b) =>
+      dead(b) || ['mail', 'doc', 'wake', 'watch'].some((c) => c in b)
+    )
     if (!touched.length) return bundles
     let says = new Set(
       touched.filter((b) => !dead(b)).map((b) => b.entity.eid),
     )
     return after(
-      tx.get(touched.map((b) => b.entity.eid), ['step', 'mail']),
+      tx.get(touched.map((b) => b.entity.eid), ['step', 'mail', 'watch']),
       (rows) => {
-        if (rows.some((b) => b?.step)) throw unmoved()
+        if (
+          rows.some((b) => b?.step || b && says.has(b.entity.eid) && wants(b))
+        ) throw unmoved()
         if (
           rows.some((b) =>
             b && says.has(b.entity.eid) && mail(b)?.verified === true
@@ -70,7 +82,10 @@ export let carrying = (): Plugin => ({
 })
 
 let unmoved = () =>
-  new Refused('Only the system writes a step, or what one carries, here.')
+  new Refused(
+    'Only the system writes a step, a delivery, or a subscription that ' +
+      'sends rows to a machine, here.',
+  )
 
 let altered = () =>
   new Refused(
@@ -147,4 +162,7 @@ export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => [
   owning(),
   answering(),
   carrying(),
+  wanting((error, wanted) =>
+    caught(error, { request: 'operator subscription', wanted })
+  ),
 ]

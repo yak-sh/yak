@@ -7,6 +7,11 @@ import { reachDoc } from './vocab.ts'
 
 let vocab = loadVocab([reachDoc, {
   $defs: {
+    wake: {
+      component: true,
+      type: 'object',
+      properties: { for: { type: 'string' } },
+    },
     note: {
       component: true,
       type: 'object',
@@ -23,11 +28,16 @@ let ada = mint()
 // against a graph answering `answer`.
 let carried = async (answer: (() => Response) | null) => {
   let g = graph({ storage: ram(vocab), vocab })
-  let eid = mint()
+  let eid = mint(), wanted = mint(), owed = mint()
   await g.apply([{
     entity: { eid },
     note: { text: 'hi', seen: 'here' },
-    carry: { to: ada },
+  }, {
+    entity: { eid: wanted },
+    wake: { for: ada },
+  }, {
+    entity: { eid: owed },
+    carry: { row: eid, wanted },
   }], { trusted: true })
   let sent: Bundle[] = [], waits: unknown[] = [], asked: string[] = []
   let run = effects({ vocab }, {
@@ -42,7 +52,7 @@ let carried = async (answer: (() => Response) | null) => {
   }).carry_send
   let go = () =>
     run(
-      { kind: 'created', entity: { eid }, name: 'carry' },
+      { kind: 'created', entity: { eid: owed }, name: 'carry' },
       g,
       (b) => g.apply(b, { trusted: true }),
       {
@@ -54,7 +64,7 @@ let carried = async (answer: (() => Response) | null) => {
         },
       } as never,
     )
-  let at = async () => ((await g.get([eid]))[0].carry as Comp).at
+  let at = async () => ((await g.get([owed]))[0].carry as Comp).at
   return { eid, go, at, sent, waits, asked }
 }
 

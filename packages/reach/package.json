@@ -13,7 +13,8 @@
     "./side": "./side.ts",
     "./carry": "./carry.ts",
     "./effects": "./effects.ts",
-    "./routes": "./routes.ts"
+    "./routes": "./routes.ts",
+    "./wanted": "./wanted.ts"
   },
   "runs": {
     "./home": [
@@ -43,6 +44,7 @@
     "@yaks/archetype": "0.2.43",
     "@yaks/edge": "0.2.43",
     "@yaks/effects": "0.2.43",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/key": "0.2.43",

@@ -186,16 +186,24 @@ export let hear = async (
   // Whose it is goes in with it: a row naming nobody is every member's to read,
   // and words that could not be taken in are never named by an input.
   if (!system) {
-    let [had] = item.mail ? await g.get([id], ['carry']) : []
+    let owed = async () =>
+      !!item.mail &&
+      !!(await g.read(line`.carry.row=${id}&.limit=1&.fields=entity.eid`))
+        .length
+    let had = await owed()
     await g.apply([{ ...item, operator_item: { person: request.person } }], {
       trusted: true,
     })
-    // A step carried the letter to someone's own machine in the same commit:
-    // it is answered there, and not here too.
-    if (item.mail && (await g.get([id], ['carry']))[0]?.carry) {
+    // Someone's subscription wants the letter in their own graph, owed in the
+    // same commit (@yaks/reach/wanted): it is answered there, and not here too.
+    // One a step marked itself is the older form.
+    if (
+      await owed() ||
+      item.mail && (await g.get([id], ['carry']))[0]?.carry
+    ) {
       let kept = attachmentRows(id, files.map(attachedOf))
       if (kept.length) await g.apply(kept, { trusted: true })
-      return { fresh: !had?.carry }
+      return { fresh: !had }
     }
   }
   try {

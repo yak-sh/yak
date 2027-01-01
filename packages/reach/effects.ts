@@ -1,9 +1,9 @@
 // The effect this package contributes: the module a process working the effect
-// pool imports at `@yaks/reach/effects`. `carry_send` delivers a row wearing
-// `carry{to}` to that person's own graph. The host lends the way there
+// pool imports at `@yaks/reach/effects`. `carry_send` delivers the row a
+// `carry` names to the own graph of the person whose subscription wants it. The host lends the way there
 // (`reach`), so nothing here knows what carries it.
 import type { Handlers } from '@yaks/effects'
-import type { Comp, Eid } from '@yaks/graph'
+import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 import { CARRIED_PATH, type Carry, portable } from './carry.ts'
 
@@ -39,9 +39,19 @@ export let effects = (
   { reach }: Lent = {},
 ): Handlers => ({
   carry_send: async ({ entity: { eid } }, tx, write, attempt) => {
-    let [row] = await tx.get([eid])
-    let { to, at } = (row?.carry ?? {}) as Carry
-    if (!to || at) return
+    let [owed] = await tx.get([eid])
+    let { row: what, wanted, to, at } = (owed?.carry ?? {}) as Carry
+    if (at) return
+    let row: Bundle | undefined = owed
+    if (what && wanted) {
+      let [[found], [by]] = await Promise.all([
+        tx.get([what]),
+        tx.get([wanted], ['wake']),
+      ])
+      row = found
+      to = (by?.wake as Comp | undefined)?.for as Eid | undefined
+    }
+    if (!to || !row || row.tombstone) return
     let go = await reach?.(to) ?? null
     let r = go && await go(`http://graph${CARRIED_PATH}`, {
       method: 'POST',

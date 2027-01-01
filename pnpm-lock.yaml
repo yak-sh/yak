@@ -7466,6 +7466,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph

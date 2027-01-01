@@ -1,7 +1,7 @@
-// A step kept in a space's Operator store carries each letter to the space's
-// address to its owner's own machine, over the space's tunnel: the letter is
+// A subscription kept in a space's Operator store has each letter to the space's
+// address delivered to its owner's own machine, over the space's tunnel: the letter is
 // kept here, arrives there under the same eid, and starts no turn here. Only
-// the system writes such a step, or says who wrote a letter.
+// the system writes such a subscription or a step, or says who wrote a letter.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
@@ -12,6 +12,7 @@ import { spacedAt } from '@yaks/operator/operator-root'
 import { owing } from '@yaks/operator/operator-owing'
 import { operatorMemory } from '@yaks/operator/testing'
 import { mailFrom } from '@yaks/platform/host'
+import { deliveryOf } from '@yaks/reach/wanted'
 import { directoryOf, META, stamp } from './directory.ts'
 import type { Env, Inbound } from './env.ts'
 import { arrived, reading } from './mail-arrivals.ts'
@@ -75,14 +76,18 @@ let { g } = service.store
 // As the space's object keeps it from the request that names it.
 spacedAt(service.store, eid)
 let to = mailFrom('adas', null, env)
-let step = mint()
+let step = mint(), wanted = mint()
 await g.apply([{
   entity: { eid: step },
   step: {
-    match: `$l .mail.to=${to}, !deliver, !carry`,
-    write: [{ entity: { eid: '$l' }, carry: { to: ada } }],
+    match: '$l .mail, !mail, !deliver',
+    write: [],
     when: 'write',
   },
+}, {
+  entity: { eid: wanted },
+  wake: { for: ada },
+  watch: { query: `.mail.to=${to}&!deliver`, local: true, carry: true },
 }], { trusted: true })
 
 let letter = (
@@ -147,10 +152,13 @@ test('each letter to the address reaches the machine once, and starts no turn he
   )
   assertEquals(forged instanceof Error, true)
   assertEquals(turns, 0)
-  let rows = await g.get([hers, stranger], ['mail', 'carry'])
+  let owed = await g.get(
+    [hers, stranger].map((row) => deliveryOf(wanted, row)),
+    ['carry'],
+  )
   assertEquals(
-    rows.map((b) => [!!b.mail, typeof (b.carry as Comp).at]),
-    [[true, 'string'], [true, 'string']],
+    owed.map((b) => [(b.carry as Comp).row, typeof (b.carry as Comp).at]),
+    [[hers, 'string'], [stranger, 'string']],
   )
 })
 
@@ -164,7 +172,16 @@ let refused: [string, () => Bundle][] = [
   ['a carry', () => ({
     entity: { eid: mint() },
     doc: { title: 'x' },
-    carry: { to: ada },
+    carry: { row: hers, wanted },
+  })],
+  ['a subscription that sends rows', () => ({
+    entity: { eid: mint() },
+    wake: { for: ada },
+    watch: { query: '.entry', local: true, carry: true },
+  })],
+  ['a wider query on one', () => ({
+    entity: { eid: wanted },
+    watch: { query: '.entry' },
   })],
   ['a letter said to be vouched for', () => ({
     entity: { eid: mint() },
@@ -197,4 +214,16 @@ test('a store just woken, its Operator not yet made, still owes the sending', as
   }], { trusted: true })
   let runs = await g.read('.effect.handler=carry_send&*')
   assertEquals(runs.length, 1)
+})
+
+test("a member's own row that the subscription wants is kept and owed, unvouched", async () => {
+  let self = seenBy(service.store, { person: ada, member: true })
+  let eid = mint()
+  await self.apply([{
+    entity: { eid },
+    mail: { from: 'bo@example.com', to },
+    $actor: { by: ada },
+  }])
+  let [owed] = await g.get([deliveryOf(wanted, eid)], ['carry'])
+  assertEquals((owed?.carry as Comp | undefined)?.row, eid)
 })

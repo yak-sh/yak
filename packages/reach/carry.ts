@@ -1,14 +1,18 @@
-// A row delivered to another graph: an entity wearing `carry{to}` is owed to
-// the graph of the person `to` names, and `carry.at` says when that graph took
-// it. Writing `carry` is an ordinary local write, such as a step's
-// (@yaks/workflow); `carry_send` (./effects.ts) does the sending after it
-// commits. The entity keeps its eid there, so a delivery made twice is one row.
+// A row delivered to another graph: `carry{row, wanted}` owes `row` to the
+// graph of the person whose subscription `wanted` is, and `carry.at` says when
+// that graph took it. ./wanted.ts writes one in the commit that makes the row;
+// `carry_send` (./effects.ts) does the sending after it commits. The entity
+// keeps its eid there, so a delivery made twice is one row.
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import type { Vocab } from '@yaks/vocab'
 
 /** The `carry` component. */
 export type Carry = {
-  /** the person whose own graph should hold this entity too */
+  /** the entity to deliver */
+  row?: Eid
+  /** the subscription that wants it */
+  wanted?: Eid
+  /** superseded: the person whose graph should hold the entity wearing this */
   to?: Eid
   /** when that graph took it, ISO */
   at?: string

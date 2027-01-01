@@ -133,12 +133,16 @@ let graphed = async (
     }
     if (asked.bundles) {
       let by = { by: asked.by }
-      // A step is the system's to write (./graph.ts `carrying`), which the
+      // A step, or a subscription that wants rows themselves, is the system's
+      // to write (./graph.ts `carrying`), which the
       // platform's admin does here, in a batch of nothing else.
       let steps = asked.bundles.length > 0 &&
         asked.bundles.every((b) =>
-          'step' in b &&
-          Object.keys(b).every((k) => ['entity', 'step', 'doc'].includes(k))
+          ('step' in b || (b.watch as Comp | undefined)?.carry === true) &&
+          Object.keys(b).every((k) =>
+            ['entity', 'doc', ...'step' in b ? ['step'] : ['wake', 'watch']]
+              .includes(k)
+          )
         )
       return Response.json(
         await g.apply(

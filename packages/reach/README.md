@@ -254,15 +254,19 @@ it. List `@yaks/reach` in a stack to use it:
 
 ## Rows carried to another graph
 
-An entity wearing `carry{to}` is owed to the graph of the person `to` names,
-such as the one on their own machine. Any local write can add it, a
-[step's](../workflow/README.md#a-step) included.
+Who wants a row is a subscription: `wake{for}` with `watch{query, carry: true}`
+([@yaks/wake](../wake/README.md)). What writes the row names nobody and no
+place.
 
-- `carry_send` (`@yaks/reach/effects`) sends the entity after the write commits
-  and stamps `carry.at` once the other graph has taken it. The host lends
-  `reach`, which answers a `fetch` to that person's graph. While the graph is
-  away the run waits without spending a try, so the row is kept until it
-  returns.
+- `wanting()` (`@yaks/reach/wanted`) is the rule that owes each such
+  subscription its rows: a write that makes one match adds a delivery,
+  `carry{row, wanted}`, in the same commit, once for each subscription and row.
+  It matches the whole store, whoever the rows belong to, so the host decides
+  who may write such a subscription.
+- `carry_send` (`@yaks/reach/effects`) sends the row after the write commits and
+  stamps `carry.at` once the other graph has taken it. The host lends `reach`,
+  which answers a `fetch` to the person's graph. While the graph is away the run
+  waits without spending a try, so the row is kept until it returns.
 - `POST /carried` (`@yaks/reach/routes`) takes the entity in under the same eid,
   so sending it twice makes one row. It answers only the persona the config
   names, `{"use": "@yaks/reach", "with": {"from": "<persona>"}}`, and with none

@@ -49,12 +49,12 @@
       "$id": "urn:uuid:dbab9109-b6f7-4000-a424-fdb3c05bd96e",
       "component": true,
       "type": "object",
-      "description": "This entity is owed to a person's own graph too, such as their linked machine's, which takes it in under the same eid. Without `at` it is still waiting to be taken.",
+      "description": "One delivery: a row owed to the graph of the person whose subscription wants it, which takes it in under the same eid. Without `at` it is still waiting to be taken.",
       "properties": {
         "to": {
           "$id": "urn:uuid:8bdd0f60-8baa-4797-977c-9c789b1afd1e",
           "type": "string",
-          "description": "the person whose own graph should hold it"
+          "description": "superseded by `row` and `wanted`: the person whose own graph should hold the entity wearing this"
         },
         "at": {
           "$id": "urn:uuid:a6c74075-a617-41b6-abe8-08526c834b2c",
@@ -62,6 +62,21 @@
           "format": "date-time",
           "stamped": true,
           "description": "when that graph took it"
+        },
+        "row": {
+          "$id": "urn:uuid:32d33c80-6817-48de-bcd4-82a3fe98477a",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "index": true,
+          "description": "the entity to deliver"
+        },
+        "wanted": {
+          "$id": "urn:uuid:3be86e38-5fc4-4739-b055-64cbc4ee68e9",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "the subscription that wants it, whose `wake.for` is the person"
         }
       }
     },
@@ -72,7 +87,7 @@
       ],
       "target": ".carry !carry.at",
       "tries": 6,
-      "description": "Send an entity wearing `carry` to the graph of the person it names, and record when that graph took it. While the graph is away the run waits without spending a try."
+      "description": "Send the entity a `carry` names to the graph of the person whose subscription wants it, and record when that graph took it. While the graph is away the run waits without spending a try."
     }
   }
 }

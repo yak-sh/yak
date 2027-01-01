@@ -60,7 +60,13 @@ test('the admin writes a step as the system, and nothing beside it', async () =>
   }
   equal(await trusted([step]), true)
   equal(await trusted([step, { entity: { eid: 'a' }, doc: {} }]), undefined)
-  equal(await trusted([{ ...step, carry: { to: 'eve' } }]), undefined)
+  equal(await trusted([{ ...step, carry: { row: 'a' } }]), undefined)
+  let sub = { entity: { eid: 'w' }, wake: { for: 'ada' } }
+  equal(
+    await trusted([{ ...sub, watch: { query: '.mail', carry: true } }]),
+    true,
+  )
+  equal(await trusted([{ ...sub, watch: { query: '.mail' } }]), undefined)
 })
 
 test('a path that is not the kernel’s door is left to the object', async () => {

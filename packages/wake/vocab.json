@@ -392,6 +392,11 @@
           "$id": "urn:uuid:bbf0a37e-2c75-4e92-bf1e-e1e1b5f46903",
           "type": "string",
           "description": "why its reader refused the query at the last look (an app that is gone, a reader with no right to it); a look refused for the same reason fires nothing, and one that reads again clears it"
+        },
+        "carry": {
+          "$id": "urn:uuid:a2e72c1b-2963-490c-bc9d-c53587fb833b",
+          "type": "boolean",
+          "description": "its person wants the rows themselves, in their own graph: each row the query comes to answer is delivered there once (@yaks/reach), and no conversation is woken"
         }
       }
     },

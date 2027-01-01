@@ -193,7 +193,7 @@ export let stir = async (
   let by = now + (opts.soon ?? SOON)
   let soonest: number | null = null
   let watching = await graph.read(
-    '.watch&.wake&.fields=entity.eid,wake.at,watch.local',
+    '.watch&.wake&!watch.carry&.fields=entity.eid,wake.at,watch.local',
   )
   for (let wake of watching) {
     if (opts.which && !opts.which(wake)) continue
@@ -260,7 +260,7 @@ export let moved = async (
   graph: Pick<Graph, 'read'>,
 ): Promise<Set<string>> => {
   let out = new Set<string>()
-  for (let wake of await graph.read('.watch&.wake&*')) {
+  for (let wake of await graph.read('.watch&.wake&!watch.carry&*')) {
     let watch = watchOf(wake)!
     try {
       let rows = await graph.read(whole(bounded(watch).query))
