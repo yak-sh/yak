@@ -3,7 +3,7 @@ let controls =
 let skip = new Set(['hidden', 'submit', 'button', 'reset', 'image'])
 let sensitive = (el) =>
   el.type == 'password' || el.type == 'file' ||
-  el.hasAttribute('data-sensitive')
+  !!el.hasAttribute?.('data-sensitive')
 
 let fields = (doc) => {
   let seen = new Map()

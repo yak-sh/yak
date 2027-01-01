@@ -890,7 +890,7 @@ test('askConnect: every built key service says its steps as sentences, and shows
       }
     }
     assertEquals(
-      [...document.querySelectorAll('input[name^=key]')].map((b) =>
+      [...document.querySelectorAll('[name^=key]')].map((b) =>
         b.getAttribute('placeholder')
       ),
       fieldsOf(i).map((f) => f.example ?? '••••••••'),
