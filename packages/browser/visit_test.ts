@@ -5,7 +5,7 @@ import { type Browsing, capture, type Page, type Step } from './visit.ts'
 
 // A page where `#built` shows once `at` ms have passed on the visit's clock.
 // Puppeteer gives up on one DevTools command after three minutes.
-let watched = (at: number) => {
+let watched = (at: number, reading = 0) => {
   let time = clock()
   let log: string[] = []
   let acts = actions((line) => log.push(line))
@@ -20,12 +20,18 @@ let watched = (at: number) => {
     createCDPSession: () =>
       Promise.resolve({
         on: () => {},
-        send: () =>
-          Promise.resolve({
+        // The read of a page after a wait takes `reading` ms.
+        send: async (_, params) => {
+          let read = String(params?.expression).includes('let wanted =')
+          if (read) await time.advance(reading)
+          return {
             frameTree: { frame: { id: 'main' } },
             executionContextId: 1,
-            result: { value: '' },
-          }),
+            result: {
+              value: read ? { path: '/', lines: ['Page title: Built'] } : '',
+            },
+          }
+        },
       }),
     waitForSelector: async (css, options) => {
       if (css != '#built') return await acts.waitForSelector(css, options)
@@ -84,6 +90,22 @@ test('what never shows ends the steps, and the visit answers with the page', asy
     'Step 2 (press) was not run.',
   ])
   equal(log.includes('press Enter'), false)
+})
+
+test('a page drawn on the CPU is given longer to be read after a wait', async () => {
+  let { visit } = watched(Infinity, 4_000)
+  let seen = await visit([{ until: '#built', within: 1_000 }])
+  match(seen.errors[0], /Page title: Built/)
+})
+
+test('a wait on a page that cannot be read says why', async () => {
+  let { visit } = watched(Infinity, 20_000)
+  let seen = await visit([{ until: '#built', within: 1_000 }])
+  match(
+    seen.errors[0],
+    /snapshot was unavailable: .* timed out after 10 seconds/,
+  )
+  equal(seen.errors[0].includes('page above'), false)
 })
 
 test('a step with `in` finds and taps its element inside that frame', async () => {

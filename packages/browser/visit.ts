@@ -920,7 +920,7 @@ export let UNTIL = 60_000
 // taken in turns of this length.
 let TURN = 60_000
 // Allow time for the service binding and serialization outside the visit.
-export let BROWSE_REPLY = OPEN + MOST + READ + RELEASE + 2_500
+export let BROWSE_REPLY = OPEN + MOST + DRAWN_READ + RELEASE + 2_500
 
 /** Browse accepts steps as JSON. Check waits before using them in a timer:
  * a selector (or another non-number) can turn the whole deadline into NaN. */
@@ -1480,6 +1480,8 @@ type Finding = {
   /** The most this wait may take, in ms. */
   most: number
   problems: string[]
+  /** Whether the session is a lab one, whose page may be drawn on the CPU. */
+  lab: boolean
 }
 
 // Keep the route useful without carrying request queries or preview codes.
@@ -1668,18 +1670,19 @@ let idHints = (selector: string, ids?: string[]): string[] => {
 }
 
 let missing = async (
-  { page, steps, at, selector, frame, path, since, most, problems }: Finding,
+  { page, steps, at, selector, frame, path, since, most, problems, lab }:
+    Finding,
   ended: number,
   time: Clock,
   report: (error: unknown) => void,
 ) => {
   let seconds = Math.min(most, ended - since) / 1000
-  let seen =
-    `Last requested path: ${path}\nThe rendered page snapshot was unavailable.`
+  let seen: string | undefined
+  let why = ''
   try {
     seen = await bounded(
       time,
-      READ,
+      lab ? DRAWN_READ : READ,
       () => 'Reading the page after a wait',
       async (signal) => {
         let world = frame?.page ?? await isolated(page, signal)
@@ -1703,25 +1706,30 @@ let missing = async (
         ]
           .filter(Boolean).join('\n')
       },
-    ) || seen
+    )
   } catch (e) {
     // A page that navigated during the read is no fault of the browser's.
-    if (!(e instanceof BrowserTimeout || interruption(e) == 'document')) {
-      report(e)
-    }
+    if (e instanceof BrowserTimeout) why = `: ${e.message}`
+    else if (interruption(e) == 'document') {
+      why = ': the page navigated while it was read'
+    } else report(e)
   }
   let later = skipped(steps, at)
   return waitExpired(
     `Step ${at} waited ${seconds} s for a visible element matching ${
       JSON.stringify(selector)
     }${frame ? ` in the frame ${JSON.stringify(frame.name)}` : ''}.`,
-    `${later ? later + '\n' : ''}${seen}\n` +
+    `${later ? later + '\n' : ''}${
+      seen ||
+      `Last requested path: ${path}\nThe rendered page snapshot was unavailable${why}.`
+    }\n` +
       (problems.length
         ? `Browser errors before the wait ended\n${problems.join('\n')}\n`
         : '') +
-      `Check steps[${
-        at - 1
-      }] against the page above. To inspect a page without actions or a screenshot, send steps: [{wait: 0}], screenshot: false.`,
+      (seen
+        ? `Check steps[${at - 1}] against the page above. `
+        : `The page could not be read, so steps[${at - 1}] is unchecked. `) +
+      'To inspect a page without actions or a screenshot, send steps: [{wait: 0}], screenshot: false.',
   )
 }
 
@@ -2437,6 +2445,7 @@ let loaded = async (
                   since,
                   most,
                   problems,
+                  lab,
                 }
                 let left = most - (time.now() - since)
                 let el = await shown(
@@ -2643,7 +2652,7 @@ export let capture = async (
     let keepAlive = Math.max(
       30_000,
       OPEN + Math.ceil(render) + (preview ? CHECK : 0) +
-        (preview && lab ? DRAWN_READ : READ) + RELEASE,
+        (lab ? DRAWN_READ : READ) + RELEASE,
     )
     let sessions: Sessions<Browser> = {
       ...browsing,
