@@ -650,6 +650,34 @@ let timeline = (scripts: boolean) =>
       server: {},
     })
   }
+  // A late last byte and a long request can be different files. On a slow
+  // open name both, and split their time at request start and first byte.
+  let scripts = files.filter((e) => {
+    let url = new URL(e.name)
+    return url.origin === new URL(location.href).origin && kinds.js.test(url.pathname)
+  })
+  if (load && (!load.domContentLoadedEventEnd || load.domContentLoadedEventEnd > 10000) ||
+      scripts.some((e) => e.responseEnd > 10000)) {
+    let last = scripts.toSorted((a, b) => b.responseEnd - a.responseEnd).slice(0, 3)
+    let longest = scripts.toSorted((a, b) => b.duration - a.duration)[0]
+    for (let e of new Set(longest ? [...last, longest] : last)) {
+      out.push({
+        name: 'script',
+        url: new URL(e.name).pathname,
+        ms: round(e.responseEnd),
+        parts: {
+          start: round(e.startTime),
+          ...(e.requestStart > 0 ? { beforeRequest: round(e.requestStart - e.startTime) } : {}),
+          ...(e.responseStart > 0 && e.requestStart > 0 ? { wait: round(e.responseStart - e.requestStart) } : {}),
+          ...(e.responseStart > 0 ? { read: round(e.responseEnd - e.responseStart) } : {}),
+          ...(e.workerStart > 0 ? { workerStart: round(e.workerStart) } : {}),
+          ...(e.nextHopProtocol ? { protocol: e.nextHopProtocol } : {}),
+          bytes: e.transferSize,
+        },
+        server: server(e.name),
+      })
+    }
+  }
   // As in the open report, both the mark and the first paint must have happened.
   let usable = performance.getEntriesByName('yak-usable')[0]
   let picture = performance.getEntriesByName('yak-picture-paint')[0]

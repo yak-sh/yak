@@ -475,6 +475,33 @@ test('browse reads bounded visible text and both kinds of timing from the page',
       server: { kernel: 4.3 },
     },
   ])
+
+  Object.assign(load, { domContentLoadedEventEnd: 25001 })
+  Object.assign(files[1], {
+    name: files[1].name + '?not-a-diagnostic',
+    startTime: 35,
+    requestStart: 24500,
+    responseStart: 24990,
+    responseEnd: 25000,
+    duration: 24965,
+    nextHopProtocol: 'http/1.1',
+  })
+  Object.assign(files[2], { startTime: 35, duration: 5 })
+  let slow = await capture(p.browsing, { url, view, audit: false })
+  assertEquals(slow.timings?.filter((t) => t.name == 'script')[0], {
+    name: 'script',
+    url: '/_talk.abc.js',
+    ms: 25000,
+    parts: {
+      start: 35,
+      beforeRequest: 24465,
+      wait: 490,
+      read: 10,
+      protocol: 'http/1.1',
+      bytes: 0,
+    },
+    server: {},
+  })
 })
 
 test('the timing read takes the long frames of a page that never runs a callback', async () => {
