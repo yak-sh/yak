@@ -27,7 +27,7 @@ let seeded = () => {
   g.apply([
     { entity: { eid: 'a' }, task: {}, proposed: {} },
     { entity: { eid: 'b' }, task: {}, proposed: {} },
-    { entity: { eid: 'work' }, task: {} },
+    { entity: { eid: 'work' }, task: {}, doc: { title: 'Bake bread' } },
   ])
   return g
 }
