@@ -162,4 +162,8 @@ export let BOUNDARIES = [
   // journal-move.ts); code before it reads a later change without its value
   // (T-10253).
   'yak/store/journal-versions/1',
+  // A sandbox's snapshot can be a whole archive and the changes after it
+  // (@yaks/sandbox/recovery); code before it restores or backs up only one
+  // archive of them (T-13036).
+  'yak/store/sandbox-chain/1',
 ]
