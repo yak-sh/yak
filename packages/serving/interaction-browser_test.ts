@@ -98,6 +98,22 @@ test('homepage timings name the link, example jump or section that was tapped', 
   equal(interactionTarget('section-private-fragment'), false)
 })
 
+test('an item of a menu drawn in a form is not counted as the form', () => {
+  let { document } = parseHTML(
+    `<html><body><form data-domain-target><button id="save">Save</button>
+    <button id="more" aria-haspopup="menu" aria-expanded="false"></button>
+    <div role="menu"><button id="item" role="menuitem">Transfer</button></div>
+    </form></body></html>`,
+  )
+  let here = new URL('https://yaks.app/manage/ada/domains')
+  equal(
+    ['save', 'more', 'item'].map((id) =>
+      targetKind(document.getElementById(id)!, here, 'click')
+    ),
+    ['domain-save', 'disclosure', 'button'],
+  )
+})
+
 test('every page an address names is one a timing may be reported from', () => {
   let paths = [
     '/',

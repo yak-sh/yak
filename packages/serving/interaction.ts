@@ -268,7 +268,13 @@ export let targetKind = (
   event: string,
 ): string => {
   let control = at.closest(CONTROL) ?? at
-  let named = control.closest(CONTROLS)
+  // A menu's item is its own act, whatever form its menu is drawn in.
+  let item = control.getAttribute('role') == 'menuitem'
+  let named = !item
+    ? control.closest(CONTROLS)
+    : control.matches(CONTROLS)
+    ? control
+    : null
   let kind = named &&
     actions.find(([selector]) => named.matches(selector))?.[1]
   if (kind && (event != 'submit' || kind != 'disclosure')) return kind
