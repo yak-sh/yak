@@ -1,5 +1,5 @@
 import { seedBuildings } from './buildings_fixture.ts'
-import { seasonAt, SEASONS } from './day.ts'
+import { day, seasonAt, SEASONS } from './day.ts'
 import { seedDesigns } from './designs_fixture.ts'
 import { herdOf, runningIn, stationOf, trailsNear } from './herd.ts'
 import { regionOf } from './regions.ts'
@@ -53,4 +53,19 @@ Deno.test('a visit opens with the herd ahead on the road, and its tracks follow'
 Deno.test('the released game keeps the shared clock', () => {
   ok(open('/vale/?season=winter&land=mossvale') == null, 'the live clock moved')
   ok(open('/vale/~abc/') == null, 'a plain draft link moved')
+})
+
+Deno.test('a visit opens on a road, looking in at the land it leads to', () => {
+  for (let hour of [0.5, 0.95]) {
+    let v = open('/vale/~abc/?road=ashkeep/frontier_-4_5&hour=' + hour)
+    ok(!!v, 'no visit to the road')
+    let { at, yaw, place: { x, z } } = v!
+    ok(Math.abs(day(at / 1000) - hour) < 0.01, 'the wrong hour')
+    let d = Math.hypot(-896 - x, 1142 - z)
+    ok(d > 15 && d < 40, 'the road opens ' + d + ' m from the keep')
+    let ahead = -(Math.sin(yaw) * (-896 - x) + Math.cos(yaw) * (1142 - z)) / d
+    ok(ahead > 0.9, 'the keep is out of view')
+  }
+  ok(open('/vale/~abc/?road=ashkeep/nowhere') == null, 'an unknown road opened')
+  ok(open('/vale/?road=ashkeep/frontier_-4_5') == null, 'the live game moved')
 })

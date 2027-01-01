@@ -42,15 +42,14 @@ let STILTS: Prop[] = makeVillage('well', [
 ])
 
 /** The Sunken Kirk: the walls of its nave, roofless, the bell tower at its
- * east end, and graves in the grass round it, south of where the roads
- * meet. */
+ * east end, and graves in the grass either side of the road south. */
 let KIRK: Prop[] = [
   ...[-6.1, -3.3, 2.3].flatMap((x, i) => [
     { kind: 'ruin', x, z: 8.5, seed: i },
     { kind: 'ruin', x, z: 15.5, seed: i + 3 },
   ]),
   { kind: 'belltower', x: 6.5, z: 12, seed: 0 },
-  ...[-8, -5, -2, 1, 4].flatMap((x, i) => [
+  ...[-8, -5, 2, 5, 8].flatMap((x, i) => [
     { kind: 'grave', x, z: 19.5 + (i % 2) * 0.5, seed: i },
     { kind: 'grave', x: x + 1, z: 22.5, seed: i + 5 },
   ]),

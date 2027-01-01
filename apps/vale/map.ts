@@ -34,7 +34,12 @@ import { hint } from './tile.ts'
 import { arriveOf, roadsOf } from './ways.ts'
 import type { Seen } from './work.ts'
 import { fireChoices, fireNear } from './fires.ts'
-import { chartReturnFires, chartTrails, trailWeather } from './map-trails.ts'
+import {
+  chartLit,
+  chartReturnFires,
+  chartTrails,
+  trailWeather,
+} from './map-trails.ts'
 import { nearReeds, REED_GATE, REEDMARSH, reedPath } from './reed-lamps.ts'
 import { chartShelter } from './wayside.ts'
 import { type Vale, villageOf } from './terrain.ts'
@@ -161,6 +166,7 @@ export let map = (
   let condition = panel.body.querySelector<HTMLElement>('.Map_Condition')
   let routeKnown: ReadonlySet<string> | undefined, routeVersion = -1
   let routes: ReturnType<typeof chartTrails> = []
+  let litRoads: ReturnType<typeof chartLit> = [], litWas = ''
   let shelters = new Map<string, Spot | undefined>()
   let roads: ReturnType<typeof exits> = []
   let fogReady = '', inkWas = ''
@@ -445,27 +451,38 @@ export let map = (
           weatherLand = f.level
           weather = trailWeather(f.now, hero)
         }
+        const litKey = [...f.lit ?? []].join()
+        if (litWas != litKey + knownKey) {
+          litWas = litKey + knownKey
+          litRoads = chartLit(regions, f.lit ?? new Set())
+        }
         let words = 'Here: ' + weather +
-          (reedHere ? reedLit ? ' · Reed lamps lit' : ' · Reed lamps out' : '')
+          (reedHere
+            ? reedLit ? ' · Reed lamps lit' : ' · Reed lamps out'
+            : '') +
+          litRoads.map((l) => ` · ${l.title} lit`).join('')
         if (condition.textContent != words) condition.textContent = words
         // Wait for the veil for this exact view, including after a drag.
         const id = key() + '/' + knownKey
         const ready = id == fogReady
         if (ink.hidden == ready) ink.hidden = !ready
-        const inkId = id + '/' + (reedHere ? reedLit ? 'lit' : 'unlit' : 'away')
+        const inkId = id + '/' +
+          (reedHere ? reedLit ? 'lit' : 'unlit' : 'away') +
+          '/' + litKey
         if (ready && inkWas != inkId) {
           inkWas = inkId
           const px = ink.width, factor = px / side
           trailCtx.clearRect(0, 0, px, px)
           trailCtx.lineJoin = 'round'
           trailCtx.lineCap = 'round'
+          const inked = [...routes, ...litRoads]
           const traces = reedKnown && reedInk.length > 1
-            ? [...routes, {
+            ? [...inked, {
               parts: [reedInk],
               branch: true,
               color: reedHere && reedLit ? '#ffe58b' : '#c2d5d4',
             }]
-            : routes
+            : inked
           for (const { parts, branch, color } of traces) {
             trailCtx.setLineDash(branch ? [4, 4] : [])
             for (const part of parts) {

@@ -21,7 +21,7 @@ let { village, pinewood, lake } = VALE
  * furnished village, open where its roads and lanes run. */
 let gaps = [
   ...[94, 95, 0, 1, 2, 9, 10, 11, 12, 22, 23, 24, 25, 26],
-  ...[57, 58, 59, 60, 70, 71, 72, 73, 74, 84, 85, 86, 87],
+  ...[47, 48, 49, 57, 58, 59, 60, 70, 71, 72, 73, 74, 84, 85, 86, 87],
 ]
 let HOLT: Prop[] = makeVillage('well', [
   { kind: 'longhouse', x: -30, z: 0, seed: 2 },

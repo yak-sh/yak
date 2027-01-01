@@ -2,7 +2,6 @@
 // out the same whichever chunk is grown first, follow a changed design, and
 // are let go with the ground they stand on.
 import * as THREE from 'three'
-import { equal, ok, test } from '@yaks/testing'
 import { out, pack } from '@yaks/voxel/mesh'
 import type { Bit } from '@yaks/voxel/bits'
 import { seedBuildings } from './buildings_fixture.ts'
@@ -11,10 +10,30 @@ import { DROWNED_BELLS } from './levels/drowned-bells.ts'
 import { resumed } from './teleport.ts'
 import { chunkOf, flat, forget, groundAt, inside, vale } from './terrain.ts'
 import { seedThemes } from './themes_fixture.ts'
-import { CUED, marksOf, waysideIn, wholly } from './wayside.ts'
+import { CIRCUITS } from './levels/circuits.ts'
+import {
+  chartShelter,
+  CUED,
+  marksOf,
+  SHELTER,
+  shelterOver,
+  underShelter,
+  waysideIn,
+  wholly,
+} from './wayside.ts'
 import { bellsLeg } from './levels/drowned-bells.ts'
 import { ROAD, roadsIn, toRoad } from './ways.ts'
 import { world } from './world.ts'
+
+// The hosted runner has no @yaks/testing, so its helpers are here.
+let ok = (yes: unknown, why = 'expected a true value') => {
+  if (!yes) throw new Error(why)
+}
+let equal = (got: unknown, want: unknown, why = '') =>
+  ok(
+    JSON.stringify(got) == JSON.stringify(want),
+    `${why} ${JSON.stringify(got)} is not ${JSON.stringify(want)}`,
+  )
 
 seedThemes()
 seedBuildings()
@@ -29,10 +48,10 @@ let [near] = marksOf(v, CUED)
 let foot = ({ at, size }: Bit) => at[1] - size[1] / 2
 let sum = (bits: Bit[]) => bits.map((b) => JSON.stringify(b)).sort()
 
-test('every land of the circuit past the two villages has a landmark', () =>
+Deno.test('every land of the circuit past the two villages has a landmark', () =>
   equal(marks.length, lands.length - 1))
 
-test('a hero walks under or past every landmark on every road', () => {
+Deno.test('a hero walks under or past every landmark on every road', () => {
   for (let m of marks) {
     for (let b of [...m.hard, ...m.lush]) {
       let [x, , z] = b.at
@@ -43,7 +62,7 @@ test('a hero walks under or past every landmark on every road', () => {
   }
 })
 
-test('no landmark stands in a building', () => {
+Deno.test('no landmark stands in a building', () => {
   for (let m of marks) {
     for (let { at: [x, y, z] } of m.hard) {
       ok(!v.buildings(x, z, 0).length, `${m.id} at ${x}, ${y}, ${z}`)
@@ -51,7 +70,7 @@ test('no landmark stands in a building', () => {
   }
 })
 
-test('the near arch shows from under the willow, between the homes', () => {
+Deno.test('the near arch shows from under the willow, between the homes', () => {
   let x = 126, z = 126, y = groundAt(v, x, z) + 3
   let open = near.hard.filter(({ at }) =>
     Array.from({ length: 280 }, (_, i) => (i + 1) / 282).every((t) =>
@@ -61,14 +80,14 @@ test('the near arch shows from under the willow, between the homes', () => {
   ok(open.length > near.hard.length / 2, `${open.length} blocks show`)
 })
 
-test('both ways along the first road pass the same arch', () => {
+Deno.test('both ways along the first road pass the same arch', () => {
   let [a, b] = [loop[0], loop[1]]
   equal(bellsLeg(a, b)!.road, bellsLeg(b, a)!.road)
   let { xs, zs } = bellsLeg(a, b)!.road.c
   ok(xs.some((x, i) => Math.hypot(x - near.at[0], zs[i] - near.at[2]) < 0.1))
 })
 
-test('chunks grown in either order hold each landmark whole, once', () => {
+Deno.test('chunks grown in either order hold each landmark whole, once', () => {
   let pick = [near, marks.find((m) => m.id.endsWith('frontier_2_0'))!]
   for (let m of pick) {
     let cells = new Map([...m.hard, ...m.lush].map(({ at: [x, , z] }) => {
@@ -87,7 +106,7 @@ test('chunks grown in either order hold each landmark whole, once', () => {
   }
 })
 
-test('a hero saved where a post or stone now stands comes back there', () => {
+Deno.test('a hero saved where a post or stone now stands comes back there', () => {
   for (let m of marks) {
     for (let b of m.hard) {
       let [x, , z] = b.at
@@ -98,14 +117,14 @@ test('a hero saved where a post or stone now stands comes back there', () => {
   }
 })
 
-test('a change under one chunk of a landmark draws all of it again', () => {
+Deno.test('a change under one chunk of a landmark draws all of it again', () => {
   let [x, , z] = near.at, ci = chunkOf(x), ck = chunkOf(z)
   let stale = wholly((i, k) => i == ci && k == ck)
   for (let { at } of near.hard) ok(stale(chunkOf(at[0]), chunkOf(at[2])))
   equal(stale(ci + 12, ck), false)
 })
 
-test('landmarks and the far outline follow a redesign and are let go', async () => {
+Deno.test('landmarks and the far outline follow a redesign and are let go', async () => {
   let asks = 0, tall = 1, mid = 128
   let bit = (): Bit => ({
     at: [mid, 6, mid],
@@ -179,4 +198,58 @@ test('landmarks and the far outline follow a redesign and are let go', async () 
   equal(blocks().length, 0)
   w.dispose()
   equal(far().length, 0)
+})
+
+Deno.test('a shelter clears from over a hero under it, and stands for one outside', () => {
+  let lands = new Set(CIRCUITS.flatMap((c) => c.loop.map((s) => s.land)))
+  let roofs = 0
+  for (let land of lands) {
+    let at = chartShelter(v, land, () => true)
+    if (!at) continue
+    roofs++
+    let [x, z] = at, y = v.rise(x, z)
+    ok(underShelter(v, x, z), `${land}: not under its own roof`)
+    // All of the roof is near enough to be cleared with it.
+    let over = marksOf(v, land).filter((m) =>
+      Math.hypot(m.at[0] - x, m.at[2] - z) < 2
+    ).flatMap((m) => m.hard).filter((b) => b.at[1] > y + SHELTER.high)
+    ok(over.length > 10, `${land}: no roof`)
+    ok(
+      over.every((b) =>
+        Math.abs(b.at[0] - x) < SHELTER.wide &&
+        Math.abs(b.at[2] - z) < SHELTER.wide
+      ),
+      `${land}: part of the roof stays`,
+    )
+    for (let [dx, dz] of [[60, 0], [0, 60], [-60, 0], [0, -60]]) {
+      ok(!underShelter(v, x + dx, z + dz), `${land}: cleared from afar`)
+    }
+  }
+  ok(roofs > 20, `only ${roofs} shelters`)
+})
+
+Deno.test('a vault on a steep road leaves nothing hanging over a hero inside it', () => {
+  let lands = new Set(CIRCUITS.flatMap((c) => c.loop.map((s) => s.land)))
+  let vaults = 0
+  for (let m of [...lands].flatMap((land) => marksOf(v, land))) {
+    let [x, , z] = m.at, air = shelterOver(v, x, z)
+    if (air.length != 3) continue
+    vaults++
+    for (let { at, size } of [...m.hard, ...m.lush]) {
+      // What hangs clear over the ground goes, at its own place on the slope.
+      if (at[1] - size[1] / 2 < v.rise(at[0], at[2]) + 3) continue
+      if (
+        toRoad(roadsIn(at[0], at[2], at[0], at[2], ROAD), at[0], at[2], ROAD) >=
+          ROAD
+      ) continue
+      ok(
+        air.some(({ lo, hi }) =>
+          at.every((n, i) => n >= lo[i] && n <= hi[i]) &&
+          at[1] - size[1] / 2 >= lo[1]
+        ),
+        `${m.id} leaves a block at ${at}`,
+      )
+    }
+  }
+  ok(vaults > 15, `only ${vaults} vaults`)
 })

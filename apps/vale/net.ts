@@ -211,6 +211,8 @@ export let connect = (
   }
   let fightLevel = ''
   let fightWatch: Watch | null = null
+  let packKey = ''
+  let packWatch: Watch | null = null
   let follow = (x: number, z: number) => {
     let level = placeOf(x, z).level
     if (level != fightLevel) {
@@ -535,6 +537,17 @@ export let connect = (
     },
     /** the falls everyone has written */
     falls: (): Bundle[] => rows('slain'),
+    /** the falls in these chunks, however far off, for as long as they are
+     * asked for: a pack's, from along the road its fall lights (trails.ts) */
+    fallsIn: (chunks: number[]): Bundle[] => {
+      let key = chunks.join()
+      if (key != packKey) {
+        packWatch?.close()
+        packKey = key
+        packWatch = key ? c.watch(`.slain&.place.chunk=${key}&*`) : null
+      }
+      return packWatch?.value ?? none
+    },
     spawned: (): Bundle[] => rows('spawned'),
     spawnFailures: (): Bundle[] => spawnFailures?.value ?? none,
     /** the nodes everyone has gathered */

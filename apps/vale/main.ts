@@ -51,6 +51,8 @@ import { bits, overlay } from '@yaks/stage/fx'
 import { glyphText } from './glyphs.ts'
 import { sunAt } from './day.ts'
 import { shoalAt } from './herd.ts'
+import { LODES, nodesNear } from './gather.ts'
+import { findsNear, richFind, WAYS } from './trails.ts'
 import { tracks } from './tracks.ts'
 import { type Visit, visitOf } from './visit.ts'
 import {
@@ -308,7 +310,19 @@ if (link.searchParams.has(LINK)) {
   history.replaceState(history.state, '', link.href)
 }
 let g = game(net, folk.at)
-let toil = working(net, undefined, shoalAt)
+// The circuits' ways that are lit near the hero, this frame.
+let litWays: ReadonlySet<string> = new Set()
+let toil = working(
+  net,
+  (x, z, r, natural, target) => [
+    ...nodesNear(x, z, r, natural, target),
+    ...target ? [] : findsNear(v, x, z, r, net.now()),
+  ],
+  (n, now) =>
+    LODES[n.lode].trade == 'fish'
+      ? shoalAt(n, now)
+      : { running: richFind(n, litWays, now) },
+)
 let prints = tracks(w.scene, v)
 let walking = withoutSpent(
   fine ? rooted(v) : v,
@@ -616,6 +630,7 @@ let dress = () => {
 
 // Play a hero at their saved position, or a new one at Mossvale's fire.
 let reedVisit: Visit['reeds']
+let litVisit: Visit['lit']
 let begin = async (
   eid: string,
   stored: Place | null = null,
@@ -628,8 +643,12 @@ let begin = async (
     net.choose(eid)
     await Promise.all([net.settle(), stylesReady])
     let visit = visitOf(new URL(location.href), net.now())
-    if (visit) net.visit(visit.at)
+    if (visit) {
+      net.visit(visit.at)
+      g.spare()
+    }
     reedVisit = visit?.reeds
+    litVisit = visit?.lit
     let place = visit?.place ?? stored
     if (place) g.resume(place)
     stage.prepare(eid, lookOf(eid), g.sheet())
@@ -1407,6 +1426,7 @@ let loop = frameLoop((t, dt, elapsed) => {
     last = f
     if (f && trial) {
       w.reeds(Infinity, Infinity, f.now, false, dt)
+      w.ways(Infinity, Infinity, f.now, new Set(), dt)
       drawTrial(f, dt)
     } else if (f) {
       if (!firstFrame) {
@@ -1415,6 +1435,12 @@ let loop = frameLoop((t, dt, elapsed) => {
       }
       let mine = net.who(net.hero) ?? look
       let dressed = lookOf(net.hero)
+      if (litVisit) f.lit = new Set([...f.lit ?? [], litVisit])
+      let lit = f.lit ?? new Set()
+      for (let { id, way } of WAYS) {
+        if (lit.has(id) && !litWays.has(id)) h.toast(`${way.title} is lit`)
+      }
+      litWays = lit
       let props = w.props()
       let natural = props.flatMap((c) => c.natural)
       job = toil.tick(
@@ -1462,6 +1488,7 @@ let loop = frameLoop((t, dt, elapsed) => {
       prints.tick(f.body.x, f.body.z, net.now())
       let reedLit = reedVisit === 'clear' || (!reedVisit && !!f.reedLamps)
       w.reeds(f.body.x, f.body.z, f.now, reedLit, dt)
+      w.ways(f.body.x, f.body.z, f.now, litWays, dt)
       folk.tick(f)
       let found = camp.tick(f)
       explored.tick(f)

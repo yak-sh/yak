@@ -104,9 +104,16 @@ import {
   type Worn,
   wornOf,
 } from './gear.ts'
-import { herding } from './herd.ts'
+import { herding, type Said } from './herd.ts'
 import { homesNear, homesOf } from './homes.ts'
 import { nearReeds, REEDMARSH } from './reed-lamps.ts'
+import {
+  animalsNear,
+  litOn,
+  litWaysNear,
+  type On,
+  packChunks,
+} from './trails.ts'
 import { reedClear, reedPack } from './rules.ts'
 import { formingNear, lendFigures, spawnedNear } from './spawn.ts'
 import { publish, pulses, replay, shotSource } from './combat.ts'
@@ -352,6 +359,8 @@ export type Giver = {
 
 export type Frame = {
   reedLamps?: boolean
+  /** the circuits' ways near the hero that are lit, by id (trails.ts) */
+  lit?: ReadonlySet<string>
   /** the level whose region the hero is in */
   level: string
   body: Body
@@ -604,7 +613,7 @@ export type PlayNet =
     | 'spawnFailures'
     | 'settled'
   >
-  & Partial<Pick<Net, 'fights'>>
+  & Partial<Pick<Net, 'fights' | 'fallsIn'>>
   & { client: Pick<Net['client'], 'ent' | 'watch'> }
 
 export type Practice = {
@@ -737,6 +746,7 @@ export let game = (
   let sheet: Sheet | null = null
   // Whether the hero stood by a village's fire in the last frame.
   let camped = false
+  let spared = false
   let sheetOf = (): Sheet => {
     if (practice) return practice.sheet
     let slain = net.mine('slain'), items = net.mine('item')
@@ -831,14 +841,31 @@ export let game = (
   // Each creature's falls, from everyone's rows and mine still waiting.
   let packHomes: ReturnType<typeof homesOf> | undefined
   let pack: ReturnType<typeof reedPack> = []
-  let fallsBy = () => {
+  let fallsBy = (rows = net.falls()) => {
     let by = new Map<string, { at: number }[]>()
-    for (let b of net.falls()) {
+    for (let b of rows) {
       let s = comp(b, 'slain'), eid = str(s.creature)
       if (!by.has(eid)) by.set(eid, [])
       by.get(eid)!.push({ at: num(s.at) })
     }
     return by
+  }
+
+  // The ways near, looked for again as the hero walks on, and which are lit. A
+  // pack may lie beyond the falls this page reads, so its own are asked for.
+  let packs = { x: Infinity, z: Infinity, ways: [] as On[], chunks: [0] }
+  let litNow = (x: number, z: number, now: number): Set<string> => {
+    if (!(Math.hypot(x - packs.x, z - packs.z) < 8)) {
+      let ways = litWaysNear(x, z, SIGHT)
+      packs = { x, z, ways, chunks: packChunks(ways) }
+    }
+    let far = net.fallsIn?.(packs.chunks) ?? []
+    if (!packs.ways.length) return new Set()
+    let falls = fallsBy([...net.falls(), ...far])
+    return new Set(
+      packs.ways.filter((w) => litOn(w, homesOf(w.way.pack!.land), falls, now))
+        .map((w) => w.id),
+    )
   }
 
   let keepItem = (
@@ -906,6 +933,10 @@ export let game = (
     /** Bring the hero back to their saved position on the first frame. */
     resume: (s: Place) => {
       saved = s
+    },
+    /** Nothing hurts the hero of this page: a draft's visit is for looking. */
+    spare: () => {
+      spared = true
     },
     /** ask to travel between village fires on the next frame */
     travel: (level: string, known: ReadonlySet<string>) => {
@@ -1057,7 +1088,7 @@ export let game = (
       let hp = vit?.max && vit.max != s.max
         ? Math.min(s.max, Math.round(vit.hp * s.max / vit.max))
         : Math.min(vit?.hp ?? s.max, s.max)
-      let damage = comp(row, 'damageable').on !== false
+      let damage = !spared && comp(row, 'damageable').on !== false
       if (!damage) {
         hp = s.max
         down = false
@@ -1344,14 +1375,23 @@ export let game = (
       // The creatures living within sight: the dens', and those spawned.
       let spawned = net.spawned()
       lendFigures(spawned)
+      let hunted = (eid: string): Said => {
+        let e = c.ent(eid), hu = hunt(e)
+        return { since: hu.player ? hu.since : 0, at: where(e) }
+      }
       let homes = practice?.homes(now) ?? [
         ...homesNear(body.x, body.z, SIGHT),
         ...spawnedNear(spawned, body.x, body.z, SIGHT),
         // Herds wait until the hero has had a moment to walk.
-        ...herding(body.x, body.z, SIGHT, now, (eid) => {
-          let e = c.ent(eid), hu = hunt(e)
-          return { since: hu.player ? hu.since : 0, at: where(e) }
-        }, now - (began ||= now) > 4000),
+        ...herding(
+          body.x,
+          body.z,
+          SIGHT,
+          now,
+          hunted,
+          now - (began ||= now) > 4000,
+        ),
+        ...animalsNear(body.x, body.z, SIGHT, now, hunted),
       ]
       let forming = formingNear(
         spawned.filter((row) => !falls.has(row.entity.eid)),
@@ -2718,6 +2758,7 @@ export let game = (
           if (homes !== packHomes) pack = reedPack(packHomes = homes)
           return reedClear(pack, falls, now)
         })(),
+        lit: practice ? new Set() : litNow(body.x, body.z, now),
         vitals: vitalsNow,
         down,
         teleported,

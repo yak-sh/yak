@@ -460,6 +460,10 @@ export let nodes = (
       n.rarity == 'common'
         ? ''
         : ` <em class=Plate_Level>${GRADES[n.rarity].name}</em>`
+    }${
+      n.running && n.lode.look.plan == 'herb'
+        ? ' <em class=Plate_Level>Plentiful</em>'
+        : ''
     }`
     let html = doing
       ? `<span>${name}</span>${bar(doing.k)}`
@@ -659,8 +663,11 @@ export let nodes = (
             s.material.color.setScalar(0.38 + 0.6 * sun)
           }
         }
-        // A whole seam glints now and then.
-        if (w && plan == 'seam' && n.near < 25 && Math.random() < dt * 0.8) {
+        // A whole seam glints now and then, and so does a rich find.
+        if (
+          w && (plan == 'seam' || plan == 'herb' && ran) && n.near < 25 &&
+          Math.random() < dt * (ran ? 2.4 : 0.8)
+        ) {
           let a = Math.random() * Math.PI * 2
           glow.emit(
             v3(n.at, 0.3 + Math.random() * 0.4).add(

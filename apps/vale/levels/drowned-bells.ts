@@ -255,7 +255,7 @@ export const DROWNED_BELLS = {
     distance: 96,
     aside: 3,
   }],
-  landmark: { id: 'drowned-kirk-arch', stop: 'bell-arch' },
+  landmark: { id: 'drowned-kirk-arch', stop: 'bell-arch', arch: true },
   reward: {
     id: 'bell-rubbing',
     title: 'Bell rubbing',

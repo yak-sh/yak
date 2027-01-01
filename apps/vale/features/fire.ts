@@ -13,7 +13,7 @@ let { village } = VALE
 let { moor, ruins } = HILLS
 
 /** Ashkeep: its tower west of where the road comes in, its walls round the
- * court, open north to the road, and its banners. */
+ * court, open north and south to the roads, and its banners. */
 let KEEP: Prop[] = [
   { kind: 'keeptower', x: -9, z: -6, seed: 0 },
   ...[-10.5, -7.5, -4.5, 4.5, 7.5, 10.5].map((x, i): Prop => ({
@@ -22,15 +22,17 @@ let KEEP: Prop[] = [
     z: -13,
     seed: i,
   })),
-  ...[-10.5, -7.5, -4.5, -1.5, 1.5, 4.5, 7.5, 10.5].map((x, i): Prop => ({
+  ...[-10.5, -7.5, -4.5, 4.5, 7.5, 10.5].map((x, i): Prop => ({
     kind: 'curtain',
     x,
     z: 13,
-    seed: i + 6,
+    seed: i < 3 ? i + 6 : i + 8,
   })),
   { kind: 'banner', x: -3, z: -11, seed: 0 },
   { kind: 'banner', x: 3, z: -11, seed: 1 },
   { kind: 'banner', x: 6, z: 6, seed: 2 },
+  { kind: 'banner', x: -3, z: 11, seed: 3 },
+  { kind: 'banner', x: 3, z: 11, seed: 4 },
 ]
 
 // A cone of ash with a glowing crater.

@@ -69,7 +69,8 @@ export type Seen = {
   near: number
   rarity: Rarity
   prop?: Prop
-  /** a shoal the fish are gathered at just now (herd.ts) */
+  /** yielding more just now: a shoal the fish are gathered at (herd.ts), or a
+   * find in its weather or on a lit way (trails.ts) */
   running?: boolean
   /** a shoal over a warm spring */
   warm?: boolean
@@ -219,8 +220,8 @@ export let working = (
   net: Pick<Net, 'hero' | 'mine' | 'gathered' | 'keep'>,
   /** what stands to be worked around a point */
   standing: typeof nodesNear = nodesNear,
-  /** how a shoal is just now, at a time in ms (herd.ts) */
-  shoal: (n: Node, now: number) => { running?: boolean; warm?: boolean } =
+  /** how a node is just now, at a time in ms */
+  state: (n: Node, now: number) => { running?: boolean; warm?: boolean } =
     () => ({}),
 ) => {
   let job: {
@@ -235,7 +236,7 @@ export let working = (
     z: number
     strokes: number
     directive: string | null
-    /** the shoal was running when the line went in */
+    /** it was running when the work began */
     running?: boolean
   } | null = null
   // A recipe the sheet asked to make, or a piece to upgrade, taken up at the
@@ -465,7 +466,7 @@ export let working = (
             near: Math.hypot(n.x - f.body.x, n.z - f.body.z),
             rarity: nodeRarity(n.eid, fall.fell),
             prop: n.prop,
-            ...lode.trade == 'fish' && shoal(n, now),
+            ...state(n, now),
           }
         },
       )

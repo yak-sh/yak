@@ -1,24 +1,21 @@
 // Read the same itinerary as the roadside scenery. No chart state is saved.
 import { weatherAt } from './air.ts'
-import { bellsLeg, DROWNED_BELLS } from './levels/drowned-bells.ts'
+import { branchStops, CIRCUITS } from './levels/circuits.ts'
+import { bellsLeg } from './levels/drowned-bells.ts'
 import type { Spot } from './levels.ts'
+import { pathOf, WAYS } from './trails.ts'
 import { chartKnows } from './mapfog.ts'
 
-const { loop, branches } = DROWNED_BELLS
-const paths = [
-  loop,
-  ...branches.map((b) => [
-    loop.find((s) => s.id == b.from)!,
-    ...b.via,
-    loop.find((s) => s.id == b.to)!,
-  ]),
-]
+const paths = CIRCUITS.flatMap((c) => [
+  { stops: c.loop, branch: false },
+  ...c.branches.map((b) => ({ stops: branchStops(c, b), branch: true })),
+])
 
 type Trail = { parts: Spot[][]; branch: boolean; color?: string }
 
 export const chartTrails = (known: ReadonlySet<string>) => {
   const roads = new Set<string>()
-  return paths.flatMap((path, index) =>
+  return paths.flatMap(({ stops: path, branch }) =>
     path.slice(1).flatMap((to, i): Trail[] => {
       const from = path[i]
       if (!known.has(from.land) || !known.has(to.land)) return []
@@ -39,16 +36,37 @@ export const chartTrails = (known: ReadonlySet<string>) => {
         }
       }
       if (part.length > 1) parts.push(part)
-      return [{ parts, branch: index > 0 }]
+      return [{ parts, branch }]
     })
   )
 }
 
+/** The lit stretches of road a hero has found, and what they are called. */
+export const chartLit = (
+  known: ReadonlySet<string>,
+  lit: ReadonlySet<string>,
+) =>
+  WAYS.filter((w) => lit.has(w.id)).map((w) => {
+    const parts: Spot[][] = [[]]
+    for (const at of pathOf(w, w.way.lit!)) {
+      if (chartKnows(known, ...at)) parts.at(-1)!.push(at)
+      else if (parts.at(-1)!.length) parts.push([])
+    }
+    return {
+      title: w.way.title,
+      parts: parts.filter((p) => p.length > 1),
+      branch: false,
+      color: '#ffe58b',
+    }
+  })
+
 export const chartReturnFires = (known: ReadonlySet<string>) =>
   new Set(
-    DROWNED_BELLS.fireReturns.flatMap(({ from, to }) =>
-      loop.filter((s) => (s.id == from || s.id == to) && known.has(s.land))
-        .map((s) => s.land)
+    CIRCUITS.flatMap(({ loop, fireReturns }) =>
+      fireReturns.flatMap(({ from, to }) =>
+        loop.filter((s) => (s.id == from || s.id == to) && known.has(s.land))
+          .map((s) => s.land)
+      )
     ),
   )
 

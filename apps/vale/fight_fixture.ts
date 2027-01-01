@@ -64,7 +64,13 @@ export let install = (over = {}) => {
 
 /** What each hero holds by slot, their other rows (skills, a chosen pair), and
  * the creatures' level. */
-type Hold = { gear?: Record<string, string>; rows?: Bundle[]; lvl?: number }
+type Hold = {
+  gear?: Record<string, string>
+  rows?: Bundle[]
+  lvl?: number
+  /** the falls kept in some chunks, however far off */
+  fallsIn?: (chunks: number[]) => Bundle[]
+}
 
 export type Spots = Record<string, [number, number]>
 
@@ -75,8 +81,12 @@ export let world = (
   heroes: Spots,
   foes: Spots,
   walls: Wall[] = [],
-  { gear = { main: 'sword1', off: 'shield1' }, rows: held = [], lvl = 1 }:
-    Hold = {},
+  {
+    gear = { main: 'sword1', off: 'shield1' },
+    rows: held = [],
+    lvl = 1,
+    fallsIn = () => [],
+  }: Hold = {},
 ) => {
   let now = 100_000
   let put = (eid: string, [x, z]: [number, number], more = {}): Bundle => ({
@@ -124,6 +134,7 @@ export let world = (
             : held.filter((b) => c in b),
         who: (eid: string) => ({ name: eid, tint: '', hair: '', skin: '' }),
         falls: () => [],
+        fallsIn,
         spawned: () => spawned,
         spawnFailures: () => [],
         follow: () => {},
@@ -147,6 +158,8 @@ export let world = (
   return {
     rows,
     step,
+    /** Open a hero's page as a draft's visit does. */
+    spare: (who: string) => pages[who].spare(),
     fight: (who: string) => comp(rows.get(who), 'fight'),
     at: (eid: string) => {
       let { x, z } = comp(rows.get(eid), 'position') as { x: number; z: number }

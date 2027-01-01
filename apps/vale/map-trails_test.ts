@@ -17,7 +17,8 @@ seedThemes()
 seedBuildings()
 
 Deno.test('old hero visits recover the road, not an undiscovered destination', () => {
-  const hero = 'expedition-test-hero'
+  // Discoveries are kept in this browser's storage, so each run is a new hero.
+  const hero = crypto.randomUUID()
   const camp = (level: string) => {
     const [x, z] = hearthOf(level)!
     return {

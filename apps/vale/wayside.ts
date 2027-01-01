@@ -12,6 +12,12 @@ import { arch, type Bit, moveBits, reeds, tuft } from '@yaks/voxel/bits'
 import type { Vec } from '@yaks/voxel/mesh'
 import { isA } from './features.ts'
 import { levelOf, type Spot } from './levels.ts'
+import {
+  type Circuit,
+  CIRCUITS,
+  type Roof,
+  type Stop,
+} from './levels/circuits.ts'
 import { bellsCue, bellsLeg, DROWNED_BELLS } from './levels/drowned-bells.ts'
 import { bulk, halfOf, KINDS } from './props.ts'
 import { levelsNear } from './regions.ts'
@@ -25,6 +31,7 @@ import {
   SHORE,
   type Vale,
   villagesNear,
+  wallsNear,
 } from './terrain.ts'
 import {
   arriveOf,
@@ -53,7 +60,6 @@ export let REACH = 12
 /** The land whose arch shows from Mossvale's square (vista.ts). */
 export let CUED = 'reedmarsh'
 
-type Roof = 'root' | 'sail' | 'ice' | 'cap'
 let ROOFS: Record<string, Roof> = {
   frostmoor: 'ice',
   gleamdeep: 'cap',
@@ -82,21 +88,42 @@ let PAINT: Record<Roof, { rib: number; cover: number[]; hang: number[] }> = {
     cover: [0xc9e6f2, 0xa9d3e8, 0xe4f4fa],
     hang: [0xd5eef8, 0xa9d3e8],
   },
+  stone: {
+    rib: 0x6a675f,
+    cover: [0x8f8e86, 0x7a786f, 0xa3a198],
+    hang: [0x6d8f2a, 0x8a7a5a],
+  },
+  // Old cold lava: near black, with dark glass drips.
+  lava: {
+    rib: 0x2e2927,
+    cover: [0x3a3432, 0x4a3a34, 0x2a2624],
+    hang: [0x57406e, 0x1f1b1e],
+  },
 }
 let STONE = 0x6b7580, BRONZE = 0x9a7b3c, LIT = 0xffc45c
 
-let { loop, branches, cues, landmark } = DROWNED_BELLS
-let ENDS = new Set(['mossvale', 'reedmarsh'])
-// Every other stop is roofed; the shortcut's is open.
-let STOPS = new Map([
-  ...branches.flatMap((b) => b.via).map((s) => [s.land, 'open'] as const),
-  ...loop.map((s, i) =>
-    [
-      s.land,
-      s.id == landmark.stop ? 'arch' : i % 2 ? 'open' : 'roof',
-    ] as const
-  ).filter(([land]) => !ENDS.has(land)),
-])
+let { cues } = DROWNED_BELLS
+type Standing = { circuit: Circuit; stop: Stop; kind: 'roof' | 'open' | 'arch' }
+// Nothing more stands where a circuit sets out, or beyond a cue's arch.
+let ENDS = new Set(['mossvale', CUED])
+// Every other stop is roofed; a branch's are open. The first circuit through a
+// land is set last, so it is the one that stands.
+let STOPS = new Map<string, Standing>(
+  [...CIRCUITS].reverse().flatMap((circuit) => [
+    ...circuit.branches.flatMap((b) => b.via).map((stop) =>
+      [stop.land, { circuit, stop, kind: 'open' }] as const
+    ),
+    ...circuit.loop.map((stop, i) => {
+      let { landmark } = circuit
+      let kind = landmark?.arch && stop.id == landmark.stop
+        ? 'arch' as const
+        : i % 2 && !stop.roof
+        ? 'open' as const
+        : 'roof' as const
+      return [stop.land, { circuit, stop, kind }] as const
+    }),
+  ]).filter(([land]) => !ENDS.has(land)),
+)
 
 // How far a prop is solid round its middle, in metres.
 let girthOf = ({ kind, seed }: Prop) =>
@@ -203,6 +230,164 @@ let archOver = (v: Vale, id: string, c: Course, from: number): Mark[] => {
   return []
 }
 
+// A vault stands this far either side of its road, and is this long in metres.
+let HALF = 4, LONG = 15, BAY = 1.5
+type Vault = { x: number; z: number; y: number; way: number; feet: boolean[] }
+// Whether a root may come down at (x, z): among trees and into wet ground, but
+// off every road and lane, and out of what is built.
+let rooted = (x: number, z: number) =>
+  toRoad(roadsIn(x, z, x, z, ROAD + 1.5), x, z, ROAD + 1.5) > ROAD + 0.9 &&
+  toLane(lanesIn(x, z, x, z, 3), x, z) > 1.6 &&
+  !villagesNear(x, z, 48).length &&
+  builtNear(x, z, 16).every((p) => {
+    let [w, d] = halfOf(p.kind, p.turn)
+    return Math.abs(p.x - x) > w + 0.5 || Math.abs(p.z - z) > d + 0.5
+  })
+
+// The bays of a vault near `from` metres along a road, where most of its feet
+// stand clear. A foot that doesn't is left out, as a wall that has fallen.
+let vaultAt = (v: Vale, c: Course, from: number, look: Bore): Vault[] => {
+  let stands = (x: number, z: number) =>
+    look == 'root' ? rooted(x, z) : free(v, x, z, 0.5)
+  // Roots may move a little farther to find an open road.
+  let slides = [0, 4, -4, 8, -8, 12, -12, ...look == 'root' ? [16, -16] : []]
+  for (let by of slides) {
+    let first = from + by - LONG / 2
+    if (first < 1 || first + LONG > c.xs.length - 2) continue
+    let bays = Array.from({ length: LONG / BAY }, (_, n): Vault => {
+      let i = Math.round(first + n * BAY), x = c.xs[i], z = c.zs[i]
+      let way = Math.atan2(c.zs[i + 1] - c.zs[i - 1], c.xs[i + 1] - c.xs[i - 1])
+      let feet = [-1, 1].map((s) =>
+        stands(x - Math.sin(way) * HALF * s, z + Math.cos(way) * HALF * s)
+      )
+      return { x, z, y: v.rise(x, z), way, feet }
+    })
+    // Roots grow round what stands at their feet, but the road through them, and
+    // a few metres before each mouth, is open.
+    let open = Array.from(
+      { length: LONG + 7 },
+      (_, n) => Math.round(first - 3 + n),
+    ).every((i) =>
+      c.xs[i] == undefined ||
+      wallsNear(v, c.xs[i], c.zs[i]).every((w) =>
+        Math.hypot(w.x - c.xs[i], w.z - c.zs[i]) >= w.r + 0.6
+      )
+    )
+    if (look == 'root' && !open) continue
+    if (
+      bays.flatMap((b) => b.feet).filter(Boolean).length >= bays.length * 1.5
+    ) {
+      return bays
+    }
+  }
+  return []
+}
+
+type Bore = 'stone' | 'lava' | 'root' | 'ice'
+// How high a vault's walls stand and how far its roof rises over them, in metres.
+let BORES: Record<Bore, { wall: number; rise: number }> = {
+  stone: { wall: 3, rise: 2.4 },
+  lava: { wall: 1.6, rise: 3.8 },
+  root: { wall: 2, rise: 3.5 },
+  ice: { wall: 1.8, rise: 3.7 },
+}
+let BARK = [0x5b4030, 0x6b4a35, 0x4a3527]
+
+// A vault over a road: a quarry gallery of cut blocks on timber frames, an old
+// lava tube hung with glass, a hall of bark and moss between great roots, or a
+// cave of ice. Its walls go down to the ground on either side, or into the bank.
+let vaultOver = (
+  v: Vale,
+  id: string,
+  c: Course,
+  from: number,
+  look: Bore,
+): Mark[] => {
+  let bays = vaultAt(v, c, from, look)
+  if (!bays.length) return []
+  let r = stream(hashOf(id)), { rib, cover, hang } = PAINT[look]
+  let hard: Bit[] = [], lush: Bit[] = []
+  let tint = (hexes: number[]) => hexes[Math.floor(r() * hexes.length)]
+  let { wall, rise } = BORES[look]
+  for (let [n, { x, z, y, way, feet }] of bays.entries()) {
+    let [ax, az] = [-Math.sin(way), Math.cos(way)]
+    let turn = Math.atan2(-Math.cos(way), -Math.sin(way))
+    let mouth = n == 0 || n == bays.length - 1
+    // A great root arches over every third bay.
+    let ribbed = mouth || look == 'root' && n % 3 == 0
+    let spot = (u: number, h: number): Vec => [x + ax * u, y + h, z + az * u]
+    let slab = (
+      [u, h]: number[],
+      [tu, th]: number[],
+      thick: number,
+      deep: number,
+      hex: number,
+    ): Bit => ({
+      at: spot((u + tu) / 2, (h + th) / 2),
+      size: [Math.hypot(tu - u, th - h) * 1.1, thick, deep],
+      turn: [0, turn, Math.atan2(th - h, tu - u)],
+      hex,
+    })
+    let out = mouth ? 0.35 : r() * 0.25, parts = 8
+    let ring = Array.from({ length: parts + 1 }, (_, k) => {
+      let a = Math.PI * k / parts
+      return [(HALF + out) * Math.cos(a), wall + (rise + out) * Math.sin(a)]
+    })
+    for (let k = 0; k < parts; k++) {
+      // Light falls through where a block is gone, and over a fallen wall.
+      let side = k < parts / 2 ? 1 : 0
+      if (!feet[side] && (k < 2 || k >= parts - 2)) continue
+      if (!mouth && r() < 0.1) continue
+      hard.push(slab(
+        ring[k],
+        ring[k + 1],
+        ribbed ? 1.1 : 0.7 + r() * 0.4,
+        BAY * (1.1 + r() * 0.2),
+        ribbed ? rib : tint(cover),
+      ))
+    }
+    for (let side of [0, 1]) {
+      if (!feet[side]) continue
+      let u = (side ? 1 : -1) * (HALF + out)
+      let low = v.rise(x + ax * u, z + az * u) - y - 0.5
+      let rows = Math.max(1, Math.round((wall - low) / 1.2))
+      for (let k = 0; k < rows; k++) {
+        let high = (wall - low) / rows
+        hard.push({
+          at: spot(u + r() * 0.16 - 0.08, low + high * (k + 0.5)),
+          size: [ribbed ? 1.2 : 0.85 + r() * 0.3, high * 1.04, BAY * 1.14],
+          turn: [0, turn, 0],
+          hex: ribbed ? rib : tint(look == 'root' ? BARK : cover),
+        })
+      }
+    }
+    if (look == 'stone' && n % 3 == 1 && feet[0] && feet[1]) {
+      for (let u of [-2.9, 2.9]) {
+        let low = v.rise(x + ax * u, z + az * u) - y - 0.3
+        hard.push(slab([u, low], [u, 3.7], 0.3, 0.3, 0x6b4a2e))
+      }
+      hard.push(slab([-3.3, 3.8], [3.3, 3.8], 0.34, 0.34, 0x7a5636))
+    }
+    if (n % 4 == 2) {
+      hard.push(...lantern(spot(0, 3.3)))
+      hard.push(slab([0, 3.7], [0, wall + rise], 0.07, 0.07, 0x4b3a2a))
+    }
+    for (let k = 0; k < 3; k++) {
+      let u = (r() - 0.5) * 5, long = 0.3 + r() * 0.9
+      let roof = wall + rise * Math.sqrt(1 - (u / HALF) ** 2) - 0.3
+      lush.push({
+        at: spot(u, roof - long / 2),
+        size: [0.15, long, 0.15],
+        turn: [0, r() * 3, 0],
+        hex: tint(hang),
+        bend: look == 'lava' || look == 'ice' ? 0 : 0.05,
+      })
+    }
+  }
+  let { x, y, z } = bays[bays.length >> 1]
+  return [{ id, at: [x, y, z], top: y + wall + rise + 1, hard, lush }]
+}
+
 // Which way each road leaves a meeting of roads, in radians, in order.
 let waysOut = (land: string, [x, z]: Spot) =>
   roadsOf(land).map(({ from, c }) => {
@@ -243,7 +428,9 @@ let roofPosts = (v: Vale, land: string, at: Spot) =>
 let roofOver = (v: Vale, id: string, land: string): Mark[] => {
   let at = arriveOf(land), [x, z] = at, y = v.rise(x, z)
   let r = stream(hashOf(id))
-  let look = ROOFS[levelOf(land)?.source ?? land] ?? 'root'
+  let on = STOPS.get(land)
+  let look = on?.stop.roof ?? on?.circuit.roof ??
+    ROOFS[levelOf(land)?.source ?? land] ?? 'root'
   let { rib, cover, hang } = PAINT[look]
   let posts = roofPosts(v, land, at)
   if (posts.length < 3) return []
@@ -369,8 +556,29 @@ let nearest = (c: Course, [x, z]: Spot) => {
 }
 
 let crossroadKind = (land: string) => {
-  const kind = STOPS.get(land), lv = kind && levelOf(land)
+  const kind = STOPS.get(land)?.kind, lv = kind && levelOf(land)
   return lv && !isA(lv.places[lv.arrive].kind, 'village') ? kind : undefined
+}
+
+// The vaults of a stop roofed in stone or lava, or that itself asks for root or
+// ice (a land's own ice is a roof on posts): along the road out of it, and
+// along the road in as well where its circuit's landmark is.
+let vaultsOf = (land: string) => {
+  let on = STOPS.get(land)
+  let own = on?.stop.roof, look = own ?? on?.circuit.roof
+  if (on?.kind != 'roof') return []
+  if (
+    look != 'stone' && look != 'lava' &&
+    (look != own || (look != 'root' && look != 'ice'))
+  ) return []
+  let { circuit: { id, loop, landmark }, stop } = on, i = loop.indexOf(stop)
+  let to = landmark?.stop == stop.id ? [i + 1, i - 1] : [i + 1]
+  return to.flatMap((j) => {
+    let road = loop[j] && bellsLeg(stop, loop[j])?.road
+    if (!road) return []
+    let from = road.from == land ? 22 : road.c.xs.length - 23
+    return [{ id: `${id}/${land}/${loop[j].id}`, c: road.c, from, look }]
+  })
 }
 
 /** The same roof site drawn by the scenery, tested only for a visible point. */
@@ -380,6 +588,13 @@ export const chartShelter = (
   show: (at: Spot) => boolean,
 ) => {
   if (crossroadKind(land) != 'roof') return undefined
+  const [vault] = vaultsOf(land)
+  if (vault) {
+    const { c, from, look } = vault
+    if (!show([c.xs[from], c.zs[from]])) return undefined
+    const bays = vaultAt(v, c, from, look), mid = bays[bays.length >> 1]
+    return mid && show([mid.x, mid.z]) ? [mid.x, mid.z] as Spot : undefined
+  }
   const at = arriveOf(land)
   return show(at) && roofPosts(v, land, at).length >= 3 ? at : undefined
 }
@@ -395,21 +610,96 @@ let sitesOf = (land: string): Site[] => {
   }
   let kind = crossroadKind(land)
   if (!kind) return []
-  let id = `${DROWNED_BELLS.id}/${land}`
+  let { circuit, stop } = STOPS.get(land)!
+  let id = `${circuit.id}/${land}`
   if (kind != 'arch') {
-    let make = kind == 'roof' ? roofOver : stonesAt
-    return [{
-      at: arriveOf(land),
-      reach: REACH,
-      make: (v) => make(v, id, land),
-    }]
+    let vaults = vaultsOf(land)
+    let make = kind == 'roof' && !vaults.length ? roofOver : stonesAt
+    return [
+      ...vaults.map(({ id, c, from, look }): Site => ({
+        at: [c.xs[from], c.zs[from]],
+        reach: SLIDE + REACH,
+        make: (v) => vaultOver(v, id, c, from, look),
+      })),
+      {
+        at: arriveOf(land),
+        reach: REACH,
+        make: (v) => make(v, id, land),
+      },
+    ]
   }
-  let i = loop.findIndex((s) => s.id == landmark.stop)
+  let { loop } = circuit, i = loop.indexOf(stop)
   let road = bellsLeg(loop[i - 1], loop[i])?.road
   if (!road) return []
   let n = road.c.xs.length
   return [archSite(id, road.c, road.from == land ? 24 : n - 25)]
 }
+
+// How far from the middle of its crossroads a roof still covers a hero.
+let UNDER = 8
+/** How far a shelter reaches from anyone under it, in metres, and how high over
+ * their feet its roof and what hangs from it begin. */
+export let SHELTER = { wide: 18, high: 2.6 }
+
+/** A box of air, `lo` to `hi` in metres. */
+export type Air = { lo: Vec; hi: Vec }
+
+// A vault's roof in three boxes along its road, each from over the lowest floor
+// beneath it. One flat box would leave the low end of a steep vault hanging.
+let roofAir = (bays: Vault[]): Air[] => {
+  let [a, b] = [bays[0], bays[bays.length - 1]]
+  let [dx, dz] = [Math.abs(b.x - a.x), Math.abs(b.z - a.z)]
+  let on = dx > dz ? 'x' as const : 'z' as const
+  let from = Math.min(a[on], b[on]), third = Math.max(dx, dz) / 3
+  // A block reaches this far along the axis from the bay it belongs to.
+  let past = BAY + (HALF + 1) * Math.min(dx, dz) / Math.hypot(dx, dz)
+  let mid = bays[bays.length >> 1], out = LONG / 2 + 3
+  let top = Math.max(...bays.map((b) => b.y)) + 32
+  return [0, 1, 2].map((n) => {
+    let lo = from + n * third, hi = lo + third
+    let floor = Math.min(
+      ...bays.filter((b) => b[on] > lo - past && b[on] < hi + past)
+        .map((b) => b.y),
+    )
+    if (n == 0) lo -= past + 1
+    if (n == 2) hi += past + 1
+    let y = floor + SHELTER.high
+    return on == 'x'
+      ? { lo: [lo, y, mid.z - out], hi: [hi, top, mid.z + out] }
+      : { lo: [mid.x - out, y, lo], hi: [mid.x + out, top, hi] }
+  })
+}
+
+/** The air a roof or a vault over (x, z) fills, so the page can clear it from
+ * above a hero; none in the open. */
+export let shelterOver = (v: Vale, x: number, z: number): Air[] => {
+  if (!v.world) return []
+  for (let land of levelsNear(x, z, SLIDE + REACH)) {
+    if (crossroadKind(land) != 'roof') continue
+    let vaults = vaultsOf(land)
+    if (!vaults.length) {
+      let [ax, az] = arriveOf(land)
+      if (Math.hypot(ax - x, az - z) >= UNDER) continue
+      let y = v.rise(x, z), { wide, high } = SHELTER
+      return [{
+        lo: [x - wide, y + high, z - wide],
+        hi: [x + wide, y + 32, z + wide],
+      }]
+    }
+    for (let { c, from, look } of vaults) {
+      if (Math.hypot(c.xs[from] - x, c.zs[from] - z) >= SLIDE + REACH) continue
+      let bays = vaultAt(v, c, from, look)
+      if (bays.some((b) => Math.hypot(b.x - x, b.z - z) < HALF)) {
+        return roofAir(bays)
+      }
+    }
+  }
+  return []
+}
+
+/** Whether a roof or a vault stands over (x, z). */
+export let underShelter = (v: Vale, x: number, z: number): boolean =>
+  shelterOver(v, x, z).length > 0
 
 /** The landmarks standing in a land. */
 export let marksOf = (v: Vale, land: string): Mark[] =>

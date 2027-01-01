@@ -48,11 +48,12 @@ import {
 } from '@yaks/voxel/three'
 import { willowRow } from './willow-row.ts'
 import { willowBuildings } from './buildings/willow-scene.ts'
-import { CUED, type Mark, wholly } from './wayside.ts'
+import { type Air, CUED, type Mark, shelterOver, wholly } from './wayside.ts'
 import { vista } from './vista.ts'
 import { day, sunAt } from './day.ts'
 import { BUILD, person } from './figures.ts'
 import { fishers, nearReeds, reedPosts } from './reed-lamps.ts'
+import { trailView } from './trail-view.ts'
 import { streamer } from '@yaks/voxel/stream'
 import {
   adoptProps,
@@ -97,6 +98,15 @@ export type World = {
   day: number
   tick: (t: number, dt: number) => void
   reeds: (x: number, z: number, now: number, clear: boolean, dt: number) => void
+  /** the people and lamps of the circuits' ways near (x, z), given which are
+   * lit; nobody at Infinity */
+  ways: (
+    x: number,
+    z: number,
+    now: number,
+    lit: ReadonlySet<string>,
+    dt: number,
+  ) => void
   /** keep the camera's (`from`) sight of the hero clear: standing at
    * `feet`, `tall` metres tall; and fade the roofs and upper floors over
    * them, and between them and the camera */
@@ -240,6 +250,9 @@ export let world = (
   let dressed = fine ? willowBuildings(scene, phone) : null
   // The landmarks along the road, near and past the haze.
   let mark = soft({ sway: true, see: true, speckle: 0 })
+  // Whether a shelter stands over the hero, asked again as they walk on, and
+  // how far its roof has faded.
+  let roofed = { x: Infinity, z: Infinity, on: false, k: 0, air: [] as Air[] }
   let beyond = vista(scene, () => mesh.marks?.(CUED) ?? Promise.resolve([]))
   let caveRoof = soft({ speckle: 0.1, see: true })
   type Render = {
@@ -359,6 +372,7 @@ export let world = (
       return { lantern, halo: glow, box, sprite }
     })
   let lampBox = new THREE.BoxGeometry(1, 1, 1)
+  let trail = trailView(scene, v, halo)
   // The same small glow as the village lights, with physical, non-blocking
   // posts. Only the nearest glow gets the world's one local point light.
   let reedLights:
@@ -627,6 +641,7 @@ export let world = (
       return chunks.chunks
     },
     props: () => props ??= [...chunks.drawn()].map((d) => d.props),
+    ways: trail.tick,
     reeds: (x, z, now, clear, dt) => {
       if (!nearReeds(x, z)) {
         if (reedNear) {
@@ -715,6 +730,19 @@ export let world = (
       sight(ground, from, feet, tall, foes)
       sight(caveRoof, from, feet, tall, foes)
       sight(mark, from, feet, tall, foes)
+      if (!(Math.hypot(feet.x - roofed.x, feet.z - roofed.z) < 0.7)) {
+        roofed.x = feet.x
+        roofed.z = feet.z
+        let over = shelterOver(v, feet.x, feet.z)
+        roofed.on = over.length > 0
+        // The roof left behind closes again where it stood.
+        if (roofed.on) roofed.air = over
+      }
+      roofed.k = Math.min(1, Math.max(0, roofed.k + (roofed.on ? dt : -dt) * 5))
+      cut(
+        mark,
+        roofed.k ? roofed.air.map((box) => ({ ...box, fade: roofed.k })) : [],
+      )
       beyond.see(from, fog)
       let ceiling = roofOver(v, feet.x, feet.y + 0.5, feet.z)
       cut(
@@ -849,7 +877,7 @@ export let world = (
           if (worth > score) score = worth, lit = g
         }
       }
-      for (let g of localGlows) {
+      for (let g of [...localGlows, ...trail.glows()]) {
         let worth = 12 - Math.hypot(g.at[0] - focus.x, g.at[2] - focus.z)
         if (worth > score) score = worth, lit = g
       }

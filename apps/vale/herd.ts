@@ -664,9 +664,8 @@ let SLICE = 1.5
 export type Said = { since: number; at: { x: number; z: number } | null }
 
 // Back to the herd along its way, for one a fight took off it.
-let rejoin = (herd: Herd, now: number, at: Spot, to: Spot): Spot => {
+export let rejoin = (way: Way, at: Spot, to: Spot): Spot => {
   if (far(at, to) < 12) return to
-  let { way } = errand(herd, now / 1000)
   let near = (p: Spot) => {
     let best = 0, d = Infinity
     for (let i = 0; i < way.xs.length; i++) {
@@ -704,8 +703,11 @@ export let herding = (
       let { since, at } = said(eid)
       let home = stationOf(herd, i, since || now), was: Spot = home
       let by = !since && at ? at : undefined
-      if (by) was = home = rejoin(herd, now, [by.x, by.z], home)
-      else if (!since) was = stationOf(herd, i, now - 250)
+      if (by) {
+        was = home = rejoin(errand(herd, now / 1000).way, [by.x, by.z], home)
+      } else if (!since) {
+        was = stationOf(herd, i, now - 250)
+      }
       if (
         far(home, [x, z]) >= r && !(at && far([at.x, at.z], [x, z]) < r)
       ) return []
@@ -735,18 +737,27 @@ export let idsOf = ({ land, size }: Herd): string[] => {
   return got
 }
 
-/** A hoofprint: where it is, and which way it points, as a yaw. */
+/** A footprint: where it is, and which way it points, as a yaw. */
 export type Print = { x: number; z: number; yaw: number }
-/** The tracks of one herd: named for its way, with how fresh they are. */
-export type Trail = { id: string; prints: Print[]; fresh: number }
+/** The tracks of one herd: named for its way, with how fresh they are, and
+ * whether its feet are round pads rather than hooves. */
+export type Trail = {
+  id: string
+  prints: Print[]
+  fresh: number
+  pads?: boolean
+}
 
 let trod = memo<Print[]>(16)
-// Two abreast, all the way to the bank the shoal is fished from.
-let printed = (key: string, way: Way, { last, bank }: Shoal): Print[] => {
+/** The prints, two abreast, along a line of points a metre apart. They are kept
+ * by `key`, and `line` is asked only when they are not. */
+export let pressed = (
+  key: string,
+  line: () => [number[], number[]],
+): Print[] => {
   let got = trod.get(key)
   if (got) return got
-  let xs = [...way.xs, ...last?.xs.slice(1) ?? [], bank[0]]
-  let zs = [...way.zs, ...last?.zs.slice(1) ?? [], bank[1]]
+  let [xs, zs] = line()
   let out = xs.slice(0, -1).flatMap((x, i): Print[] => {
     let yaw = Math.atan2(xs[i + 1] - x, zs[i + 1] - zs[i])
     let aside = (i & 1 ? 0.3 : -0.3) + (i % 4 < 2 ? 0.75 : -0.75) +
@@ -759,6 +770,13 @@ let printed = (key: string, way: Way, { last, bank }: Shoal): Print[] => {
   })
   return trod.put(key, out)
 }
+
+// All the way to the bank the shoal is fished from.
+let printed = (key: string, way: Way, { last, bank }: Shoal): Print[] =>
+  pressed(key, () => [
+    [...way.xs, ...last?.xs.slice(1) ?? [], bank[0]],
+    [...way.zs, ...last?.zs.slice(1) ?? [], bank[1]],
+  ])
 
 /** The tracks on the ground near (x, z) at a time in ms, as far as the herd has
  * walked toward a shoal the fish run at. Only herds already worked out. */
