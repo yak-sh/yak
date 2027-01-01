@@ -39,6 +39,8 @@ import {
   type Head,
   MANIFEST,
   readManifest,
+  receiptKey,
+  savedAs,
   sizesHold,
   type SnapshotFile,
   type SnapshotManifest,
@@ -281,14 +283,9 @@ export let restoreWorkbench = async (
     await source.cancel(error).catch(() => {})
     throw error
   }
-  // A lone archive keeps the shape every release reads.
-  let saved: Head | SnapshotManifest = files.length == 1
-    ? { ...files[0], at }
-    : { version: 2, at, files }
+  let saved = savedAs(files, at)
   await objects.put(
-    files.length == 1
-      ? files[0].key.replace(/\.tar\.gz$/, '.json')
-      : fresh() + MANIFEST,
+    receiptKey(files),
     new TextEncoder().encode(JSON.stringify(saved)),
   )
   await (sandboxes.get(id) as Box & {

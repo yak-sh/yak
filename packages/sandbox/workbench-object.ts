@@ -60,7 +60,7 @@ export type Env = {
 type Exec = Box['exec']
 type Start = Box['startProcess']
 
-/** The longest one save or restore may take. Each moves the whole archive as it
+/** The longest one save or restore may take. Each moves a whole archive as it
  * packs or extracts it, so it outlasts a person's command. */
 const KEEPING = 600_000
 
@@ -73,7 +73,7 @@ export type SdkSandbox = {
   ctx: {
     id: unknown
     container?: { running: boolean }
-    storage: Parameters<typeof recovery>[1]
+    storage: Parameters<typeof recovery>[1] & Parameters<typeof awakeMeter>[0]
   }
   env: Env
   interceptHttps: boolean

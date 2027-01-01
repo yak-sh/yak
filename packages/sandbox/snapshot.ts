@@ -126,3 +126,34 @@ export let adoptedFiles = (
   saved: Head | SnapshotManifest,
 ): SnapshotFile[] =>
   'files' in saved ? saved.files : [{ key: saved.key, size: saved.size }]
+
+/** The state's and receipt's form of a snapshot. A lone archive keeps the shape
+ * every release reads. */
+export let savedAs = (
+  files: SnapshotFile[],
+  at: string,
+): Head | SnapshotManifest =>
+  files.length == 1 ? { ...files[0], at } : { version: 2, at, files }
+
+/** Where a snapshot's receipt is kept: beside its newest archive, by its name. */
+/// receiptKey([{ key: 'a.tar.gz', size: 1 }]) -> 'a.json'
+/// receiptKey([{ key: 'a.tar.gz', size: 1 }, { key: 'b.tar.gz', size: 1 }]) -> 'b.snapshot.json'
+export let receiptKey = (files: SnapshotFile[]): string =>
+  files.at(-1)!.key.replace(
+    /\.tar\.gz$/,
+    files.length == 1 ? '.json' : MANIFEST,
+  )
+
+/** The most archives a save lets a snapshot reach. A wake opens each. */
+export let CHAIN = 32
+
+/** Whether the next save may add to these archives rather than pack everything
+ * again: while there are fewer than `CHAIN`, and what was added since the first
+ * is under half its size. So a large first archive is sent again only after
+ * many saves or much change. */
+/// extendable([{ key: 'a', size: 10 }]) -> true
+/// extendable([{ key: 'a', size: 10 }, { key: 'b', size: 4 }]) -> true
+/// extendable([{ key: 'a', size: 10 }, { key: 'b', size: 5 }]) -> false
+export let extendable = ([first, ...added]: SnapshotFile[]): boolean =>
+  added.length + 1 < CHAIN &&
+  2 * added.reduce((sum, { size }) => sum + size, 0) < first.size

@@ -12,7 +12,10 @@ baseline = os.path.join(held, 'baseline.json')
 # Where archives were once packed. One left in a running container is removed.
 archive = os.path.join(held, 'snapshot.tar.gz')
 ready = os.path.join(held, 'ready')
-saved = os.path.join(held, 'saved.json')
+# A scan of every file, under the name of the archive that brought a snapshot
+# up to it. A save leaves its own pending. It is trusted once the host asks by
+# that name, which it does only when its current snapshot ends in that archive,
+# so nothing has to run here between the snapshot's publishing and the next save.
 committed = os.path.join(held, 'committed.json')
 pending = os.path.join(held, 'pending.json')
 excluded = {'.yak-recovery', 'proc', 'sys', 'dev'}
@@ -115,15 +118,26 @@ def drop(name):
 
 # The record only spares a later save, so a disk too full to hold it fails
 # nothing: without it the next save is a whole one.
-def write_saved(name, holding):
+def write_scan(name, identity, found):
     try:
         with open(name + '.part', 'w') as out:
-            json.dump(holding, out)
+            json.dump({'identity': identity, 'scan': found}, out)
         os.replace(name + '.part', name)
-        return True
     except OSError:
         drop(name + '.part')
-        return False
+
+def trusted(identity):
+    for name in (committed, pending):
+        record = read_json(name)
+        if not identity or not isinstance(record, dict) or record.get('identity') != identity:
+            continue
+        found = record.get('scan')
+        if isinstance(found, dict) and all(
+                isinstance(m, list) and len(m) == 6 for m in found.values()):
+            if name == pending:
+                os.replace(pending, committed)
+            return found
+    return None
 
 # An archive sent in parts as it is packed, so a save needs no room on the
 # disk it saves. Every part but the last is one size, as R2 asks, and at most
@@ -183,16 +197,6 @@ if mode in ('fresh', 'existing'):
         print('fresh')
 elif mode == 'ready':
     open(ready, 'a').close()
-elif mode == 'saved':
-    # The host kept the last archive: until a file changes, another is a copy.
-    if os.path.exists(saved + '.next'):
-        os.replace(saved + '.next', saved)
-elif mode == 'commit':
-    identity = sys.argv[3]
-    candidate = read_json(pending)
-    if candidate and candidate.get('identity') == identity and isinstance(candidate.get('scan'), dict):
-        if write_saved(committed, {'identity': identity, 'scan': candidate['scan']}):
-            drop(pending)
 elif mode in ('changed', 'save'):
     # A missing or incomplete baseline cannot distinguish edits from image
     # files. Keep all eligible files and replace the baseline conservatively.
@@ -203,26 +207,25 @@ elif mode in ('changed', 'save'):
         before = {}
         write_baseline(before)
     current = scan()
-    expected = sys.argv[4] if mode == 'save' and len(sys.argv) > 4 else ''
-    candidate_identity = sys.argv[5] if mode == 'save' and len(sys.argv) > 5 else ''
-    record = read_json(committed)
-    valid = record and expected and record.get('identity') == expected and isinstance(record.get('scan'), dict) and all(isinstance(k, str) and isinstance(v, list) and len(v) == 6 for k, v in record['scan'].items())
-    # A mismatched or damaged record is never a delta base. The image scan is
-    # the safe fallback, so removed image files remain explicit in the archive.
-    delta_base = record['scan'] if valid else before
-    compare = delta_same if valid else same
-    holding = held_by(delta_base, current)
     if mode == 'changed':
-        print('unchanged' if read_json(saved) == holding else 'changed')
+        base = trusted(sys.argv[3])
+        print('unchanged' if base is not None and
+              held_by(before, base) == held_by(before, current) else 'changed')
         sys.exit()
-    # Until the host keeps this archive, no record says what is kept, so a cut
-    # anywhere from here makes the next save a whole one.
-    for stale in (saved, saved + '.next', archive, pending):
+    # Without the scan of the snapshot this one follows, the archive is a whole
+    # one against the image, and says so: it must start a snapshot of its own.
+    url, expected, identity = sys.argv[3:6]
+    base = trusted(expected)
+    delta = base is not None
+    delta_base, compare = (base, delta_same) if delta else (before, same)
+    # The committed scan stays: until the host publishes this archive, it is
+    # still the one its current snapshot matches.
+    for stale in (archive, pending):
         drop(stale)
     # A baseline written before a path was regenerable still lists it.
     removed = sorted({n for n in delta_base if n not in current and kept(n)},
                      key=len, reverse=True)
-    parts = Parts(sys.argv[3])
+    parts = Parts(url)
     try:
         with tarfile.open(fileobj=parts, mode='w:gz', dereference=False,
                           compresslevel=1) as out:
@@ -237,29 +240,25 @@ elif mode in ('changed', 'save'):
         if scan() != current:
             raise RuntimeError('workbench files changed during snapshot; retry')
         sent = parts.finish()
-        write_saved(saved + '.next', holding)
-        if candidate_identity:
-            write_saved(pending, {'identity': candidate_identity, 'scan': current})
+        write_scan(pending, identity, current)
     except BaseException:
         # A failed save must not leave a record a later save could trust.
-        for name in (saved + '.next', saved + '.next.part'):
+        for name in (pending, pending + '.part'):
             drop(name)
         raise
+    sent['delta'] = delta
     print(json.dumps(sent))
 elif mode == 'restore-finalize':
-    identity = sys.argv[3]
-    restored_scan = scan()
-    if not write_saved(committed, {'identity': identity, 'scan': restored_scan}):
-        raise RuntimeError('could not commit restored filesystem scan')
-    drop(pending)
-    print('{}')
+    started = time.monotonic()
+    write_scan(committed, sys.argv[3], scan())
+    print(json.dumps({'scanMs': round(1000 * (time.monotonic() - started))}))
 elif mode == 'restore':
     # The download is extracted as it arrives and kept nowhere else. A cut one
     # goes on from its last byte, since an archive never changes; three tries
     # in a row that bring nothing fail it.
     started = time.monotonic()
     phase = 'extract'
-    for stale in (saved, archive, archive + '.part'):
+    for stale in (committed, pending, archive, archive + '.part'):
         drop(stale)
     class Download:
         def __init__(self, url):
@@ -357,12 +356,6 @@ elif mode == 'restore':
         raise
     finally:
         arriving.close()
-    phase = 'scan'
-    arriving.progress()
-    before = read_json(baseline)
-    if before is not None:
-        # Refresh the no-op signature after restore, even for legacy full saves.
-        write_saved(saved, held_by(before, scan()))
     print(json.dumps({'restoreMs': round(1000 * (time.monotonic() - started)),
                       'cuts': arriving.cuts}))
 `

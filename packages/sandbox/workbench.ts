@@ -44,8 +44,8 @@
 // container sleeps on its own after that long idle, which is where the
 // billing stops. Shutdown retains changed files in R2; the next call restores
 // them.
-// Processes end at shutdown. The current snapshot and the one before it are
-// kept; a save deletes any older (@yaks/sandbox/recovery).
+// Processes end at shutdown. The archives the current snapshot and the one
+// before it need are kept; a save deletes the rest (@yaks/sandbox/recovery).
 //
 // Its network is the whole internet. It is the person's box: whatever runs in
 // it runs because they or their agent asked, and an agent a prompt has turned

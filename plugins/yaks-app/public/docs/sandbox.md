@@ -167,9 +167,10 @@ A sandbox sleeps after one minute of inactivity once its processes have
 finished. Before shutdown, the platform retains a snapshot of its changed files
 and restores them when the sandbox wakes. Files in `/tmp` and package managers'
 download caches (apt, npm, pip, Deno, Go and Cargo) are left out and refill when
-needed, so keep work in `/workspace`. The more a snapshot holds, the longer
-waking takes. The latest snapshot does not expire. The one before it is kept
-too, and a new snapshot deletes any older. Processes stop at shutdown.
+needed, so keep work in `/workspace`. A snapshot usually sends only the files
+that changed since the last one, each of them whole. The more a sandbox holds,
+the longer waking takes. The latest snapshot does not expire. The one before it
+is kept too, and a new snapshot deletes any older. Processes stop at shutdown.
 
 A sandbox tool waits up to 40 seconds for its answer. When one reports that its
 call is still in progress, call `result_wait` with the `result_handle` it gave,

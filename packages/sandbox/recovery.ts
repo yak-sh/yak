@@ -4,10 +4,12 @@ import { SAVING } from './cloudflare.ts'
 import { script } from './recovery-script.ts'
 import {
   archiveName,
-  checkedFiles,
+  extendable,
   type Head,
   readManifest,
+  receiptKey,
   receiptOf,
+  savedAs,
   savedSnapshot,
   type Snapshot,
   type SnapshotFile,
@@ -28,10 +30,13 @@ export {
 /** Current and previous archive dependencies, oldest first per snapshot. */
 export type Held = { head?: Snapshot; previous: string[] }
 type Part = { partNumber: number; etag: string }
-type Sent = { size: number; parts: Part[] }
+/** What a save sent. `delta` says it holds only what changed since the scan it
+ * was asked to follow; otherwise it is whole. */
+type Sent = { size: number; parts: Part[]; delta?: boolean }
 type State = {
   get<T>(key: string): Promise<T | undefined>
-  put(key: string, value: unknown): Promise<unknown>
+  /** Write these together: all of them or none. */
+  put(entries: Record<string, unknown>): Promise<unknown>
   delete(key: string): Promise<unknown>
 }
 type Archive = {
@@ -70,16 +75,11 @@ type Filesystem = Ready & {
   live(): boolean | Promise<boolean>
   start?(): Promise<void>
   run(mode: string, ...args: string[]): Promise<string>
-  /** Pack the changed files and send them as parts of a multipart upload. */
-  save(
-    name: string,
-    upload: string,
-    expectedIdentity: string,
-    candidateIdentity: string,
-  ): Promise<Sent>
+  /** Pack files and send them as parts of a multipart upload: what changed
+   * since the snapshot whose last archive is `after`, or every file that
+   * differs from the image when `after` is empty or its scan is gone. */
+  save(name: string, upload: string, after: string): Promise<Sent>
   restore(name: string, size: number): Promise<string>
-  restored?(identity: string): Promise<string>
-  commit?(identity: string): Promise<string>
   /** Drop the container and its disk without saving. */
   discard?(): Promise<void>
 }
@@ -107,7 +107,7 @@ let prefix = workbenchPrefix
  * rule to delete them (workers/yak/README.md, bucket setup). */
 export let trashedPrefix = (id: string): string => `.trash/${prefix(id)}`
 let restoreProgress =
-  /^workbench restore progress: (extract|drain|scan) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
+  /^workbench restore progress: (extract|drain) (\d+) (\d+) (\d+) (None|-?\d+)\r?\n/gm
 
 type Exchange = {
   get(key: string, options?: { range: { offset: number } }): Promise<
@@ -186,7 +186,7 @@ export let snapshot = async (
 
 let NO_UPLOAD = 10024
 let HEAD = 'workbench:head'
-// The archives a newer one replaced, oldest first. A save leaves only the last.
+// The archives of the snapshot the current one replaced, which may share some.
 let PREVIOUS = 'workbench:previous'
 // The list kept until 2026-12-31, when each stayed 30 days. No save reads it:
 // what it names goes to the trash with the rest of that backlog (T-10662).
@@ -230,24 +230,17 @@ export let filesystem = (
     ready: box.ready,
     discard: box.discard,
     run,
-    save: async (
-      name: string,
-      upload: string,
-      expectedIdentity: string,
-      candidateIdentity: string,
-    ) =>
+    save: async (name: string, upload: string, after: string) =>
       JSON.parse(
         await run(
           'save',
           `${origin}/${name}?upload=${encodeURIComponent(upload)}`,
-          expectedIdentity,
-          candidateIdentity,
+          after,
+          name.replace(/\.tar\.gz$/, ''),
         ),
       ),
     restore: (name: string, size: number) =>
       run('restore', `${origin}/${name}`, String(size)),
-    restored: (identity: string) => run('restore-finalize', identity),
-    commit: (identity: string) => run('commit', identity),
   }
 }
 
@@ -256,16 +249,17 @@ let archived = async (
   bucket: Archive,
   id: string,
   pause: (ms: number) => Promise<void>,
+  after: string,
   packed?: () => void,
-  identity = crypto.randomUUID(),
-  expectedIdentity = '',
-): Promise<Head> => {
+): Promise<{ file: SnapshotFile; delta: boolean }> => {
   let name = crypto.randomUUID() + '.tar.gz'
   let key = prefix(id) + name
   let upload = await bucket.createMultipartUpload(key)
   let size: number
+  let delta: boolean
   try {
-    let sent = await box.save(name, upload.uploadId, expectedIdentity, identity)
+    let sent = await box.save(name, upload.uploadId, after)
+    delta = !!after && !!sent.delta
     packed?.()
     size = (await upload.complete(sent.parts)).size
     if (size != sent.size) throw new Error('workbench snapshot is incomplete')
@@ -282,13 +276,21 @@ let archived = async (
     }
     throw error instanceof BucketUnavailable ? error.cause : error
   }
-  return { key, size, at: new Date().toISOString() }
+  return { file: { key, size }, delta }
 }
 
 /** Recoverable workbench files, independent of the container SDK. Archives are
- * immutable. The state names the current one and the one before it, and a save
- * deletes any older. A save whose files are as the current archive holds them
- * writes no other.
+ * immutable. A snapshot is a whole archive and, after it, one for each save
+ * that sent only what changed (`extendable` says when a save starts over). The
+ * state names the current snapshot and the one before it, and a save deletes
+ * every archive and receipt neither needs. A save whose files are as the
+ * current snapshot holds them writes nothing.
+ *
+ * A save publishes in this order: the archive, its receipt, then the state.
+ * Cut anywhere before the state, the current snapshot and the container's scan
+ * of it still agree, and the next save deletes what was left. Releases before
+ * 2026-12-31 read a snapshot as one archive, so none of them may run again
+ * (@yaks/admin/migration-boundaries `sandbox-chain`).
  * A failed archive or head write leaves the container running. An upload cut
  * off where no `catch` runs (the object reset mid-save) is aborted by the
  * bucket's rule for `workbench/` (workers/yak/README.md, bucket setup). */
@@ -329,33 +331,9 @@ export let recovery = (
     }
     return await readManifest(id, found.body, found.size)
   }
-  let retainedFiles = (value: unknown): SnapshotFile[] => {
-    if (!Array.isArray(value)) {
-      throw new Error('workbench previous snapshot reference is invalid')
-    }
-    let files: SnapshotFile[] = []
-    let seen = new Set<string>()
-    for (let item of value) {
-      let file: SnapshotFile
-      if (typeof item == 'string') {
-        file = { key: item, size: 1 }
-      } else if (item && typeof item == 'object') {
-        let checked = checkedFiles(id, [item])
-        file = checked[0]
-      } else {
-        throw new Error('workbench previous snapshot reference is invalid')
-      }
-      if (
-        !file.key.startsWith(prefix(id)) ||
-        !archiveName.test(file.key.slice(prefix(id).length))
-      ) {
-        throw new Error('workbench previous snapshot reference is invalid')
-      }
-      if (!seen.has(file.key)) files.push(file)
-      seen.add(file.key)
-    }
-    return files
-  }
+  // What the container's scan of a snapshot goes by: its last archive's name.
+  let identityOf = (files: SnapshotFile[]) =>
+    files.at(-1)!.key.slice(prefix(id).length, -'.tar.gz'.length)
   let restored = async (woke: number) => {
     let snapshot = await snapshotOf()
     if (snapshot) {
@@ -366,11 +344,10 @@ export let recovery = (
         let name = item.key.slice(prefix(id).length)
         phases += await box.restore(name, item.size)
       }
-      await box.restored?.(
-        files.at(-1)!.key.slice(prefix(id).length, -'.tar.gz'.length),
-      )
+      phases += await run('restore-finalize', identityOf(files))
       console.info('workbench restored', {
         bytes: files.reduce((total, item) => total + item.size, 0),
+        archives: files.length,
         started: started - woke,
         ms: Date.now() - started,
         phases,
@@ -398,47 +375,58 @@ export let recovery = (
       prepared = undefined
       throw error
     })
-  let save = (packed?: () => void, expectedIdentity = '') =>
+  // Delete all but what these snapshots need, whichever save left it. Receipts
+  // go first, so none outlives an archive it names.
+  let prune = async (snapshots: SnapshotFile[][]) => {
+    let needed = new Set(
+      snapshots.flatMap((files) => [
+        receiptKey(files),
+        ...files.map(({ key }) => key),
+      ]),
+    )
+    let stale: string[] = []
+    let cursor: string | undefined
+    do {
+      let page = await bucket.list({ prefix: prefix(id), cursor })
+      stale.push(
+        ...page.objects.map(({ key }) => key).filter((key) => !needed.has(key)),
+      )
+      cursor = page.truncated ? page.cursor : undefined
+    } while (cursor)
+    let receipt = (key: string) => key.endsWith('.json')
+    stale.sort((a, b) => Number(receipt(b)) - Number(receipt(a)))
+    for (let at = 0; at < stale.length; at += 1000) {
+      await bucket.delete(stale.slice(at, at + 1000))
+    }
+  }
+  let save = (packed?: () => void) =>
     checkpoint ??= (async () => {
       if (!await box.live()) return
       await prepare()
-      let was = await state.get<unknown>(HEAD)
-      if (was && await run('changed') == 'unchanged') return
+      let was = (await snapshotOf())?.files
+      let last = was ? identityOf(was) : ''
+      if (was && await run('changed', last) == 'unchanged') return
+      let after = was && extendable(was) ? last : ''
       // The files can be packed afresh. Each attempt owns a separate upload,
       // so a lost completion response cannot make a retry overwrite an archive.
-      let identity = crypto.randomUUID()
-      let head = await patient(
-        () =>
-          archived(box, bucket, id, pause, packed, identity, expectedIdentity),
+      let { file, delta } = await patient(
+        () => archived(box, bucket, id, pause, after, packed),
         pause,
         3,
         1000,
       )
-      let receipt = head.key.replace(/\.tar\.gz$/, '.json')
-      await patient(() => bucket.put(receipt, JSON.stringify(head)), pause)
-      // Listed before the head moves: a cut between the two lists the head
-      // itself, which the next save puts last again.
-      let prior = was ? await snapshotOf() : undefined
-      let old = retainedFiles((await state.get<unknown>(PREVIOUS)) ?? [])
-      let currentFiles = prior?.files ?? []
-      let oldFiles = old.filter((file) =>
-        !currentFiles.some((held) => held.key == file.key)
+      // A container that lost its scan sends a whole archive, which can't say
+      // what the earlier ones held and this one lacks: it follows none.
+      let files = was && delta ? [...was, file] : [file]
+      let saved = savedAs(files, new Date().toISOString())
+      await patient(
+        () => bucket.put(receiptKey(files), JSON.stringify(saved)),
+        pause,
       )
-      let nextPrevious = [...oldFiles, ...currentFiles]
-      if (was) await state.put(PREVIOUS, nextPrevious)
-      await state.put(HEAD, head)
-      await box.commit?.(identity)
-      // The new archive is safe, so what follows never fails the save.
-      await run('saved').then(async () => {
-        if (!was || !oldFiles.length) return
-        let currentKeys = new Set(currentFiles.map(({ key }) => key))
-        await bucket.delete(
-          oldFiles.filter(({ key }) => !currentKeys.has(key)).flatMap((
-            { key },
-          ) => [key, key.replace(/\.tar\.gz$/, '.json')]),
-        )
-        await state.put(PREVIOUS, currentFiles)
-      }).catch((error) =>
+      await state.put({ [HEAD]: saved, [PREVIOUS]: was ?? [] })
+      // The new snapshot is safe, so what follows never fails the save. The
+      // next save deletes what this one could not.
+      await prune(was ? [files, was] : [files]).catch((error) =>
         console.warn('workbench snapshot upkeep failed', String(error))
       )
     })().finally(() => {
@@ -542,13 +530,14 @@ export let recovery = (
           throw new Error('this workbench already has files')
         }
         savedSnapshot(id, head)
-        await state.put(HEAD, head)
+        await state.put({ [HEAD]: head })
         prepared = undefined
       }),
     held: async () => ({
       head: await snapshotOf(),
-      previous: retainedFiles((await state.get<unknown>(PREVIOUS)) ?? [])
-        .map(({ key }) => key),
+      // Written as keys alone until 2026-12-31.
+      previous: ((await state.get<(SnapshotFile | string)[]>(PREVIOUS)) ?? [])
+        .map((file) => typeof file == 'string' ? file : file.key),
     }),
     reset: () => {
       prepared = undefined

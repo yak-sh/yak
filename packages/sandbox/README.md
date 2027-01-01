@@ -656,16 +656,34 @@ them into the next container before a call reaches it.
 key-value store that holds which archive is current, and the bucket. It answers:
 
 - `use(act)`: restore if the container is fresh, then run `act`.
-- `save()`: archive the changed files, unless they are as the current archive
-  holds them. The archive it replaces is kept, and any older one deleted.
-  Packing needs room on the container's disk; a save that fails while packing
-  deletes its partial archive.
+- `save()`: send what changed since the current snapshot, or nothing if nothing
+  did. A failed save leaves the container running and the current snapshot as it
+  was.
 - `idle(busy, stop)`: save and stop a container with no calls running. A
   workspace call arriving during the save can run once the files are packed and
   sent. The container stays up in that case.
 - `stop(act)`: save, then run `act`, which stops the container.
 - `purge(stop)`: stop, then delete every archive. A host calls it only for a
   deletion its person confirmed.
+
+A snapshot is a whole archive, which holds every file that differs from the
+image, followed by one archive for each save since, which holds the files that
+save found changed and the names it found gone. A wake applies them in order. A
+save starts over with a whole archive when the archives after the first reach
+half its size or the snapshot has 32 (`extendable` in `snapshot.ts`), and when
+the container has lost its scan of the current snapshot, which is how it tells
+what changed. An edited file is sent whole, however small the edit.
+
+A save writes its archive, then a receipt naming every archive of the snapshot,
+then the state, which names the current snapshot and the one before it in one
+write. Last, it deletes every archive and receipt neither of those needs,
+including what an interrupted save left.
+
+Releases from before 2026-12-31 read a snapshot as one archive, so a rollback
+never goes back to one (`sandbox-chain` in @yaks/admin's
+`migration-boundaries.ts`). To stop sending changes alone, revert the commit
+that began it: the release before it reads these snapshots and writes whole
+ones.
 
 `filesystem(box)` makes that filesystem from a container's `exec`, by running a
 Python script in it. The script sends an archive in parts as it packs it, and
@@ -722,7 +740,10 @@ let bucket = {
 let values = new Map<string, unknown>()
 let state = {
   get: async <T>(key: string) => values.get(key) as T | undefined,
-  put: async (key: string, value: unknown) => values.set(key, value),
+  // Written together, so a cut never leaves one without the other.
+  put: async (entries: Record<string, unknown>) => {
+    for (let [key, value] of Object.entries(entries)) values.set(key, value)
+  },
   delete: async (key: string) => values.delete(key),
 }
 
@@ -783,7 +804,7 @@ let disk = filesystem({
     stderr: '',
   }),
 })
-equal(await disk.save('name.tar.gz', 'upload', '', crypto.randomUUID()), {
+equal(await disk.save('name.tar.gz', 'upload', ''), {
   size: 42,
   parts: [],
 })

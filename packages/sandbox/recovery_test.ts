@@ -8,6 +8,7 @@ import {
   RECOVERY_HOST,
   snapshot,
 } from './recovery.ts'
+import { CHAIN } from './snapshot.ts'
 
 type Stage = 'createMultipartUpload' | 'uploadPart' | 'complete' | 'put'
 
@@ -18,7 +19,6 @@ let fixture = (time?: Clock) => {
   let awake = false
   let baseline = false
   let ready = false
-  let archive = new Uint8Array()
   let restoreFailure = false
   let restoreFailures = 0
   let writeFailure = false
@@ -30,8 +30,26 @@ let fixture = (time?: Clock) => {
   let aborted = 0
   let saving: () => void | Promise<void> = () => {}
   let uploading: () => void | Promise<void> = () => {}
-  // The files as the current archive holds them.
-  let kept = ''
+  // The container's scans, each under its archive's name, as the script keeps
+  // them: lost with the disk.
+  type Scan = { identity: string; files: Map<string, string> }
+  let committed: Scan | undefined
+  let pending: Scan | undefined
+  let trusted = (identity: string) => {
+    if (identity && pending?.identity == identity) {
+      committed = pending
+      pending = undefined
+    }
+    return identity && committed?.identity == identity
+      ? committed.files
+      : undefined
+  }
+  let wipe = () => {
+    awake = baseline = ready = false
+    files = new Map()
+    committed = pending = undefined
+  }
+  let deleteFailures = 0
   // What each start-up found in the files, and whether the next one fails.
   let started: (string | undefined)[] = []
   let readyFailure = false
@@ -48,10 +66,18 @@ let fixture = (time?: Clock) => {
       started.push(files.get('/workspace/report'))
       return Promise.resolve()
     },
-    save: async (name: string, upload: string) => {
+    save: async (name: string, upload: string, after: string) => {
       reads++
       await saving()
-      archive = new TextEncoder().encode(JSON.stringify([...files]))
+      let base = trusted(after)
+      let packing = new Map(files)
+      pending = undefined
+      let entries: [string, string | null][] = [...packing]
+        .filter(([name, text]) => base?.get(name) != text)
+      for (let name of base?.keys() ?? []) {
+        if (!packing.has(name)) entries.push([name, null])
+      }
+      let archive = new TextEncoder().encode(JSON.stringify(entries))
       let reply = await snapshot(
         bucket,
         'person-space',
@@ -64,7 +90,12 @@ let fixture = (time?: Clock) => {
       if (!reply.ok) {
         throw new Error(`workbench snapshot: ${await reply.text()}`)
       }
-      return { size: archive.length, parts: [await reply.json()] }
+      pending = { identity: name.replace('.tar.gz', ''), files: packing }
+      return {
+        size: archive.length,
+        parts: [await reply.json()],
+        delta: !!base,
+      }
     },
     restore: (name: string, size: number) => {
       if (restoreFailure || restoreFailures > 0) {
@@ -74,28 +105,32 @@ let fixture = (time?: Clock) => {
       restores++
       let content = objects.get(`workbench/person-space/${name}`)!
       equal(content.length, size)
-      files = new Map(JSON.parse(new TextDecoder().decode(content)))
+      for (let [name, text] of JSON.parse(new TextDecoder().decode(content))) {
+        if (text == null) files.delete(name)
+        else files.set(name, text)
+      }
       return Promise.resolve('')
     },
     discard: () => {
       discards++
-      awake = false
-      baseline = false
-      ready = false
-      files = new Map()
+      wipe()
       return Promise.resolve()
     },
-    run: (mode: string) => {
+    run: (mode: string, identity = '') => {
       awake = true
       if (mode == 'fresh' || mode == 'existing') {
         baseline = true
         return Promise.resolve(ready ? 'existing' : 'fresh')
       }
       if (mode == 'ready') ready = true
-      if (mode == 'saved') kept = new TextDecoder().decode(archive)
+      if (mode == 'restore-finalize') {
+        committed = { identity, files: new Map(files) }
+      }
       if (mode == 'changed') {
-        let holds = JSON.stringify([...files])
-        return Promise.resolve(holds == kept ? 'unchanged' : 'changed')
+        let base = trusted(identity)
+        let same = base &&
+          JSON.stringify([...base]) == JSON.stringify([...files])
+        return Promise.resolve(same ? 'unchanged' : 'changed')
       }
       return Promise.resolve('')
     },
@@ -156,6 +191,10 @@ let fixture = (time?: Clock) => {
         truncated: false,
       }),
     delete: (keys: string[]) => {
+      if (deleteFailures) {
+        deleteFailures--
+        return Promise.reject(new Error('delete failed'))
+      }
       for (let key of keys) objects.delete(key)
       return Promise.resolve()
     },
@@ -164,9 +203,9 @@ let fixture = (time?: Clock) => {
     box,
     {
       get: <T>(key: string) => Promise.resolve(state.get(key) as T | undefined),
-      put: (key, value) => {
+      put: (entries) => {
         if (writeFailure) return Promise.reject(new Error('head write failed'))
-        state.set(key, value)
+        for (let [key, value] of Object.entries(entries)) state.set(key, value)
         return Promise.resolve()
       },
       delete: (key) => {
@@ -232,11 +271,15 @@ let fixture = (time?: Clock) => {
     ) => {
       failures.set(stage, { left, message })
     },
+    failDeletes: (count: number) => {
+      deleteFailures = count
+    },
+    /** What a disk too full to hold them leaves of the container's scans. */
+    loseScans: () => {
+      committed = pending = undefined
+    },
     stop: () => {
-      awake = false
-      baseline = false
-      ready = false
-      files = new Map()
+      wipe()
       held.reset()
       return Promise.resolve()
     },
@@ -274,50 +317,125 @@ test('a save with no file changed keeps no other archive', async () => {
   equal(bench.files.get('/workspace/report'), 'one')
 })
 
-test('a save leaves its archive and the one before it', async () => {
+// A container holding one large file, saved once, and how a test edits it.
+let large = async () => {
   let bench = fixture()
   await bench.prepare()
-  let save = async (text: string) => {
-    bench.files.set('/workspace/report', text)
-    await bench.save()
-    return (bench.state.get('workbench:head') as Head).key
+  bench.files.set('/workspace/big', 'x'.repeat(2000))
+  await bench.save()
+  return {
+    bench,
+    edit: async (text: string, name = '/workspace/report') => {
+      bench.files.set(name, text)
+      await bench.save()
+      return (await bench.held()).head!.files
+    },
+    archives: () =>
+      [...bench.objects.keys()].filter((key) => key.endsWith('.tar.gz')),
+    /** The files a fresh container wakes with. */
+    woken: async () => {
+      bench.stop()
+      await bench.prepare()
+      return Object.fromEntries(bench.files)
+    },
   }
-  let archives = () =>
-    [...bench.objects.keys()].filter((key) => key.endsWith('.tar.gz'))
-  let one = await save('one')
-  let two = await save('two')
-  equal(archives(), [one, two])
-  let three = await save('three')
-  equal(archives(), [two, three])
-  equal(bench.objects.size, 4)
-  let held = await bench.held()
-  equal([held.head?.files.at(-1)?.key, held.previous], [three, [two]])
-  bench.stop()
-  await bench.prepare()
-  equal(bench.files.get('/workspace/report'), 'three')
+}
+let big = { '/workspace/big': 'x'.repeat(2000) }
+
+test('a small edit uploads only itself, and a wake has every edit and deletion', async () => {
+  let { bench, edit, woken } = await large()
+  await edit('draft', '/workspace/passing')
+  bench.files.delete('/workspace/passing')
+  let files = await edit('one')
+  equal(files.length, 3)
+  equal(files.slice(1).every(({ size }) => size < 100), true)
+  equal(await woken(), { ...big, '/workspace/report': 'one' })
+  // A container that woke goes on from the snapshot it restored.
+  equal((await edit('two')).length, 4)
+  equal(await woken(), { ...big, '/workspace/report': 'two' })
 })
 
-test('a save cut before its head moved never costs the current archive', async () => {
-  let bench = fixture()
-  await bench.prepare()
-  bench.files.set('/workspace/report', 'one')
-  await bench.save()
-  bench.files.set('/workspace/report', 'two')
-  await bench.save()
-  let { key } = bench.state.get('workbench:head') as Head
-  // Where such a cut leaves the list: the head itself is on it.
-  let listed = bench.state.get('workbench:previous') as string[]
-  bench.state.set('workbench:previous', [...listed, key])
-  bench.files.set('/workspace/report', 'three')
-  await bench.save()
-  equal(bench.objects.has(key), true)
-  equal(
-    (bench.state.get('workbench:previous') as { key: string }[]).map((
-      { key },
-    ) => key),
-    [key],
-  )
-  equal(bench.objects.has(listed[0]), false)
+test('a container that lost its scan starts a snapshot over', async () => {
+  let { bench, edit, woken } = await large()
+  await edit('added', '/workspace/passing')
+  bench.files.delete('/workspace/passing')
+  bench.loseScans()
+  equal((await edit('one')).length, 1)
+  equal(await woken(), { ...big, '/workspace/report': 'one' })
+})
+
+test('a snapshot starts over once its additions near the size of its first archive', async () => {
+  let { bench, edit, archives, woken } = await large()
+  let chain = await edit('y'.repeat(1200))
+  equal(chain.length, 2)
+  let whole = await edit('z')
+  equal(whole.length, 1)
+  // The snapshot before it still restores.
+  equal(archives(), [...chain, ...whole].map(({ key }) => key))
+  equal((await bench.held()).previous, chain.map(({ key }) => key))
+  let next = await edit('w')
+  equal(archives(), next.map(({ key }) => key))
+  equal([...bench.objects.keys()].filter((k) => k.endsWith('.json')).length, 2)
+  equal(await woken(), { ...big, '/workspace/report': 'w' })
+})
+
+test('a snapshot never grows past the archives a wake should open', async () => {
+  let { edit, woken } = await large()
+  let lengths: number[] = []
+  for (let i = 0; i < CHAIN + 1; i++) {
+    lengths.push((await edit('e', `/workspace/${i}`)).length)
+  }
+  equal([Math.max(...lengths), lengths.slice(-2)], [CHAIN, [1, 2]])
+  equal(Object.keys(await woken()).length, CHAIN + 2)
+})
+
+for (
+  let [when, fail, mend] of [
+    ['its archive is whole', 'complete', undefined],
+    ['its receipt is kept', 'put', undefined],
+    ['the state moves to it', undefined, 'head write failed'],
+  ] as const
+) {
+  test(`a save that fails before ${when} leaves the next one following the same snapshot`, async () => {
+    let { bench, edit, archives, woken } = await large()
+    let before = await edit('one')
+    let held = [...bench.state]
+    if (fail) bench.fail(fail, 10)
+    else bench.failWrite(true)
+    await throws(() => edit('two', '/workspace/lost'), mend)
+    equal([...bench.state], held)
+    bench.fail('complete', 0)
+    bench.fail('put', 0)
+    bench.failWrite(false)
+    // What the failed save packed is still counted as a change.
+    let after = await edit('three')
+    equal(after.slice(0, -1), before)
+    equal(archives(), after.map(({ key }) => key))
+    equal(await woken(), {
+      ...big,
+      '/workspace/report': 'three',
+      '/workspace/lost': 'two',
+    })
+  })
+}
+
+test('archives a save could not delete go with the next save', async () => {
+  let { bench, edit, archives, woken } = await large()
+  await edit('y'.repeat(1200))
+  let whole = await edit('z')
+  bench.failDeletes(1)
+  let warn = console.warn
+  console.warn = () => {}
+  try {
+    await edit('w')
+  } finally {
+    console.warn = warn
+  }
+  equal(archives().length, 4)
+  let last = await edit('v')
+  equal(last[0], whole[0])
+  equal(archives(), last.map(({ key }) => key))
+  equal(await woken(), { ...big, '/workspace/report': 'v' })
 })
 
 test('a v2 snapshot restores its ordered archives before the container is ready', async () => {
@@ -874,21 +992,14 @@ let hosted = () => {
   let origin = `http://127.0.0.1:${server.addr.port}`
   let local = (root: string, exec = sh) => {
     let fs = filesystem({ live: () => true, exec }, root, origin)
-    let restored = (identity: string) => {
-      if (!fs.restored) {
-        throw new Error('filesystem restore finalizer is missing')
-      }
-      return fs.restored(identity)
-    }
     return {
       ...fs,
-      restored,
       /** Save as the object does: begin an upload, then join its parts. */
-      save: async (expectedIdentity = '', candidateIdentity = '') => {
+      save: async (after = '') => {
         parts.clear()
-        let name = `${crypto.randomUUID()}.tar.gz`
-        let identity = candidateIdentity || crypto.randomUUID()
-        let sent = await fs.save(name, 'an+upload', expectedIdentity, identity)
+        let identity = crypto.randomUUID()
+        let name = `${identity}.tar.gz`
+        let sent = await fs.save(name, 'an+upload', after)
         let joined = await new Blob(
           sent.parts.map(({ partNumber, etag }) => {
             equal(etag, `tag ${partNumber}`)
@@ -898,9 +1009,8 @@ let hosted = () => {
         equal(joined.length, sent.size)
         sizes = sent.parts.map((p) => parts.get(p.partNumber)!.length)
         archives.set(`workbench/mine/${name}`, joined)
-        return { name, size: sent.size, bytes: joined, identity }
+        return { ...sent, name, bytes: joined, identity }
       },
-      commit: (identity: string) => fs.run('commit', identity),
     }
   }
   return {
@@ -1012,23 +1122,24 @@ test('a restored sandbox saves again only once a file changes', async () => {
       equal(await local(root).run('fresh'), 'fresh')
     }
     await image(was, { 'workspace/notes': 'kept' })
-    let { name, size } = await local(was).save()
+    let { name, size, identity } = await local(was).save()
     let fs = local(woken)
     await fs.restore(name, size)
-    equal(await fs.run('changed'), 'unchanged')
+    await fs.run('restore-finalize', identity)
+    equal(await fs.run('changed', identity), 'unchanged')
     // A file made and gone leaves the folder's times moved and nothing else.
     await image(woken, { 'workspace/passing': 'x' })
     await Deno.remove(`${woken}/workspace/passing`)
-    equal(await fs.run('changed'), 'unchanged')
+    equal(await fs.run('changed', identity), 'unchanged')
     await image(woken, { 'workspace/notes': 'edit' })
-    equal(await fs.run('changed'), 'changed')
-    await fs.save()
-    // Never reported kept, so it is saved again.
-    equal(await fs.run('changed'), 'changed')
-    await fs.run('saved')
-    equal(await fs.run('changed'), 'unchanged')
+    equal(await fs.run('changed', identity), 'changed')
+    let next = await fs.save()
+    // Until the host goes by the new archive, the files differ from the old.
+    equal(await fs.run('changed', identity), 'changed')
+    equal(await fs.run('changed', next.identity), 'unchanged')
+    equal(await fs.run('changed', identity), 'changed')
     await Deno.remove(`${woken}/etc/conf`)
-    equal(await fs.run('changed'), 'changed')
+    equal(await fs.run('changed', next.identity), 'changed')
   } finally {
     await Deno.remove(made, { recursive: true })
   }
@@ -1114,7 +1225,7 @@ test('committed scans pack deltas and restore replacements in order', async () =
     let source = host.local(was)
     await source.run('fresh')
     let base = await source.save()
-    await source.commit(base.identity)
+    equal(base.delta, false)
 
     let file = `${was}/work/file`
     let stat = await Deno.stat(file)
@@ -1123,7 +1234,7 @@ test('committed scans pack deltas and restore replacements in order', async () =
     await Deno.remove(`${was}/work/tree`, { recursive: true })
     await Deno.symlink('file', `${was}/work/tree`)
     await Deno.remove(`${was}/work/gone`)
-    let delta = await source.save(base.identity, crypto.randomUUID())
+    let delta = await source.save(base.identity)
     // Read the packed upload through a throwaway tar file.
     await Deno.writeFile(`${made}/delta.tar.gz`, delta.bytes)
     let entries = (await sh(`tar -tzf ${made}/delta.tar.gz`)).stdout
@@ -1133,19 +1244,33 @@ test('committed scans pack deltas and restore replacements in order', async () =
       `python3 -c 'import json,tarfile,sys; print(json.dumps(json.load(tarfile.open(sys.argv[1]).extractfile(".yak-recovery/deleted.json"))))' ${made}/delta.tar.gz`,
     )
     equal(inspect.stdout.includes('work/gone'), true)
-    await source.commit(delta.identity)
+    equal(delta.delta, true)
 
     let restored = host.local(woken)
     await restored.run('fresh')
     await restored.restore(base.name, base.size)
     await restored.restore(delta.name, delta.size)
-    await restored.restored(delta.identity)
+    await restored.run('restore-finalize', delta.identity)
     equal(await Deno.readTextFile(`${woken}/work/file`), 'bbbb')
     equal(await Deno.readLink(`${woken}/work/tree`), 'file')
     equal(
       await Deno.stat(`${woken}/work/gone`).then(() => true, () => false),
       false,
     )
+    // A woken container goes on with what it restored, and one whose scan is
+    // missing, damaged or another snapshot's packs everything.
+    await image(woken, { 'work/more': 'new' })
+    let more = await restored.save(delta.identity)
+    await Deno.writeFile(`${made}/more.tar.gz`, more.bytes)
+    equal(
+      (await sh(`tar -tzf ${made}/more.tar.gz`)).stdout.trim().split('\n'),
+      ['.yak-recovery/deleted.json', 'work/more'],
+    )
+    equal((await restored.save(base.identity)).delta, false)
+    for (let name of ['committed', 'pending']) {
+      await Deno.writeTextFile(`${woken}/.yak-recovery/${name}.json`, '{"ide')
+    }
+    equal((await restored.save(delta.identity)).delta, false)
   } finally {
     await Deno.remove(made, { recursive: true })
   }
@@ -1170,18 +1295,18 @@ test('a sandbox with no room for its archive is still saved, and restores from i
     // An archive an older save packed here is given back to the disk.
     await image(was, { '.yak-recovery/snapshot.tar.gz': 'old' })
     host.refuse(1)
-    let { name, size } = await cramped.save('', '')
+    let { name, size } = await cramped.save()
     equal(host.sizes.slice(0, 2), [part, part])
     equal(host.sizes.length, 3)
     let kept = async (root: string) =>
       (await Array.fromAsync(Deno.readDir(`${root}/.yak-recovery`)))
         .map((entry) => entry.name).sort()
-    equal(await kept(was), ['baseline.json', 'pending.json', 'saved.json.next'])
+    equal(await kept(was), ['baseline.json', 'pending.json'])
     let fs = host.local(woken)
     await fs.run('fresh')
     await fs.restore(name, size)
     equal(await Deno.readFile(`${woken}/big`), big)
-    equal(await kept(woken), ['baseline.json', 'saved.json'])
+    equal(await kept(woken), ['baseline.json'])
   } finally {
     await Deno.remove(made, { recursive: true })
   }
