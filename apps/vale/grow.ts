@@ -38,6 +38,8 @@ import {
 } from './kept.ts'
 import { type Cache, cached } from './grow-cache.ts'
 import { type Mark, marksOf } from './wayside.ts'
+import type { Overlay } from '@yaks/voxel/above'
+import { overhead } from './overhead.ts'
 import ground from './ground-vocab.json' with { type: 'json' }
 
 /** What the page asks of a worker: one chunk, grown at a voxel edge, with
@@ -45,7 +47,8 @@ import ground from './ground-vocab.json' with { type: 'json' }
  * side from (x, z), a pixel every `m` metres; or a land's landmarks. */
 export type Ask =
   | { voxel: number; ci: number; ck: number; small: boolean; fine?: boolean }
-  | { chart: [number, number, number]; m: number }
+  | { chart: [number, number, number]; m: number; bare?: boolean }
+  | { over: [number, number, number] }
   | { fog: [number, number, number]; visited: string[] }
   | { marks: string }
   | { template: [string, number, number, boolean, willow?: boolean] }
@@ -54,6 +57,8 @@ export type Ask =
 export type Answer = {
   drawn?: Chunk
   px?: Uint8ClampedArray<ArrayBuffer>
+  /** what stands on the square asked for, from overhead */
+  over?: Overlay
   fog?: Uint8ClampedArray<ArrayBuffer>
   template?: Packed
   marks?: Mark[]
@@ -186,7 +191,7 @@ let drawLent = async (from: Cache, a: Extract<Ask, { ci: number }>) => {
 }
 
 let paint = (a: Extract<Ask, { m: number }>): Reply<Answer> => {
-  let px = chart(...a.chart, a.m)
+  let px = chart(...a.chart, a.m, a.bare)
   forget(vale(a.m))
   return [{ px, ...page && { made: news() } }, [px.buffer]]
 }
@@ -202,6 +207,25 @@ let paintLent = async (from: Cache, a: Extract<Ask, { m: number }>) => {
     chunkOf(z + size),
   )
   return paint(a)
+}
+
+let lookDown = (a: Extract<Ask, { over: unknown }>): Reply<Answer> => {
+  let v = vale(1), over = overhead(v, a.over)
+  forget(v)
+  return [{ over, ...page && { made: news() } }, [over.px.buffer]]
+}
+
+let lookDownLent = async (from: Cache, a: Extract<Ask, { over: unknown }>) => {
+  let [x, z, side] = a.over
+  await lendWays(
+    from,
+    vale(1),
+    chunkOf(x) - 1,
+    chunkOf(z) - 1,
+    chunkOf(x + side),
+    chunkOf(z + side),
+  )
+  return lookDown(a)
 }
 
 answer<Ask, Answer>({
@@ -233,6 +257,12 @@ answer<Ask, Answer>({
     if ('chart' in a) {
       let from = page
       return from ? withCache(from, (cache) => paintLent(cache, a)) : paint(a)
+    }
+    if ('over' in a) {
+      let from = page
+      return from
+        ? withCache(from, (cache) => lookDownLent(cache, a))
+        : lookDown(a)
     }
     if ('fog' in a) {
       let fog = veil(a.fog, new Set(a.visited))

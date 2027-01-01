@@ -7,7 +7,7 @@
 import { type Patch, patchOf } from '@yaks/voxel/ground'
 import { type Palette, paletteOf } from './ground.ts'
 import { levelOf } from './levels.ts'
-import { bulk, KINDS } from './props.ts'
+import { bulk, halfOf, KINDS } from './props.ts'
 import { clamp } from '@yaks/game'
 import { CHUNK, type Prop, vale, WATER } from './terrain.ts'
 
@@ -148,10 +148,9 @@ let painting = (
     }
     let roof = bytes(ROOF)
     for (let p of props) {
-      let span = KINDS[p.kind].span
-      if (span) {
-        let [w, d] = span
-        for (let [i, k] of cells(p.x - w / 2, p.z - d / 2, w, d)) {
+      if (KINDS[p.kind].span) {
+        let [w, d] = halfOf(p.kind, p.turn)
+        for (let [i, k] of cells(p.x - w, p.z - d, 2 * w, 2 * d)) {
           put(i + k * N, roof)
         }
         continue
@@ -197,7 +196,8 @@ export let chartPatch = (
 
 /** The world's chart over the square `size` metres on a side whose
  * north-west corner is (x0, z0), a pixel every `m` metres (a voxel edge that
- * divides CHUNK), as RGBA, `size / m` pixels on a side.
+ * divides CHUNK), as RGBA, `size / m` pixels on a side; `bare`, only its
+ * ground, for what stands there to be laid over (overhead.ts).
  *
  * ```ts
  * import { assert } from '@std/assert'
@@ -219,6 +219,7 @@ export let chart = (
   z0: number,
   size: number,
   m: number,
+  bare = false,
 ): Uint8ClampedArray<ArrayBuffer> => {
   let v = vale(m), paint = painting(x0, z0, size, m)
   let i0 = Math.round(x0 / m), k0 = Math.round(z0 / m)
@@ -235,5 +236,5 @@ export let chart = (
       }
     }
   }
-  return paint.finish(plants())
+  return paint.finish(bare ? [] : plants())
 }

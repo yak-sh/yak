@@ -423,6 +423,21 @@ export let waysideIn = (
   }
 }
 
+/** The blocks of every landmark that reaches the square `side` metres on a
+ * side from (x, z), whole, so a chart shows what leans in over its edge. */
+export let waysideOver = (
+  v: Vale,
+  [x, z, side]: [number, number, number],
+): Bit[] =>
+  levelsNear(x + side / 2, z + side / 2, side + SLIDE + REACH)
+    .flatMap(sitesOf)
+    .filter(({ at, reach }) =>
+      at[0] + reach > x && at[0] - reach < x + side &&
+      at[1] + reach > z && at[1] - reach < z + side
+    )
+    .flatMap((s) => s.make(v))
+    .flatMap((m) => [...m.hard, ...m.lush])
+
 /** A design's reach, widened so that a landmark is drawn again whole: a change
  * under one of its chunks may move the blocks in the others. */
 export let wholly = (affects: Affects): Affects => (ci, ck, regions) =>

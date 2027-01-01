@@ -7,7 +7,7 @@ import { footing } from './sim.ts'
 import { groundAt, streetsOf, vale, villageOf, wallsNear } from './terrain.ts'
 import { resumed } from './teleport.ts'
 import { seedThemes } from './themes_fixture.ts'
-import { dressing, rooted } from './willow-row.ts'
+import { dressing, rooted } from './willow-plan.ts'
 
 seedThemes()
 seedBuildings()

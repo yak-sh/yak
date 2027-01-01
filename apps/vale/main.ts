@@ -55,6 +55,7 @@ import { tracks } from './tracks.ts'
 import { type Visit, visitOf } from './visit.ts'
 import {
   capacity,
+  chartFine,
   marked,
   meshed,
   template,
@@ -80,7 +81,7 @@ import type { ControlsState } from '@yaks/game/controls'
 import { loading } from '@yaks/game/loading'
 import { idb } from '@yaks/client'
 import { preferences } from './settings.ts'
-import { rooted } from './willow-row.ts'
+import { rooted } from './willow-plan.ts'
 import { meter, shapeBytes } from '@yaks/stage/meter'
 import { nodes } from './nodes.ts'
 import { friendlyKey, interaction, prompted, workTarget } from './interact.ts'
@@ -269,6 +270,7 @@ if (chosen && chosen != prefs.get('graphics').look) {
   void prefs.set('graphics', { look: chosen })
 }
 let fine = (chosen ?? prefs.get('graphics').look) == 'willow'
+chartFine(fine)
 // Kick off the actual spawn terrain before building the HUD and other panels.
 let hearth = (): Spot => hearthOf(HOME) ?? arriveOf(HOME)
 let w = world(
@@ -674,6 +676,11 @@ let make = (who: Me, back: (() => void) | null) => {
 
 // Choose one of your heroes, or make another.
 let choose = (who: Me, heroes: Hero[]) => {
+  // The hero played last is the likeliest pick: their rows load meanwhile.
+  let at = (o: Hero) => o.position?.at ?? 0
+  if (heroes.length) {
+    net.prepare(heroes.reduce((a, b) => at(b) > at(a) ? b : a).eid)
+  }
   card.choose(who, heroes, (o) => {
     begin(o.eid, o.position, `Welcome back, ${o.name}.`)
   }, () => make(who, () => choose(who, heroes)))

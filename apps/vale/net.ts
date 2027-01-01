@@ -87,6 +87,23 @@ let newest = (rows: Bundle[]) => {
   return by
 }
 
+// The rows a hero earns, and the property of each that names the hero. One
+// watch asks for all of them, so coming back costs one answer, not twelve.
+let OWNED: Record<string, string> = {
+  slain: 'by',
+  item: 'owner',
+  used: 'by',
+  upgraded: 'by',
+  journal: 'player',
+  equip: 'player',
+  learned: 'player',
+  loadout: 'player',
+  respec: 'player',
+  fire: 'player',
+  explored: 'player',
+  visited_region: 'player',
+}
+
 // Which hero this tab plays.
 let HERO = 'mossvale.hero'
 let tab = {
@@ -101,6 +118,18 @@ let tab = {
     try {
       sessionStorage.setItem(HERO, eid)
     } catch { /* a tab that cannot keep it asks again after a reload */ }
+    try {
+      localStorage.setItem(HERO, eid)
+    } catch { /* the next visit waits for the picker to know its hero */ }
+  },
+  /** The hero this visit will most likely play: this tab's, or the last one
+   * played in this browser. Only a guess of whose rows to ask for first. */
+  likely: (): string | null => {
+    try {
+      return tab.get() ?? localStorage.getItem(HERO)
+    } catch {
+      return null
+    }
   },
 }
 
@@ -238,22 +267,20 @@ export let connect = (
   // The hero made in this tab last.
   let born: string | null = null
   let spawnFailures: Watch | null = null
+  // Whose rows are being watched: the hero played, or one the gate
+  // expects to be chosen.
+  let following = ''
   let followHero = (eid: string) => {
+    if (following == eid) return
+    following = eid
+    kept.clear()
+    chosen?.close()
     for (let w of Object.values(own)) w.close()
     let q = JSON.stringify(eid)
+    chosen = c.watch(`.entity.eid=${q}&?created&*`)
+    let kinds = Object.entries(OWNED).map(([name, by]) => `.${name}.${by}=${q}`)
     own = {
-      slain: c.watch(`.slain.by=${q}`),
-      item: c.watch(`.item.owner=${q}&?gathered&?crafted`),
-      used: c.watch(`.used.by=${q}`),
-      upgraded: c.watch(`.upgraded.by=${q}`),
-      journal: c.watch(`.journal.player=${q}`),
-      equip: c.watch(`.equip.player=${q}`),
-      learned: c.watch(`.learned.player=${q}`),
-      loadout: c.watch(`.loadout.player=${q}`),
-      respec: c.watch(`.respec.player=${q}`),
-      fire: c.watch(`.fire.player=${q}`),
-      explored: c.watch(`.explored.player=${q}`),
-      visited_region: c.watch(`.visited_region.player=${q}`),
+      kept: c.watch(`(${kinds.join('|')})&?gathered&?crafted`),
       directive: c.watch(
         `.directive.player=${q}&?created&?companion&.order=-created.at&.limit=10`,
       ),
@@ -264,6 +291,23 @@ export let connect = (
   }
 
   let none: Bundle[] = []
+
+  // A hero's rows of one kind. The same array answers until one of that
+  // kind's rows changes, so a new find does not rework the kinds beside it.
+  let mine = (name: string): Bundle[] => {
+    if (!Object.hasOwn(OWNED, name)) return own[name]?.value ?? none
+    let held = own.kept?.value ?? none, was = kept.get(name)
+    if (was?.held == held) return was.rows
+    let by = OWNED[name]
+    let rows = held.filter((b) => b[name] && comp(b, name)[by] == following)
+    if (
+      was && was.rows.length == rows.length &&
+      was.rows.every((b, i) => b == rows[i])
+    ) rows = was.rows
+    kept.set(name, { held, rows })
+    return rows
+  }
+  let kept = new Map<string, { held: Bundle[]; rows: Bundle[] }>()
 
   let ready = (w: Watch): Promise<void> =>
     w.ready ? Promise.resolve() : new Promise((done) => {
@@ -413,13 +457,16 @@ export let connect = (
     },
     /** the hero this tab played before a reload, if it remembers one */
     played: tab.get,
+    /** Ask for a hero's rows before they are chosen, so choosing them waits
+     * for less. */
+    prepare: (eid: string) => {
+      if (!hero) followHero(eid)
+    },
     /** play this hero in this tab */
     choose: (eid: string) => {
-      if (chosen && hero == eid) return
+      if (hero == eid) return
       hero = eid
       tab.set(eid)
-      chosen?.close()
-      chosen = c.watch(`.entity.eid=${JSON.stringify(eid)}&?created&*`)
       followHero(eid)
       syncLooks()
     },
@@ -473,14 +520,14 @@ export let connect = (
     known: async (eid: string): Promise<boolean> =>
       (await once(`.entity.eid=${JSON.stringify(eid)}&.player`)).length > 0,
     /** my rows of one kind */
-    mine: (name: string): Bundle[] => own[name]?.value ?? none,
+    mine,
     /** whether the store has answered for all my rows */
     settled: (): boolean =>
-      !!chosen?.ready && Object.values(own).every((w) => w.ready),
+      !!hero && !!chosen?.ready && Object.values(own).every((w) => w.ready),
     /** Wait for the selected hero and every row that shapes their sheet. */
     settle: async (): Promise<void> => {
       // A hero made in this tab has no rows for the store to answer with.
-      if (!chosen || hero == born) return
+      if (!hero || !chosen || hero == born) return
       let watches = [chosen, ...Object.values(own)]
       // A hero back in this tab is known by their look too.
       if (lookWatch && !lookBy.has(hero!)) watches.push(lookWatch)
@@ -590,8 +637,11 @@ export let connect = (
     designs,
     me: net.me,
     heroes: net.heroes,
-    world: () => {
+    /** Open the world. The likely hero's rows are asked for first: the store
+     * answers a page's watches in order, and the map's tiles are many. */
+    world: (likely = tab.likely()) => {
       if (!opened) {
+        if (likely) followHero(likely)
         area = areaOf(SIZE / 2, SIZE / 2, REACH)
         hold(area)
         near = c.watch(area.moving)

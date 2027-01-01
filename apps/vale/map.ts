@@ -229,8 +229,8 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
     ctx.fillStyle = '#22231f'
     ctx.fillRect(0, 0, px, px)
     let askedAt = version
-    groundImages(asked, explored).then((charts) => {
-      if (askedAt != chartVersion || shown != id) return
+    let wanted = () => panel.open && askedAt == chartVersion && shown == id
+    groundImages(asked, explored, wanted, (charts) => {
       let scale = px / asked[2]
       for (let { image, box: tile } of charts) {
         ctx.drawImage(
@@ -349,6 +349,8 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
     ) => {
       if (!panel.open) {
         openWas = false
+        // What a closed map left undrawn is asked again when it opens.
+        shown = ''
         return
       }
       explored = new Set(regions)

@@ -199,6 +199,10 @@ export let raisedOf = (kind: string, seed: number): Raised | null => {
   return raise ? raise(shapeOf(kind, seed).salt) : null
 }
 
+/** The voxels a prop is made of. */
+export let shaped = (kind: string, seed: number): Model =>
+  shapeOf(kind, seed).shape()
+
 let measured = new Map<string, { r: number; tall: number }>()
 
 /** How much room a prop's model takes, in metres: the radius of the circle
