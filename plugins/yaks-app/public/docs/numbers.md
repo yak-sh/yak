@@ -84,7 +84,10 @@ ends. Nothing rings.
 
 With `number` and `calls` alone, the texts stay where they are, so a number can
 text for an app while the space's Operator answers it. Answering its calls
-doesn't make the Operator text from it or read its texts.
+doesn't make the Operator text from it or read its texts. As on any app number,
+a text from someone the app doesn't know yet, or one asking to join something by
+name ("JOIN prayer list"), also goes to the space's Operator, which answers it
+from this number, wherever calls go.
 
 Until `calls` is set, the Operator answers a number on the space, and a number
 on an app, or not yet assigned, hears the greeting. Moving a number's texts off
