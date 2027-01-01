@@ -2600,11 +2600,22 @@ export let react = async (
         if (deps.runCall && holder != null) {
           const [owner] = await g.get([String(holder)], ['exit'])
           if (owner?.exit || await deps.gone?.(String(holder) as Eid)) {
-            await g.apply([{
-              entity: pending.entity,
-              execution: { by: null },
-              $was: { execution: { by: token(holder) } },
-            }], { trusted: true })
+            try {
+              await g.apply([{
+                entity: pending.entity,
+                execution: { by: null },
+                $was: { execution: { by: token(holder) } },
+              }], { trusted: true })
+            } catch (error) {
+              if (
+                !(error instanceof Stale) || error.eid != pending.entity.eid
+              ) throw error
+              // Another run recovering this call let the claim go first, so
+              // the call is its to run. This one looks again in case that run
+              // ends before it answers.
+              await deps.attempt?.defer?.(1000)
+              continue
+            }
           }
         }
         let defer = deps.runCall && deps.attempt?.defer &&

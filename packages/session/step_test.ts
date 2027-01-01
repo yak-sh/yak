@@ -520,3 +520,78 @@ test('a call another process still holds is waited for, then answered', () => {
     again: { deferrals: 1, ran: 1, results: 1 },
   })
 })
+
+// Two runs of one call find its holder over at once: both read the claim
+// before either lets it go.
+let raced = await (async () => {
+  let session = 'raced', deferrals = 0, ran = 0, looking = 0
+  let met = Promise.withResolvers<void>()
+  let h = running(g, {
+    holder: 'worker',
+    model,
+    gone: async (holder) => {
+      if (holder != 'over') return false
+      // Each run asks here, then again in its step: the step's two meet.
+      if (++looking == 4) met.resolve()
+      if (looking > 2) await met.promise
+      return true
+    },
+    tools: [{
+      name: 'read',
+      description: '',
+      parameters: {},
+      readOnly: true,
+      run: (args) => {
+        ran++
+        return `FINAL_${args.n}`
+      },
+    }],
+  })
+  let attempt = {
+    defer: () => {
+      deferrals++
+      return Promise.resolve()
+    },
+  } as unknown as Parameters<typeof h[string]>[3]
+  let run = (handler: string, target: string, name = 'session') =>
+    h[handler](
+      { kind: 'matched', entity: { eid: target }, name },
+      g.outside,
+      (rows) => g.apply(rows),
+      attempt,
+    )
+  await g.apply([
+    { entity: { eid: 'over' }, session: { id: 'over' } },
+    { entity: { eid: session }, session: { id: session } },
+    {
+      entity: { eid: `input-${session}` },
+      entry: { session },
+      content: { body: 'read both' },
+      using: { model: M, provider: P },
+    },
+  ])
+  await run('session_run', `input-${session}`, 'using')
+  let [call] = (await entries(session)).filter((b) => b.call)
+  await g.apply([{ entity: call.entity, execution: { by: 'over' } }], {
+    trusted: true,
+  })
+  let ends = await Promise.allSettled([
+    run('session_tool', call.entity.eid),
+    run('session_tool', call.entity.eid),
+  ])
+  return {
+    ends: ends.map((e) => e.status == 'rejected' ? String(e.reason) : 'ended'),
+    deferrals,
+    ran,
+    results: (await entries(session)).filter((b) => b.result).length,
+  }
+})()
+
+test('two runs recovering one call from a holder that is over answer it once', () => {
+  equal(raced, {
+    ends: ['ended', 'ended'],
+    deferrals: 1,
+    ran: 1,
+    results: 1,
+  })
+})
