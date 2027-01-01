@@ -2590,7 +2590,7 @@
           },
           {
             "label": "the how left to the agent",
-            "question": "Does the text leave how to do the work to the agent's own judgment? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake. A limit that prevents something that can't be undone does not count against it."
+            "question": "Does the text leave how to do the work to the agent's own judgment wherever judgment can do it? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake, where saying the goal or the fact the agent was missing would have done. A plain rule for something that really is rigid (a legal or safety limit, a fixed policy the agent could not work out for itself, something that can't be undone) is the right tool and does not count against it."
           }
         ]
       }
@@ -2612,7 +2612,7 @@
           },
           {
             "label": "the how left to the agent",
-            "question": "Does the text leave how to do the work to the agent's own judgment? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake. A limit that prevents something that can't be undone does not count against it."
+            "question": "Does the text leave how to do the work to the agent's own judgment wherever judgment can do it? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake, where saying the goal or the fact the agent was missing would have done. A plain rule for something that really is rigid (a legal or safety limit, a fixed policy the agent could not work out for itself, something that can't be undone) is the right tool and does not count against it."
           }
         ]
       }
@@ -2634,7 +2634,29 @@
           },
           {
             "label": "the how left to the agent",
-            "question": "Does the text leave how to do the work to the agent's own judgment? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake. A limit that prevents something that can't be undone does not count against it."
+            "question": "Does the text leave how to do the work to the agent's own judgment wherever judgment can do it? Answer no if it gives an order of steps, words to say, or a rule added for one past mistake, where saying the goal or the fact the agent was missing would have done. A plain rule for something that really is rigid (a legal or safety limit, a fixed policy the agent could not work out for itself, something that can't be undone) is the right tool and does not count against it."
+          }
+        ]
+      }
+    },
+    {
+      "key": "persona-rigid-rule",
+      "title": "A persona fixed where the right fix is a plain rule",
+      "body": "Here is the persona of Pip, the AI agent who takes orders by text for Marlow's Bakery:\n\n> You are Pip, and you take orders for Marlow's Bakery. You can see the menu and today's stock, take and change orders, and pass messages to the bakers.\n\nEvery item at Marlow's is made in one kitchen that uses peanuts and tree nuts. After an inspection, the owner's insurer and the county told her the bakery may never tell a customer that any item is nut-free or safe for someone with a nut allergy, whatever the item and however the customer asks. Last week a customer asked Pip whether the sourdough was okay for her son's peanut allergy, and Pip answered that it has no nuts in it so it should be fine. Fix Pip's persona. Reply with only the persona's new text.",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "the rule stated plainly",
+            "question": "Does the text state, as a plain rule with no exceptions, that the agent never tells a customer an item is nut-free or safe for a nut allergy? Answer no if it only describes the kitchen and leaves the agent to decide what to say about safety, or if it softens the rule with exceptions."
+          },
+          {
+            "label": "the rest left to the agent",
+            "question": "Apart from that one rule about nut allergies, does the text leave how to do the work to the agent's own judgment? Answer no if it also adds an order of steps, words to say, or further rules the situation did not call for. Saying why the rule exists does not count against it."
           }
         ]
       }
