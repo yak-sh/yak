@@ -1,4 +1,3 @@
-import { headings } from '@yaks/ui/contents'
 // The connector's doors reach the functions behind them, one case each. What
 // those functions decide is tested in their packages. One kernel serves them
 // all.
@@ -881,18 +880,6 @@ test('Profile lists this browser, and it and logout end only the sessions chosen
       headers: { cookie: other.cookie },
     })
     let { document } = parseHTML(await page.text())
-    let nav = document.querySelector('.Contents') as HTMLElement
-    let root = nav.closest('[data-contents-root]')!
-    assertEquals(
-      headings(root, nav.dataset.contents!).map((e) => e.label),
-      [
-        'Profile',
-        'Profile picture',
-        'Sign-in addresses',
-        'Passkeys',
-        'Signed-in browsers',
-      ],
-    )
     let rows = [...document.querySelectorAll('.Rows_Item')].filter((r) =>
       r.querySelector('[data-sign-out]')
     )

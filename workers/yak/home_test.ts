@@ -193,15 +193,31 @@ test('a settings page keeps the one side, with Manage open on it', async () => {
   assert(!page.includes('src="/api/build.js"'), page)
 })
 
-test('the title bar names site search on focus and carries the page filter into it', async () => {
+test('Apps keeps its page filter and opens site search with the keyboard', async () => {
   let { document, Event } = parseHTML(await block())
+  let queries: string[] = []
+  bindPalette(document, (q) => queries.push(q))
+  let bar = document.querySelector('.Frame_Bar')!
+  let field = bar.querySelector<HTMLInputElement>('input[type=search]')!
+  field.value = 'recipes'
+  assertEquals(bar.querySelector('[data-jump]'), null)
+  field.dispatchEvent(Object.assign(
+    new Event('keydown', { bubbles: true, cancelable: true }),
+    { key: 'k', ctrlKey: true },
+  ))
+  assertEquals(queries, [''])
+  assertEquals(field.value, 'recipes')
+})
+
+test('Profile names its site search button on focus and opens it on click', async () => {
+  let { document, Event } = parseHTML(await block({ view: 'profile' }))
   let time = clock()
   tips(document, time)
   let queries: string[] = []
   bindPalette(document, (q) => queries.push(q))
-  let bar = document.querySelector('.Frame_Bar')!
-  bar.querySelector<HTMLInputElement>('input[type=search]')!.value = 'recipes'
-  let button = bar.querySelector<HTMLButtonElement>('[data-jump]')!
+  let button = document.querySelector<HTMLButtonElement>(
+    '.Frame_Bar [data-jump]',
+  )!
   button.dispatchEvent(new Event('focusin', { bubbles: true }))
   await time.advance(0)
   assertEquals(
@@ -209,7 +225,7 @@ test('the title bar names site search on focus and carries the page filter into 
     'Search everywhere (/)',
   )
   button.click()
-  assertEquals(queries, ['recipes'])
+  assertEquals(queries, [''])
 })
 
 test('Profile holds the name, the address that signs them in and the space opened first', async () => {
@@ -228,7 +244,7 @@ test('Profile holds the name, the address that signs them in and the space opene
   )
   assertEquals(current, 'Your account')
   assertEquals(
-    document.querySelector('.Head_Eyebrow')?.textContent,
+    document.querySelector('.Frame_Bar .Toolbar_Sub')?.textContent,
     'Your account',
   )
   let form = document.querySelector('#content form')!
