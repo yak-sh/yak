@@ -23,11 +23,14 @@ don't give it.
 - **Stakes**: what can't be undone, or belongs to somebody else to decide, and
   why.
 
-Some things really are rigid: a legal wording, a price, an order that breaks when
-it's changed. Say those as rules, with the reason. A rule is also right
-where the goal and the facts were given and didn't get the behavior. Reach for
-the goal and the facts first, and before you take out a rule somebody wrote, find
-out what it was for.
+Some things really are rigid: a legal wording, a price, a key. Say those as
+rules, beside the goal each one serves:
+
+> Keep people's accounts and data secure. Keys stay out of chat.
+
+The rule settles the case it names, and the goal covers the ones it doesn't. A
+rule is also right where the goal and the facts were given and didn't get the
+behavior. Before you take out a rule somebody wrote, find out what it was for.
 
 What counts as done is part of the goal. How to show it is the reader's judgment
 too. “The bakery gets what it needs to fill the order” says what must hold.
