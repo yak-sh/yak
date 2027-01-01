@@ -135,7 +135,8 @@ test('a budget reads measured spend apart from holds and estimates', async () =>
   let { spent, held, estimated } = await res.json()
   equal([spent, held, estimated], [1, 6, 3])
 
-  // The listing and the Billing page carry the same rows in reads of their own.
+  // The listing carries the same rows in a read of its own. The Billing page
+  // says one figure: what is spent with what running calls hold, no estimate.
   let eid = space.eid
   await dir.stamp({
     entities: [{
@@ -148,9 +149,8 @@ test('a budget reads measured spend apart from holds and estimates', async () =>
   let [page] = await personRows(dir, ADA, allowancesLine(eid), env)
   let { budget: drawn } = page.allowances as { budget: object }
   equal(drawn, {
-    spent: 1,
-    held: 6,
-    estimated: 3,
+    spent: 7,
     limit: monthlyBudget('free', month) + STARTER,
+    credit: STARTER,
   })
 })
