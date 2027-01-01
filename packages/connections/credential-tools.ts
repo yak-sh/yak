@@ -1,7 +1,9 @@
 // `platform_connection_import`: a provider key the host itself spends from,
 // moved from the host's own binding, or issued by the provider, into the
-// connection that serves it (./platform-credentials.ts), and
-// `platform_connection_request`: a call the host makes through one.
+// connection that serves it (./platform-credentials.ts);
+// `platform_client_import`: an OAuth client pasted into a connection, kept as
+// the client its sign-ins use; and `platform_connection_request`: a call the
+// host makes through one.
 import type { Ctx } from './mod.ts'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
@@ -62,6 +64,19 @@ export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({
     })
     return saying(
       `${value.binding} is serving from its platform connection.`,
+      value,
+    )
+  },
+
+  platform_client_import: async (call) => {
+    let { acting } = await reach.platform()
+    let { importClient } = await import('./platform-credentials.ts')
+    let value = await importClient(
+      acting,
+      text(argsOf(call).binding, 'binding'),
+    )
+    return saying(
+      `${value.client} is the client ${value.binding} holds.`,
       value,
     )
   },

@@ -724,6 +724,14 @@ already serves, the command preserves it. A Worker secret can be removed once
 the command confirms `workerMatches: true`. Tool arguments and results carry
 binding names, project IDs and status only.
 
+An OAuth client pasted into one of those connections (`GOOGLE_SIGNIN`,
+`APPLE_SIGNIN`, `INATURALIST_CLIENT`) serves once it is kept as a client. Run
+this again after a new one is pasted.
+
+```sh
+yak command platform_client_import --binding APPLE_SIGNIN --as admin
+```
+
 Call a provider that only the platform admin uses, such as App Store Connect,
 through its connection. The key stays in the vault, and each binding takes only
 the calls listed for it (@yaks/connections/platform-credentials).

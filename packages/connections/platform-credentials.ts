@@ -11,11 +11,15 @@ import {
   need,
   USES,
 } from './mod.ts'
+import { clientSecret, type Registered, registration } from './clients.ts'
+import { valuesOf } from './field.ts'
 import { permitted } from './mint.ts'
 import { type Answer, request } from './requests.ts'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
+import { signedSecret } from '@yaks/oauth'
 import { line } from '@yaks/query'
+import { reveal } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 
@@ -189,6 +193,103 @@ export let importCredential = (
       }
     },
   )
+}
+
+// The OAuth clients given as connections of the platform: each binding, the
+// integration its fields were pasted for, the client it is kept as, and how
+// those fields make one.
+type Fields = Record<string, string>
+let pair = (f: Fields): Registered => ({
+  id: f.client_id,
+  secret: f.client_secret,
+})
+let clients: Record<
+  string,
+  { integration: string; client: string; of: (f: Fields) => Registered }
+> = {
+  GOOGLE_SIGNIN: {
+    integration: 'google-signin-client',
+    client: 'google-signin',
+    of: pair,
+  },
+  APPLE_SIGNIN: {
+    integration: 'apple-signin-client',
+    client: 'apple-signin',
+    of: (f) => ({
+      id: f.services_id,
+      key: { id: f.key_id, issuer: f.team_id, pem: f.private_key },
+    }),
+  },
+  INATURALIST_CLIENT: {
+    integration: 'inaturalist-client',
+    client: 'inaturalist',
+    of: pair,
+  },
+}
+
+/** Keep the OAuth client pasted into the platform's connection for `binding`
+ * as the client its sign-ins use (./clients.ts). Run again once a new one is
+ * pasted. The result carries names only. */
+export let importClient = async (
+  c: Ctx,
+  binding: string,
+): Promise<{ binding: string; connection: Eid; client: string }> => {
+  if (!Object.hasOwn(clients, binding)) {
+    throw new CallError(
+      'binding',
+      `Choose an OAuth client binding: ${Object.keys(clients).join(', ')}`,
+    )
+  }
+  let { integration, client, of } = clients[binding]
+  let [app] = await c.graph.read(line`.app.store=${PLATFORM_STORE}&*`)
+  let [link, ...more] = app
+    ? await c.graph.read(
+      line`.edge.from=${app.entity.eid}&.${USES}.binding=${binding}&*`,
+    )
+    : []
+  let connection = String(comp(link ?? app ?? {}, 'edge').to)
+  let [row] = link && !more.length
+    ? await c.graph.read(line`.entity.eid=${connection}&.${CONNECTION}&*`)
+    : []
+  let i = await known(c.graph.read, integration)
+  let owner = app && comp(app, 'app').space
+  if (
+    !row || !i || i.owner && i.owner != owner ||
+    comp(row, CONNECTION).owner != owner ||
+    comp(row, CONNECTION).integration != integration
+  ) {
+    throw new CallError('binding', `The platform has no one ${binding}`)
+  }
+  let fields = fieldsOf(i)
+  let values = holds(row)
+    ? valuesOf(
+      fields,
+      await reveal(c.vault, String(comp(row, 'secret').name), {
+        env: () => undefined,
+      }),
+    )
+    : undefined
+  if (!values || !fields.every((f) => values[f.name])) {
+    throw new CallError('source', `Nobody has pasted ${integration} yet`)
+  }
+  let made = of(values)
+  if (made.key) {
+    // A key that can't sign would fail every sign-in, so it is refused here.
+    await signedSecret(made.id, made.key, 'check').catch(() => {
+      throw new CallError('key', `The private key of ${integration} can't sign`)
+    })
+  }
+  await c.graph.apply([registration(client, made)])
+  let kept = await reveal(c.vault, clientSecret(client), {
+    env: () => undefined,
+  })
+  if (kept != JSON.stringify(made)) {
+    throw new CallError(
+      'pending',
+      'The client is still saving. Retry the import shortly.',
+    )
+  }
+  return { binding, connection, client }
 }
 
 // The calls the platform admin may send through each binding, and no others:

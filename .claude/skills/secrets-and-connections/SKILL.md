@@ -316,7 +316,9 @@ signal to give it a row instead.
 - **An OAuth client** is a secret, `oauth_client <name>`. yaks.app's is kept
   with `yak admin client <name> <id> [secret] --as admin@bot.yak.sh`, whose id
   and secret are `op://` references read by that interactive command and never
-  printed. Servers do not run this command.
+  printed. Servers do not run this command. One a person pasted into a
+  connection of the `yak` space (`APPLE_SIGNIN`) is kept with `yak command
+  platform_client_import --binding <BINDING> --as admin`.
 - **A broker** holds the grant for us where we have no client of our own
   (Nango, for Gmail's restricted scopes: D-439). The integration names it
   as data (`integration.broker`), each connection remembers it

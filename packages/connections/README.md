@@ -1484,8 +1484,10 @@ the space's rows from its host.
   `vaulted(env)` says which
 
 `platform_connection_import` moves a provider key the host itself spends from
-into the connection that serves it. Its `reach` is `platform()`, which admits
-only the platform's admin.
+into the connection that serves it. `platform_client_import` keeps an OAuth
+client pasted into one of the platform's connections (`APPLE_SIGNIN`) as the
+client its sign-ins use (`apple-signin`). Their `reach` is `platform()`, which
+admits only the platform's admin.
 
 `./leave` is the button that leaves for the payment provider's page, pressed by
 this page's upgrade and a space's payment pages alike.

@@ -550,6 +550,7 @@ export let connector: Config = {
         'integration_set',
         'integration_list',
         'platform_connection_import',
+        'platform_client_import',
         'platform_connection_request',
         'space_gmail_mailbox',
       ],

@@ -9,12 +9,21 @@ import { provenanceDoc } from '@yaks/provenance'
 import { provisionalDoc } from '@yaks/effects'
 import { edgeDoc, edgeKeywords, edges } from '@yaks/edge'
 import { PLATFORM_STORE } from '@yaks/platform/names'
+import { line } from '@yaks/query'
 import { ram } from '@yaks/ram'
 import { ramVault, secrets, secretsDoc } from '@yaks/secrets'
 import { CallError } from '@yaks/tools/errors'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
-import { connect, connectionsDoc, type Ctx, install, need } from './mod.ts'
-import { platformRequest } from './platform-credentials.ts'
+import {
+  connect,
+  connectionsDoc,
+  type Ctx,
+  install,
+  integrationEid,
+  need,
+} from './mod.ts'
+import { clientSecret, registered } from './clients.ts'
+import { importClient, platformRequest } from './platform-credentials.ts'
 
 let here: VocabDoc = {
   $defs: {
@@ -94,6 +103,39 @@ await connect(c, made.entity.eid, {
   },
 })
 
+// An Apple sign-in client somebody pasted, its integration a custom one.
+await g.apply([{
+  entity: { eid: integrationEid('apple-signin-client') },
+  integration: {
+    name: 'apple-signin-client',
+    title: 'Apple sign-in client',
+    hosts: ['appleid.apple.com'],
+    owner: 'space',
+    fields: ['services_id', 'team_id', 'key_id', 'private_key'].map((name) => ({
+      name,
+      label: name,
+    })),
+  },
+}], { trusted: true })
+let asked = await g.apply(
+  await need(g.read, {
+    owner: 'space',
+    app: 'app',
+    integration: 'apple-signin-client',
+    binding: 'APPLE_SIGNIN',
+  }),
+)
+let pasted = asked.find((b) => b.connection)!.entity.eid
+let paste = (private_key: string) =>
+  connect(c, pasted, {
+    fields: {
+      services_id: 'app.signin',
+      team_id: 'TEAM',
+      key_id: 'K2',
+      private_key,
+    },
+  })
+
 let APPLE = 'https://api.appstoreconnect.apple.com/v1'
 let TELNYX = 'https://api.telnyx.com/v2'
 
@@ -133,4 +175,31 @@ test('a call the platform does not make, or another binding, is never sent', asy
     )
   }
   equal(sent.length, before)
+})
+
+test('a pasted OAuth client serves once imported, and its values stay out of the answer', async () => {
+  await assertRejects(
+    () => importClient(c, 'APPLE_SIGNIN'),
+    CallError,
+    'Nobody has pasted',
+  )
+  await paste('not a key')
+  await assertRejects(
+    () => importClient(c, 'APPLE_SIGNIN'),
+    CallError,
+    "can't sign",
+  )
+  equal(await registered(vault, 'apple-signin'), undefined)
+  await paste(key)
+  equal(await importClient(c, 'APPLE_SIGNIN'), {
+    binding: 'APPLE_SIGNIN',
+    connection: pasted,
+    client: 'apple-signin',
+  })
+  equal(await registered(vault, 'apple-signin'), {
+    id: 'app.signin',
+    key: { id: 'K2', issuer: 'TEAM', pem: key },
+  })
+  let [row] = await g.read(line`.secret.name=${clientSecret('apple-signin')}&*`)
+  ok(!JSON.stringify(row).includes(key))
 })
