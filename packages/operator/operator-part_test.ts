@@ -200,3 +200,49 @@ test('a part the server read is drawn in its first HTML and stands until the pag
   await until(() => !root.querySelector('[data-drawn]'))
   assertEquals(titles(), ['Print the recipe cards', 'Print the recipe cards'])
 })
+
+test('what a person types into an unstored part stays in it, and is what the form sends', async () => {
+  let said = markup(h(
+    'div',
+    {},
+    parted(
+      SPACE,
+      h(Markdown, { source: '```show\n{"$signin": {"SignIn": {}}}\n```\n' }),
+    ),
+  ))
+  let { document } = parseHTML(`<main>${said}</main>`)
+  using lent = new DisposableStack()
+  lent.defer(lend('document', document))
+  lent.defer(frames(queueMicrotask))
+  let posted: string[] = []
+  lent.defer(lend('fetch', (_: unknown, init: { body: URLSearchParams }) => {
+    posted.push(String(init.body))
+    return Promise.resolve(new Response('{}'))
+  }))
+  let vocab = loadVocab([...docDocs, ...idDocs, ...uxDocs, operatorPartWords, {
+    $defs: { entity: { component: true, type: 'object', wire: false } },
+  }])
+  let front = client(vocab, [], { vault: false, wireVault: false })
+  lent.defer(() => front.close())
+  let parts = liveParts(front, SPACE, '/e/{id}')
+  lent.defer(() => parts.close())
+  let root = document.querySelector('main')!
+  parts.fill(root)
+  await until(() => root.querySelector('[name=address]'))
+  let field = root.querySelector('[name=address]') as HTMLInputElement
+  let Event = document.defaultView!.Event
+  field.value = 'ada@example.com'
+  field.dispatchEvent(new Event('input', { bubbles: true }))
+  await until(() =>
+    front.read('.SignIn&.local&*').some((b) =>
+      (b.SignIn as { address?: string }).address == 'ada@example.com'
+    )
+  )
+  await new Promise((done) => setTimeout(done, 20))
+  root.querySelector('form')!.dispatchEvent(
+    new Event('submit', { bubbles: true, cancelable: true }),
+  )
+  await until(() => posted.length)
+  assertEquals(posted, ['address=ada%40example.com'])
+  await until(() => root.querySelector('[name=code]'))
+})

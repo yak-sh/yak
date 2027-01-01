@@ -6,7 +6,7 @@ import { createElement as h, type ReactNode, useEffect, useState } from 'react'
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import { human } from '@yaks/id'
-import type { Frame } from '@yaks/sync'
+import { asksPage, type Frame } from '@yaks/sync'
 import { views as docViews } from '@yaks/doc/views'
 import { type HostRegistry, Registry } from '@yaks/react'
 import { render } from '@yaks/react/draw'
@@ -195,7 +195,10 @@ export let liveParts = (
     vocab: front.vocab,
     front: {
       mutate: (bundles) => front.mutate(bundles),
-      watch: (query) => front.watch(partLine(space, query)),
+      // what the page alone holds (an unstored part, marked `local{}`) is
+      // asked of the page; the space's store answers the rest
+      watch: (query) =>
+        front.watch(asksPage(query) ? query : partLine(space, query)),
       ent: (eid) => front.ent(eid),
     },
     app: (name) =>
