@@ -182,10 +182,9 @@ and the pricing page hold what each one carries:
   Plus plan (`kept`).
 - **The Pro plan** is $49 per month or $490 per year, since an organization budgets
   by the year (D-412, T-135234). It holds about five times the Plus plan's
-  allowances (50 GB of app data, 250 GB of photos and files, 10,000 emails,
-  5,000,000 request units and 50 compute hours per month, three
-  sandboxes at once) and $35 of AI use per month. It adds the Operator built
-  in, so staff ask by email or chat and
+  allowances (50 GB of app data, 250 GB of photos and files, 10,000 emails
+  and 50 compute hours per month, three sandboxes at once) and $35 of AI use per
+  month. It adds the Operator built in, so staff ask by email or chat and
   yaks.app makes the change, and support.
 
 **Use past the plan** (T-7075; Jeff answered T-131904 "By use, up to a cap the
