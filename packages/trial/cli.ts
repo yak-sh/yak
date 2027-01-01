@@ -1074,6 +1074,11 @@ export let commands: CliCommand[] = [{
         description:
           'the subscription account a behavior round asks on, by its directory name (.claude-teams-jeff); it stops when that account has no room (default: the one with the most room)',
       },
+      force: {
+        type: 'boolean',
+        description:
+          "a person is waiting on this: run now, even when every account is over its weekly pace. For a person, or the operator's session talking with one; a session started this way runs its rounds so without it, and from any other session it changes nothing. It still never runs past a weekly or five-hour limit or spends credits",
+      },
     },
   },
   positional: ['round'],
@@ -1083,13 +1088,17 @@ export let commands: CliCommand[] = [{
     let eid = await find(host.graph, String(args.round))
     let { behaviorOf } = await import('./behavior.ts')
     let [round] = await host.graph.get([eid], ['round'])
+    let { waitedOn } = await import('@yaks/session/who')
+    let realtime = await waitedOn(host.graph, context.via, args.force === true)
     let asking = behaviorOf(round)
       ? (await import('./behavior-run.ts')).fixtureAsking(host, {
         account: args.account == null ? undefined : String(args.account),
+        realtime,
       })
       : undefined
     let ran = await run(host.graph, eid, {
       asking,
+      realtime,
       cap: Number(args.cap),
       jobs: args.jobs == null ? undefined : Number(args.jobs),
       passes: passesOf(args),

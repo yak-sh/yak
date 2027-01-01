@@ -675,7 +675,7 @@ let ended = async (g: Graph, session: Eid): Promise<Said | undefined> => {
  */
 export let sessions = (
   g: Graph,
-  o: Pick<Opts, 'pause' | 'signal' | 'mint'> = {},
+  o: Pick<Opts, 'pause' | 'signal' | 'mint' | 'realtime'> = {},
 ): Asking => {
   let mint = o.mint ?? (() => crypto.randomUUID() as string)
   let pause = o.pause ?? (() => new Promise((go) => setTimeout(go, 1000)))
@@ -700,7 +700,7 @@ export let sessions = (
           entity: { eid: mint() },
           entry: { session },
           content: { body: c.text },
-          using: c.using,
+          using: o.realtime ? { ...c.using, realtime: true } : c.using,
           sending: { tools: [] },
         },
         { entity: { eid: c.row }, [c.comp]: { session } },
@@ -831,6 +831,9 @@ export type Opts = {
   /** with the default `asking`: mints a session's and an entry's eid
    * (default a uuid) */
   mint?: () => Eid
+  /** with the default `asking`: a person waits on this run, so its sessions
+   * start over weekly pace (`using.realtime`) */
+  realtime?: boolean
 }
 
 /** What a run did: calls asked, rows returned, calls that came back with

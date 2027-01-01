@@ -338,6 +338,12 @@ yak trial tally my-round
 its directory (`.claude-teams-jeff`). When that account has no room, the run
 stops and leaves the rest owed.
 
+A round waits for an account 10 points under its weekly pace, as all automatic
+work does. `--force` says a person is waiting on it, so it runs over pace, on
+the terms of a forced `session_spawn`: it is for a person or the operator's
+session, and it never passes a plan's limit or spends credits. A session that
+was itself started that way runs its rounds so without the flag.
+
 Choose a fresh round key for a new measurement. A second run of the same round
 picks up its pending attempts. Reuse the case keys to keep the fixtures and
 expectations fixed, and use new variant keys for changed text.

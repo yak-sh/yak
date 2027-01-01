@@ -8,7 +8,7 @@ import { ram } from '@yaks/ram'
 import { ids } from '@yaks/id/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { sessionDoc } from './comp.ts'
-import { humanCaller, sessionFor, speaking } from './who.ts'
+import { humanCaller, sessionFor, speaking, waitedOn } from './who.ts'
 import { sessions } from './plugin.ts'
 
 let spine: VocabDoc = {
@@ -87,6 +87,30 @@ test('caller identity distinguishes another agent from the transcript itself', a
 
 test('an id that names no run is refused, never taken for a name', async () => {
   await assertRejects(() => found('S-404'), Refused, 'S-404 names nothing')
+})
+
+let waits = graph({ storage: ram(vocab), vocab })
+await waits.apply([
+  { entity: { eid: 'live' }, session: { operator: true } },
+  ...[['urgent', true], ['plain', false]].flatMap(([eid, realtime]) => [
+    { entity: { eid: String(eid) }, session: {} },
+    {
+      entity: { eid: `${eid}-asked` },
+      entry: { session: String(eid), seq: 1 },
+      using: { realtime },
+    },
+  ]),
+], { trusted: true })
+
+test('a person waits on what they or the operator force, and on what realtime work runs', async () => {
+  let said = (force: boolean) =>
+    Promise.all(
+      [undefined, 'live', 'urgent', 'plain', 'unknown'].map((via) =>
+        waitedOn(waits, via, force)
+      ),
+    )
+  assertEquals(await said(true), [true, true, true, false, false])
+  assertEquals(await said(false), [false, false, true, false, false])
 })
 
 // Runs of every kind, and the actor each works as.

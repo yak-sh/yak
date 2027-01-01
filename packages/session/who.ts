@@ -233,6 +233,28 @@ export let actorOf = async (
 }
 
 /**
+ * Whether a person waits on what a command run by `via` starts, so it may run
+ * on an account over its weekly pace (`using.realtime`). A person, or the
+ * operator's live session talking with one, says so with `force`. A session
+ * itself started as realtime is waited on, and so is what it runs. Any other
+ * session's `force` changes nothing.
+ */
+export let waitedOn = async (
+  g: Pick<Graph, 'address' | 'get' | 'read'>,
+  via: string | undefined,
+  force = false,
+): Promise<boolean> => {
+  if (!via) return force
+  let s = await sessionFor(g, via, [`${SESSION}.operator`])
+  if (!s) return false
+  if ((s[SESSION] as Comp | undefined)?.operator === true) return force
+  let [asked] = await g.read(
+    line`.entry.session=${s.entity.eid} .using .order=-entry.seq .limit=1 .fields=using`,
+  )
+  return (asked?.using as Comp | undefined)?.realtime === true
+}
+
+/**
  * The actor a transcript writes as: `by` the actor it works as
  * ({@link actorOf}), the identity that survives a `/clear`, and `via` the run
  * itself. A session that works as nobody leaves `by` unsaid rather than

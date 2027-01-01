@@ -2,6 +2,7 @@
 // attempt. Only the model provider is lent by the host.
 import { compose, type Host } from '@yaks/cli/host'
 import type { Bundle, Comp } from '@yaks/graph'
+import { identityEid } from '@yaks/graph/identity'
 import { agent } from '@yaks/harness'
 import { here, hosted } from '@yaks/harness/local'
 import {
@@ -73,15 +74,19 @@ export let attempt: (o: Attempt) => Promise<Said> = attempting({
 
 /** A model that asks only on the account in `home`. Each request is signed
  * again, and where that account has no room the request fails as one that may
- * pass, so its attempt stays owed and never moves to another account. */
+ * pass, so its attempt stays owed and never moves to another account. Work a
+ * person waits on (`realtime`) goes on there over its weekly pace. */
 export let pinned = (
   model: Model,
   home: string,
   sign: () => Promise<Signed>,
+  realtime = false,
 ): Model =>
   Object.assign(async (req: Parameters<Model>[0]) => {
     let signed = await sign()
-    if (signed.spent || signed.over || signed.home != home) {
+    if (
+      signed.spent || signed.over && !realtime || signed.home != home
+    ) {
       throw new ModelError(
         'limit',
         `${home} has no room${signed.spent ? `: ${signed.spent}` : ''}`,
@@ -91,18 +96,44 @@ export let pinned = (
     return await model({ ...req, account: home })
   }, { toolSearch: model.toolSearch })
 
+/** A model a person waits on: each request is signed by `sign`, which finds
+ * room over weekly pace, and asked on the plan's own transport (`plan`), which
+ * spends no credits. Where `sign` names no account, `model` is asked as it
+ * is. */
+export let waited = (
+  model: Model,
+  plan: Model,
+  sign: () => Promise<Signed>,
+): Model =>
+  Object.assign(async (req: Parameters<Model>[0]) => {
+    let { spent, home } = await sign()
+    if (spent) throw new ModelError('limit', spent, {})
+    return await (home ? plan({ ...req, account: home }) : model(req))
+  }, { toolSearch: plan.toolSearch })
+
 /** The model `provider` lends, asked only on `account` (its directory's name)
- * where one is named. */
+ * where one is named, and over weekly pace where a person waits on it
+ * (`realtime`). */
 export let lentOn = async (
   host: Host,
   lent: Awaited<ReturnType<typeof here>>['lent'],
   provider: string,
   name: string,
   account?: string,
+  realtime = false,
 ): Promise<Model | undefined> => {
   let model = lent.providers?.[provider]
-  if (!model || !account) return model
+  if (!model || !account && !realtime) return model
   let subscription = model.subscription
+  if (!account) {
+    if (!subscription || !lent.account) return model
+    let using = {
+      provider: identityEid('provider', [provider]),
+      model: name,
+      realtime,
+    }
+    return waited(model, subscription.model, () => lent.account!(using))
+  }
   if (!subscription) {
     throw new CallError(
       'account',
@@ -128,11 +159,13 @@ export let lentOn = async (
     provider: comp(row, 'account').provider,
     model: name,
     account: row.entity.eid,
+    ...realtime ? { realtime } : {},
   }
   return pinned(
     subscription.model,
     String(comp(row, 'account').home),
     () => lent.account!(using),
+    realtime,
   )
 }
 
@@ -160,7 +193,7 @@ let most = (instructions: string, text: string, spec: Behavior): Usage => {
 
 export let fixtureAsking = (
   host: Host,
-  opts: { account?: string } = {},
+  opts: { account?: string; realtime?: boolean } = {},
 ): Asking & { close: () => Promise<void> } => {
   let providers: ReturnType<typeof here> | undefined
   let modelOf = async (provider: string, name: string) =>
@@ -170,6 +203,7 @@ export let fixtureAsking = (
       provider,
       name,
       opts.account,
+      opts.realtime,
     )
   let modelRow = async (call: Call) =>
     (await host.graph.get([String(call.using.model)], ['model', 'price']))[0]
