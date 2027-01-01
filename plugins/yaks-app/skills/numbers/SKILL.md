@@ -50,9 +50,11 @@ check one number, pass its E.164 number from that list, not one on offer from
 a softphone uses to make and take calls on a local number.
 
 A toll-free number has no softphone sign-in and makes no calls. Someone who
-calls it hears one short greeting, with the name of the space's public front
-page when it has one, and the call ends. Nothing rings and nothing is recorded.
-A new number starts answering within the hour after it is bought.
+calls a number its space holds is answered by the space's Operator, as a text to
+it is, and the minutes are charged to the space. A number on an app, in the
+shared pool, or not yet assigned hears one short greeting, with the name of the
+space's public front page when it has one, and the call ends. Nothing rings. A
+new number starts answering within the hour after it is bought.
 
 A person can also connect a number they already have, from their own voip.ms
 account, on the connections page, and their Operator texts from it. yaks.app

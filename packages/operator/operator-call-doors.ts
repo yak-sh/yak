@@ -5,6 +5,7 @@
 // ticket to the space's object (operator-calls.ts `answering`). The provider
 // opens the stream with nothing but that ticket, and again after a restart.
 import type { Ring } from '@yaks/phone'
+import type { Phone } from '@yaks/phone/plugin'
 import type { Space } from '@yaks/platform/directory-types'
 import { publicName } from '@yaks/identity/space-name'
 import { apex } from '@yaks/platform/host'
@@ -17,6 +18,7 @@ import { defect } from '@yaks/workerd/defects'
 import type { Ticket } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
 import { carried } from './operator-kernel-marks.ts'
+import { personWearing } from './operator-phoned.ts'
 import { SPACE } from './operator-seat.ts'
 
 let CALL = { request: 'operator call' }
@@ -60,6 +62,46 @@ export let greeting = (name: string | null): string =>
   `Hello${name ? `, you have reached ${name}` : ''}. ` +
   "We can't take calls at this number yet. Goodbye."
 
+// A call to a number its space wears is answered for that space's Operator, as
+// a text to it is (operator-text-arrivals.ts `arrived`): the caller is the
+// person wearing their number, and the call's minutes are charged to the
+// space when its stream opens (operator-calls.ts `calling`).
+let spaceRang = async (
+  host: CallsHost,
+  via: string,
+  own: Phone | undefined,
+  space: Space,
+  ring: Ring,
+): Promise<unknown> => {
+  let caller = own?.caller?.()
+  if (!caller) return
+  let env = await host.keyed()
+  let dir = host.directory()
+  let person = await personWearing(dir, host.meta(), ring.from)
+  let [name, settings] = await Promise.all([
+    dir.nameAt(person),
+    host.settings(space, person),
+  ])
+  let voiced = setupOf(onHere(env), settings).provider
+  if (await paused(env, voiced)) return await caller.reject(ring.id)
+  let ticket: Ticket = {
+    space: space.eid,
+    person,
+    call: ring.id,
+    from: ring.from,
+    to: ring.to,
+    via,
+    at: Date.now(),
+    first: name?.trim().split(/\s+/)[0] || undefined,
+    ...ring.attested ? { attested: true } : {},
+  }
+  let sealed = await seal('call', ticket, secretOf(host))
+  await caller.answer(
+    ring.id,
+    `wss://${apex(host.env)}/${via}/stream?call=${encodeURIComponent(sealed)}`,
+  )
+}
+
 /**
  * A call rang on `via`'s webhook. One to the platform's number from someone
  * it reaches is answered with its audio streamed to `/<via>/stream`; one from
@@ -80,6 +122,8 @@ export let rang = async (
   let phone = await host.phoneAt()
   if (held && !await host.platformAt(ring.to, phone)) {
     let own = await host.phoneAt({ via })
+    let space = await host.directory().textSpace(ring.to)
+    if (space) return await spaceRang(host, via, own, space, ring)
     let name = await publicName(host.directory(), held.space)
     return await own?.caller?.().greet(ring.id, greeting(name))
   }

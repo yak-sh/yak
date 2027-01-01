@@ -3,7 +3,6 @@
 // Operator sends is ./operator-texts.ts's.
 import { costOf } from '@yaks/billing/text-spend'
 import { bodyOf, type Put } from '@yaks/blob'
-import { derivedEid } from '@yaks/graph/identity'
 import { writes } from '@yaks/member'
 import { call, CallFailed } from '@yaks/outside'
 import {
@@ -26,9 +25,10 @@ import type { Phone } from '@yaks/phone/plugin'
 import type { Directory } from '@yaks/platform/directory-client'
 import type { App, Space } from '@yaks/platform/directory-types'
 import { named } from '@yaks/session/turn'
-import { KERNEL, type Meta } from '@yaks/store/meta'
+import type { Meta } from '@yaks/store/meta'
 import { caught, defect, observer } from '@yaks/workerd/defects'
 import { requestId } from './operator-letters.ts'
+import { personWearing } from './operator-phoned.ts'
 import type { KernelAsk } from './operator-seat.ts'
 import { REPLIES } from './operator-text-words.ts'
 
@@ -170,15 +170,8 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
    * no space; texting the platform's number signs them up as it would anyone
    * (`arrived`).
    */
-  let phonedIn = async (env: E, number: string) => {
-    let known = await host.directory(env).phoned(number)
-    if (known) return known
-    let person = derivedEid('phoned|' + number)
-    await host.meta(env).apply([
-      { entity: { eid: person }, person: {}, phone: { number } },
-    ], KERNEL)
-    return person
-  }
+  let phonedIn = (env: E, number: string) =>
+    personWearing(host.directory(env), host.meta(env), number)
 
   // A missing picture never takes the words or the other pictures with it. A
   // picture's type is its provider's word, else the file's own (voip.ms names

@@ -314,9 +314,9 @@ let unworn = async (host: Carrying, number: string) => {
 let where = (space: Spaced, apps: Apped[], line: PhoneLine) => {
   let app = apps.find((a) => a.phone == line.number)
   return app
-    ? `texts for ${space.slug}/${app.slug}`
+    ? `texts for ${space.slug}/${app.slug}, and calls hear one greeting`
     : space.sender?.number == line.number
-    ? `texts for ${space.slug}`
+    ? `texts for ${space.slug}, and calls to its Operator`
     : line.pool
     ? "in yaks.app's shared pool"
     : 'not assigned yet'
