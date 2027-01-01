@@ -43,6 +43,15 @@ let lend = async (bindings: Partial<Env>, prepare?: (env: Env) => void) => {
   })
 }
 
+// What the kernel reported since the case began, a line each, so a case that
+// expects nothing says what it heard within the lines a failure is cut to.
+let failures = () =>
+  k.reported.filter((row) => row.error).map(({ error, exception }) => {
+    let { fault, level, tags } = error as Record<string, unknown>
+    let { type, value } = (exception ?? {}) as Record<string, unknown>
+    return JSON.stringify({ type, value, fault, level, tags })
+  })
+
 // Each case's own person and space, seeded as the file loads, with an app
 // named site where the case works on one.
 let seeded = async (apps: Record<string, string[]>) => {
@@ -395,7 +404,7 @@ test('a draft preview handle opens its page again after a restart cuts the brows
     let saved = await assertRejects(read, Error, summary)
     assertStringIncludes(saved.message, detail)
     assertEquals(visits, 2)
-    assertEquals(k.reported.some((row) => row.error), false)
+    assertEquals(failures(), [])
   } finally {
     cut.resolve()
   }
@@ -1053,7 +1062,7 @@ test('a first draft preview sets up its branch while the draft compiles, and its
     let preview = await result
     assertStringIncludes(String(preview.value?.url), '/site/~')
     assertEquals(builds, 1)
-    assertEquals(k.reported.some((row) => row.error), false)
+    assertEquals(failures(), [])
     assertEquals(
       timings.some((t) => t.includes('tool_compiler_install;dur=17')),
       true,
@@ -1203,7 +1212,7 @@ test('a sandbox command handle recovers its process without launching it twice',
     })
     assertStringIncludes(answer.text, 'exited 0\nkept output')
     assertEquals(ran.filter((line) => line == cmd), [cmd])
-    assertEquals(k.reported.some((row) => row.error), false)
+    assertEquals(failures(), [])
   } finally {
     release.resolve()
   }
@@ -1504,7 +1513,7 @@ test('a private preview link reports preparation while draft files build', async
       assertStringIncludes(await failed.text(), errors[0])
     }
     assertEquals(builds, 2)
-    assertEquals(k.reported.some((row) => row.error), false)
+    assertEquals(failures(), [])
   } finally {
     compiled.resolve()
   }
