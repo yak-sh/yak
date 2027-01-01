@@ -22,6 +22,7 @@ import {
   useState,
 } from 'react'
 import type { Bundle } from '@yaks/graph'
+import { Markdown } from '@yaks/markdown'
 import { parse } from '@yaks/query/core'
 import type { ComponentRenderer } from '@yaks/react'
 import { actions } from '@yaks/render'
@@ -165,7 +166,7 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
         { role: 'status', 'data-approval-status': '' },
         now?.status ?? ((b.cancelled && settledWhy(b)) || CARD[state]),
       ),
-      empty: true,
+      empty: !(waiting && a.terms),
       actions: waiting && actions(views, b).map((action) =>
         h(Card.Action, {
           key: action.name,
@@ -177,6 +178,7 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
         }, action.label)
       ),
     },
+    waiting && a.terms ? h(Markdown, { source: a.terms }) : null,
     h(
       ErrorNotice.Slot,
       null,

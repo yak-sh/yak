@@ -12,13 +12,16 @@ export let CHOICE = { approve: 'Approve', decline: 'Decline' }
 /** An approval as what it asks of its person, a decision assigned to them
  * in the space: Needs you in their Updates and alerted the way they chose
  * (operator-alerting.ts), answered by Approve or Decline from any of them. */
-export let asking = (a: Pick<Approval, 'person' | 'say'>, space: string) => ({
+export let asking = (
+  a: Pick<Approval, 'person' | 'say' | 'terms'>,
+  space: string,
+) => ({
   task: {},
   doc: { title: `${a.say}?` },
   decision: {
     question: `${a.say}?`,
     choices: [
-      { label: CHOICE.approve, description: 'Do it now.' },
+      { label: CHOICE.approve, description: a.terms ?? 'Do it now.' },
       { label: CHOICE.decline, description: "Don't do it." },
     ],
   },
@@ -87,6 +90,8 @@ export type Approval = {
   args: Args
   /** what it does, in the person's words */
   say: string
+  /** what approving it agrees to, as Markdown shown beside Approve */
+  terms?: string
   /** where the link was texted; absent where the person approves on its
    * card in their chat or on a link in the Operator's answer, which only
    * they, signed in, open */
@@ -130,5 +135,14 @@ export let sameAct = (a: Approval, b: Approval): boolean =>
  * which the seal's mac keeps anyone from choosing. */
 export let digestOf = (a: Approval): string =>
   sha256(
-    sorted([a.person, a.session, a.tool, a.args, a.say, a.number, a.expires]),
+    sorted([
+      a.person,
+      a.session,
+      a.tool,
+      a.args,
+      a.say,
+      a.number,
+      a.expires,
+      ...a.terms ? [a.terms] : [],
+    ]),
   ).slice(0, 32)

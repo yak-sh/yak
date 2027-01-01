@@ -10,8 +10,8 @@ guide:
   description: >-
     Add a resumable photo-folder drop zone and a live face tagger to an app.
     Install the photo import workflow with detection, portrait crops and
-    optional indexing. Enable recognition in the space's Settings after
-    agreeing to its terms. Confirm suggested people and fill portraits
+    optional indexing. Ask a space owner to approve face recognition
+    and its terms. Confirm suggested people and fill portraits
     using the app's existing person records. Show a live camera preview
     and stored photos through WebGL photo filters (Warm, Vintage, B&W,
     adjustable strength) with @yaks/photo-filter, keeping the original
@@ -78,8 +78,11 @@ view closes.
 ## Recognition and consent
 
 Detection and portrait crops are available in every space. Recognition is off
-until a space owner enables face recognition and accepts the terms in space
-Settings. Before processing photos for recognition, obtain and document any
+until a space owner approves it. When an app first needs to match faces, call
+`space_set(face_recognition: true)` alone: it changes nothing yet, and asks an
+owner to approve it, with the terms beside Approve. `face_recognition: false`
+turns it off and deletes the face templates, as does **Turn off** on the space's
+settings page. Before processing photos for recognition, obtain and document any
 required notices, permissions and releases.
 [Terms of service](https://yaks.app/terms#face-recognition)
 

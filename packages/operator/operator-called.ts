@@ -42,6 +42,7 @@ let ASKED = new Set([
   'connection_limit',
   'integration_set',
   'integration_publish',
+  'space_set',
 ])
 let READS = new Set(['conversation_read', 'conversation_recent'])
 let TALKS = new Set(['conversation_start', 'conversation_send'])

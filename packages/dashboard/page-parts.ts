@@ -352,13 +352,6 @@ export let addressBox = (
     h(At.End, null, `.${apex}`),
   )
 
-/** What changing an address does, said on both cards that change it: the
- * apps go along, and the old address redirects only until somebody else
- * takes the name, which is free the moment it is left (D-131924). */
-export let MOVES = 'You can change it at any time. Every app moves with it, ' +
-  'and the old address sends people to the new one until someone else ' +
-  'takes that name.'
-
 /** Deploying by dropping a file (T-34230): the one door on this platform that
  * makes an app with no assistant in the room. A file Field (@yaks/ui/Field) and
  * the name the app lives at, one plain form that posts to `/deploy`

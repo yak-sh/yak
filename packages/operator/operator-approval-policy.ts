@@ -16,6 +16,7 @@ import { possessive } from '@yaks/text'
 import type { Entrant } from './operator-beyond.ts'
 import { refuse, text } from '@yaks/tools/arguments'
 import { CallError } from '@yaks/tools/errors'
+import { RECOGNITION_SAYS } from '@yaks/face/terms'
 
 export type Needed = (tool: string) => Need | undefined
 
@@ -130,6 +131,8 @@ let widening = (tool: string, args: Args): Widening | undefined => {
 type Escalation = string | {
   say: string
   args?: Args
+  /** what approving it agrees to, shown beside Approve */
+  terms?: string
   note?: string
   /** what the call must say before it can be asked, refused where it is */
   lacking?: string
@@ -287,6 +290,20 @@ export let ESCALATING: Record<
       say: capital(said) +
         (on.length ? ', leaving any email it has elsewhere as it is' : ''),
       always: true,
+    }
+  },
+  // Turning on face recognition is an owner's consent to its terms (T-12960),
+  // asked when an app first needs it; no page offers it.
+  space_set: (a, { place }) => {
+    if (a.face_recognition !== true && a.face_recognition !== 'true') return
+    let { space, face_recognition: _, ...rest } = a
+    return {
+      say: `Turn on face recognition in ${space ?? place ?? 'the space'}`,
+      terms: RECOGNITION_SAYS,
+      always: true,
+      ...Object.values(rest).some((v) => v != null)
+        ? { lacking: 'Pass face_recognition: true in a call of its own.' }
+        : {},
     }
   },
   service_connect: (a) => `Connect the service ${a.service} to ${a.app}`,
@@ -492,6 +509,7 @@ export let confirming = (
       need: needOf(t),
       args: call.args ?? args,
       say: call.say + using,
+      ...call.terms ? { terms: call.terms } : {},
       ...of ? { of } : {},
     })
   }

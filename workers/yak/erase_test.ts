@@ -260,9 +260,13 @@ test('a space in the trash is told what stops, not what is destroyed', () => {
   let said = keeping(d).join('\n')
   assertStringIncludes(
     said,
-    'The Shop (https://shoplab.yaks.app/shop/) stops answering',
+    'The Shop stops answering. Everything is kept for 30 days.',
   )
-  assertStringIncludes(said, 'everything it has saved are kept')
+  // However many apps there are, they are one line.
+  assertEquals(
+    keeping({ ...d, apps: [...d.apps, ...d.apps] })[0],
+    `${d.apps.length * 2} apps stop answering. Everything is kept for 30 days.`,
+  )
   assertStringIncludes(said, 'herbusiness.com stops serving until')
   assertStringIncludes(said, "(833) 555-0100 stays the space's, and costs")
   assertStringIncludes(

@@ -41,6 +41,7 @@ export type {
   Stepper,
   Uptake,
 } from '@yaks/platform/directory-client'
+import { RECOGNITION_TERMS } from '@yaks/face/terms'
 import type { Walk } from '@yaks/platform/platform-helpers'
 export type { Walk } from '@yaks/platform/platform-helpers'
 import {
@@ -2494,6 +2495,21 @@ export let directoryRows = (rows: {
         entities: [{
           entity: { eid: space.eid },
           badge_hidden: hidden ? {} : null,
+        }],
+      }, headers)
+      return (await self.at(space.eid))!
+    },
+    recognize: async (
+      space: Space,
+      by: string | null,
+      headers: Record<string, string>,
+    ): Promise<Space> => {
+      await self.apply({
+        entities: [{
+          entity: { eid: space.eid },
+          face_recognition: by
+            ? { by, at: new Date().toISOString(), terms: RECOGNITION_TERMS }
+            : null,
         }],
       }, headers)
       return (await self.at(space.eid))!

@@ -33,6 +33,8 @@ export type SpaceReach = {
     | 'nameAt'
     | 'owners'
     | 'read'
+    | 'recognition'
+    | 'recognize'
     | 'rename'
     | 'role'
     | 'space'
@@ -45,6 +47,11 @@ export type SpaceReach = {
   >
   own: (args: Comp) => Promise<Seat>
   bin: (args: Comp) => Promise<Seat>
+  /** the call is one its person approved, run as whoever approved it */
+  approved: boolean
+  /** file the call with the space's Operator, which asks an owner to approve
+   * it, and answer what it said; absent where no Operator asks */
+  ask?: (space: Space, tool: string, args: Comp) => Promise<string>
   minted: (eid: string) => Promise<Space>
   reported: (space: Space | undefined) => void
   attachment: Reach['attachment']

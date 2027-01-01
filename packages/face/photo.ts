@@ -84,5 +84,6 @@ export let off = (): CallError =>
   new CallError(
     'disabled',
     'Face recognition is off for this space',
-    "A space owner turns it on in the space's settings, under Face recognition.",
+    'space_set(face_recognition: true) asks a space owner to approve turning ' +
+      'it on, with its terms.',
   )

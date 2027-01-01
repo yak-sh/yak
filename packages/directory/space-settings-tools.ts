@@ -4,7 +4,7 @@ import { commandRef, refusalWords } from '@yaks/tools/errors'
 import type { Runs } from '@yaks/graph/tools'
 import { saying } from '@yaks/tools/value'
 import type { SpaceReach } from './space-mutations-tools.ts'
-import { refuse, text } from '@yaks/tools/arguments'
+import { flag, refuse, text } from '@yaks/tools/arguments'
 import {
   forgotten,
   freshSpace,
@@ -16,6 +16,7 @@ import { vouched, type Who } from '@yaks/platform/caller'
 import type { Space } from '@yaks/platform/directory-types'
 import { mailFrom, spaceHost, subdomainMail } from '@yaks/platform/host'
 import { VISITOR_CALLS, VISITORS } from '@yaks/billing/meter'
+import { RECOGNITION_TERMS } from '@yaks/face/terms'
 import { paid as paying } from '@yaks/platform/plans'
 import { extraSaid, tooManySpaces } from '@yaks/billing/standing'
 import { logoAt, logoBase64 } from '@yaks/blob/space-logo'
@@ -101,8 +102,60 @@ let create = async (reach: SpaceReach, args: Comp) => {
   }
 }
 
+// Turning face recognition on is an owner's consent to its terms, so it runs
+// only as an approval they gave (@yaks/operator/operator-approval-policy),
+// which shows them, and is recorded as theirs.
+let recognize = async (
+  reach: SpaceReach,
+  space: Space,
+  who: Who,
+  args: Comp,
+) => {
+  if (ALONE.some((name) => args[name] != null)) {
+    throw refuse(
+      'arguments',
+      'pass face_recognition: true in a call of its own: an owner approves it',
+    )
+  }
+  if ((await reach.dir.recognition(space.eid))?.terms == RECOGNITION_TERMS) {
+    return { text: `face recognition is already on in ${space.slug}`, space }
+  }
+  if (who.administrative || !who.person) {
+    throw refuse('access', 'Only a space owner can turn on face recognition.')
+  }
+  if (!reach.approved) {
+    if (reach.ask) {
+      return { text: await reach.ask(space, 'space_set', args), space }
+    }
+    throw refuse('approval', "Face recognition waits for its owner's yes.")
+  }
+  return {
+    text: `face recognition is on in ${space.slug}`,
+    space: await reach.dir.recognize(space, who.person, vouched(who)),
+  }
+}
+
+// What space_set changes beside face recognition.
+let ALONE = [
+  'slug',
+  'title',
+  'forget',
+  'visitors',
+  'visitor_calls',
+  'logo',
+  'logo_base64',
+  'public_name',
+  'byline',
+  'badge',
+  'files_extra',
+]
+
 let set = async (reach: SpaceReach, args: Comp) => {
   let { space, who } = await reach.own(args)
+  let faces = args.face_recognition == null
+    ? null
+    : flag(args.face_recognition, 'face_recognition')
+  if (faces) return await recognize(reach, space, who, args)
   let logo = await logoSent(reach.attachment, space, args, who)
   let to = args.slug == null ? null : freshSpace(args.slug, 'slug')
   let title = args.title == null ? null : titled(args.title)
@@ -126,12 +179,13 @@ let set = async (reach: SpaceReach, args: Comp) => {
   if (
     to == null && title == null && drop == null && !welcoming &&
     logo === undefined && publicName == null && byline == null &&
-    badge == null && extra == null
+    badge == null && extra == null && faces == null
   ) {
     throw refuse(
       'arguments',
       'nothing to change: pass slug, title, forget, visitors, ' +
-        'visitor_calls, logo, public_name, byline, badge, or files_extra',
+        'visitor_calls, logo, public_name, byline, badge, files_extra, or ' +
+        'face_recognition',
     )
   }
   let moving = to != null && to != space.slug
@@ -171,6 +225,9 @@ let set = async (reach: SpaceReach, args: Comp) => {
   }
   if (badge != null && paying(now.tier) && !badge != !!now.badgeHidden) {
     now = await reach.dir.hideBadge(now, !badge, vouched(who))
+  }
+  if (faces == false && now.faceRecognition) {
+    now = await reach.dir.recognize(now, null, vouched(who))
   }
   if (extra != null && extra != (now.extraFiles ?? 0)) {
     now = await reach.dir.storesMore(now, extra, vouched(who))
@@ -228,6 +285,10 @@ let set = async (reach: SpaceReach, args: Comp) => {
         : badge
         ? ' — the badge is on for apps at yaks.app addresses'
         : ' — the badge is off') +
+      (faces == null
+        ? ''
+        : ' — face recognition is off, and the face templates it kept are ' +
+          'deleted') +
       (extra == null ? '' : ` — ${
         extraSaid(now) ??
           (extra && !paying(now.tier)

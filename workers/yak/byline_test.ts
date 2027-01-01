@@ -1,8 +1,7 @@
 // A paid space's line at the foot of its pages, "Website by yaks.app"
 // (@yaks/serving/woven `bylineOf`): off unless its owner turns it on, with
-// space_set or on the Settings page.
+// space_set. Settings say when it is on.
 import { equal, ok, test } from '@yaks/testing'
-import { parseHTML } from 'linkedom'
 import { connector, fresh, seed, spaceAct } from './probe.ts'
 import { stamp } from './directory.ts'
 import type { Env } from './env.ts'
@@ -19,7 +18,7 @@ let settings = () =>
     headers: { cookie: them.cookie },
   })
 
-test('an owner turns the line on with space_set or in Settings, which offers it on a paid plan alone', async () => {
+test('an owner turns the line on with space_set, and Settings say so on a paid plan alone', async () => {
   equal(await on(), false)
   ok(!(await (await settings()).text()).includes('Website by yaks.app'))
   ok(
@@ -31,13 +30,7 @@ test('an owner turns the line on with space_set or in Settings, which offers it 
   await stamp(env, { entities: [{ entity: { eid }, plan: { tier: 'pro' } }] })
   let page = await (await settings()).text()
   ok(page.includes('Website by yaks.app'))
-  ok(
-    parseHTML(page).document.querySelector(
-      'input[name=byline][value=on][checked]',
-    ),
-  )
-  // Settings' Save bar writes the box as ticked or not: unticked, the line
-  // comes off; ticked, back on; saved again unchanged, it stays.
+  // A tab drawn while Settings had the box still writes it.
   let save = async (set: Record<string, unknown>, after: boolean) => {
     let saved = await spaceAct(k, them, eid, { spaceSettings: set })
     equal(saved.status, 200, await saved.text())
@@ -59,22 +52,20 @@ test('the badge switch belongs to the paid space and is on by default', async ()
       headers: { cookie: them.cookie },
     })
     equal(page.status, 200)
-    return parseHTML(await page.text()).document.querySelector(
-      'input[name=badge][type=checkbox]',
-    )
+    return (await page.text()).includes('show the Made with yaks.app badge')
   }
-  equal(await read(), null)
+  equal(await read(), true)
   let save = (badge: boolean) =>
     spaceAct(k, them, eid, { spaceSettings: { badge } })
   equal((await save(false)).status, 200)
   ok(!(await k.dir.at(eid))?.badgeHidden)
 
   await stamp(env, { entities: [{ entity: { eid }, plan: { tier: 'plus' } }] })
-  equal((await read())?.hasAttribute('checked'), true)
+  equal(await read(), true)
   equal((await save(false)).status, 200)
-  equal((await read())?.hasAttribute('checked'), false)
+  equal(await read(), false)
   ok((await k.dir.at(eid))?.badgeHidden)
   equal((await save(true)).status, 200)
-  equal((await read())?.hasAttribute('checked'), true)
+  equal(await read(), true)
   ok(!(await k.dir.at(eid))?.badgeHidden)
 })

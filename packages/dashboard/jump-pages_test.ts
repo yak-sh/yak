@@ -3,6 +3,7 @@ import { listed, ranked } from '@yaks/ux/jump'
 import { parseHTML } from 'linkedom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { pageDestinations } from './jump-pages.ts'
+import { settingsMenu } from './space-pages-view.ts'
 import { friendsView } from '@yaks/friends/friends-view'
 import { page as people } from '../member/people_fixture_test.ts'
 import { page as space, spaceView } from './space-pages_fixture_test.ts'
@@ -67,7 +68,9 @@ let pages: Record<string, string> = {
     friendsView({ person: 'ada' }, account),
   ),
   '/manage/ada/people': people().root.outerHTML,
-  '/manage/ada/settings': space().outerHTML,
+  // Deleting the space is in the bar's menu, beside the page.
+  '/manage/ada/settings': space().outerHTML +
+    renderToStaticMarkup(settingsMenu('ada', 'yaks.app')),
   '/manage/ada/domains': space(spaceView('domains')).outerHTML,
 }
 let rendered = new Map(

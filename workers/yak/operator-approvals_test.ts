@@ -5,7 +5,7 @@ import { needed } from './tools.ts'
 // their number (T-1864), or given in the answer where only they, signed in,
 // open it. A call with no transcript is asked, as most cases here are. The link is spent once, never lapses, and is
 // bound to the one act and its arguments.
-import { equal, test, throws } from '@yaks/testing'
+import { equal, match, test, throws } from '@yaks/testing'
 import { assertRejects } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
@@ -325,6 +325,31 @@ test('email at a domain always waits for a yes, and its question says what chang
     'Send email from oak.test and receive email sent to oak.test, leaving any email it has elsewhere as it is',
   )
   equal(await asked({ send: false }), 'Stop sending email from oak.test')
+})
+
+test('face recognition always waits for an owner, with its terms, in a call of its own', async () => {
+  let [set] = confirming([tool('space_set')], ask, { known }, needed)
+  equal(await set.run({ space: 'oak', title: 'Oak' }), 'ran')
+  equal(await set.run({ space: 'oak', face_recognition: false }), 'ran')
+  await throws(
+    () => set.run({ space: 'oak', title: 'Oak', face_recognition: true }),
+    /call of its own/,
+  )
+  await set.run({ space: 'oak', face_recognition: true })
+  match(texts.at(-1)!.words, /^Turn on face recognition in oak\?/)
+  let { approval } = await linked()
+  let [row] = await store.g.get([approval])
+  let { terms } = row.operator_approval as Approval
+  match(terms!, /authorized to act for this space/)
+  equal(
+    (row.decision as { choices: { description: string }[] }).choices[0]
+      .description,
+    terms,
+  )
+  match(
+    renderToString(approvalCard(row)),
+    /authorized to act for this space/,
+  )
 })
 
 test('connection_attach always waits for a yes, and its question names who outside the space it reaches', async () => {

@@ -57,6 +57,8 @@ export type Context<Env> = {
   remote?: boolean
   contentApp?: string
   surface?: 'operator'
+  /** the call is one its person approved (operator-offering.ts `approved`) */
+  approved?: boolean
   reopen?: (fresh?: boolean) => Directory
   own?: ReturnType<typeof import('./operator-holding.ts').holdingOwn>
   proposalReview?: { space: string; app: string; proposal: string }

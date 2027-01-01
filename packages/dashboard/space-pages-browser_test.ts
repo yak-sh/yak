@@ -94,8 +94,6 @@ test('Settings save the space’s settings through the graph, and a new address 
     title: ' Family ',
     space: 'ada',
     home: '',
-    byline: ['', 'on'],
-    badge: [''],
   })
   equal(out, undefined)
   equal(acts(g), [[{
@@ -105,8 +103,6 @@ test('Settings save the space’s settings through the graph, and a new address 
       title: 'Family',
       slug: 'ada',
       home: '',
-      byline: true,
-      badge: false,
     },
   }]])
   let moving = bound({
@@ -139,6 +135,18 @@ test('a space renamed elsewhere is drawn again without a reload', () => {
     root.querySelector<HTMLInputElement>('[name=title]')?.value,
     'Ridge',
   )
+})
+
+test('Turn off writes the space without face recognition', async () => {
+  let { root, g } = bound({
+    rows: held({ s: settings({ faceRecognition: true }) }),
+  })
+  root.querySelector<HTMLElement>('[data-faces-off]')!.click()
+  await tick()
+  equal(acts(g), [[{
+    eid: settingsEid(SPACE),
+    spaceSettings: { space: SPACE, faceRecognition: false },
+  }]])
 })
 
 test('Remove logo writes the space without one', async () => {

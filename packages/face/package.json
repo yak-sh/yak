@@ -24,6 +24,7 @@
     "./recipe": "./recipe.ts",
     "./import": "./import.ts",
     "./host": "./host.ts",
+    "./terms": "./terms.ts",
     "./app-store": "./app-store.ts"
   },
   "runs": {

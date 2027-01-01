@@ -448,6 +448,14 @@ export let decisionRelay = (
         import('./operator-approval-answer.ts'),
         import('./operator-approval-policy.ts'),
       ])
+      let of = String(comp(row, 'approval_ask')?.approval ?? eid)
+      let [held] = of == eid ? [row] : await work.g.get([of])
+      if (comp(held, 'operator_approval')?.terms) {
+        throw refuse(
+          'access',
+          `${named} has terms they agree to by pressing Approve, which shows them. Tell them to press it there.`,
+        )
+      }
       if (!vouching(line!)) {
         throw refuse(
           'access',

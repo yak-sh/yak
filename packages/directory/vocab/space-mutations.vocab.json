@@ -101,6 +101,10 @@
           "type": "boolean",
           "description": "on a paid plan, whether apps at yaks.app addresses show the \"Made with yaks.app\" badge. On by default"
         },
+        "face_recognition": {
+          "type": "boolean",
+          "description": "true to ask an owner to turn on face recognition in the space, once an app needs to match faces; it waits for an owner to approve it with its terms, and goes in a call of its own. Never offer it for photos of children. False turns it off and deletes the face templates it kept"
+        },
         "files_extra": {
           "type": "integer",
           "minimum": 0,

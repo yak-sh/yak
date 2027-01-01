@@ -97,14 +97,6 @@ let settingsFrom = (body: FormData): SettingsWrite => ({
     ? { slug: String(body.get('space')).trim().toLowerCase() }
     : {},
   ...body.has('home') ? { home: String(body.get('home')) } : {},
-  ...body.has('publicName')
-    ? { publicName: body.getAll('publicName').includes('on') }
-    : {},
-  ...body.has('byline') ? { byline: body.getAll('byline').includes('on') } : {},
-  ...body.has('badge') ? { badge: body.getAll('badge').includes('on') } : {},
-  ...body.has('faceRecognition')
-    ? { faceRecognition: body.getAll('faceRecognition').includes('on') }
-    : {},
 })
 
 // Each of a domain's own writes: the form's field naming the domain, the
@@ -256,16 +248,22 @@ export let bindSpace = (
     say(key, said ?? 'Saved.')
   }
   let click = async (e: Event) => {
-    if (!(e.target as Element).closest('[data-unlogo]')) return
-    unsay('logo')
+    let at = e.target as Element
+    let [key, set] = at.closest('[data-unlogo]')
+      ? ['logo', { logo: null }] as const
+      : at.closest('[data-faces-off]')
+      ? ['faces', { faceRecognition: false }] as const
+      : []
+    if (!key) return
+    unsay(key)
     draw()
     try {
       await write([{
         entity: { eid: settingsEid(space) },
-        spaceSettings: { space, logo: null },
+        spaceSettings: { space, ...set },
       }], lost)
     } catch (error) {
-      say('logo', (error as Error).message, true)
+      say(key, (error as Error).message, true)
     }
   }
   let submit = async (e: Event) => {

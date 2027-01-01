@@ -39,6 +39,8 @@ export type Ask = (
     tool: string
     args: Args
     say: string
+    /** what approving it agrees to, shown beside Approve */
+    terms?: string
     need?: Need
     /** the one person who may approve it, whatever anyone's role */
     of?: string
@@ -81,7 +83,7 @@ export type Room = {
  * (operator-private.ts). */
 export let ROOM = { approve: 'approve:', decline: 'decline:' } as const
 
-// Send the approval `eid` that asks `say` to `at.room`, to the person's own
+// Send the approval `eid`, asked in `words`, to `at.room`, to the person's own
 // account there alone, with Approve and Decline: whether it was sent, which
 // it is not where they have no account there linked to them.
 let toRoom = async (
@@ -90,7 +92,7 @@ let toRoom = async (
   space: Space,
   at: At,
   eid: string,
-  say: string,
+  words: string,
 ) => {
   let room = at.room
   if (!room) return false
@@ -107,7 +109,7 @@ let toRoom = async (
     },
   }, {
     eid: id,
-    text: `${say}?`,
+    text: words,
     // A direct room is theirs alone already.
     ...room.server ? { to: mine.account } : {},
     controls: [
@@ -201,7 +203,7 @@ export let asker = (
   text: (number: string, words: string) => Promise<unknown>,
   others?: Others,
 ): Ask =>
-async ({ tool, args, say, need, of }) => {
+async ({ tool, args, say, terms, need, of }) => {
   // Who answers it, by the one rule (operator-route.ts): where the person's
   // role does not allow it and nothing proved who asked, the person first
   // confirms it is theirs, then those whose role allows it are asked.
@@ -215,7 +217,8 @@ async ({ tool, args, say, need, of }) => {
       need,
       person: at.person,
       seats: await others.seats(),
-      private: at.private && tool != 'app_transfer',
+      // Terms are agreed to by the one they bind.
+      private: at.private && tool != 'app_transfer' && !terms,
     })
     : { why: 'identity' as const, approvers: [at.person] }
   if (!approvers.length) {
@@ -230,6 +233,7 @@ async ({ tool, args, say, need, of }) => {
     tool,
     args,
     say,
+    ...terms ? { terms } : {},
     ...first
       ? { then: approvers }
       : why == 'authority'
@@ -263,12 +267,22 @@ async ({ tool, args, say, need, of }) => {
   let link = await host.link(space.eid, eid, digestOf(row))
   // Their own answer by chat or a letter is their tap (`vouching`); a text
   // anyone could send from their number is not.
-  let only = 'Their own answer in their words, by chat or email, also ' +
-    'approves or declines it as the tap does: record it with ' +
-    'decision_relay, and its act runs on Approve. Nothing else carries it ' +
-    'out: not a text, not someone else’s words, nor another call of this tool.'
+  let only = terms
+    ? 'It has terms, shown beside Approve, so only their press of it ' +
+      'carries it out: no message of theirs, nor another call of this tool.'
+    : 'Their own answer in their words, by chat or email, also ' +
+      'approves or declines it as the tap does: record it with ' +
+      'decision_relay, and its act runs on Approve. Nothing else carries it ' +
+      'out: not a text, not someone else’s words, nor another call of this tool.'
   if (
-    !at.chat && !at.number && await toRoom(host, store, space, at, eid, say)
+    !at.chat && !at.number && await toRoom(
+      host,
+      store,
+      space,
+      at,
+      eid,
+      `${say}?${terms ? `\n\n${terms}` : ''}`,
+    )
   ) {
     return `Nothing has happened yet. It waits for them to approve it ` +
       `("${say}"): a message in the room that only they can open, with ` +

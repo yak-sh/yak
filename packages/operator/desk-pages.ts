@@ -63,7 +63,7 @@ import { countsOf } from '@yaks/dashboard/visit-counts'
 import { addressBox, fieldsOf, saving } from '@yaks/dashboard/page-parts'
 import { appsNew } from '@yaks/dashboard/space-apps-view'
 import { domainsNew } from '@yaks/domains/pages'
-import { spaceSearch } from '@yaks/dashboard/space-pages-view'
+import { settingsMenu, spaceSearch } from '@yaks/dashboard/space-pages-view'
 import {
   peopleContent,
   peopleNew,
@@ -644,6 +644,8 @@ export let deskPages = (host: DeskHost): Desk => {
             h(Icon, { of: icons['message-circle'] }),
             'Open chat',
           )
+          : view == 'settings' && !inspection
+          ? settingsMenu(at.space, apex(env))
           : makes && !inspection
           ? h(Toolbar.New, makes)
           : undefined,

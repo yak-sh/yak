@@ -370,6 +370,7 @@
     "@yaks/embedding": "0.2.43",
     "@yaks/esbuild": "0.2.43",
     "@yaks/extension": "0.2.43",
+    "@yaks/face": "0.2.0",
     "@yaks/feedback": "0.2.43",
     "@yaks/forms": "0.2.33",
     "@yaks/fp": "0.2.43",

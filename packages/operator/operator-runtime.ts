@@ -2449,6 +2449,7 @@ export let runtime = <
           await itemAt(g, await topOf(g, session))
         : undefined
       if (rollbackApp) ctx = { ...ctx, rollbackApp }
+      if (o.approved) ctx = { ...ctx, approved: true }
       // The platform admin's sessions also read the platform: who they are is
       // read through the whole directory, which the Operator's is not.
       let whole = (options.directory ?? operatorDirectory(env))()

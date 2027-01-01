@@ -43,6 +43,8 @@ export type Standing = {
     | 'theirs'
     | 'forbidden'
   say?: string
+  /** what approving it agrees to */
+  terms?: string
   said?: string
   /** how it was answered, where it was already (`used`); where it was
    * settled unanswered, `said` says why */
@@ -193,6 +195,7 @@ export let approvals = (
     let integration = integrationNamed(a.args)
     let about = {
       say: a.say,
+      ...a.terms ? { terms: a.terms } : {},
       ...integration && store.logos
         ? { logo: (await store.logos([integration]))[integration] ?? null }
         : {},

@@ -93,6 +93,11 @@
           "type": "string",
           "description": "What it does, in the person's words."
         },
+        "terms": {
+          "$id": "urn:uuid:cca1727f-e66b-4da1-bb2b-e6c5d82ef346",
+          "type": "string",
+          "description": "What approving it agrees to, as Markdown shown beside Approve. Only a press of Approve answers one that has them."
+        },
         "number": {
           "$id": "urn:uuid:7deb3359-c68c-48e9-bd11-d6f564724312",
           "type": "string",

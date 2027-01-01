@@ -365,6 +365,13 @@ export type Directory = {
     hidden: boolean,
     headers: Record<string, string>,
   ) => Promise<Space>
+  /** turns face recognition on as `by`, the owner who accepted its terms, or
+   * off with null */
+  recognize: (
+    space: Space,
+    by: string | null,
+    headers: Record<string, string>,
+  ) => Promise<Space>
   app: (space: Space, slug: string) => Promise<App | null>
   appId: (name: string, space?: Space) => Promise<App | null>
   findApp: (

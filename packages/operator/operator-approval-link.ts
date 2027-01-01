@@ -1,7 +1,8 @@
 // The HTTP approval link: retain its wire format, sign-in handling and page,
 // while the host authenticates the visitor and reaches the space's store.
 import { createElement as h } from 'react'
-import { Button, Form, Logo } from '@yaks/ui/parts'
+import { Markdown } from '@yaks/markdown'
+import { Button, Card, Form, Logo } from '@yaks/ui/parts'
 import { apex, type Host } from '@yaks/platform/host'
 import { APPROVE } from '@yaks/platform/routes'
 import { opened, seal } from '@yaks/platform/seal'
@@ -158,6 +159,9 @@ export let approvalDoor = async (
         'referrer-policy': 'no-referrer',
       },
     },
+    standing.state == 'waiting' && standing.terms
+      ? h(Card, null, h(Markdown, { source: standing.terms }))
+      : null,
     standing.state == 'waiting'
       ? h(
         Form,

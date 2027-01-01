@@ -196,7 +196,7 @@ app it opens yaks.app. The platform adds it as the page is served, so the app's
 files never change, and it keeps clear of the app's buttons and fields. A
 visitor who follows it and signs up, then or later, counts as the space's
 invite: once they build their first app, the space gets one more free month of
-the Plus plan. On a paid plan, the space's settings can turn the badge off.
+the Plus plan. On a paid plan, `space_set(badge: false)` turns the badge off.
 
 A member who may change an app's files (an owner or editor of its space) also
 sees a small pencil in the bottom-right corner of its pages, above the badge

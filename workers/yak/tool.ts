@@ -171,6 +171,8 @@ export type Ctx = {
   rollbackApp?: string
   /** The Operator uses a separate roster for privileged platform reads. */
   surface?: 'operator'
+  /** The call is one its person approved. */
+  approved?: boolean
   /** The sole app a scoped panel conversation reaches. */
   contentApp?: string
   /** Authority vouched by the proposal review runner for one proposal. */

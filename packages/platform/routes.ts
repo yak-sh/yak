@@ -2044,7 +2044,7 @@ export let LISTINGS: Map<string, Listing> = new Map<string, Listing>([
     },
     unasked: {
       app_publish: ['price', 'interval', 'free'],
-      space_set: ['files_extra'],
+      space_set: ['files_extra', 'face_recognition'],
     },
     note:
       'This address leaves out some tools the text below may name: commands, ' +

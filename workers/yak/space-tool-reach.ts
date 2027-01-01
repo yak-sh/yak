@@ -1,4 +1,5 @@
 // Bind the space tools to the caller and the Worker's storage and mail.
+import type { Comp } from '@yaks/graph'
 import { vouched } from '@yaks/platform/caller'
 import { ticket } from '@yaks/directory/erase'
 import type { SpaceReach } from '@yaks/directory/tools'
@@ -9,8 +10,20 @@ import { logoed } from './logo.ts'
 import { mail } from './mail-host.ts'
 import { payments } from './payments.ts'
 import { sellingAt } from './sell.ts'
-import { type Ctx, owns, reacquire, renew, spaceBin } from './tool.ts'
+import { type Ctx, inSpace, owns, reacquire, renew, spaceBin } from './tool.ts'
 import { asCaller } from '@yaks/platform/caller'
+
+// How a call that waits for an owner's yes is filed with the space's Operator,
+// where another assistant made it. The Operator's doors load this file, so
+// they are asked for here.
+export let asksOperator = (ctx: Ctx) =>
+  ctx.person && !ctx.app
+    ? async (space: { slug: string }, tool: string, args: Comp) => {
+      let at = await inSpace(ctx, { space: space.slug }, true)
+      let { operatorsHost } = await import('./operator-tools.ts')
+      return String(await operatorsHost(ctx).call(at.space, at.who, tool, args))
+    }
+    : undefined
 
 export let spaceToolReach = (
   ctx: Ctx,
@@ -24,6 +37,9 @@ export let spaceToolReach = (
   },
   own: (args) => owns(ctx, args),
   bin: (args) => spaceBin(ctx, args),
+  approved: !!ctx.approved,
+  // The Operator's own call asks before it runs.
+  ask: ctx.surface == 'operator' ? undefined : asksOperator(ctx),
   minted: async (eid) => {
     renew(ctx)
     let space = await ctx.dir.at(eid)

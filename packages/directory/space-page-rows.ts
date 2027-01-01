@@ -7,7 +7,6 @@
  *
  * @module
  */
-import { RECOGNITION_TERMS } from '@yaks/face/host'
 import type { Bundle } from '@yaks/graph'
 import { platformSpace } from '@yaks/platform/names'
 import { afresh, type Recall } from '@yaks/api/recall'
@@ -368,18 +367,11 @@ let settle = async (
         'Only a space owner can turn on face recognition.',
       )
     }
-    await dir.apply({
-      entities: [{
-        entity: { eid: space.eid },
-        face_recognition: set.faceRecognition
-          ? {
-            by: who.person,
-            at: new Date().toISOString(),
-            terms: RECOGNITION_TERMS,
-          }
-          : null,
-      }],
-    }, vouched(who))
+    await dir.recognize(
+      space,
+      set.faceRecognition ? who.person : null,
+      vouched(who),
+    )
   }
   // Choosing the dashboard takes the word off the current front page.
   let now = set.home === undefined ? undefined : await dir.home(space)

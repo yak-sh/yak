@@ -6284,6 +6284,9 @@ importers:
       '@yaks/extension':
         specifier: 0.2.43
         version: link:../extension
+      '@yaks/face':
+        specifier: 0.2.0
+        version: link:../face
       '@yaks/feedback':
         specifier: 0.2.43
         version: link:../feedback

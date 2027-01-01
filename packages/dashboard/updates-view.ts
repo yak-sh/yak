@@ -405,6 +405,10 @@ export let updateForm = (
 let words = (text: string) =>
   h('div', { className: 'Update_Words' }, markdown(text))
 
+// What a choice does: a sentence on its label's line, or paragraphs of their
+// own, as an approval's terms are.
+let described = (text: string) => text.includes('\n\n') ? words(text) : text
+
 // A title as it reads mid-sentence: "Read notes of your call".
 let lower = (title: string) => title[0].toLowerCase() + title.slice(1)
 
@@ -489,7 +493,7 @@ let shownChoices = (
           { className: 'Update_Choice', key: c.label },
           (u.shown ?? []).filter((s) => s.choice == c.label)
             .map((s) => showing(at, u, s)),
-          h('p', null, h('b', null, c.label), `: ${c.description}`),
+          h('div', null, h('b', null, c.label), ': ', described(c.description)),
           pressed(presses[i], !i),
         )
       ),
@@ -546,7 +550,8 @@ export let question = (at: At, u: Update, actions: Actions): ReactNode => {
               'li',
               { key: c.label },
               h('b', null, c.label),
-              `: ${c.description}`,
+              ': ',
+              described(c.description),
             )
           ),
         ),

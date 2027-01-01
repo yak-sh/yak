@@ -1,5 +1,8 @@
 import { equal, test } from '@yaks/testing'
+import { parseHTML } from 'linkedom'
+import { renderToStaticMarkup as renderToString } from 'react-dom/server'
 import { offerRows } from './space-pages.ts'
+import { settingsMenu } from './space-pages-view.ts'
 import {
   domain,
   held,
@@ -38,25 +41,36 @@ test('Settings change only the space: its name, address, what it opens, and Dele
       true,
     ]],
   )
+  equal(at.querySelectorAll('input[type=checkbox]').length, 0)
+  let menu = parseHTML(
+    `<html><body>${
+      renderToString(settingsMenu('ada', 'yaks.app'))
+    }</body></html>`,
+  ).document
   equal(
-    at.querySelector('.Card-danger .Button')?.getAttribute('href'),
+    menu.querySelector('[role=menuitem]')?.getAttribute('href'),
     'https://yaks.app/space/ada/delete',
   )
 })
 
-test('the byline is offered on a paid plan, and Remove logo only with a logo', () => {
+test('Settings say what the apps show, and offer Remove logo only with a logo', () => {
   let free = page(spaceView(), held({ s: settings({ paying: false }) }))
-  equal(free.querySelector('[name=byline]'), null)
+  let badge = 'show the Made with yaks.app badge'
+  equal(free.textContent!.includes(badge), true)
   equal(free.querySelector('[data-unlogo]'), null)
   let paid = page(
     spaceView(),
-    held({ s: settings({ byline: true, logo: '/logo.png' }) }),
+    held({ s: settings({ byline: true, badge: false, logo: '/logo.png' }) }),
   )
-  equal(
-    paid.querySelector('[name=byline][type=checkbox]')?.hasAttribute('checked'),
-    true,
-  )
+  equal(paid.textContent!.includes('Website by yaks.app'), true)
+  equal(paid.textContent!.includes(badge), false)
   equal(!!paid.querySelector('[data-unlogo]'), true)
+})
+
+test('face recognition shows only once it is on, with Turn off', () => {
+  equal(page().textContent!.includes('Face recognition'), false)
+  let on = page(spaceView(), held({ s: settings({ faceRecognition: true }) }))
+  equal(!!on.querySelector('[data-faces-off]'), true)
 })
 
 test('a space with no apps offers the dashboard', () => {

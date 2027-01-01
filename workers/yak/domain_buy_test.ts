@@ -297,7 +297,6 @@ test('Domains quotes checkout, changes the destination, and transfers ownership 
 
   let start = await read(path)
   ok(start.includes('This space has no domains yet.'), start)
-  ok((await read('/manage/studio/settings')).includes('Manage custom domains'))
   let results = await search('studio books')
   let quoted = (name: string) => {
     let o = results.find((o) => o.name == name)

@@ -104,7 +104,7 @@ import { acceptsOf, belowFloor, uploaded } from './uploads.ts'
 import { statsFor, statsOf, trail } from '@yaks/visits/page-views'
 import { appVocab } from './vocab.ts'
 import type { LinkRewriter } from '@yaks/serving/page-links'
-import { spaceToolReach } from './space-tool-reach.ts'
+import { asksOperator, spaceToolReach } from './space-tool-reach.ts'
 import type { SpaceReach } from '@yaks/directory/tools'
 
 import { publicUpload } from '@yaks/serving/public-files'
@@ -249,18 +249,7 @@ export let reachOf = (
     keeps: vaulted(ctx.env),
     owners: ownersOf(ctx.env),
     approved: ctx.surface == 'operator',
-    // Asked for here, as `call` is: the Operator's doors load this file.
-    ...ctx.person && !ctx.app
-      ? {
-        ask: async (space, tool, args) => {
-          let at = await inSpace(ctx, { space: space.slug }, true)
-          let { operatorsHost } = await import('./operator-tools.ts')
-          return String(
-            await operatorsHost(ctx).call(at.space, at.who, tool, args),
-          )
-        },
-      }
-      : {},
+    ask: asksOperator(ctx),
     own: (space, integration) =>
       ownConnection(ctx.env, ctx, space, integration),
     adding: (space, integration) => addingAt(ctx.env, space.slug, integration),

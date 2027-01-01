@@ -313,12 +313,16 @@ export let keeping = (
   env: HostEnv = {},
   now: number = Date.now(),
 ): string[] => [
-  ...d.apps.map((app) =>
-    `${app.title} (${
-      appUrl(d.space, app, env)
-    }) stops answering — its pages, its ` +
-    'files and everything it has saved are kept'
-  ),
+  ...(d.apps.length
+    ? [
+      (d.apps.length == 1
+        ? `${d.apps[0].title} stops answering. `
+        : `${d.apps.length} apps stop answering. `) +
+      (d.space.trashed
+        ? 'Everything is kept.'
+        : 'Everything is kept for 30 days.'),
+    ]
+    : []),
   ...going(d).map((h) => `${h.name} stops serving until the space is back`),
   ...d.bought.map((b) => trashedLine(b, erasureHost(env))),
   ...d.lines.map((l) =>
