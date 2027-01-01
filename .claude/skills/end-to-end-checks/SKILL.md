@@ -260,6 +260,17 @@ check of a call's lines or notes sets a voice way whose model hears and speaks
 itself ("Quickest", `gpt-realtime-2.1-mini`) on `/manage/checks/operator`
 first, and sets checks' own back after.
 
+To call as someone with no seat in `checks`, pass yaks.app's own toll-free
+numbers as `--from`: +18557292688 or +18663141594. The person each belongs to
+holds no seat. They can only call: yaks.app ignores a text from either
+(@yaks/operator/operator-text-arrivals `arrived`), so a stranger's text needs a
+number we don't hold. The test caller places one call at a time, and a call's
+answer that needs the Operator can take 30 seconds, so leave that long after the
+last line before `--secs` ends the call.
+
+Where `op` says no account is configured, give that one command the box's
+service account: `OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.op/sa-token)" op read …`.
+
 Send from +12694929622 with the Telnyx API (key: `op read 'op://Yak Shaving
 LLC/telnyx API/credential'`), `POST /v2/messages` for one text, and read
 what was sent and answered in `GET /v2/detail_records?filter[record_type]=messaging`.
