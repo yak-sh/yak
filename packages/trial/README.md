@@ -696,6 +696,9 @@ scores and the eid of its attempt. A miss in any sitting counts as a miss for
 the ask; `--runs` sets how many times to repeat an ask that hits. Coverage
 measures whether a request exists, not whether an agent passed it.
 
+Sittings keep to an account's weekly pace as [a round](#running-a-round) does,
+and `--force` means the same here.
+
 An Operator's sitting may make 48 model requests and a connected agent's 24;
 `--requests` sets another limit. A sitting stopped at its limit short of a
 feature is **cut off**. It says nothing of the features it had yet to reach, so

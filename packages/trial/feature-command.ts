@@ -271,10 +271,17 @@ export let featureCommand: Run = async (args, host, context) => {
     }
     let model = transport
     if (subscription) {
+      let { waitedOn } = await import('@yaks/session/who')
+      let realtime = await waitedOn(
+        host.graph,
+        context.via,
+        args.force === true,
+      )
       let sign = () =>
         lent.account?.({
           provider: identityEid('provider', [provider]),
           model: name,
+          ...realtime ? { realtime } : {},
         })
       let signed = await sign()
       if (!signed?.home || signed.spent) {

@@ -1279,6 +1279,11 @@ export let commands: CliCommand[] = [{
       },
       model: { type: 'string', description: 'the model asked, by name' },
       effort: { type: 'string' },
+      force: {
+        type: 'boolean',
+        description:
+          "a person is waiting on this: run over weekly pace, on the terms of `yak trial run --force`. It never passes a plan's limit or spends credits",
+      },
       only: {
         type: 'string',
         description: 'run only asks whose words hold this',
