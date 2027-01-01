@@ -5,7 +5,7 @@
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Built, line } from '@yaks/query'
-import { shortened } from './alerts.ts'
+import { asked, shortened } from './alerts.ts'
 
 type Read = (q: Built) => Bundle[] | Promise<Bundle[]>
 
@@ -21,9 +21,7 @@ let message = (row: Bundle): Bundle => {
     delivered: row.delivered,
     doc: decision
       ? {
-        body: `${decision.question ?? ''}${
-          choice ? `\n\nAnswered: ${choice}` : ''
-        }`,
+        body: `${asked(row)}${choice ? `\n\nAnswered: ${choice}` : ''}`,
       }
       : { title: doc?.title, body: doc?.body },
   }
@@ -34,7 +32,7 @@ let opening = (row: Bundle) => {
   let decision = part(row, 'decision'), doc = part(row, 'doc')
   return shortened(
     decision
-      ? String(decision.question ?? '').trim()
+      ? asked(row)
       : [doc?.title, doc?.body].map((s) => String(s ?? '').trim())
         .filter(Boolean).join('\n\n'),
   )

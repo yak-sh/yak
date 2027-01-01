@@ -275,6 +275,11 @@ export type Told = {
   asks?: boolean
 }
 
+/** A question in full: what it asks, then its body. */
+export let asked = (row: Bundle): string =>
+  [part(row, 'decision')?.question, part(row, 'doc')?.body]
+    .map((s) => String(s ?? '').trim()).filter(Boolean).join('\n\n')
+
 /** What an alert tells, read off the row it is of: a notification's words
  * to whom it names, or a decision's question to the person it is assigned
  * to (`asks`, opened at it in their Updates, where it is answered); nothing
@@ -306,7 +311,7 @@ export let toldOf = (row: Bundle): Told | null => {
     if (row.decided || row.cancelled || row.completed) return null
     return {
       to: String(part(row, 'filed')?.assignee ?? ''),
-      words: String(decision.question ?? '').trim(),
+      words: asked(row),
       asks: true,
     }
   }

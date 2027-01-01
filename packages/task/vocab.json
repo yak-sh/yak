@@ -995,7 +995,11 @@
         "question": {
           "type": "string",
           "minLength": 1,
-          "description": "The question itself first, in one short sentence: it is the title they see in a list. Then what happened and why it needs them, in words they can follow cold, as Markdown paragraphs."
+          "description": "The question in one short sentence: the title they see in a list."
+        },
+        "body": {
+          "type": "string",
+          "description": "What happened and why it needs them, in words they can follow cold, as Markdown."
         },
         "choices": {
           "type": "array",

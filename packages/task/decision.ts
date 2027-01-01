@@ -164,24 +164,31 @@ let answering = (b: Bundle): void => {
 }
 
 /**
- * What a decision is called in a list: the sentence of its `question` that
- * asks, without what led to it. A question nobody put as one is called by its
- * first sentence.
+ * A question's title and body, as any task has: the sentence that asks, and
+ * what was said around it. A question nobody put as one is titled by its first
+ * sentence.
  *
  * ```ts
- * import { headline } from '@yaks/task'
+ * import { titled } from '@yaks/task'
  * import { assertEquals } from '@std/assert'
- * assertEquals(headline('Which cover?'), 'Which cover?')
+ * assertEquals(titled('Which cover?'), { title: 'Which cover?' })
  * assertEquals(
- *   headline('The printer needs one by Friday. Which cover? Red costs more.'),
- *   'Which cover?',
+ *   titled('The printer needs one by Friday. Which cover? Red costs more.'),
+ *   {
+ *     title: 'Which cover?',
+ *     body: 'The printer needs one by Friday.\n\nRed costs more.',
+ *   },
  * )
- * assertEquals(headline('Pick a cover. Red costs more.'), 'Pick a cover.')
  * ```
  */
-export let headline = (question: string): string => {
-  let said = question.trim().split(/(?<=[.?!])\s+|\n+/)
-  return (said.find((s) => s.endsWith('?')) ?? said[0]).trim()
+export let titled = (question: string): { title: string; body?: string } => {
+  let text = question.trim()
+  let said = text.split(/(?<=[.?!])\s+|\n+/)
+  let title = (said.find((s) => s.endsWith('?')) ?? said[0]).trim()
+  let at = text.indexOf(title)
+  let body = [text.slice(0, at), text.slice(at + title.length)]
+    .map((s) => s.trim()).filter(Boolean).join('\n\n')
+  return { title, ...(body ? { body } : {}) }
 }
 
 /** Refuses an ask that is not whole, as decision_new and decision_record make

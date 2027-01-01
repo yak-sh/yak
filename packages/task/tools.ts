@@ -20,7 +20,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, personOf, TOLD, who } from '@yaks/graph/call'
 import { human } from '@yaks/id'
 import { reduced, withPerson } from '@yaks/graph/read'
-import { answer, check, type Choice, headline, shows } from './decision.ts'
+import { answer, check, type Choice, shows, titled } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
@@ -405,13 +405,16 @@ let updates = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
 // A decision on `args.question` and `args.choices`: asked, recommending
 // `pick`, or, given `why`, already made by its writer, who took `pick`.
 let decision = (args: Args, pick: unknown, why?: string): Bundle[] => {
-  let question = String(args.question).trim()
+  let asked = titled(String(args.question))
+  let question = asked.title
+  let body = [args.body, asked.body, why].map((s) => String(s ?? '').trim())
+    .filter(Boolean).join('\n\n')
   let filed = filedIn(args)
   let choices = args.choices as (Choice & { shows?: string })[]
   let made: Bundle = {
     entity: { eid: '$decision' },
     task: {},
-    doc: { title: headline(question), ...(why ? { body: why } : {}) },
+    doc: { title: question, ...(body ? { body } : {}) },
     decision: {
       question,
       choices: choices.map(({ label, description }) => ({
