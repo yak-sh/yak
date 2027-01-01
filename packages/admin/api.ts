@@ -442,6 +442,28 @@ export let browseKept = (
     true,
   )
 
+/** The sign-in code a visit's code step is waiting for, sent to the visit by
+ * its id while it is open (./browse-door.ts `codeSent`). */
+export let browseCode = (
+  session: string,
+  id: string,
+  code: string,
+  signal?: AbortSignal,
+) =>
+  said<unknown>(sent(
+    apex(BROWSE),
+    session,
+    {
+      method: 'PUT',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/json', [BROWSE_ID]: id },
+      body: JSON.stringify({ code }),
+      signal,
+    },
+    false,
+    true,
+  ))
+
 export let browseAnswer = async (answer: Response) => {
   let type = answer.headers.get('content-type') ?? ''
   if (answer.ok && type == WIRE) return

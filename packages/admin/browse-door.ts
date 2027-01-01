@@ -69,6 +69,7 @@ import { browseStream, keptKey, seen, timedOut } from '@yaks/browser/render'
 import {
   BROWSE_ID,
   browsePage,
+  codeKey,
   HTML_BYTES,
   HTML_LIMIT,
   PROGRESS,
@@ -413,6 +414,21 @@ export let browseDoor = <E extends BrowseEnv>(
     return new Response(kept.body, { headers: { 'content-type': WIRE } })
   }
 
+  // The sign-in code a visit's code step waits for, sent by the visit's caller
+  // while it is open and read by the browser service (@yaks/browser/visit
+  // `Codes`).
+  let codeSent = async (req: Request, env: E, path: string, id: string) => {
+    let caller = await callerOf(req, env, path, () => {})
+    if (caller instanceof Response) return caller
+    let sent = await req.json().catch(() => null) as { code?: unknown } | null
+    let code = String(sent?.code ?? '')
+    if (!/^\d{6}$/.test(code) || !env.BLOBS) {
+      return json(400, 'browse_code', 'send the six digits of a sign-in code')
+    }
+    await env.BLOBS.put(codeKey(id), code)
+    return Response.json({})
+  }
+
   let visitOf = async (
     req: Request,
     env: E,
@@ -479,7 +495,8 @@ export let browseDoor = <E extends BrowseEnv>(
   ): Promise<Response> => {
     let id = browserRequestId(req.headers.get(BROWSE_ID))
     let again = req.method == 'GET' && id != null
-    if (req.method != 'POST' && !again) {
+    let code = req.method == 'PUT' && id != null
+    if (req.method != 'POST' && !again && !code) {
       return json(405, 'method_not_allowed', 'post a visit')
     }
     let where = {
@@ -492,6 +509,7 @@ export let browseDoor = <E extends BrowseEnv>(
     let stage = 'Preparing the browser visit'
     try {
       if (again) return await keptReply(req, env, path, id!)
+      if (code) return await codeSent(req, env, path, id!)
       let asked = await bounded(
         env.CLOCK ?? system,
         PREPARE,

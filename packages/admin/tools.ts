@@ -41,9 +41,11 @@ import {
   appStores,
   backfillPosters,
   type Browse,
+  browseCode,
   type BrowseFile,
   callsNow,
   close,
+  codeFor,
   compNow,
   creditInvite,
   doomedIn,
@@ -303,10 +305,20 @@ let browserVisit = async (
   to: string,
   file?: BrowseFile,
   recovered?: (e: Error) => void | Promise<void>,
+  began?: (session: string, id: string) => void,
 ) => {
   let session = await website(at)
   try {
-    return await visit(session, asked, to, file, undefined, recovered)
+    return await visit(
+      session,
+      asked,
+      to,
+      file,
+      undefined,
+      recovered,
+      undefined,
+      began && ((id) => began(session, id)),
+    )
   } catch (e) {
     if (!(e instanceof CallError && e.code == 'unauthorized' && at.signedIn)) {
       throw e
@@ -629,7 +641,7 @@ export let runs = (
 
     // A page opened in Cloudflare's browser as the selected account, and the
     // steps a person takes on it; its screenshots written beside the caller.
-    admin_browse: verb(async (call) => {
+    admin_browse: verb(async (call, _vault, _keep, graph) => {
       let a = argsOf(call)
       let look = a.look === true
       let at = await acting(a, look ? ADMIN : CHECKS_ACCOUNT)
@@ -688,22 +700,51 @@ export let runs = (
       let to = within(cwd, word(a, 'to') ?? '.scratch/browse')
       let upload = local?.upload ??
         (file == null ? undefined : await documentAt(within(cwd, file)))
-      let got = await browserVisit(
-        at,
-        {
-          url,
-          view,
-          steps,
-          allow,
-          signedOut,
-          mockup: local?.mockup,
-          ...look ? { look } : {},
-        },
-        to,
-        upload,
-        (e) =>
-          host.report?.(e, { tags: { tool: 'admin_browse', retry: 'browse' } }),
-      )
+      // A code step's code is read here, from the letter this graph's mail
+      // pull files, and sent to the visit while its browser waits for it.
+      let coded = (Array.isArray(steps) ? steps : []).find((s) =>
+        s && typeof s == 'object' && typeof s.code == 'string'
+      ) as { code: string } | undefined
+      let since = Date.now()
+      let over = new AbortController()
+      let sending: Promise<void> | undefined
+      let unsent: string | undefined
+      let got
+      try {
+        got = await browserVisit(
+          at,
+          {
+            url,
+            view,
+            steps,
+            allow,
+            signedOut,
+            mockup: local?.mockup,
+            ...look ? { look } : {},
+          },
+          to,
+          upload,
+          (e) =>
+            host.report?.(e, {
+              tags: { tool: 'admin_browse', retry: 'browse' },
+            }),
+          coded && ((session, id) => {
+            sending = codeFor(graph.read, coded.code, since, {
+              poll: 1_000,
+              sleep: async (ms) => {
+                await sleep(ms, over.signal)
+                over.signal.throwIfAborted()
+              },
+            }).then((code) => browseCode(session, id, code, over.signal))
+              .then(() => {}, (e) => {
+                if (!over.signal.aborted) unsent = (e as Error).message
+              })
+          }),
+        )
+      } finally {
+        over.abort()
+        await sending
+      }
       return [
         said(call, [
           `${url}${upload ? ` showing ${directory ?? file}` : ''} as ${
@@ -726,6 +767,9 @@ export let runs = (
             ? [
               'warning  The screenshot directory disappeared during the visit.',
             ]
+            : [],
+          ...unsent
+            ? [`warning  The sign-in code was not sent: ${unsent}`]
             : [],
           ...got.diagnosticsIncomplete
             ? [

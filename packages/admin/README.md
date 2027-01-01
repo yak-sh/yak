@@ -704,6 +704,17 @@ yak admin browse / --stranger --steps \
     {"until":"text=Open it","in":".Home_TalkFrame","within":240000}]'
 ```
 
+A `code` step signs a stranger in within one visit. It names the `@bot.yak.sh`
+address the earlier steps asked a code for; `browse` reads the code from the
+letter this graph's mail pull files (`codeFor`), sends it to the open visit by
+its id (`PUT /api/browse`), and the browser types it once it arrives:
+
+```sh
+yak admin browse /login --stranger --steps \
+  '[{"type":"t1@bot.yak.sh","into":"[name=email]"},{"press":"Enter"},
+    {"code":"t1@bot.yak.sh","into":"[name=code]"},{"press":"Enter"},{"wait":2000}]'
+```
+
 The keyboard step shrinks the window by the keyboard's height, which is what a
 phone does for a page that asks to be resized; a headless browser has no
 on-screen keyboard of its own.

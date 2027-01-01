@@ -145,12 +145,14 @@ let attempt = async (
   connect: typeof fetch,
   time: Clock,
   recovered?: (e: Error) => void | Promise<void>,
+  began?: (id: string) => void,
 ) => {
   let fetch = session.startsWith(FORWARDED) ? undefined : connect
   let stop = new AbortController()
   let signal = stop.signal
   let start = time.now()
   let id = crypto.randomUUID()
+  began?.(id)
   let headersAt: number | undefined
   let lastByte: number | undefined
   let bytes = 0
@@ -298,10 +300,21 @@ export let visit = async (
   connect = streamingFetch(),
   recovered?: (e: Error) => void | Promise<void>,
   time = system,
+  /** Hears the visit's id as it is asked for, to send it a sign-in code. */
+  began?: (id: string) => void,
 ) => {
   checkBrowseWaits(asked.view, asked.steps)
   try {
-    return await attempt(session, asked, to, file, connect, time, recovered)
+    return await attempt(
+      session,
+      asked,
+      to,
+      file,
+      connect,
+      time,
+      recovered,
+      began,
+    )
   } catch (e) {
     if (e instanceof IncompleteBrowse && replayBrowse(asked)) {
       await recovered?.(e)

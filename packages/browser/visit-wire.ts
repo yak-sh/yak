@@ -7,6 +7,10 @@ export let WIRE = 'application/vnd.yaks.browse'
 export let PROGRESS = 'x-yak-browse-progress'
 export let BROWSE_ID = 'x-yak-browse-id'
 export let BROWSE_BEAT = 2_000
+/** Where the sign-in code a visit's caller sends it is kept until its code
+ * step reads it: beside the kept replies, so their one-day lifecycle rule
+ * removes it. */
+export let codeKey = (id: string): string => `browse-replies/codes/${id}`
 export let BROWSE_IDLE = 4 * BROWSE_BEAT
 export let HTML_LIMIT = 4_000_000
 export let HTML_BYTES = HTML_LIMIT * 3

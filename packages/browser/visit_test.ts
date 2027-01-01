@@ -51,7 +51,7 @@ let watched = (at: number, reading = 0) => {
     release: () => Promise.resolve(),
     axe: { source: '', version: '' } as unknown as Browsing['axe'],
   }
-  let visit = (steps: Step[]) =>
+  let visit = (steps: Step[], codes?: () => Promise<string | null>) =>
     capture(
       browsing,
       {
@@ -62,6 +62,7 @@ let watched = (at: number, reading = 0) => {
       },
       undefined,
       time,
+      { codes },
     )
   return { visit, log }
 }
@@ -117,4 +118,27 @@ test('a step with `in` finds and taps its element inside that frame', async () =
     'find ::-p-text(Open it) in .Talk',
     'tap ::-p-text(Open it) in .Talk',
   ])
+})
+
+test('a code step types the sign-in code its caller sent the visit', async () => {
+  let { visit, log } = watched(0)
+  let seen = await visit(
+    [{ code: 'ada@bot.yak.sh', into: '#code' }],
+    () => Promise.resolve('123456'),
+  )
+  equal(seen.errors, [])
+  equal(log, ['find #code', 'focus #code', 'type 123456'])
+})
+
+test('a code that never comes ends the steps, and the visit answers with the page', async () => {
+  let { visit, log } = watched(0)
+  let seen = await visit(
+    [{ code: 'ada@bot.yak.sh', into: '#code', within: 0 }, { press: 'Enter' }],
+    () => Promise.resolve(null),
+  )
+  equal(seen.image, 'png')
+  equal(seen.errors, [
+    'Step 1 waited 0 s for the sign-in code to ada@bot.yak.sh, and none was sent.\nStep 2 (press) was not run.',
+  ])
+  equal(log, [])
 })

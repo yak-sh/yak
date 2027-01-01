@@ -11,11 +11,17 @@ import {
 } from '@yaks/browser/cloudflare'
 import type { Hold } from '@yaks/fp'
 import { answer } from '@yaks/browser/visit'
+import { codeKey } from '@yaks/browser/visit-wire'
+import type { Bucket } from '@yaks/blob/object'
 import { deferred } from '@yaks/workerd'
 import { type Bindings, outside, within } from '@yaks/workerd/defects'
 import axe from './axe.json' with { type: 'json' }
 
-type Env = Pick<Bindings, 'ERRORS' | 'ENVIRONMENT'> & { BROWSER: Binding }
+type Env = Pick<Bindings, 'ERRORS' | 'ENVIRONMENT'> & {
+  BROWSER: Binding
+  /** Read for the sign-in code a visit's caller sent it, and nothing else. */
+  BLOBS?: Pick<Bucket, 'get'>
+}
 type Ctx = { waitUntil: Hold }
 
 // What Browser Run failed is counted here. Any other failure is the caller's
@@ -47,5 +53,11 @@ export default {
         { ...openSessions(env.BROWSER, outside()), axe },
         undefined,
         ctx.waitUntil.bind(ctx),
+        async (id) => {
+          let sent = await env.BLOBS?.get(codeKey(id))
+          return sent
+            ? new TextDecoder().decode(await sent.arrayBuffer())
+            : null
+        },
       )(req)),
 }

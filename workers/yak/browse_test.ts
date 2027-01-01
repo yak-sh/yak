@@ -14,6 +14,7 @@ import {
 import { MOCKUP_ORIGIN } from '@yaks/browser/mockup'
 import {
   BROWSE_ID,
+  codeKey,
   frames,
   packet,
   PROGRESS,
@@ -776,4 +777,27 @@ test('a slow browser visit streams the phase it is waiting on and its timeout re
       `Browser visit while taking step 3 (tapping the element) timed out after ${stalledAfter} seconds`,
     timeout: true,
   })
+})
+
+test('the caller of a visit sends it a sign-in code by its id, for its code step to read', async () => {
+  let id = crypto.randomUUID()
+  let send = (cookie: string, code: string) =>
+    k.at(k.host, '/api/browse', {
+      method: 'PUT',
+      headers: { origin: `https://${k.host}`, cookie, [BROWSE_ID]: id },
+      body: JSON.stringify({ code }),
+    })
+  for (
+    let [cookie, code, status] of [
+      [stranger.cookie, '123456', 403],
+      [checks.cookie, 'abc', 400],
+      [checks.cookie, '123456', 200],
+    ] as const
+  ) {
+    let r = await send(cookie, code)
+    equal(r.status, status)
+    await r.body?.cancel()
+  }
+  let kept = await bindings.BLOBS.get(codeKey(id))
+  equal(await new Response(kept?.body).text(), '123456')
 })

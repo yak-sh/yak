@@ -146,6 +146,11 @@ export type Cookie = {
  *             as soon as it does; `within` is the most it waits, in
  *             milliseconds ({@link UNTIL} unless named). One that never shows
  *             ends the steps, and the visit answers with the page as it stands
+ *   code      wait for the sign-in code the visit's caller reads from the
+ *             letter to this address and sends while the visit is open, then
+ *             type it as a type step does; `within` is the most it waits
+ *             ({@link UNTIL} unless named). A code that never comes ends the
+ *             steps as an `until` that never shows does
  *   shot      take a screenshot, kept under this name
  *   open      open this address, relative to the page, as a person opening
  *             it again does: a warm open, through what the first one cached
@@ -171,6 +176,7 @@ export type Step =
   | { keyboard: number }
   | { wait: number }
   | { until: string; within?: number; in?: string }
+  | { code: string; into?: string; within?: number; in?: string }
   | { shot: string }
   | { open: string }
   | { push: unknown }
@@ -980,14 +986,37 @@ export let checkBrowseWaits = (
       }
       if (step.within !== undefined) check(`steps[${i}].within`, step.within)
     }
+    if ('code' in step) {
+      if (
+        typeof step.code != 'string' || !step.code.includes('@') ||
+        (step.into !== undefined &&
+          (typeof step.into != 'string' || !step.into))
+      ) {
+        throw new CallError(
+          'arguments',
+          `steps[${i}].code takes the address the sign-in letter goes to, and into a selector.`,
+        )
+      }
+      if (step.within !== undefined) check(`steps[${i}].within`, step.within)
+      if (
+        steps.findIndex((s) => s && typeof s == 'object' && 'code' in s) != i
+      ) {
+        throw new CallError(
+          'arguments',
+          `steps[${i}]: a visit takes one code step.`,
+        )
+      }
+    }
     if (
       'in' in step &&
       (typeof step.in != 'string' || !step.in ||
-        !['tap', 'hover', 'type', 'clear', 'until'].some((k) => k in step))
+        !['tap', 'hover', 'type', 'clear', 'until', 'code'].some((k) =>
+          k in step
+        ))
     ) {
       throw new CallError(
         'arguments',
-        `steps[${i}].in takes a frame's selector, on a tap, hover, type, clear or until step.`,
+        `steps[${i}].in takes a frame's selector, on a tap, hover, type, clear, until or code step.`,
       )
     }
   }
@@ -1048,7 +1077,7 @@ export let browsePermissions = (asked: unknown): string[] => {
 let stepWait = (step: Step) =>
   'wait' in step
     ? Math.max(0, step.wait)
-    : 'until' in step
+    : 'until' in step || 'code' in step
     ? Math.max(0, step.within ?? UNTIL)
     : 0
 
@@ -1273,6 +1302,29 @@ let pause = (
 }
 
 let said = (step: Step) => JSON.stringify(step).slice(0, 200)
+
+/** The sign-in code the visit's caller sent it, or null while none has come. */
+export type Codes = () => Promise<string | null>
+let CODE_POLL = 1_000
+
+// The code as soon as the caller has sent it, or null after `most` ms.
+let codeSent = async (
+  codes: Codes,
+  most: number,
+  signal: AbortSignal,
+  time: Clock,
+) => {
+  let end = time.now() + most
+  for (;;) {
+    let code = await codes()
+    signal.throwIfAborted()
+    if (code) return code
+    let left = end - time.now()
+    if (left <= 0) return null
+    await sleep(Math.min(CODE_POLL, left), signal, time)
+    signal.throwIfAborted()
+  }
+}
 
 // Hover moves the mouse to the element's visible point. Chrome receives its
 // reply before the press, and the press before release. Sending all three
@@ -2128,6 +2180,7 @@ let loaded = async (
   screens?: Screens,
   files?: MockupAssets,
   traceRead?: TraceRead,
+  codes?: Codes,
 ): Promise<Loaded> => {
   let stage = 'opening the page'
   let waitingFor = (next: string) => {
@@ -2450,6 +2503,33 @@ let loaded = async (
           else shots.push({ name: step.shot, image })
           continue
         }
+        if ('code' in step) {
+          if (!codes) {
+            throw new CallError(
+              'arguments',
+              `steps[${i}]: a code step needs a visit its caller can send a code to, as admin_browse makes.`,
+            )
+          }
+          let most = step.within ?? UNTIL
+          waitingFor(`taking step ${i + 1} (waiting for the sign-in code)`)
+          let since = time.now()
+          let code = await codeSent(codes, most, signal, time)
+          waited(time.now() - since)
+          if (!code) {
+            errors.push(
+              `Step ${i + 1} waited ${
+                Math.round(most / 1000)
+              } s for the sign-in code to ${step.code}, and none was sent.\n` +
+                skipped(steps, i + 1),
+            )
+            break
+          }
+          step = {
+            type: code,
+            ...step.into ? { into: step.into } : {},
+            ...step.in ? { in: step.in } : {},
+          }
+        }
         try {
           await taken(
             page,
@@ -2658,10 +2738,12 @@ export let capture = async (
     screens,
     files,
     traceRead,
+    codes,
   }: Partial<SessionOptions> & {
     screens?: Screens
     files?: MockupAssets
     traceRead?: TraceRead
+    codes?: Codes
   } = {},
 ): Promise<Rendered> => {
   let start = time.now()
@@ -2709,6 +2791,7 @@ export let capture = async (
           screens,
           files,
           traceRead,
+          codes,
         ).finally(() => browserTiming.page += time.now() - pageAt)
         let readingAt = time.now()
         screens?.progress("reading the page's text and timings")
@@ -2877,6 +2960,7 @@ let run = async (
   hold?: Hold,
   screens?: Screens,
   traceRead?: TraceRead,
+  codes?: Codes,
 ): Promise<Reply> => {
   let duration = 0
   let timing: BrowserTiming | undefined
@@ -2894,7 +2978,7 @@ let run = async (
         return Promise.resolve()
       },
       time,
-      { hold, report, screens, files, traceRead },
+      { hold, report, screens, files, traceRead, codes },
     )
   } catch (e) {
     result = e instanceof CallError
@@ -2915,6 +2999,8 @@ export let answer = (
   browsing: Browsing,
   time: Clock = system,
   hold?: Hold,
+  /** Reads the sign-in code a visit's caller sent it, by the visit's id. */
+  codes?: (id: string) => Promise<string | null>,
 ): (req: Request) => Promise<Response> =>
 async (req: Request): Promise<Response> => {
   if (req.headers.get('accept') == WIRE) {
@@ -2945,6 +3031,7 @@ async (req: Request): Promise<Response> => {
               })
             }
             : undefined,
+          id && codes ? () => codes(id) : undefined,
         )
         if (id) {
           console.log({

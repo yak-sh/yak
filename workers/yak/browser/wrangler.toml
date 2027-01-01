@@ -8,7 +8,8 @@
 # that render.
 #
 # No routes and no secrets: the kernel's BROWSER service binding is the one way
-# in, and Cloudflare's browser the one way out. A failure is answered, never
+# in, and Cloudflare's browser the one way out, but for the sign-in code a
+# visit's caller leaves it in BLOBS. A failure is answered, never
 # reported here; the kernel reports it. ERRORS only counts when Cloudflare's
 # browser itself fails or answers (@yaks/outside). The
 # kernel's deploy deploys it first, to the same environment (../wrangler.ts
@@ -39,6 +40,11 @@ binding = "BROWSER"
 binding = "ERRORS"
 queue = "yak-errors"
 
+# Read for the sign-in code a visit's caller sends it (index.ts).
+[[r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs"
+
 [env.staging]
 name = "yak-browser-staging"
 workers_dev = false
@@ -53,6 +59,10 @@ binding = "BROWSER"
 [[env.staging.queues.producers]]
 binding = "ERRORS"
 queue = "yak-errors"
+
+[[env.staging.r2_buckets]]
+binding = "BLOBS"
+bucket_name = "yak-blobs-staging"
 
 [env.staging.observability]
 redact_query_string = true
