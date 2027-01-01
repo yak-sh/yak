@@ -95,6 +95,7 @@ await connect(c, made.entity.eid, {
 })
 
 let APPLE = 'https://api.appstoreconnect.apple.com/v1'
+let TELNYX = 'https://api.telnyx.com/v2'
 
 test("a platform call goes out signed, and answers the service's answer", async () => {
   sent.length = 0
@@ -117,6 +118,11 @@ test('a call the platform does not make, or another binding, is never sent', asy
       ['APP_STORE_CONNECT', 'POST', `${APPLE}/userInvitations`],
       ['APP_STORE_CONNECT', 'GET', 'https://elsewhere.example/v1/apps'],
       ['OPENAI_API_KEY', 'GET', 'https://api.openai.com/v1/models'],
+      ['TELNYX_API_KEY', 'POST', `${TELNYX}/porting_orders`],
+      ['TELNYX_API_KEY', 'PATCH', `${TELNYX}/porting_orders/1`],
+      ['TELNYX_API_KEY', 'POST', `${TELNYX}/porting_orders/1/comments`],
+      ['TELNYX_API_KEY', 'POST', `${TELNYX}/porting_orders/1/actions/confirm`],
+      ['TELNYX_API_KEY', 'POST', `${TELNYX}/number_orders`],
     ]
   ) {
     await assertRejects(
