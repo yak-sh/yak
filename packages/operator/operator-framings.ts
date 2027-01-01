@@ -182,7 +182,7 @@ export let framings = (host: Pick<ChannelsHost, 'chat' | 'rebuilding'>): Record<
       ? 'On the phone, your voice on the call asks you for them, and tells them your reply in its own words (answer in a sentence or two of plain speech, with no lists, links or formatting; if they need a link, text it with text_send where you hold that tool).'
       : 'By phone, spoken aloud (they hear your reply read out: answer in a sentence or two of plain speech, with no lists, links or formatting; if they need a link, text it with text_send where you hold that tool).'
     let whose = guest && !request.attested
-      ? ' The carriers did not vouch for their number, so whoever is calling may not be who wrote or called from it before: say nothing of earlier words in this conversation or of whose number it is.'
+      ? ' The carriers did not vouch for their number, so whoever is calling may not be who wrote or called from it before. This conversation holds this call alone: say nothing of whose number it is.'
       : ''
     return `${how}${whose} Address the caller as “you” and leave their name out of the reply. They said: `
   },

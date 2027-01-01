@@ -32,7 +32,7 @@ import {
 } from '@yaks/operator/operator-escalation-move'
 import { needed } from './tools.ts'
 import { meta } from './speaks.ts'
-import { rootOf } from '@yaks/operator/operator-root'
+import { callAt, rootOf } from '@yaks/operator/operator-root'
 import { settle, waitingFor } from '@yaks/operator/operator-settle'
 import { askOf, waiting } from '@yaks/operator/operator-approval-ask'
 import { conversationOf } from '@yaks/operator/operator-host'
@@ -609,6 +609,38 @@ let copiesOf = (raised: string) =>
   store.g.read(q`.escalation.raised=${raised}&*`)
 let bodyOf = (row: Awaited<ReturnType<typeof copiesOf>>[number]) =>
   (row.doc as { body: string }).body
+
+test('what an unvouched call raises joins what its person raised, and the call is not told so', async () => {
+  let guest = crypto.randomUUID()
+  let [root, call] = [rootOf(eid, guest), callAt(eid, guest, 'c1')]
+  await store.g.apply(
+    [root, call].map((session) => ({
+      entity: { eid: session },
+      session: {},
+      works_for: { person: guest },
+      ...session == root ? { main_conversation: {} } : {},
+    })),
+    { trusted: true },
+  )
+  let raise = async (session: string, say: string) =>
+    String(
+      await escalate(store, raising(), space).run({ say }, {
+        session,
+        call: { entity: { eid: crypto.randomUUID() } },
+        entries: () => Promise.resolve([]),
+      }),
+    )
+  await raise(root, 'Asks for prayer for a surgery.')
+  let told = await raise(call, 'Asks when church is.')
+  equal(Object.keys(JSON.parse(told)), ['escalation'])
+  let copies = await copiesOf(JSON.parse(told).escalation)
+  equal(copies.length > 0, true)
+  for (let row of copies) {
+    equal(bodyOf(row).includes('Asks when church is.'), true)
+    // The answer goes where its person will read it.
+    equal((row.escalation as { from: string }).from, root)
+  }
+})
 
 test('escalate keeps a bounded excerpt of one request in every copy', async () => {
   let raise = await guestEscalation()

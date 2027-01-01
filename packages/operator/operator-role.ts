@@ -82,12 +82,14 @@ let REACHED = {
 
 /** What a turn is told of the door its words (`item`) came through, before
  * how they came: which it is, whether its person has talked with the Operator
- * before, and the role it has there. Nothing for words from a screen. */
+ * before, and the role it has there. Nothing for words from a screen. Of a
+ * caller who may not be that person (`unknown`), it says nothing of before. */
 export let arrivedBy = async (
   g: Source,
   space: Eid,
   request: Pick<Request, 'channel' | 'reply_to' | 'person'>,
   item: string,
+  unknown = false,
 ): Promise<string> => {
   let mail = LETTERED.has(request.channel)
     ? (await g.get([item as Eid], ['mail']))[0]?.mail as Comp | undefined
@@ -95,14 +97,16 @@ export let arrivedBy = async (
   let door = doorOf(request, mail?.to as string | undefined)
   if (!door) return ''
   let [before, role] = await Promise.all([
-    talked(g, request.person, item),
+    unknown ? undefined : talked(g, request.person, item),
     roleOf(g, space, door),
   ])
   return [
     `${REACHED[door.kind]} ${door.kind == 'mail' ? door.at : shown(door.at)}.`,
-    before
-      ? 'They have talked with you before.'
-      : 'This is the first time they have talked with you here.',
+    ...before == null ? [] : [
+      before
+        ? 'They have talked with you before.'
+        : 'This is the first time they have talked with you here.',
+    ],
     ...role
       ? [
         `Your role there is your Read “${role.title}”: open it with read_open, unless you already have in this conversation.`,

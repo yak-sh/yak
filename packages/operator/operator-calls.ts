@@ -28,6 +28,9 @@
 // to the number (`voiced`), which only its own phone reads. A caller who holds
 // nothing there is a guest, vouched for or not: their turns read only what
 // anyone may, so they are answered aloud, by a voice with no status tools.
+// Where nobody vouched for the number, the turns are also a conversation of
+// the call's own (operator-root.ts `callAt`), with none of what was said from
+// that number before, and only what that conversation writes is spoken.
 //
 // A call lasts at most MINUTES, and what it costs (the line, what was heard
 // and what was said) is charged to the space as it goes: what is said as it
@@ -106,6 +109,7 @@ import { doorOf, roleOf } from './operator-role.ts'
 import { bases, settled } from './operator-persona.ts'
 import { type Holds, holdsIn } from './operator-phoned.ts'
 import { receive } from './operator-receive.ts'
+import { callAt } from './operator-root.ts'
 import type { Operator } from './operator-runtime.ts'
 import { safetyStance } from './operator-safety.ts'
 import { speakers, type Speaking } from './operator-speakers.ts'
@@ -131,8 +135,9 @@ let keyOf = (space: string, person: string) => `${space} ${person}`
 
 /** A call as this object keeps it: the provider's name for it, and whether
  * it may not say its person's things ({@link vouched}), so answers are
- * texted. */
-export type Live = Call & { id: string; unproven?: true }
+ * texted. `session` is the only one it speaks for, where its caller may not be
+ * the person it is kept by. */
+export type Live = Call & { id: string; unproven?: true; session?: string }
 
 /** The call a person is on with this space's Operator, if any. */
 export let callOf = (space: string, person: string): Live | undefined =>
@@ -149,6 +154,7 @@ let waitingOn = async (
   if (!row || row.spawned) return
   let owner = await ownerOf(store, session)
   let call = owner && callOf(owner.space, owner.person)
+  if (call?.session && call.session != session) return
   return call?.waiting() ? call : undefined
 }
 
@@ -277,6 +283,7 @@ export let calling = async (
   // Whose things the call may tell of, and whether its answers are said on it.
   let known = proven && !guest
   let aloud = proven || guest
+  let apart = guest && !proven
   let opens = opening(
     proven ? ticket : { ...ticket, first: undefined },
     space.operator ?? 'your Operator',
@@ -443,6 +450,7 @@ export let calling = async (
       operator.note({ person: ticket.person }, space, spelled(text), {
         call: ticket.call,
         ...o,
+        ...apart ? { apart } : {},
         ...o.began || o.said || ticket.browser ? { via: ticket.via } : {},
         ...app ? { app } : {},
       })
@@ -586,6 +594,9 @@ export let calling = async (
         id: ticket.call,
         // What the Operator writes as it works is as private as its answer.
         ...aloud ? {} : { unproven: true, typed: () => {} },
+        ...apart
+          ? { session: callAt(space.eid, ticket.person, ticket.call) }
+          : {},
       }
       live.set(key, call)
     },

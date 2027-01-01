@@ -30,6 +30,7 @@ import {
   callOf,
   saying,
   transcriptOf,
+  typed,
   voiced,
 } from '@yaks/operator/operator-calls'
 import { type Call, MINUTES } from '@yaks/speech/call'
@@ -42,7 +43,7 @@ import { line as q } from '@yaks/query'
 import { operating } from './operator-lent.ts'
 import { requestId } from '@yaks/operator/operator-letters'
 import { handleChannels } from './channels-host.ts'
-import { rootOf } from '@yaks/operator/operator-root'
+import { callAt, rootOf } from '@yaks/operator/operator-root'
 import { answering, conversationOf, workOf } from '@yaks/operator/operator-host'
 import {
   ANSWERED,
@@ -426,8 +427,9 @@ test('a call tells its transcriber the names it may hear, the private ones only 
   }
 })
 
-test("a call's lines say yaks.app however they sounded, heard or said", async () => {
-  let { c, operator, request } = await held(true)
+// A call of `c` heard and spoken by a talking model, from its opening to the
+// line's end.
+let spokenOn = async (c: Awaited<ReturnType<typeof held>>['c']) => {
   let socket = () => {
     let on: Record<string, ((e: { data?: unknown }) => void)[]> = {}
     return {
@@ -461,6 +463,11 @@ test("a call's lines say yaks.app however they sounded, heard or said", async ()
   DOTTED.forEach((e) => model.fire('message', e))
   phone.fire('message', { event: 'stop' })
   await call.ended
+}
+
+test("a call's lines say yaks.app however they sounded, heard or said", async () => {
+  let { c, operator, request } = await held(true)
+  await spokenOn(c)
   let rows = await operator.store.g.read(
     q`.voice_call.call=${request.call}&*`,
   )
@@ -535,6 +542,30 @@ test('a caller who holds nothing in the space is answered aloud, with none of it
     )
     equal(said, ['Sunday at ten.'])
   }
+})
+
+test("an unvouched guest's call speaks and keeps only its own conversation's words", async () => {
+  let { ana, own, c, said, request, operator } = await held(false, 'nothing')
+  let root = rootOf(own, ana), apart = callAt(own, ana, request.call)
+  // The number's holder is answered by text meanwhile, never on this call.
+  await operator.store.g.apply([{
+    entity: { eid: apart },
+    session: {},
+    works_for: { person: ana },
+  }], { trusted: true })
+  await typed(operator.store, root, SECRET)
+  await typed(operator.store, apart, 'Sunday at ten.')
+  equal(said, ['Sunday at ten.'])
+  await spokenOn(c)
+  // The person's conversation keeps the call too, for their next text.
+  let rows = await operator.store.g.read(q`.voice_call.call=${request.call}&*`)
+  let at = (session: string) =>
+    transcriptOf(
+      rows.filter((b) => (b.entry as { session: string }).session == session),
+      'Ember',
+    )
+  equal(at(apart).length, 2)
+  equal(at(root), at(apart))
 })
 
 test('a caller with an app role alone is answered aloud only where the carriers vouch for them', async () => {

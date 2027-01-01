@@ -1467,6 +1467,61 @@ for (let channel of ['voice', 'texted'] as const) {
   })
 }
 
+// A guest's text, then calls showing the same number: one the carriers did not
+// vouch for, whose two turns are one call's, then one they did, then a text.
+let PRAYER = 'Please pray for my brother before his surgery.'
+let sameNumber = await (async () => {
+  let who = crypto.randomUUID()
+  await f.dir.apply(
+    { entities: [{ entity: { eid: who }, person: {} }] },
+    KERNEL,
+  )
+  let store = operatorMemory()
+  let asked: Request[] = []
+  let guests = operatorOf(store, f.env, (req) => {
+    asked.push(req)
+    return Promise.resolve({
+      id: crypto.randomUUID(),
+      model: req.model,
+      items: [{ kind: 'assistant', text: 'Noted.' } as Item],
+      cost: 0,
+    })
+  }, f.dir)
+  handleChannels(guests, f.env, { texted: () => Promise.resolve({}) })
+  let say = async (words: string, how: object) => {
+    await receive(store, {
+      space: f.space.eid,
+      person: who,
+      channel: 'voice',
+      address: '+12695550178',
+      reply_to: '+18663141594',
+      via: 'telnyx',
+      ...how,
+    }, words)
+    await drain(store)
+    return promptOf(asked.at(-1)!)
+  }
+  await say(PRAYER, { channel: 'texted' })
+  return {
+    first: await say('What did I ask you about surgery?', { call: 'c1' }),
+    second: await say('And when is church?', { call: 'c1' }),
+    vouched: await say('Hello again', { call: 'c2', attested: true }),
+    text: await say('Thanks', { channel: 'texted' }),
+  }
+})()
+test("a guest's turn on an unvouched call is sent only that call's lines", () => {
+  let { first, second } = sameNumber
+  for (let prompt of [first, second]) {
+    assertEquals(prompt.includes('pray for my brother'), false)
+    assertEquals(prompt.includes('talked with you before'), false)
+  }
+  assertStringIncludes(second, 'What did I ask you about surgery?')
+})
+test("a guest's vouched call and text are sent the whole conversation", () => {
+  assertStringIncludes(sameNumber.vouched, PRAYER)
+  assertStringIncludes(sameNumber.text, PRAYER)
+})
+
 // A member's words in a Discord room, taken in (`chatHeard`) as the room's
 // bot reads the room back (`room`, oldest first, which each says changes),
 // in a conversation of its own, each answered by a turn of `barnScript`.

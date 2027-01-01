@@ -21,6 +21,13 @@ export type Store = { g: Graph; marks?: Pick<Meta, 'get' | 'set'> }
 export let rootOf = (space: string, person: string): string =>
   derivedEid(`operator-root|${space}|${person}`)
 
+/** The session of one call from someone who holds nothing in the space, whose
+ * number the carriers did not vouch for. Anyone can show a number, so its
+ * turns are kept apart from the conversation of the person wearing it, and
+ * read only what was said on the call. */
+export let callAt = (space: string, person: string, call: string): string =>
+  derivedEid(`operator-call|${space}|${person}|${call}`)
+
 /** The line saying what became of a request no session has taken yet: its
  * answer, that it waits, or that it failed. */
 export let outcomeOf = (request: string): string =>

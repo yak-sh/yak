@@ -56,7 +56,7 @@ import {
   YAK_SH_READ,
 } from './operator-reads.ts'
 import { RECALL_SOURCE } from './operator-recall.ts'
-import { rootAt, spacedAt, spaceOf } from './operator-root.ts'
+import { callAt, rootAt, spacedAt, spaceOf } from './operator-root.ts'
 import { SYSTEM_CHANNELS, UNASKED } from './operator-source.ts'
 import { startingContext } from './operator-start.ts'
 import type { OperatorStore } from './operator-store.ts'
@@ -113,6 +113,10 @@ export type Asking = {
   // The channel the words came by.
   channel?: string
   signup?: string
+  // The call the words were said on, where its caller may not be the person:
+  // it is a conversation of its own (./operator-root.ts `callAt`), given
+  // nothing of what the person said elsewhere.
+  apart?: string
   onboarding?: { email: string | null }
   // The number the words came from, by text or call: their turn's
   // privileged acts wait for a tap on a link texted to it
@@ -134,7 +138,8 @@ export type Asking = {
 export type Listens = {
   /** Where words that came for `held` in `space` go, for the session bus to
    * take them in (@yaks/session `take`): their one conversation, begun where
-   * it has not been, or the one signing up by text (`signup`, their number);
+   * it has not been, the one signing up by text (`signup`, their number), or
+   * that of a call whose caller may not be them (`apart`);
    * what they are answered by (`using`): the model named, on its provider,
    * where that provider serves it, else the Operator's own;
    * and how they are taken in, waking whoever watches it (`give`). */
@@ -147,6 +152,7 @@ export type Listens = {
       | 'provider'
       | 'effort'
       | 'signup'
+      | 'apart'
       | 'onboarding'
       | 'resume'
       | 'recordApp'
@@ -172,10 +178,11 @@ export type Listens = {
   ) => Promise<Listening>
   /** `held`'s one conversation in `space`, for a line that starts no turn:
    * where it has not begun, it is, and `fresh` is the row to write with the
-   * line. */
+   * line. That of a `call` kept apart, where one is named. */
   conversing: (
     held: Asker,
     space: Space,
+    call?: string,
   ) => Promise<{ session: string; fresh?: Bundle }>
   /** A line of a call its talking model hears and speaks: the caller's
    * words, its talking model's (`said`), that the call began (`began`), or
@@ -183,7 +190,8 @@ export type Listens = {
    * conversation as passive context, starting no turn. Where it began names
    * the line it came on (`via`).
    * Words that may be someone else's than the turn's person are `heard`,
-   * and steer it (@yaks/session `steered`). */
+   * and steer it (@yaks/session `steered`). A call whose turns have a
+   * conversation of their own (`apart`) keeps its lines there too. */
   note: (
     held: Asker,
     space: Space,
@@ -197,6 +205,7 @@ export type Listens = {
       app?: string
       notes?: boolean
       heard?: boolean
+      apart?: boolean
       /** the pieces its words came in, as the provider sent them */
       parts?: Fragment[]
     },
@@ -663,6 +672,8 @@ export let listeningOf = ({
     let session = o.resume ??
       (o.signup
         ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
+        : o.apart
+        ? callAt(space.eid, held.person, o.apart)
         : await rootAt(store, space.eid, held.person))
     if (!await conversed(store, session)) {
       await using
@@ -677,7 +688,7 @@ export let listeningOf = ({
         let other = others(held, words)
         let theirs = words.by == held.person && !o.signup && !words.system &&
           !UNASKED.has(channel ?? '')
-        let first = theirs && !words.with?.heard && !o.resume &&
+        let first = theirs && !words.with?.heard && !o.resume && !o.apart &&
           await firstIn(session, held).catch((error) => {
             caught(error, { request: 'operator first conversation' })
             return false
@@ -703,6 +714,8 @@ export let listeningOf = ({
           ? { text: startingContext(o.onboarding?.email ?? null, empty), empty }
           : undefined
         let exploring = theirs && !o.contentApp && opening == null
+        // Their earlier words, and what waits on them, are for them alone.
+        let recalls = exploring && !o.apart
         let { embed, share } = exploring || o.signup
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said, clock) }
@@ -713,12 +726,12 @@ export let listeningOf = ({
         let begun = Date.now()
         let none = Promise.resolve<Bundle[]>([])
         let notes = Promise.all([
-          exploring
+          recalls
             ? before(session, said, held, space, share, o.seat).then((b) =>
               reached('admit_recalled', b)
             )
             : none,
-          exploring
+          recalls
             ? waiting(session, held, space).then((b) =>
               reached('admit_waiting', b)
             )
@@ -749,7 +762,7 @@ export let listeningOf = ({
                 proposalReview: o.proposalReview,
                 ...o.signup ? { signup: o.signup } : {},
               },
-              !o.signup && !o.resume,
+              !o.signup && !o.resume && !o.apart,
             )
           ).then((b) => reached('admit_carried', b)),
           more,
@@ -923,7 +936,20 @@ export let listeningOf = ({
   // That notes of it were asked for is the system's line, as where it began
   // is.
   let note: Listens['note'] = async (held, space, text, o) => {
-    let { session, fresh } = await conversing(held, space)
+    if (o.apart) {
+      let { apart: _, caption: __, ...line } = o
+      await noting(held, space, text, line, o.call)
+    }
+    await noting(held, space, text, o)
+  }
+  let noting = async (
+    held: Asker,
+    space: Space,
+    text: string,
+    o: Parameters<Listens['note']>[3],
+    call?: string,
+  ) => {
+    let { session, fresh } = await conversing(held, space, call)
     let marked = o.began || o.notes
     let browser = o.via == BROWSER_VOICE
     let framing = browser ? 'By voice in chat: ' : HEARD
@@ -969,12 +995,14 @@ export let listeningOf = ({
 
   // The person's one conversation, begun where it has not been: `fresh` is
   // then what it carries on with, for the caller's write to apply.
-  let conversing: Listens['conversing'] = async (held, space) => {
-    let session = await rootAt(store, space.eid, held.person)
+  let conversing: Listens['conversing'] = async (held, space, call) => {
+    let session = call
+      ? callAt(space.eid, held.person, call)
+      : await rootAt(store, space.eid, held.person)
     if (await conversed(store, session)) return { session }
     await readying(held, space)
     await started(session, held.person, space)
-    return { session, fresh: await carrying(session, held, space, {}, true) }
+    return { session, fresh: await carrying(session, held, space, {}, !call) }
   }
 
   // A conversation an outside agent has with the Operator for the person

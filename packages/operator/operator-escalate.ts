@@ -342,7 +342,9 @@ export let escalate = (
     if (!say) throw refuse('arguments', 'Say what to raise.')
     await escalationsMoved(store)
     let { person } = await whoseOf(store, context)
+    // The answer goes to their own conversation, which outlasts a call's.
     let from = await rootAt(store, space.eid, person)
+    let here = context?.session ? await topOf(store.g, context.session) : from
     let reply = args.reply == null ? '' : String(args.reply)
     let recipients = async (): Promise<Recipient[]> => {
       if (reply) return [await repliedTo(store, space.eid, person, from, reply)]
@@ -360,7 +362,7 @@ export let escalate = (
           `${space.slug} has nobody else to raise it with.`,
         )
       }
-      let address = await writerOf(store, host.dir, person, from)
+      let address = await writerOf(store, host.dir, person, here)
       return to.map((person) => ({ person, address }))
     }
     let { escalation, folded, full } = await raise(
@@ -369,7 +371,9 @@ export let escalate = (
       { raised: once('escalated', context), from, say, via: context?.session },
       recipients,
     )
-    if (folded != null) {
+    // A conversation apart from that one, as an unvouched caller's is
+    // (./operator-root.ts `callAt`), is told nothing of what it raised before.
+    if (folded != null && here == from) {
       return JSON.stringify({ escalation, folded }) +
         (full
           ? ' The open escalation is full. It records that more was said. Wait for someone to answer before adding more.'

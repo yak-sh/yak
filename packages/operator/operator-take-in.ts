@@ -251,15 +251,25 @@ export let takingIn = (
         return files
       }
       let framed = async (request: Request) => {
+        // A caller who holds nothing here hears their answer on the call,
+        // whatever the carriers say of their number (operator-calls.ts).
+        let asGuest = request.channel == 'voice' && !role && !chat
+          ? holdsIn(dir, space, person).then((held) => held == 'nothing')
+          : Promise.resolve(false)
         let [marked, [subject], away, guest, door] = await Promise.all([
           request.group?.length ? heeded(host, g, request) : request,
           request.about ? g.get([request.about]) : [],
           awayFrom(host, space, request),
-          // A caller who holds nothing here hears their answer on the call,
-          // whatever the carriers say of their number (operator-calls.ts).
-          request.channel == 'voice' && !role && !chat &&
-          holdsIn(dir, space, person).then((held) => held == 'nothing'),
-          arrivedBy(g, space.eid, request, row.entity.eid),
+          asGuest,
+          asGuest.then((guest) =>
+            arrivedBy(
+              g,
+              space.eid,
+              request,
+              row.entity.eid,
+              guest && !request.attested,
+            )
+          ),
         ])
         let speaker = await speakerOf(
           host,
@@ -274,7 +284,7 @@ export let takingIn = (
             : undefined,
         )
         intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
-        return { marked, subject, speaker, away, guest: !!guest, door }
+        return { marked, subject, speaker, away, guest, door }
       }
       let [files, { marked, subject, speaker, away, guest, door }] =
         await Promise.all([attachments(request), framed(request)])
@@ -375,6 +385,11 @@ export let takingIn = (
               ? { resume }
               : {},
             ...contentApp ? { contentApp, proposalReview } : {},
+            // Nobody vouched that this guest is who wrote from the number
+            // before, so the call is a conversation of its own.
+            ...guest && !request.attested
+              ? { apart: request.call ?? row.entity.eid }
+              : {},
             ...request.channel == 'signup' ? { signup: request.address } : {},
             ...confirmOf(request, host.chat.platforms)
               ? { confirm: confirmOf(request, host.chat.platforms) }
