@@ -3,7 +3,7 @@
 // (./operator-owner.ts), the one that keeps what waits on a person's
 // answer the system's to write (`answering`), and whom each row is shown to
 // (`sighted`).
-import type { Plugin } from '@yaks/graph'
+import type { Bundle, Comp, Plugin } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { dead } from '@yaks/graph/bundle'
 import { after } from '@yaks/fp'
@@ -33,6 +33,50 @@ const ANSWERS = [
   'declined',
   'cancelled',
 ]
+
+// What sends rows out of the store or acts on every row in it. A step matches
+// rows whoever they are, so one a member wrote could copy another person's.
+const MOVES = ['step', 'step_due', 'carry']
+
+/** Only a trusted write makes or changes a step or what a step carries, or
+ * says a letter's From address was vouched for (`mail.verified`) and what such
+ * a letter says: the machine a letter is carried to takes its word for who
+ * wrote it. */
+export let carrying = (): Plugin => ({
+  name: 'operator-carrying',
+  authorize: (bundles, tx, _err, context) => {
+    if (context?.trusted || !bundles.length) return bundles
+    if (bundles.some((b) => MOVES.some((c) => c in b))) throw unmoved()
+    let mail = (b: Bundle) => b.mail as Comp | null | undefined
+    if (bundles.some((b) => mail(b) && 'verified' in mail(b)!)) throw altered()
+    let touched = bundles.filter((b) => dead(b) || 'mail' in b || 'doc' in b)
+    if (!touched.length) return bundles
+    let says = new Set(
+      touched.filter((b) => !dead(b)).map((b) => b.entity.eid),
+    )
+    return after(
+      tx.get(touched.map((b) => b.entity.eid), ['step', 'mail']),
+      (rows) => {
+        if (rows.some((b) => b?.step)) throw unmoved()
+        if (
+          rows.some((b) =>
+            b && says.has(b.entity.eid) && mail(b)?.verified === true
+          )
+        ) throw altered()
+        return bundles
+      },
+    )
+  },
+})
+
+let unmoved = () =>
+  new Refused('Only the system writes a step, or what one carries, here.')
+
+let altered = () =>
+  new Refused(
+    'Only the system says who wrote a letter, and a letter whose writer is ' +
+      'vouched for stays as it came.',
+  )
 
 /** Only a trusted write (the system's, and a person's own press or own
  * words through it) writes an escalation or changes who can answer or spend
@@ -102,4 +146,5 @@ export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => [
   sighted(options.marks as Marks),
   owning(),
   answering(),
+  carrying(),
 ]

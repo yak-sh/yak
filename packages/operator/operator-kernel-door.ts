@@ -133,10 +133,17 @@ let graphed = async (
     }
     if (asked.bundles) {
       let by = { by: asked.by }
+      // A step is the system's to write (./graph.ts `carrying`), which the
+      // platform's admin does here, in a batch of nothing else.
+      let steps = asked.bundles.length > 0 &&
+        asked.bundles.every((b) =>
+          'step' in b &&
+          Object.keys(b).every((k) => ['entity', 'step', 'doc'].includes(k))
+        )
       return Response.json(
         await g.apply(
           asked.bundles.map((b) => ({ ...b, $actor: by })),
-          { check: asked.check },
+          { check: asked.check, ...steps ? { trusted: true } : {} },
         ),
       )
     }

@@ -185,9 +185,17 @@ export let hear = async (
   // Whose it is goes in with it: a row naming nobody is every member's to read,
   // and words that could not be taken in are never named by an input.
   if (!system) {
+    let [had] = item.mail ? await g.get([id], ['carry']) : []
     await g.apply([{ ...item, operator_item: { person: request.person } }], {
       trusted: true,
     })
+    // A step carried the letter to someone's own machine in the same commit:
+    // it is answered there, and not here too.
+    if (item.mail && (await g.get([id], ['carry']))[0]?.carry) {
+      let kept = attachmentRows(id, files.map(attachedOf))
+      if (kept.length) await g.apply(kept, { trusted: true })
+      return { fresh: !had?.carry }
+    }
   }
   try {
     let [about] = request.about ? await g.get([request.about]) : []

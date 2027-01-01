@@ -3246,6 +3246,23 @@ export let runtime = <
         )
         await tellOnMachine(store, machines.at, event.entity.eid)
       },
+      // A row owed to a person's own machine goes over this space's tunnel,
+      // which only the space's owner reaches.
+      carry_send: async (event, tx, write, attempt) => {
+        let { effects } = await import('@yaks/reach/effects')
+        let { carry_send } = effects({ vocab: g.vocab }, {
+          reach: async (person) => {
+            let at = await spaceOf(store)
+            return at
+              ? (await tunnel()).machine(env, at, person, {
+                caller: 'operator',
+                space: at,
+              })
+              : null
+          },
+        })
+        await carry_send(event, tx, write, attempt)
+      },
     })
 
     let captioning: NonNullable<Operator['hearing']> = (held, space) => {

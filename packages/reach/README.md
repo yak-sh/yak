@@ -252,6 +252,28 @@ it. List `@yaks/reach` in a stack to use it:
 
 `task_move` (@yaks/task) is what marks a task `moved`.
 
+## Rows carried to another graph
+
+An entity wearing `carry{to}` is owed to the graph of the person `to` names,
+such as the one on their own machine. Any local write can add it, a
+[step's](../workflow/README.md#a-step) included.
+
+- `carry_send` (`@yaks/reach/effects`) sends the entity after the write commits
+  and stamps `carry.at` once the other graph has taken it. The host lends
+  `reach`, which answers a `fetch` to that person's graph. While the graph is
+  away the run waits without spending a try, so the row is kept until it
+  returns.
+- `POST /carried` (`@yaks/reach/routes`) takes the entity in under the same eid,
+  so sending it twice makes one row. It answers only the persona the config
+  names, `{"use": "@yaks/reach", "with": {"from": "<persona>"}}`, and with none
+  there is no such route.
+- Components the receiving graph does not declare, and properties only a server
+  writes, are left out.
+- A package that works out part of a row locally exports a `./carried` facet,
+  whose `taking(host, options)` answers what to record instead. @yaks/mail's
+  finds a letter's recipient, thread and author from its addresses and
+  Message-ID.
+
 ## Skipping members by eid
 
 `@yaks/reach/filter` lets a member say which ids it may hold, so a read by eid

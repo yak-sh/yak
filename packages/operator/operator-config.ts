@@ -41,8 +41,28 @@ export let operatorConfig = (lent: Plug[] = []): Config => ({
       facets: ['vocab'],
       words: ['design', 'review', 'architecture'],
     },
-    // What a task copied in from another graph wears (./operator-kernel-door.ts).
-    { use: '@yaks/reach', facets: ['vocab'], words: ['carried'] },
+    // What a task copied in from another graph wears (./operator-kernel-door.ts),
+    // and a row owed to a person's own machine, sent over the space's tunnel
+    // (operator-runtime.ts `carry_send`).
+    {
+      use: '@yaks/reach',
+      facets: ['vocab'],
+      words: ['carried', 'carry', 'carry_send'],
+    },
+    // Rules kept as rows, such as one that carries new letters to a machine.
+    {
+      use: '@yaks/workflow',
+      facets: ['vocab', 'graph', 'effects'],
+      words: [
+        'step',
+        'workflow',
+        'workflow_case',
+        'made',
+        'step_due',
+        'step_run',
+        'step_fire',
+      ],
+    },
     '@yaks/goal',
     '@yaks/project',
     '@yaks/persona',

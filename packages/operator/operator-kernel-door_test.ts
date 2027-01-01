@@ -52,6 +52,17 @@ test('bundles are applied as the admin, never as a row says', async () => {
   equal(applied, [[[{ ...row, $actor: { by: 'admin' } }], { check: true }]])
 })
 
+test('the admin writes a step as the system, and nothing beside it', async () => {
+  let step = { entity: { eid: 's' }, step: { match: '$d .doc', write: [] } }
+  let trusted = async (bundles: unknown[]) => {
+    await ask({ by: 'admin', bundles })
+    return (applied.at(-1) as [unknown, { trusted?: boolean }])[1].trusted
+  }
+  equal(await trusted([step]), true)
+  equal(await trusted([step, { entity: { eid: 'a' }, doc: {} }]), undefined)
+  equal(await trusted([{ ...step, carry: { to: 'eve' } }]), undefined)
+})
+
 test('a path that is not the kernel’s door is left to the object', async () => {
   equal(await ask({}, '/wipe'), undefined)
 })

@@ -20,8 +20,9 @@ export let owing = (fx: Effects, made: () => Promise<unknown>): void => {
   // A trial round's run is the Operator's too (./operator-trials.ts), and so is
   // what a wake set for a person asks (./operator-schedules.ts), taking up a
   // comment or telling of a task (@yaks/session `handling`), and a transcript's
-  // new words and its next step (`running`), which a spawn owes: each reaches a
-  // store asleep.
+  // new words and its next step (`running`), which a spawn owes, and a row carried
+  // to a person's own machine (./operator-runtime.ts): each reaches a store
+  // asleep.
   let own = [
     ...[operatorDoc, trialDoc].flatMap((doc) =>
       Object.entries(doc.$defs ?? {})
@@ -37,6 +38,7 @@ export let owing = (fx: Effects, made: () => Promise<unknown>): void => {
     'session_comment',
     'session_watch',
     'session_knock',
+    'carry_send',
   ]
   fx.handle(Object.fromEntries(own.map((id) => {
     let stand: Handler = async (...args) => {
