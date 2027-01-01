@@ -8,7 +8,7 @@ import {
   type Versions,
   versions,
 } from '@yaks/blob/version'
-import { lanes } from '@yaks/fp'
+import { MARK_BLOCK, type MarkBlocks, replayMarks } from './mark-log.ts'
 import { mark, type Marks, marks } from './marks.ts'
 import { decode, encode } from './objects.ts'
 import { collect } from './streams.ts'
@@ -176,7 +176,8 @@ export let settledOf = async (
 
 // ---- Paged copy: the same settling, one page per call, progress in checkpoints ----
 
-type Kind = 'live' | 'keys' | 'heads' | 'missing'
+type MarkKind = 'copied' | 'live' | 'keys'
+type Kind = Exclude<MarkKind, 'copied'> | 'heads' | 'missing'
 type Stage = 'list' | 'refs' | 'names' | 'heads' | 'done' | 'end'
 
 /** Where a copy stands. Kept small in its checkpoint; the marks it names are
@@ -194,6 +195,7 @@ type Progress = {
   /** a version listed this turn was gone before it was read */
   lost?: boolean
   n: Record<Kind, number>
+  blocks?: Record<string, MarkBlocks>
 }
 
 type Run = {
@@ -204,10 +206,11 @@ type Run = {
   keys: Marks
   /** what this turn's heads name, once read */
   prefixes?: string[]
-  pending: Record<'copied' | Kind, string[]>
+  pending: Record<MarkKind | Kind, string[]>
+  tails: Partial<Record<MarkKind, string[]>>
 }
 
-let KINDS: Kind[] = ['live', 'keys', 'heads', 'missing']
+let MARKS: MarkKind[] = ['copied', 'live', 'keys']
 let initial = (): Progress => ({
   seq: 0,
   turn: 1,
@@ -224,28 +227,28 @@ let blank = (): Run['pending'] => ({
   heads: [],
   missing: [],
 })
-let hexes = (set: Marks, rows: string[]) => {
-  for (let row of rows) set.addMark(BigInt(`0x${row}`))
-}
-
-// How many prefixes one page lists, and checkpoints read at once.
+// How many prefixes one page lists.
 let PREFIXES = 20
-let READS = 20
 
 /** A bucket copied the same way as `bucketEntries`, a page at a time: a page of
  * the listing, of references, of what heads name or of heads to check, then the
  * settled entry. Each cursor names its own saved progress, so a page asked for
  * again, because what it gave was never kept, is given again.
  *
- * A page writes a chunk of marks for each kind it touched and its progress,
- * about 24 bytes an object. A new instance reads the chunks back once, so keep
- * one instance and one `work` for as long as a run lasts. Packs are cut within
+ * A page writes mark chunks and a progress record. Completed blocks of chunks
+ * reduce the requests needed to resume from that record. Packs are cut within
  * a page. */
 export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
   let { name, bucket, skip = () => false, names = () => [] } = files
   let key = (...parts: (string | number)[]) =>
     ['files', name, ...parts].join('/')
   let held: Run | undefined
+  let chunkOf = ({ turn }: Progress, kind: MarkKind) => (i: number) =>
+    kind == 'copied' ? key(kind, i) : key(turn, kind, i)
+  let logOf = ({ turn }: Progress, kind: MarkKind) =>
+    kind == 'copied' ? kind : `${turn}/${kind}`
+  let countOf = (s: Progress, kind: MarkKind) =>
+    kind == 'copied' ? s.copied : s.n[kind]
 
   let need = async <T>(work: Checkpoints, at: string): Promise<T> => {
     let value = await work.get<T>(at)
@@ -269,15 +272,18 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
       live: marks(),
       keys: marks(),
       pending: blank(),
+      tails: {},
     }
-    let logged = (set: Marks, count: number, ...at: (string | number)[]) =>
-      lanes(READS)(
-        Array.from({ length: count }, (_, i) => i),
-        async (i) => hexes(set, await need<string[]>(work, key(...at, i))),
+    for (let kind of MARKS) {
+      run.tails[kind] = await replayMarks(
+        work,
+        need,
+        run[kind],
+        countOf(state, kind),
+        chunkOf(state, kind),
+        state.blocks?.[logOf(state, kind)],
       )
-    await logged(run.copied, state.copied, 'copied')
-    await logged(run.live, state.n.live, state.turn, 'live')
-    await logged(run.keys, state.n.keys, state.turn, 'keys')
+    }
     return run
   }
 
@@ -285,11 +291,24 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
   // before stands and writes them again.
   let flush = async (run: Run) => {
     let { state, pending, work } = run
-    if (pending.copied.length) {
-      await work.put(key('copied', state.copied), pending.copied)
-      state.copied++
+    for (let kind of MARKS) {
+      if (!pending[kind].length) continue
+      let count = countOf(state, kind)
+      let rows = pending[kind]
+      await work.put(chunkOf(state, kind)(count), rows)
+      let tail = run.tails[kind] ?? []
+      run.tails[kind] = tail.concat(rows)
+      if ((count + 1) % MARK_BLOCK == 0) {
+        let block = key('block', kind, state.seq + 1)
+        await work.put(block, run.tails[kind])
+        let blocks = (state.blocks ??= {})[logOf(state, kind)] ??= {}
+        blocks[count + 1 - MARK_BLOCK] = block
+        run.tails[kind] = []
+      }
+      if (kind == 'copied') state.copied++
+      else state.n[kind]++
     }
-    for (let kind of KINDS) {
+    for (let kind of ['heads', 'missing'] as const) {
       if (!pending[kind].length) continue
       await work.put(key(state.turn, kind, state.n[kind]), pending[kind])
       state.n[kind]++
@@ -366,6 +385,10 @@ export let pagedFiles = (files: Files, pageSize = 1000): PagedSource => {
     run.live = marks()
     run.keys = marks()
     run.prefixes = undefined
+    if (s.blocks) {
+      s.blocks = s.blocks.copied ? { copied: s.blocks.copied } : undefined
+    }
+    run.tails = { copied: run.tails.copied }
     run.pending = { ...blank(), copied: run.pending.copied }
   }
 

@@ -391,6 +391,62 @@ let pagesOf = async (
   }
 }
 
+test('a cold file step reads blocks instead of replaying every page', async () => {
+  let { bucket, held } = await filled(Object.fromEntries(
+    Array.from(
+      { length: 100 },
+      (_, i) => [`f${i.toString().padStart(3, '0')}`, `${i}`],
+    ),
+  ))
+  let work = checkpoints()
+  let reads: string[] = []
+  let logged: Checkpoints = {
+    ...work,
+    get: <T>(key: string) => {
+      reads.push(key)
+      return work.get<T>(key)
+    },
+  }
+  let source = () => pagedFiles({ name: 'f', bucket }, 1)
+  let at = source()
+  let cursor: string | undefined
+  let files: [Version, string][] = []
+  for (let i = 0; i < 210; i++) {
+    // Before closing a block, after it was committed, and in the next turn.
+    if (i == 31) await at.page(cursor, logged)
+    if (i == 31 || i == 96 || i == 196) at = source()
+    reads.length = 0
+    let page = await at.page(cursor, logged)
+    if (i == 96 || i == 196) {
+      ok(
+        reads.length < 30,
+        `reading the checkpoint required ${reads.length} requests`,
+      )
+    }
+    for (let entry of page.entries) {
+      let body = await entry.open()
+      let settled = await settledOf({ body, metadata: entry.metadata })
+      if (settled) {
+        equal(
+          Object.fromEntries(
+            files.filter(([v]) => settled.stands(v)).map((
+              [v, text],
+            ) => [v.key, text]),
+          ),
+          texts(held),
+        )
+        equal(files.length, 100)
+        return
+      }
+      for await (let file of filesOf({ body, metadata: entry.metadata })) {
+        files.push([file.version, await new Response(file.body).text()])
+      }
+    }
+    cursor = page.next
+  }
+  throw new Error('the copy does not end')
+})
+
 test('every page can be asked for again after a run cut off', async () => {
   let { bucket, held } = await filled({
     a: '1',
