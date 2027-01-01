@@ -90,13 +90,8 @@ import type { VoiceLine } from './operator-talk.ts'
 import { bugEid, faultOf } from '@yaks/tracker/report'
 import { cameBy } from './operator-draw.ts'
 import { listing } from '@yaks/mcp'
-import {
-  type Model,
-  ModelError,
-  type Price,
-  withheld as withheldFrom,
-} from '@yaks/model'
-import { overloaded } from '@yaks/durable-object/resets'
+import { type Model, type Price, withheld as withheldFrom } from '@yaks/model'
+import { passing } from './operator-passing.ts'
 import { MACHINE } from '@yaks/model/machine'
 import {
   machineAccount,
@@ -3200,11 +3195,9 @@ export let runtime = <
             }
             : undefined,
           retry: (error, session, phase) => {
-            if (!overloaded(error)) return
-            caught(error, { request: `operator ${phase}`, session })
-            return new ModelError('platform_overload', error.message, {
-              after: 1000 + Math.random() * 1000,
-            })
+            let again = passing(error)
+            if (again) caught(error, { request: `operator ${phase}`, session })
+            return again
           },
           // Its answer goes back the way the words it answers came, however its
           // turn ended: a reply, a failure, or a stop.
