@@ -511,6 +511,9 @@ test('a late timer names the statements that loaded the most', async () => {
   assertEquals([heard.length, name, loads?.length], [1, 'GET /', 1])
   assertEquals(loads![0].bytes, bytes)
   assertEquals(loads![0].shape.startsWith('select'), true)
+  // Once it has ended, a kill's report still names them.
+  let over = ended(clock).filter((r) => r.bytes == bytes && r.loads)
+  assertEquals(over.map((r) => [r.name, r.loads]), [['GET /', loads]])
 })
 
 test('an object says which work and statement wrote its rows', async () => {

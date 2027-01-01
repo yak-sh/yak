@@ -293,6 +293,7 @@ let past: {
   bytes: number
   rows: number
   at: number
+  loads?: ({ shape: string } & Load)[]
 }[] = []
 // How many are kept, how many of them a kill's report tells, and how long
 // after its end one is still told. A busy object ends dozens in a second,
@@ -303,7 +304,9 @@ let PAST = 256, TOLD = 32, RECENT = 30_000
  * by how long it ran, the estimated `bytes` its statements answered, and how
  * long `ago` it ended. A kill for memory can follow the work that filled it:
  * one struck in the stall a tool ended in, and its report named only what
- * still ran (bug 31922199). */
+ * still ran (bug 31922199). `loads` are the statements that brought in the
+ * most, as {@link running} tells them: a turn that had loaded 55 MB ended
+ * four seconds before a kill, and nothing said of what (bug f022e26b). */
 export let ended = (
   now: number = Date.now(),
 ): {
@@ -312,14 +315,16 @@ export let ended = (
   ms: number
   bytes: number
   ago: number
+  loads?: ({ shape: string } & Load)[]
 }[] =>
   past.slice(-TOLD).filter(({ at }) => now - at <= RECENT)
-    .map(({ object, name, ms, bytes, at }) => ({
+    .map(({ object, name, ms, bytes, at, loads }) => ({
       ...object ? { object } : {},
       name,
       ms,
       bytes,
       ago: now - at,
+      ...loads ? { loads } : {},
     }))
 
 /** What the isolate's objects other than `object` ran between two times, the
@@ -340,7 +345,10 @@ export let beside = (
   bytes: number
 }[] =>
   [
-    ...past.map(({ at, ...work }) => ({ ...work, at: at - work.ms })),
+    ...past.map(({ at, loads: _, ...work }) => ({
+      ...work,
+      at: at - work.ms,
+    })),
     ...[...isolate].map(({ object, name, at, spent }) => ({
       ...object ? { object } : {},
       name,
@@ -352,8 +360,8 @@ export let beside = (
   ].filter((w) => w.object != object && w.at <= to && w.at + w.ms >= from)
     .sort((a, b) => b.rows - a.rows || b.bytes - a.bytes || b.ms - a.ms)
 
-// How much of a statement a late timer's line shows: one line names several
-// for each work running.
+// How much of a statement a late timer's line and the record of what ended
+// show: one line names several for each work.
 let SHAPE = 2000
 
 // Where the deploy an object last ran is kept, in its synchronous kv.
@@ -587,6 +595,14 @@ export class Durable {
         bytes: spent.bytes,
         rows: spent.read,
         at: now,
+        ...spent.loads
+          ? {
+            loads: loaded(spent).map((l) => ({
+              ...l,
+              shape: l.shape.slice(0, SHAPE),
+            })),
+          }
+          : {},
       }]
       this.#ended = [...this.#ended.slice(-(ENDED - 1)), name]
       if (!this.#running.size) {
