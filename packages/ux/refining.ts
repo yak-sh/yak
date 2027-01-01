@@ -228,6 +228,14 @@ export let conditionsOf = (
     }
   }
   let total = rows.length
+  // Carrying a component says something where it is a mark (`published{at}`)
+  // or the list names it; one that only groups values (`doc`) does not.
+  let marks = (comp: string) =>
+    names[comp] ??
+      [...held.keys()].every((path) => {
+        let [of, prop] = path.split('.')
+        return of != comp || PLAIN.has(prop)
+      })
   let found = [
     ...[...held].flatMap(([path, all]) => {
       let texts = all.filter((v): v is string => typeof v == 'string')
@@ -241,7 +249,7 @@ export let conditionsOf = (
       let counts = all.filter((v): v is number => typeof v == 'number')
       return counts.length == all.length ? numbers(path, counts, total) : []
     }),
-    ...[...worn].filter(([comp]) => names[comp] !== '').flatMap(([comp, n]) => [
+    ...[...worn].filter(([comp]) => marks(comp)).flatMap(([comp, n]) => [
       { q: `.${comp}`, n },
       { q: `!${comp}`, n: total - n },
     ]),

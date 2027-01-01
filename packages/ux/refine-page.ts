@@ -69,6 +69,8 @@ export let rowOf = (el: HTMLElement, names: Names = {}): Bundle => {
   let cells: unknown[] = el.dataset.sortValues
     ? JSON.parse(el.dataset.sortValues).map(timed)
     : [...el.children].map((c) => valueOf(textOf(c).trim()))
+  // Every table row is a `row`, so being one is no condition to suggest.
+  names.row = ''
   let row: Record<string, unknown> = {}
   heads.forEach((head, i) => {
     if (!head || cells[i] == null || cells[i] === '—') return

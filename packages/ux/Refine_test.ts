@@ -61,7 +61,13 @@ test('a table row is read by its headings', () => {
     '<table><thead><tr><th>Space</th><th>This month</th></tr></thead>' +
       '<tbody><tr><td>ada</td><td>$1,200.50</td></tr></tbody></table>',
   )
-  let row = rowOf(document.querySelector('tbody tr')! as never)
+  let names = {}
+  let row = rowOf(document.querySelector('tbody tr')! as never, names)
+  let other = { entity: { eid: '' } }
+  equal(
+    conditionsOf([row, other], names).some((c) => /^[.!]row$/.test(c.q)),
+    false,
+  )
   equal(row.row, { space: 'ada', this_month: 1200.5 })
   equal(meeting('.row.this_month>1000', [row]).length, 1)
 })
@@ -92,6 +98,10 @@ test('words keep their punctuation, and typing offers conditions', () => {
   }
   // No words add no term, which would match nothing.
   equal(searching(' '), '')
+  let mixed = [...rows, { entity: { eid: 'x' }, published: {} }]
+  let marks = conditionsOf(mixed).map((c) => c.q)
+  equal(marks.includes('.published'), true)
+  equal(marks.includes('.doc') || marks.includes('.app'), false)
   let suggested = conditionsOf(rows)
   let said = (text: string, chosen: string[] = []) =>
     offers(text, suggested, rows, chosen).map((o) => o.value)
