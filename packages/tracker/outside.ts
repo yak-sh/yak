@@ -7,6 +7,7 @@ import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import type { Observation } from '@yaks/outside'
 import { capture, type Context } from './report.ts'
+import { OUTSIDE } from './fault.ts'
 import { beat } from './upstream.ts'
 
 type Named = Pick<Observation, 'service' | 'operation' | 'scope'>
@@ -80,7 +81,7 @@ export let health = (): (
         sink: () => {},
         at: new Date(event.at).toISOString(),
         level: 'warning',
-        fault: `outside:${
+        fault: `${OUTSIDE}${
           JSON.stringify([event.service, event.operation, event.scope ?? ''])
         }`,
         tags: {

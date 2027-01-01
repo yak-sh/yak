@@ -7,13 +7,14 @@ import { addressed } from '@yaks/graph/call'
 import { identityEid } from '@yaks/graph/identity'
 import { token } from '@yaks/graph/sha256'
 import { defaultUsing } from '@yaks/session/default'
-import { human } from '@yaks/id'
+import { human, mentions } from '@yaks/id'
 import { answerThreads, waitingThreads } from '@yaks/mail/work'
 import {
   absent,
   and,
   eq,
   fields,
+  gt,
   limit,
   line,
   list,
@@ -23,6 +24,7 @@ import {
 import { atRest, lastUsing, underway } from '@yaks/session'
 import { accountFull } from '@yaks/session/accounts'
 import { cheaply } from '@yaks/session/low-risk'
+import { OUTSIDE } from '@yaks/tracker'
 import { findings } from './findings.ts'
 
 /** What config can set. A fixer asks the native harness's default model
@@ -91,6 +93,29 @@ let awaitingPerson = async (g: Graph, task: string): Promise<boolean> => {
   return !!edge
 }
 
+// Whether a task blocked on something has a wake still to come that looks at it
+// again: one aimed at the task or its fixer, or named in what it waits on.
+let awaitingWake = async (
+  g: Graph,
+  task: Bundle,
+  fixer: string,
+  now: number,
+): Promise<boolean> => {
+  if (!task.blocked || !g.vocab.comp('wake')) return false
+  let on = str(comp(task, 'blocked')?.on)
+  let numbered = ['entity.num', 'entity.prefix'].filter((path) =>
+    g.vocab.prop('entity', path.split('.')[1])
+  )
+  let wakes = await g.read(and(
+    gt('wake.at', new Date(now).toISOString()),
+    fields('wake.target', ...numbered),
+  ))
+  return wakes.some((wake) =>
+    [task.entity.eid, fixer].includes(str(comp(wake, 'wake')?.target)) ||
+    mentions(on, human(g.vocab)(wake)) || mentions(on, wake.entity.eid)
+  )
+}
+
 // The entity config names, by id or by its `name`, where it wears `wears`.
 let named = async (g: Graph, id: string | undefined, wears: string) => {
   if (!id) return undefined
@@ -130,6 +155,8 @@ export type Work = {
    * holds a slot on one, no second one starts on the same cause. */
   twins?: string[]
   hits: number
+  /** The key its reports share (the tracker's `bug.fault`). */
+  fault?: string
   /** When the newest of those reports happened. */
   reported?: string
   /** A person waits on it (the tracker's `bug.waited`, an Operator's
@@ -511,6 +538,18 @@ export let fixing = (g: Graph, options: Options = {}) => {
       return { asked: [{ entity: latest.entity, ...receipt }] }
     }
     if (continuing && !report && !deploy && !retry) return none
+    // An outside service still down is no news to a task that waits for it until
+    // a wake. Another fault or service is another bug. The reports stay unseen
+    // in the receipt, so the first pass after the wake tells of them.
+    if (
+      report && !newOpening && !retry && work.fault?.startsWith(OUTSIDE) &&
+      await awaitingWake(
+        g,
+        task,
+        latest.entity.eid,
+        (options.now ?? Date.now)(),
+      )
+    ) return none
     // A fixer at work on its bug hears new reports of it together, once a
     // cooldown after it was last woken: a bug that recurs on every turn
     // would wake it each minute to reread its whole context for the same news.

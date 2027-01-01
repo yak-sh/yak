@@ -137,6 +137,10 @@ export let faultOf = (row: Bundle): string =>
     str(comp(row, 'exception').stack),
   )
 
+/** How the fault of an outside service that did not answer starts: its service,
+ * operation and scope follow, so each has a bug of its own (./outside.ts). */
+export let OUTSIDE: string = 'outside:'
+
 /** The bug a fault opens in `app` ('' for the platform's own), so a reporter
  * can name it before the tracker groups its occurrence. */
 export let bugEid = (app: string, fault: string): string =>

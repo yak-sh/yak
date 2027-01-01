@@ -250,16 +250,21 @@ and deployment time advance in the same guarded apply that appends the prompt
 and reclaims a released task, so replays and restarts leave a quiet fixer
 waiting. A deploy wake stays pending while the bug's task is `blocked` or has an
 open `requires` prerequisite assigned to a person. New tracker reports can still
-wake the fixer, and the follower's next periodic pass can deliver the pending
-deploy wake once the prerequisite closes. No new fixer starts on such a task
-while its prerequisite is open; the first pass after it closes starts one.
-Another session takes a claim only from a holder that has come to rest, as a
-spawn does ([@yaks/session `atRest`](../session/takeover.ts)): one at work,
-unknown, parked on a dependency, waiting on a wake, or waiting on its own helper
-or spawned run keeps it. No fixer starts on an unclaimed task, or is woken for
-it, while another session started for it is still at work: a lander that closes
-the task lets its claim go before it is done. The continuation observes the cap
-and `nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
+wake the fixer, except repeats of an outside service's outage (a fault starting
+`outside:`) while the blocked task has a wake to come: one aimed at the task or
+its fixer, or named in `blocked.on`. The tracker still counts those reports, and
+the first pass after the wake tells the fixer of them. Another fault or another
+service is a bug of its own, so it still gets a fixer. The follower's next
+periodic pass can deliver the pending deploy wake once the prerequisite closes.
+No new fixer starts on such a task while its prerequisite is open; the first
+pass after it closes starts one. Another session takes a claim only from a
+holder that has come to rest, as a spawn does
+([@yaks/session `atRest`](../session/takeover.ts)): one at work, unknown, parked
+on a dependency, waiting on a wake, or waiting on its own helper or spawned run
+keeps it. No fixer starts on an unclaimed task, or is woken for it, while
+another session started for it is still at work: a lander that closes the task
+lets its claim go before it is done. The continuation observes the cap and
+`nofix`, but not cooldown, which limits new fixer starts. Stopped, failed or
 explicitly ended native sessions are not resumed, except a settled one that
 ended because its task was completed: while the bug is open, the next report or
 deployment reopens both. An open bug gets a replacement after cooldown only if

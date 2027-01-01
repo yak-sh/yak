@@ -10,7 +10,7 @@ import { link } from '@yaks/edge'
 import { human, short } from '@yaks/id'
 import { absent, and, eq, fields, list, or, present } from '@yaks/query'
 import { handing } from '@yaks/session'
-import { remoteBug } from '@yaks/tracker'
+import { OUTSIDE, remoteBug } from '@yaks/tracker'
 import { active, backgroundUsing, fixing, live, type Options } from './fix.ts'
 import { attempts } from './outcomes.ts'
 import {
@@ -266,6 +266,13 @@ export let follow = (
       'alone will not wake you. Archive only when the evidence shows it needs ' +
       'no product change, and say why. Neither is a resolution.',
       `\`${command('archive', bug.entity.eid, url, scope)} --reason '…'\``,
+      str(comp(bug, 'bug')?.fault).startsWith(OUTSIDE)
+        ? 'If the outside service is still down, block the task and name in ' +
+          'what it waits on the wake (W-…) that looks again. Use the one ' +
+          'already set for this outage, or set one; without a tool that sets ' +
+          'wakes, ask your operator for one with session_handup. Until that ' +
+          'wake, more reports of this outage leave you asleep.'
+        : '',
       'When you identify the cause, check the open tracker for matching bugs. ' +
       'Use the failing symbol or a distinctive part of the error, for example ' +
       `\`${
@@ -669,6 +676,7 @@ export let follow = (
             peers: peers(evidence),
             twins: twins.get(evidence),
             hits: Number(comp(bug, 'bug')?.hits ?? 0),
+            fault: str(comp(bug, 'bug')?.fault),
             reported: String(comp(bug, 'bug')?.last ?? ''),
             waiting: group(evidence).waiting ?? waited(bug),
             met: group(evidence).waiting || hurts(bug) == 0,
@@ -728,6 +736,7 @@ export let follow = (
           peers: peers(evidence),
           twins: twins.get(evidence),
           hits: Number(comp(bug, 'bug')?.hits ?? 0),
+          fault: str(comp(bug, 'bug')?.fault),
           reported: String(comp(bug, 'bug')?.last ?? ''),
           waiting: group(evidence).waiting ?? waited(bug),
           met: group(evidence).waiting || hurts(bug) == 0,

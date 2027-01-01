@@ -11,6 +11,7 @@ import {
   identityEid,
 } from '@yaks/graph'
 import { ram } from '@yaks/ram'
+import { short } from '@yaks/id'
 import { edgeDoc, edgeEid, edgeKeywords, link } from '@yaks/edge'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
@@ -2167,6 +2168,53 @@ test('a blocked task’s fixer sleeps through deploys and wakes for a report', a
   await f.run()
   equal(await count(f.g, 'entry'), before + 1)
   f.close()
+})
+
+// A settled fixer whose task is blocked, a wake an hour off, and a new report.
+let blockedOn = async (
+  { fault = 'outside:["voip.ms","getCDR",""]', on = 'voip.ms', wake = {} }: {
+    fault?: string
+    on?: string
+    wake?: Comp
+  },
+) => {
+  let { f, holder } = await settledCase()
+  let at = new Date(Date.now() + 3_600_000).toISOString()
+  await put(f.tracker, [{ entity: { eid: bug }, bug: { fault } }])
+  await put(f.g, [
+    { entity: { eid: taskEid(bug) }, blocked: { on } },
+    { entity: { eid: look }, wake: { at, ...wake } },
+  ])
+  let before = await count(f.g, 'entry')
+  await report(f)
+  await f.run()
+  let woke = async () => await count(f.g, 'entry') - before
+  return { f, holder, woke }
+}
+let look = crypto.randomUUID()
+let down = await blockedOn({ wake: { target: taskEid(bug) } })
+test('a fixer waiting on an outage sleeps through its reports until the wake', async () => {
+  let { f, woke } = down
+  equal(await woke(), 0)
+  equal(comp((await f.tracker.get([bug]))[0], 'bug').hits, 8)
+  f.config.now = () => Date.now() + 2 * 3_600_000
+  await f.run()
+  equal(await woke(), 1)
+  let last = (await rows(f.g, 'entry')).at(-1)!
+  ok(String(comp(last, 'content').body).includes('Hits: 7 → 8'))
+  f.close()
+})
+let wakeNamed = await blockedOn({ on: `voip.ms, until ${short(look)}` })
+let noWake = await blockedOn({})
+let ownFault = await blockedOn({
+  fault: 'missing row',
+  wake: { target: taskEid(bug) },
+})
+test('a fixer sleeps only for the outage its task’s wake looks at', async () => {
+  equal(await wakeNamed.woke(), 0)
+  equal(await noWake.woke(), 1)
+  equal(await ownFault.woke(), 1)
+  for (let { f } of [wakeNamed, noWake, ownFault]) f.close()
 })
 
 let reportedWhileWaiting = await settledCase()
