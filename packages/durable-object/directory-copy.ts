@@ -21,6 +21,7 @@ export {
   LOWERED,
   RAISING,
   Unfenced,
+  WRITTEN,
 } from './directory-fences.ts'
 export {
   FENCE_WAIT,

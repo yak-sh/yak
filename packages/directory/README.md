@@ -233,7 +233,7 @@ cost, a letter, a title. Under the fence of any other write the copy drops its
 earlier answers, so a seat, grant, session or app visibility whose withdrawal
 committed but was never confirmed admits nobody.
 
-A committed write whose fence stood longer than an answer waits for it (4 s) is
+A committed write whose fence stood longer than a read waits for it (4 s) is
 kept in the directory once the copy confirms it, as
 `serving_fence{revision, words, raised, committed, confirmed}`. To ask whether a
 withdrawal overlapped an unconfirmed fence, read

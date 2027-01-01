@@ -47,6 +47,7 @@ import {
   RAISING,
   type ServingCopyDoor,
   signedDirectory,
+  WRITTEN,
 } from '@yaks/directory/directory-copy'
 import { fetch as directoryFetch, over, seeding } from './directory.ts'
 import type { Env } from './env.ts'
@@ -1684,7 +1685,7 @@ await proof('a failed begin RPC prevents the directory mutation', async () => {
 
 // A write is answered once the copy has lowered its fence: until then nobody
 // has heard of it, so a copy fenced past PAUSED may answer from before it
-// (serving-copy.ts). A finish that never comes holds answers RAISING at most:
+// (serving-copy.ts). A finish that never comes holds a write WRITTEN at most:
 // the revision's own finish in flight proves it once it lands.
 let held = async (
   time?: Clock,
@@ -1751,6 +1752,28 @@ await proof(
 )
 
 await proof(
+  'a write outlasts a copy that answers its finish late, and a read that gave up on it',
+  async () => {
+    let time = clock()
+    let { f, applied, release, answered } = await held(time)
+    let reading = f.read()
+    await time.advance(RAISING)
+    let read = await reading
+    await read.body?.cancel()
+    await time.advance(2_000)
+    let early = answered()
+    release()
+    await f.settle()
+    await time.advance(LOOK)
+    let answer = await applied
+    await answer.body?.cancel()
+    return () => {
+      equal([read.status, early, answer.status], [504, false, 200])
+    }
+  },
+)
+
+await proof(
   'an inline effect can read its committed revision without waiting on itself',
   async () => {
     let time = clock()
@@ -1788,7 +1811,7 @@ await proof(
     let time = clock()
     let { f, key, initial, body: before, applied, send, release, answered } =
       await held(time)
-    await time.advance(RAISING - 1)
+    await time.advance(WRITTEN - 1)
     let early = answered()
     await time.advance(1)
     let response = await applied
@@ -2094,7 +2117,7 @@ for (
     async () => {
       let time = clock()
       let { f, initial, body, applied, release } = await held(time, write, rows)
-      await time.advance(RAISING)
+      await time.advance(WRITTEN)
       let response = await applied
       await response.body?.cancel()
       await time.advance(PAUSED)

@@ -97,8 +97,9 @@ export class Unfenced extends Error {
 // That is what keeps reads answering when the runtime stops running the
 // directory for minutes (T-7724). The wait is one trip to the copy beside
 // the directory. The wait is bounded by LOWERED, or RAISING while a write of
-// the directory is raising or holding a fence. If the copy has not confirmed,
-// the directory cannot answer at the new revision.
+// the directory is raising or holding a fence, or WRITTEN for the answer to a
+// write. If the copy has not confirmed, the directory cannot answer at the new
+// revision.
 
 /** One directory object's fenced writes: `fenced` takes a turn and a fence
  * for a write, `released` ends one at its commit, and `mend` lowers a fence
@@ -135,6 +136,9 @@ export type FenceTurns = {
      * it, `confirm_proven` when it was seen, `confirm_lapsed` when it ended
      * unproven. */
     stages?: (name: string, ms: number) => void,
+    /** The longest it follows a fence on its way: RAISING, or WRITTEN for the
+     * answer to a write. */
+    most?: number,
   ): boolean | Promise<boolean>
 }
 
@@ -145,6 +149,14 @@ export let LOWERED = 2_000
  * or holding, which proves the revision once it stands. Below PAUSED: a copy
  * fenced that long answers from before the fence. */
 export let RAISING = 4_000
+
+/** How long a write's own answer waits so. A read that gives up has the copy
+ * to answer it; a write has only its receipt, and has committed. Nobody has
+ * been told of it meanwhile, so the copy may answer from before it. The
+ * runtime can hold the copy's answer to a finish it ran at once: live, for
+ * 5.8 s (bug d325d47d, 2027-01-01 18:27). Within the store door's wait for a
+ * write (@yaks/store/door). */
+export let WRITTEN = 15_000
 
 /** Where a directory keeps the newest revision its copy has confirmed, so an
  * incarnation the runtime starts again knows it without asking the copy. */
@@ -175,7 +187,7 @@ export let directoryFences = (
     // ones below it.
     let unlowered = new Map<
       number,
-      Resolvers<void> & { finish?: () => void }
+      Resolvers<void> & { finish?: () => void; ended?: boolean }
     >()
     let forget = (revision: number) => {
       for (let [at, { resolve }] of unlowered) {
@@ -215,6 +227,7 @@ export let directoryFences = (
       repair,
       clock = system,
       stages,
+      most = RAISING,
     ) => {
       if (visible() >= revision) return true
       // Measured on the wait's clock from its start: when the copy's revision
@@ -237,15 +250,18 @@ export let directoryFences = (
       }
       // A fence a write of this object is raising or holding proves the
       // revision once it is up (`down(floor)`), and the revision's own finish
-      // proves it once it lands, so the wait follows either to RAISING. The
-      // runtime can stall the copy's trip past LOWERED: the alarm's begin took
-      // 2.7 s with no CPU (bug 658c431d, 2026-12-20 17:01).
-      let pending = () => writing() || unlowered.has(revision)
+      // proves it once it lands, so the wait follows either to `most`. A
+      // shorter wait that gave up forgets the finish, which is still on its
+      // way to this one. The runtime can stall the copy's trip past LOWERED:
+      // the alarm's begin took 2.7 s with no CPU (bug 658c431d, 2026-12-20
+      // 17:01).
+      let pending = () =>
+        writing() || unlowered.has(revision) || !!attempt && !attempt.ended
       let heard = waitFor(proven, LOWERED, { clock }).then(async (seen) => {
         if (seen || !pending()) return seen
         await waitFor(
           () => proven() ?? (pending() ? null : true),
-          RAISING - LOWERED,
+          most - LOWERED,
           { clock },
         )
         return proven()
@@ -331,6 +347,7 @@ export let directoryFences = (
           let finish = once(() =>
             background(
               apart(async () => {
+                let attempt = unlowered.get(revision)
                 try {
                   await lower(
                     copy,
@@ -341,7 +358,8 @@ export let directoryFences = (
                     () => down(revision, clock),
                   )
                 } finally {
-                  let attempt = unlowered.get(revision)
+                  attempt ??= unlowered.get(revision)
+                  if (attempt) attempt.ended = true
                   attempt?.resolve()
                   unlowered.delete(revision)
                 }

@@ -102,8 +102,11 @@ export type StoreHeldHost = {
   /** whether this store is the directory, answering beside a serving copy */
   copied: () => boolean
   /** whether that copy holds a revision, the committed one where none is
-   * named */
-  confirmed: (revision: string | null) => boolean | Promise<boolean>
+   * named; `wrote` waits longer, for an answer no copy can stand in for */
+  confirmed: (
+    revision: string | null,
+    wrote: boolean,
+  ) => boolean | Promise<boolean>
   committed: () => number
   /** waits for the fences its writes raised to come down */
   lowered: () => unknown
@@ -149,7 +152,10 @@ async (request) => {
       if (
         answer.status < 500 && !mending(request, new URL(request.url)) &&
         !await host.confirms.confirming(() =>
-          host.confirmed(answer.headers.get(EPOCH))
+          host.confirmed(
+            answer.headers.get(EPOCH),
+            !reads(request) && path != '/query',
+          )
         )
       ) return unconfirmed(host, request, answer)
     } else {

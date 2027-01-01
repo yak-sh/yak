@@ -41,6 +41,7 @@ export {
   type ServingCopyDoor,
   STALL,
   Unfenced,
+  WRITTEN,
 } from '@yaks/durable-object/directory-copy'
 export { REFILL } from '@yaks/durable-object/directory-copy'
 export type { Confirmed, FenceTurns } from '@yaks/durable-object/directory-copy'

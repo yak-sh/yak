@@ -32,6 +32,7 @@ import {
   regionalOf,
   type ServingCopyDoor,
   Unfenced,
+  WRITTEN,
 } from './directory-copy.ts'
 import {
   type Committed,
@@ -102,8 +103,11 @@ export type StoreFences = {
   committed: () => number
   mend: (copy: ServingCopyDoor) => Promise<void>
   /** whether the directory's copy holds a revision, the committed one where
-   * none is named */
-  confirmed: (revision: string | null) => boolean | Promise<boolean>
+   * none is named, waited for longer where it answers a write */
+  confirmed: (
+    revision: string | null,
+    wrote?: boolean,
+  ) => boolean | Promise<boolean>
   /** what a piece of work waited on fences */
   waits: (doing: object) => FenceWaits | undefined
   /** the fence the store's graph commits its writes under */
@@ -395,7 +399,7 @@ export let storeFences = (host: StoreFencesHost): StoreFences => {
     },
     committed,
     mend,
-    confirmed: (revision) => {
+    confirmed: (revision, wrote = false) => {
       let door = copy()
       if (!door) return true
       let at = revision == null ? committed() : Number(revision)
@@ -408,6 +412,7 @@ export let storeFences = (host: StoreFencesHost): StoreFences => {
           () => mend(door),
           host.clock(),
           (name, ms) => void (stages[name] = ms),
+          wrote ? WRITTEN : RAISING,
         ),
       ).then((ok) => {
         if (Math.max(0, ...Object.values(stages)) >= SLOW) {

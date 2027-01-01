@@ -2724,7 +2724,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     serve: (request) => this.#fetch(request),
     eids: (wrote, remake) => this.#eids.after(wrote, remake),
     copied: () => this.kind == 'directory' && !!this.#bind.SERVING_COPY,
-    confirmed: (revision) => this.#fences.confirmed(revision),
+    confirmed: (revision, wrote) => this.#fences.confirmed(revision, wrote),
     committed: () => this.#fences.committed(),
     lowered: () => this.#fences.turns.lowered(clockOf(this.#time)),
     routeKind,
