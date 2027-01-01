@@ -93,7 +93,7 @@ test('an old reporter is not filed for a socket probe it wrapped', () => {
   )
 })
 
-test('old iOS shells do not file caught fetch disconnects as bugs', () => {
+test('old iOS shells do not file caught fetch disconnects or timeouts as bugs', () => {
   let lost = {
     type: 'shell',
     message: 'fetch failed: The network connection was lost.',
@@ -104,6 +104,15 @@ test('old iOS shells do not file caught fetch disconnects as bugs', () => {
     tags: { variant: 'yaks-app', runtime: 'exposdk:58.0.0' },
   }
   equal(filed(lost), 0)
+  let late = {
+    ...lost,
+    message: 'fetch failed: The request timed out.',
+    stack: 'Error: The request timed out.',
+  }
+  equal(filed(late), 0)
+  equal(filed({ ...late, status: 504 }), 1)
+  equal(filed({ ...late, mechanism: 'onunhandledrejection' }), 1)
+  equal(filed({ ...late, type: 'page' }), 1)
   equal(filed({ ...lost, status: 502 }), 1)
   equal(filed({ ...lost, answer: 'Bad gateway' }), 1)
   equal(filed({ ...lost, mechanism: 'onerror' }), 1)

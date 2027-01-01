@@ -162,7 +162,7 @@ equal((await bugs('open')).length, 1)
 | `./graph`      | The precondition refusing an unexplained resolution                                                          |
 | `./outside`    | What a reporter sends of an outside service's health (`health`)                                              |
 | `./intake`     | `ingest`, `intake` and the bounded trace admission                                                           |
-| `./transport`  | Which failed fetches are a dropped connection                                                                |
+| `./transport`  | Which failed fetches got no answer                                                                           |
 | `./script`     | The source of `./page`, for a server to weave into a page                                                    |
 | `./file`       | A spool in a directory                                                                                       |
 | `./routes`     | Read-through access to the tracker Worker                                                                    |
@@ -926,8 +926,8 @@ let { message, version, mechanism } = JSON.parse(await sent[0].text())
 equal([message, version, mechanism], ['x is undefined', 5, 'onerror'])
 ```
 
-A dropped connection that a native iOS shell caught is told apart by
-`iosFetchLost` from `@yaks/tracker/transport`:
+A dropped connection or timed-out request that a native iOS shell caught is told
+apart by `iosFetchLost` from `@yaks/tracker/transport`:
 
 ```ts
 import { equal } from '@yaks/testing'
