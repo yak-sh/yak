@@ -8,7 +8,7 @@ import { identityEid } from '@yaks/graph/identity'
 import { modelToolEid } from '@yaks/builders/model'
 import type { AppAbout } from '@yaks/platform/app-letters'
 import { consentEid } from '@yaks/phone'
-import { cleanup, equal, test, until } from '@yaks/testing'
+import { cleanup, clock, equal, test, until } from '@yaks/testing'
 import { toolEid } from '@yaks/tools'
 import { d1 } from '../../../packages/d1/testing.ts'
 import type { D1Like } from '@yaks/d1'
@@ -370,6 +370,9 @@ test('a draft tells no Operator of a saved review', async () => {
 
 test('a draft sends no letter, text or request, and leaves the live app’s queue alone', async () => {
   let rung: string[] = [], heard: string[] = []
+  // The live workers never claim their runs, so the store retries its bells.
+  // Keep time still while checking what the draft write rings.
+  let time = clock(Date.now())
   // A worker that hears its ring and never comes for the run.
   let bell = (name: string) => ({
     fetch: () => {
@@ -380,6 +383,7 @@ test('a draft sends no letter, text or request, and leaves the live app’s queu
   let v = await vale(() => ({ response: 'Made.' }), {
     steps: (effect) => void heard.push(effect),
     env: {
+      CLOCK: { ...time, pause: () => Promise.resolve() },
       LETTERS: bell('letters'),
       UPKEEP: bell('upkeep'),
     } as unknown as Parameters<typeof vale>[1] extends
