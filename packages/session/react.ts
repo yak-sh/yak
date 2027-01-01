@@ -1010,6 +1010,14 @@ let RECOVERY = 'System recovery: the previous response was interrupted. ' +
   'Continue from the transcript. ' +
   'Inspect the state before repeating any action that may have completed.'
 
+// The line a restart leaves after the request it cut off, named by that
+// request. It is an input, so it owes a turn, but nobody's new words: the step
+// it asks for belongs to the request that was cut off. Told by its id, since a
+// step decides this before it loads any prose.
+let recoveryOf = (ask: Bundle): Eid => derivedEid(`recovery ${ask.entity.eid}`)
+let recoveries = (entries: Bundle[]): Set<Eid> =>
+  new Set(entries.filter((b) => b.ask && b.interrupted).map(recoveryOf))
+
 // A model failure may pass: the provider marked it `retry` (overloaded, rate
 // limited, a failed stream: come back later), or its outcome there is unknown
 // (the connection or the reply was lost, maybe after the work was done). Any
@@ -2160,10 +2168,10 @@ export let react = async (
       },
       [
         deps.streaming
-          ? line(
-            { system: {} },
-            RECOVERY,
-          )
+          ? {
+            ...line({ system: {} }, RECOVERY),
+            entity: { eid: recoveryOf(unfinished) },
+          }
           : line(
             { notice: {}, [OUTPUT]: { source: unfinished.entity.eid } },
             'The previous model request was interrupted. It may have ' +
@@ -2674,7 +2682,8 @@ export let react = async (
   // newest ask the model can continue from; only what followed it travels.
   let through = asked &&
     entries.find((b) => b.entity.eid == comp(asked!, ASK)?.through)
-  let input = entries.findLast(given)
+  let recovered = recoveries(entries)
+  let input = entries.findLast((b) => given(b) && !recovered.has(b.entity.eid))
   let prior = asked && comp(asked, ENTRY)?.session == session &&
       (open.length || !input ||
         seqOf(input) <= seqOf(through ?? asked))

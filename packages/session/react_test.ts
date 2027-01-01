@@ -2997,6 +2997,45 @@ test('recovery excludes a stale streamed provider reply', async () => {
   assertEquals(done.filter((b) => b.exception).length, 0)
 })
 
+test('a request cut off by a restart goes on as the same work, and new words after it are new', async () => {
+  let g = world()
+  let continuing: boolean[] = []
+  let started!: () => void, release!: () => void
+  let sent = new Promise<void>((done) => started = done)
+  let gate = new Promise<void>((done) => release = done)
+  let deps = {
+    tools: [],
+    streaming: true,
+    mint,
+    account: (using: Comp | undefined, step?: { continuing: boolean }) => {
+      continuing.push(!!step?.continuing)
+      return Promise.resolve({ using })
+    },
+  }
+  let cut = react(g, ids.s, {
+    ...deps,
+    model: async () => {
+      started()
+      await gate
+      return says('late', 'late reply')
+    },
+  })
+  await sent
+  let { model } = scripted([says('next', 'done'), says('more', 'done again')])
+  // One step records the cut, the next asks again.
+  await react(g, ids.s, { ...deps, model })
+  await react(g, ids.s, { ...deps, model })
+  release()
+  await cut
+  await g.apply([{
+    entity: { eid: 'more-words' },
+    entry: { session: ids.s },
+    content: { body: 'something else' },
+  }])
+  await react(g, ids.s, { ...deps, model })
+  assertEquals(continuing, [false, true, false])
+})
+
 test('recovery leaves an interrupted nonstream request for inspection', async () => {
   let g = world(), calls = 0
   let release!: () => void, started!: () => void
