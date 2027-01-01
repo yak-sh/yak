@@ -801,6 +801,10 @@ let composed = async (
     let closed = false
     let doing: Host['duties'] | undefined
     let self = writer(vocab)
+    // While this process writes itself in, until that transaction begins, its
+    // reads are answered here: the ids a write names are looked up first, and
+    // a read worker still composing its graph held the row 12 s (bug cc4c10d4).
+    let entering = false
     // A graph with words of its own prints otherwise than its config does.
     if (declared && !opts.docs?.length && !cutover) {
       lendPrint(vocab, layout, schemaDerived, declared.print)
@@ -924,7 +928,10 @@ let composed = async (
         keepers: { '1password': opKeeper(vault, { observe: told.observe }) },
         blobs,
         artifacts,
-        reader: opts.reader,
+        reader: opts.reader && {
+          ...opts.reader,
+          answering: () => !entering && (opts.reader!.answering?.() ?? true),
+        },
         warm,
         early,
         served: opts.served,
@@ -1534,14 +1541,20 @@ let composed = async (
     // (@yaks/effects `start`), not here.
     part?.('process')
     if (self && opts.process !== false && !opts.readOnly) {
-      await timedFirst(
-        () => record([started({ roles: [...roles] })]),
-        (error) =>
-          void report(error, {
-            during: { process: selfEid() },
-            tags: { step: 'process write' },
-          }),
-      )
+      entering = true
+      try {
+        await timedFirst(
+          () => record([started({ roles: [...roles] })]),
+          (error) =>
+            void report(error, {
+              during: { process: selfEid() },
+              tags: { step: 'process write' },
+            }),
+          { begun: () => entering = false },
+        )
+      } finally {
+        entering = false
+      }
     }
     let lifecycle = {
       address: sql.address,

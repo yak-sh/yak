@@ -1008,13 +1008,15 @@ the roles it serves.
 
 File hosts answer committed reads in read workers, including preflight, address
 resolution, revision checks and journal polling. A first read starts its worker
-and waits asynchronously. Two workers share every read, and a third takes only
-reads by key (`get`, `revision`, `newest`), so those never wait behind a long
-query. A worker that answers searches reads what its plugins `preload` as it
-starts and brings it current every minute after (./refresh.ts), so a worker long
-idle answers its next search as fast as a busy one. Writes and their transaction
-reads stay on the owning connection; lock acquisition waits between attempts on
-timers. The schema duty runs file upkeep, including planner statistics and index
+and waits asynchronously; only the lookups a process makes to write itself in
+are answered on its own connection, so its row never waits for a worker to
+start. Two workers share every read, and a third takes only reads by key (`get`,
+`revision`, `newest`), so those never wait behind a long query. A worker that
+answers searches reads what its plugins `preload` as it starts and brings it
+current every minute after (./refresh.ts), so a worker long idle answers its
+next search as fast as a busy one. Writes and their transaction reads stay on
+the owning connection; lock acquisition waits between attempts on timers. The
+schema duty runs file upkeep, including planner statistics and index
 maintenance, on a separate thread and connection. Shutdown drains its current
 window before ending that thread.
 
