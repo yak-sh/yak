@@ -3246,6 +3246,20 @@ export let directoryRows = (rows: {
           sub(draft ? line`&.written.draft=${draft}` : NONE)
         }&.fields=written.path,written.sha,written.was,written.size,written.at,written.draft,written.by,written.commit`,
       ),
+    // Only historical writes that could have authored the returned bytes.
+    fileAuthors: async (app, shas) => {
+      let unique = [...new Set(shas)]
+      let found: Written[] = []
+      for (let i = 0; i < unique.length; i += 32) {
+        let page = await inPages(
+          line`.written.app=${app.eid}&.written.sha=${
+            unique.slice(i, i + 32)
+          }&.fields=written.path,written.sha,written.by`,
+        )
+        found.push(...page.map(writtenOf))
+      }
+      return found
+    },
     // An indexed marker for a draft's current contents, not its history.
     draftHead: async (app: App, draft: string) =>
       (await one(

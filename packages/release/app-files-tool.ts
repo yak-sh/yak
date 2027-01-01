@@ -711,7 +711,7 @@ let operated = async (
   let outside = async (files: Files, said: Version[] = []) => {
     let [members, given, source, theirs] = await around()
     if (who.administrative && !members.includes(person)) return true
-    let rows = Object.keys(files).length ? await writes() : []
+    let rows = await lent.directory.fileAuthors(app, Object.values(files))
     return fromOutside(
       {
         person,

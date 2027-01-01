@@ -601,6 +601,7 @@ export type Directory = {
     }[]
   }>
   written: (app: App, draft?: string) => Promise<Written[]>
+  fileAuthors: (app: App, shas: string[]) => Promise<Written[]>
   draftHead: (app: App, draft: string) => Promise<string | null>
   marks: (app: Pick<App, 'eid'>) => Promise<Written[]>
   drafts: (app: Pick<App, 'eid'>) => Promise<AppDraft[]>
