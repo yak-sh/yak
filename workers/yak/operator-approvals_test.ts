@@ -348,7 +348,7 @@ test('face recognition always waits for an owner, with its terms, in a call of i
   )
   match(
     renderToString(approvalCard(row)),
-    /authorized to act for this space/,
+    /authorized to act for this space[^]*data-act="approve"/,
   )
 })
 

@@ -154,6 +154,21 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
       })
     }
   }
+  // Terms are read before they are agreed to, so their answers come after them,
+  // where a phone still shows them.
+  let terms = waiting ? a.terms : undefined
+  let answers = waiting &&
+    actions(views, b).map((action) =>
+      h(terms ? Button : Card.Action, {
+        key: action.name,
+        type: 'button',
+        ...terms && action.name == 'approve' ? { mod: 'go' } : {},
+        'data-act': action.name,
+        disabled: now?.busy,
+        hidden: now?.done,
+        onClick: () => void pressed(action),
+      }, action.label)
+    )
   return h(
     Card,
     {
@@ -166,19 +181,11 @@ let ApprovalCard = ({ e: b }: { e: Bundle }): ReactNode => {
         { role: 'status', 'data-approval-status': '' },
         now?.status ?? ((b.cancelled && settledWhy(b)) || CARD[state]),
       ),
-      empty: !(waiting && a.terms),
-      actions: waiting && actions(views, b).map((action) =>
-        h(Card.Action, {
-          key: action.name,
-          type: 'button',
-          'data-act': action.name,
-          disabled: now?.busy,
-          hidden: now?.done,
-          onClick: () => void pressed(action),
-        }, action.label)
-      ),
+      empty: !terms,
+      actions: terms ? undefined : answers,
     },
-    waiting && a.terms ? h(Markdown, { source: a.terms }) : null,
+    terms ? h(Markdown, { source: terms }) : null,
+    terms ? h(Card.Actions, null, answers) : null,
     h(
       ErrorNotice.Slot,
       null,
