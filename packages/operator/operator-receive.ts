@@ -123,6 +123,7 @@ export let receive = async (
     id?: string
     replyTo?: ReplyReference
     mail?: Comp
+    spaceLetter?: boolean
     title?: string
     also?: Bundle[]
     // Rows born with the request, left alone when the request is sent again.
@@ -154,7 +155,12 @@ export let receive = async (
           title: options.title ?? text.split('\n')[0].slice(0, 160),
           body: text,
         },
-        ...(options.mail ? { mail: options.mail } : {}),
+        ...(options.mail
+          ? {
+            mail: options.mail,
+            ...options.spaceLetter ? { space_letter: {} } : {},
+          }
+          : {}),
         ...options.heard ? { heard: {} } : {},
         ...options.withholds ? { withholds: options.withholds } : {},
         ...options.first

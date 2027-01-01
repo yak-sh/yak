@@ -56,7 +56,11 @@ export let carrying = (): Plugin => ({
       throw unmoved()
     }
     let mail = (b: Bundle) => b.mail as Comp | null | undefined
-    if (bundles.some((b) => mail(b) && 'verified' in mail(b)!)) throw altered()
+    if (
+      bundles.some((b) =>
+        'space_letter' in b || (mail(b) && 'verified' in mail(b)!)
+      )
+    ) throw altered()
     let touched = bundles.filter((b) =>
       dead(b) || ['mail', 'doc', 'wake', 'watch'].some((c) => c in b)
     )
@@ -65,14 +69,20 @@ export let carrying = (): Plugin => ({
       touched.filter((b) => !dead(b)).map((b) => b.entity.eid),
     )
     return after(
-      tx.get(touched.map((b) => b.entity.eid), ['step', 'mail', 'watch']),
+      tx.get(touched.map((b) => b.entity.eid), [
+        'step',
+        'mail',
+        'watch',
+        'space_letter',
+      ]),
       (rows) => {
         if (
           rows.some((b) => b?.step || b && says.has(b.entity.eid) && wants(b))
         ) throw unmoved()
         if (
           rows.some((b) =>
-            b && says.has(b.entity.eid) && mail(b)?.verified === true
+            b && says.has(b.entity.eid) &&
+            (b.space_letter || mail(b)?.verified === true)
           )
         ) throw altered()
         return bundles
@@ -89,8 +99,7 @@ let unmoved = () =>
 
 let altered = () =>
   new Refused(
-    'Only the system says who wrote a letter, and a letter whose writer is ' +
-      'vouched for stays as it came.',
+    'Only the system records the space’s inbound letters and vouches for a letter’s writer.',
   )
 
 /** Only a trusted write (the system's, and a person's own press or own
@@ -152,7 +161,8 @@ export let sighted = (marks?: Marks): Plugin => ({
     // Every entity has an `entity`, so nobody is shown none.
     if (person === null) return { entity: and(absent('entity')) }
     let member = writes((level ?? null) as Parameters<typeof writes>[0])
-    return sight({ marks }, { person, member }).visibility
+    return sight({ marks }, { person, member, owner: level == 'owner' })
+      .visibility
   },
 })
 
@@ -162,7 +172,11 @@ export let plugins = (_host?: unknown, options: Options = {}): Plugin[] => [
   owning(),
   answering(),
   carrying(),
-  wanting((error, wanted) =>
-    caught(error, { request: 'operator subscription', wanted })
+  wanting(
+    (error, wanted) =>
+      caught(error, { request: 'operator subscription', wanted }),
+    // Only the owner tool (or the system) can write this kind of subscription.
+    // The sender verifies the current seat independently before release.
+    (g, person) => g.scope({ person, level: 'owner' }),
   ),
 ]

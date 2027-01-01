@@ -1,7 +1,7 @@
 // A subscription kept in a space's Operator store has each letter to the space's
 // address delivered to its owner's own machine, over the space's tunnel: the letter is
-// kept here, arrives there under the same eid, and starts no turn here. Only
-// the system writes such a subscription or a step, or says who wrote a letter.
+// kept here, arrives there under the same eid, and starts no turn here. The
+// owner sets delivery through the Operator; raw writes remain restricted.
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Bundle, type Comp, mint } from '@yaks/graph'
@@ -13,10 +13,13 @@ import { owing } from '@yaks/operator/operator-owing'
 import { operatorMemory } from '@yaks/operator/testing'
 import { mailFrom } from '@yaks/platform/host'
 import { deliveryOf } from '@yaks/reach/wanted'
-import { directoryOf, META, stamp } from './directory.ts'
+import { directoryOf, stamp } from './directory.ts'
 import type { Env, Inbound } from './env.ts'
 import { arrived, reading } from './mail-arrivals.ts'
 import { hostedOperatorService, preparedPlatform } from './testing.ts'
+import { operatorContext, operatorRoster } from './operator-lent.ts'
+import { wordsOf } from '@yaks/session'
+import { toolEid } from '@yaks/tools'
 
 let operatorService = await hostedOperatorService()
 
@@ -35,25 +38,22 @@ let DISPATCH = {
 } as unknown as Env['DISPATCH']
 let { env } = preparedPlatform('operator-carry', { DISPATCH })
 let dir = directoryOf(env.STORE)
-let ada = mint()
+let [ada, bea] = [mint(), mint()]
 let eid = await dir.mint(ada, 'adas', 'Ada', {
   'x-yak-person': ada,
   'x-yak-role': 'owner',
 })
 await stamp(env, {
   entities: [
+    { entity: { eid: bea }, person: {}, email: { address: 'bea@example.com' } },
     { entity: { eid: ada }, person: {}, email: { address: 'ada@example.com' } },
     {
       entity: { eid },
       tunnel: { id: mint(), service: mint(), adopted: true },
     },
     {
-      entity: { eid: '$admin' },
-      member: {
-        space: (await dir.space(META.space))!.eid,
-        person: ada,
-        role: 'owner',
-      },
+      entity: { eid: '$member' },
+      member: { space: eid, person: bea, role: 'editor' },
     },
   ],
 })
@@ -76,7 +76,28 @@ let { g } = service.store
 // As the space's object keeps it from the request that names it.
 spacedAt(service.store, eid)
 let to = mailFrom('adas', null, env)
-let step = mint(), wanted = mint()
+let subscribe = async (person: string, query: string) => {
+  let space = (await dir.at(eid))!
+  let ctx = await operatorContext(env, { person }, space, () => dir)
+  let tools = await operatorRoster(ctx, service.store, { space: eid })
+  let args = { carry: true, query }
+  let call = {
+    entity: { eid: mint() },
+    call: { to: toolEid('subscription_set'), args },
+  }
+  return wordsOf(
+    await tools.find((t) => t.name == 'subscription_set')!.run(args, {
+      session: mint(),
+      call,
+      entries: () => Promise.resolve([]),
+    }),
+  )
+}
+let before = await subscribe(ada, `.mail.to=${to}&!deliver`)
+let [sub] = await g.read('.watch.carry=true&.wake.for&*')
+if (!sub) throw new Error(`Owner did not set a subscription: ${before}`)
+let wanted = sub.entity.eid
+let step = mint()
 await g.apply([{
   entity: { eid: step },
   step: {
@@ -84,10 +105,6 @@ await g.apply([{
     write: [],
     when: 'write',
   },
-}, {
-  entity: { eid: wanted },
-  wake: { for: ada },
-  watch: { query: `.mail.to=${to}&!deliver`, local: true, carry: true },
 }], { trusted: true })
 
 let letter = (
@@ -118,8 +135,8 @@ let letter = (
 }
 let arrives = async (...said: Parameters<typeof letter>) =>
   await arrived(await reading(letter(...said), env), env)
-let hers = await arrives('hers', 'ada@example.com', 'pass')
-await arrives('hers', 'ada@example.com', 'pass')
+let hers = await arrives('hers', 'bea@example.com', 'pass')
+await arrives('hers', 'bea@example.com', 'pass')
 let forged = await arrives('forged', 'ada@example.com', 'fail').catch((e) => e)
 let stranger = await arrives(
   'stranger',
@@ -195,7 +212,7 @@ let refused: [string, () => Bundle][] = [
 ]
 for (let [name, row] of refused) {
   test(`a member may not write ${name}`, async () => {
-    let self = seenBy(service.store, { person: ada, member: true })
+    let self = seenBy(service.store, { person: ada, member: true, owner: true })
     await assertRejects(
       async () => await self.apply([{ ...row(), $actor: { by: ada } }]),
       Error,
@@ -216,14 +233,21 @@ test('a store just woken, its Operator not yet made, still owes the sending', as
   assertEquals(runs.length, 1)
 })
 
-test("a member's own row that the subscription wants is kept and owed, unvouched", async () => {
-  let self = seenBy(service.store, { person: ada, member: true })
-  let eid = mint()
-  await self.apply([{
-    entity: { eid },
-    mail: { from: 'bo@example.com', to },
-    $actor: { by: ada },
-  }])
-  let [owed] = await g.get([deliveryOf(wanted, eid)], ['carry'])
-  assertEquals((owed?.carry as Comp | undefined)?.row, eid)
+test('a member cannot set machine delivery, and an owner does not match a member’s private rows', async () => {
+  let privateEid = mint()
+  await assertRejects(
+    () => subscribe(bea, '.mail'),
+    Error,
+    'Only a space owner',
+  )
+  await g.apply([{
+    entity: { eid: privateEid },
+    operator_item: { person: bea },
+    mail: { from: 'bea@example.com', to },
+    doc: { body: 'Private conversation, not an inbox arrival.' },
+  }], { trusted: true })
+  assertEquals(
+    (await g.get([deliveryOf(wanted, privateEid)], ['carry'])).length,
+    0,
+  )
 })

@@ -127,6 +127,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       channel?: string
       /** keep all it says, the letter it quotes included */
       whole?: boolean
+      spaceLetter?: boolean
     } = {},
   ): Promise<string> => {
     let files = []
@@ -158,6 +159,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       options: {
         id,
         mail: received.mail,
+        ...extra.spaceLetter ? { spaceLetter: true } : {},
         title: mail.headers.get('subject') ?? '',
         ...arrival.heard ? { heard: true } : {},
       },
@@ -243,6 +245,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
     space: Space,
     unproven = false,
     count = true,
+    spaceLetter = false,
   ): Promise<string | null> => {
     let thread = threadOf(mail), from = writerOf(mail)
     if (!thread.length) return null
@@ -272,7 +275,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       '/operator/replied',
       told ? {} : { 'x-yak-person': await personOf(from) },
       { reply: letter, heard: unproven, count },
-      { address: from, thread },
+      { address: from, thread, spaceLetter },
     )
   }
 
@@ -285,17 +288,24 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
     if (app) return null
     let person = await seats.personAt(writerOf(mail))
     if (!person || !writes(await seats.role(space, person))) {
-      return await replied(mail, space, false, count)
+      return await replied(mail, space, false, count, true)
     }
     if (!mail.vouched) {
       throw new Refused(
         'The operator needs an authenticated email from your member address. Sign in and use Operator chat, or resend with DMARC authentication.',
       )
     }
-    return await asked(mail, space, '/operator/receive', {
-      'x-yak-kernel': '1',
-      'x-yak-person': person,
-    }, { verified: true, count })
+    return await asked(
+      mail,
+      space,
+      '/operator/receive',
+      {
+        'x-yak-kernel': '1',
+        'x-yak-person': person,
+      },
+      { verified: true, count },
+      { spaceLetter: true },
+    )
   }
 
   // A letter to the space from someone who does not write in it, answering
@@ -315,7 +325,7 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
       '/operator/guest',
       { 'x-yak-person': await personOf(writerOf(mail)) },
       { verified: true, count },
-      { channel: 'letter' },
+      { channel: 'letter', spaceLetter: true },
     )
   }
 
@@ -338,7 +348,10 @@ export let operatorLetters = (host: LettersHost): OperatorLetters => {
         let requested = (shared && await operatorMail(mail, box)) ||
           await guestMail(mail, space)
         return requested ||
-          await asked(mail, space, '/operator/mailed', {}, {}, { whole: true })
+          await asked(mail, space, '/operator/mailed', {}, {}, {
+            whole: true,
+            spaceLetter: true,
+          })
       }
       let id = await host.deposited({ space, app }, mail, { kept: true })
       if (box.app) return id

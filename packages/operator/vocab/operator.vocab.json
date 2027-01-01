@@ -317,6 +317,14 @@
         }
       }
     },
+    "space_letter": {
+      "$id": "urn:uuid:b2aeace7-5bd5-4691-ad1a-93f70f616e5c",
+      "component": true,
+      "type": "object",
+      "wire": false,
+      "description": "An incoming letter addressed to the space itself, rather than to one of its apps. The space owner can read the letter without access to the sender's conversation.",
+      "properties": {}
+    },
     "operator_item": {
       "$id": "urn:uuid:8c523ed8-fc3d-4a07-8e0f-63167fb1dfd4",
       "component": true,

@@ -186,10 +186,20 @@ export let hear = async (
   // Whose it is goes in with it: a row naming nobody is every member's to read,
   // and words that could not be taken in are never named by an input.
   if (!system) {
-    let owed = async () =>
-      !!item.mail &&
-      !!(await g.read(line`.carry.row=${id}&.limit=1&.fields=entity.eid`))
-        .length
+    let owed = async () => {
+      if (!item.mail) return false
+      let deliveries = await g.read(line`.carry.row=${id}&.fields=carry.wanted`)
+      let wanted = deliveries.map((b) => (b.carry as Comp).wanted as string)
+      let subs = wanted.length ? await g.get(wanted, ['wake']) : []
+      for (let sub of subs) {
+        let person = (sub.wake as Comp | undefined)?.for
+        if (
+          typeof person == 'string' &&
+          await host.directory().role(space, person) == 'owner'
+        ) return true
+      }
+      return false
+    }
     let had = await owed()
     await g.apply([{ ...item, operator_item: { person: request.person } }], {
       trusted: true,
@@ -552,11 +562,18 @@ let BUSY = new Set(['pending', 'running'])
 export let itemOf = (
   id: string,
   text: string,
-  o: { mail?: Comp; title?: string; heard?: boolean; withholds?: Withholds } =
-    {},
+  o: {
+    mail?: Comp
+    title?: string
+    heard?: boolean
+    withholds?: Withholds
+    spaceLetter?: boolean
+  } = {},
 ): Bundle => ({
   entity: { eid: id },
-  ...o.mail ? { mail: o.mail } : {},
+  ...o.mail
+    ? { mail: o.mail, ...o.spaceLetter ? { space_letter: {} } : {} }
+    : {},
   doc: { title: o.title ?? text.split('\n')[0].slice(0, 160), body: text },
   ...o.heard ? { heard: {} } : {},
   ...o.withholds ? { withholds: o.withholds } : {},
@@ -576,7 +593,12 @@ export let heardAt = async (
   space: Space,
   args: Record<string, unknown>,
 ): Promise<Response> => {
-  let o = (args.options ?? {}) as { id?: string; mail?: Comp; title?: string }
+  let o = (args.options ?? {}) as {
+    id?: string
+    mail?: Comp
+    title?: string
+    spaceLetter?: boolean
+  }
   let id = o.id ?? crypto.randomUUID()
   let text = String(args.say ?? '')
   let request: Request = {
@@ -621,7 +643,7 @@ export let heardAt = async (
     space,
     request,
     text,
-    itemOf(id, text, { mail: o.mail, title: o.title }),
+    itemOf(id, text, o),
   )
   if (fresh) await ready()
   return Response.json({ request: id }, { status: fresh ? 202 : 200 })

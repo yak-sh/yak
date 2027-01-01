@@ -48,6 +48,8 @@ export type Options = {
   tool?: (name: string) => Held | undefined
   /** how a watched query is read; over this graph by default */
   watching?: Watching
+  /** Validate a row filter for delivery to the person’s linked machine. */
+  carry?: (query: string) => Promise<void>
   /** the one subscription `subscription_cancel` may end, in a turn its firing
    * started */
   only?: Eid
@@ -269,6 +271,31 @@ export let runs = (host: Lending = {}, o: Options = {}): Runs => {
     subscription_set: async (call, graph) => {
       let args = argsOf(call)
       let note = said(args.say), record = args.record_only === true
+      let carry = args.carry === true
+      if (carry) {
+        if (!o.carry || !o.person) {
+          throw refuse(
+            'access',
+            'Only a space owner can deliver rows to their linked machine.',
+          )
+        }
+        if (
+          !said(args.query) || note || record || args.target != null ||
+          args.tool != null
+        ) {
+          throw refuse(
+            'arguments',
+            'For machine delivery give a query, without tool, say, record_only or target.',
+          )
+        }
+        await o.carry(said(args.query))
+        return [{
+          entity: { eid: '$subscription' },
+          ...titled(args.title),
+          [WAKE]: { for: o.person },
+          [WATCH]: { ...watchFor(args), local: true, carry: true },
+        }]
+      }
       if (!note && !record) {
         throw refuse('arguments', 'Say what to do when it changes.')
       }

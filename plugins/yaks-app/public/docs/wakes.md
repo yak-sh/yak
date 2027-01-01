@@ -348,6 +348,23 @@ build finishes". Its tools are `subscription_set` (words to act on, a `query`
 written as for `graph_query`, and `mine` to read it over the Operator's own
 store rather than the space), `subscription_list` and `subscription_cancel`.
 
+### Deliver rows to a linked machine
+
+A space owner can ask their Operator to deliver matching rows to the space's
+linked machine instead of starting a conversation. Call `subscription_set` with
+`carry: true` and a `query` over the Operator's own store. Give row filters, not
+paging, projection, aggregation, or a reading tool. Omit `say`, `record_only`,
+and `target`.
+
+The subscription checks rows as they are written, without sending an initial
+snapshot. It sends each matching row once under the same entity ID. If the
+machine is offline, delivery waits. The Operator checks the owner's read access
+again before sending. The space owner can read letters addressed to the space
+itself, but not the sender's private conversation. If a subscription takes an
+incoming letter, the Operator does not start a turn to answer it.
+
+### Subscription notifications
+
 Cancel a subscription when its owner asks in their own turn. A turn triggered by
 a subscription can use `subscription_list` to identify it and
 `notification_send` to ask its owner to request cancellation in their chat.

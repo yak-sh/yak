@@ -211,6 +211,7 @@ let oracles = (person: string, kept: boolean) =>
 export type Reader = {
   person: string
   member: boolean
+  owner?: boolean
   actor?: string
 }
 
@@ -222,17 +223,20 @@ export type Reader = {
  * written yet is read by the paths they are named on. */
 export let sight = (
   { marks }: Marked,
-  { person, member }: Pick<Reader, 'person' | 'member'>,
+  { person, member, owner }: Pick<Reader, 'person' | 'member' | 'owner'>,
 ): { visibility: Visibility } => {
   let kept = owned({ marks })
   return {
     visibility: {
       entity: and(
-        visibleOwner(
-          person,
-          member,
-          kept,
-          !marks || marks.get(SUMMARIES) == 'done',
+        or(
+          ...owner ? [present('space_letter')] : [],
+          visibleOwner(
+            person,
+            member,
+            kept,
+            !marks || marks.get(SUMMARIES) == 'done',
+          ),
         ),
         ...marks?.get(ORACLES) == 'done' ? [] : [oracles(person, kept)],
         ...marks && marks.get(MEMORY_OWNERS) != 'done'

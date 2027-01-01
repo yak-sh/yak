@@ -30,7 +30,8 @@ that one of them calls above, below or next is in this list.
   Conditional schedules with while
 - [The Operator's wake-ups](the-operators-wake-ups.md)
 - [Background task review](background-task-review.md)
-- [The Operator's subscriptions](the-operators-subscriptions.md)
+- [The Operator's subscriptions](the-operators-subscriptions.md): Deliver rows
+  to a linked machine; Subscription notifications
 - [An app telling the Operator](an-app-telling-the-operator.md)
 - [Where a firing runs, and its limits](where-a-firing-runs-and-its-limits.md)
 - [Cron Triggers and queues are not supported](cron-triggers-and-queues-are-not-supported.md)

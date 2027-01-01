@@ -249,7 +249,7 @@
         "done": "Set up a watch for changes",
         "icon": "make"
       },
-      "description": "Watch a query, or a reading tool whose declared query answers it (its description says Subscribable where a host offers subscriptions). Say what to do on changes, or give record_only to save them without waking anyone. Changes close together reach the conversation together. Where you tell a person of a change with notification_send, give its key as the eid of the row it tells of, so the same row is never told twice. Give tool and args as you would call it now, or query as graph_query’s q. It watches up to 200 rows. Returns the subscription.",
+      "description": "A space owner can give carry: true and a query to deliver each matching row to their linked machine instead of waking the Operator. Watch a query, or a reading tool whose declared query answers it (its description says Subscribable where a host offers subscriptions). Say what to do on changes, or give record_only to save them without waking anyone. Changes close together reach the conversation together. Where you tell a person of a change with notification_send, give its key as the eid of the row it tells of, so the same row is never told twice. Give tool and args as you would call it now, or query as graph_query’s q. It watches up to 200 rows. Returns the subscription.",
       "input": {
         "title": {
           "type": "string",
@@ -258,6 +258,10 @@
         "say": {
           "type": "string",
           "description": "Your instructions when it changes."
+        },
+        "carry": {
+          "type": "boolean",
+          "description": "Deliver matching rows from the Operator’s own store to the space owner’s linked machine. Give a query, not a tool, and omit say, record_only and target."
         },
         "record_only": {
           "type": "boolean",

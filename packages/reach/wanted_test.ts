@@ -22,7 +22,7 @@ let world = async (queries: [string, boolean][]) => {
   let g = graph({
     storage: ram(vocab),
     vocab,
-    plugins: [wanting((_, eid) => told.push(eid))],
+    plugins: [wanting((_, eid) => told.push(eid), () => ({}))],
   })
   let subs = queries.map(() => mint())
   await g.apply(

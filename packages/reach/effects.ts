@@ -11,6 +11,12 @@ import { CARRIED_PATH, type Carry, portable } from './carry.ts'
 export type Lent = {
   /** the graph of a person's own, as the `fetch` that reaches it, or null
    * where they have none now */
+  /** The row as the subscription's current recipient may read it. */
+  reading?: (
+    person: Eid,
+    row: Eid,
+    query: string,
+  ) => Promise<Bundle | undefined>
   reach?: (person: Eid) => Promise<typeof fetch | null>
 }
 
@@ -36,7 +42,7 @@ let away = async (r: Response | null): Promise<string | undefined> => {
  * a graph that refuses it fails the run, which is tried again as any other. */
 export let effects = (
   host: { vocab: Vocab },
-  { reach }: Lent = {},
+  { reach, reading }: Lent = {},
 ): Handlers => ({
   carry_send: async ({ entity: { eid } }, tx, write, attempt) => {
     let [owed] = await tx.get([eid])
@@ -44,12 +50,14 @@ export let effects = (
     if (at) return
     let row: Bundle | undefined = owed
     if (what && wanted) {
-      let [[found], [by]] = await Promise.all([
-        tx.get([what]),
-        tx.get([wanted], ['wake']),
-      ])
-      row = found
+      let [by] = await tx.get([wanted], ['wake', 'watch'])
       to = (by?.wake as Comp | undefined)?.for as Eid | undefined
+      let watch = by?.watch as Comp | undefined
+      if (
+        !reading || !to || watch?.carry !== true ||
+        typeof watch.query != 'string'
+      ) return
+      row = await reading(to, what, watch.query)
     }
     if (!to || !row || row.tombstone) return
     let go = await reach?.(to) ?? null

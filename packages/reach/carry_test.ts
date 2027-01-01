@@ -12,6 +12,11 @@ let vocab = loadVocab([reachDoc, {
       type: 'object',
       properties: { for: { type: 'string' } },
     },
+    watch: {
+      component: true,
+      type: 'object',
+      properties: { carry: { type: 'boolean' }, query: { type: 'string' } },
+    },
     note: {
       component: true,
       type: 'object',
@@ -35,12 +40,18 @@ let carried = async (answer: (() => Response) | null) => {
   }, {
     entity: { eid: wanted },
     wake: { for: ada },
+    watch: { carry: true, query: '.note' },
   }, {
     entity: { eid: owed },
     carry: { row: eid, wanted },
   }], { trusted: true })
   let sent: Bundle[] = [], waits: unknown[] = [], asked: string[] = []
+  let mayRead = true
   let run = effects({ vocab }, {
+    reading: async (person, row, query) => {
+      equal([person, row, query], [ada, eid, '.note'])
+      return mayRead ? (await g.get([row]))[0] : undefined
+    },
     reach: (person) => {
       asked.push(person)
       let go = async (url: unknown, init?: RequestInit) => {
@@ -65,7 +76,17 @@ let carried = async (answer: (() => Response) | null) => {
       } as never,
     )
   let at = async () => ((await g.get([owed]))[0].carry as Comp).at
-  return { eid, go, at, sent, waits, asked }
+  return {
+    eid,
+    go,
+    at,
+    sent,
+    waits,
+    asked,
+    revoke: () => {
+      mayRead = false
+    },
+  }
 }
 
 test('a carried row arrives under its own eid, without what only its store says, and once', async () => {
@@ -97,4 +118,13 @@ test('a graph that refuses a row fails the run, and the row stays owed', async (
   let c = await carried(() => new Response('no', { status: 403 }))
   await throws(async () => await c.go())
   equal([c.waits.length, await c.at() ?? null], [0, null])
+})
+
+test('a waiting delivery cannot send after its recipient loses access', async () => {
+  let c = await carried(() => new Response(null, { status: 502 }))
+  await c.go()
+  c.revoke()
+  await c.go()
+  equal([c.sent.length, c.asked.length, c.waits.length], [1, 1, 1])
+  equal(await c.at() ?? null, null)
 })

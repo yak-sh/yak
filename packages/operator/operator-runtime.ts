@@ -53,7 +53,7 @@ import { mailFrom, url as hostUrl } from '@yaks/platform/host'
 import { shareCodeOf, shareLink } from '@yaks/member/referral'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { familyChoice } from '@yaks/model/app-models'
-import { line as q, whole as wholeLine } from '@yaks/query'
+import { and, every, line as q, whole as wholeLine } from '@yaks/query'
 import { inputBody, inputSource, UNASKED } from './operator-source.ts'
 import { makerOf } from './operator-maker.ts'
 import { questionNotice } from './operator-helpers.ts'
@@ -137,6 +137,7 @@ import type { AppRows } from './operator-part-text.ts'
 import { writes } from '@yaks/member'
 import { connectedClients } from '@yaks/connections/mcp'
 import { refuse } from '@yaks/tools/arguments'
+import { rowQuery } from '@yaks/reach/wanted'
 import { commandRef, refusalWords } from '@yaks/tools/errors'
 import { transferEmail } from '@yaks/directory/app-transfer-tool'
 import { HEED_OPERATOR } from '@yaks/store/door'
@@ -1074,12 +1075,41 @@ export let runtime = <
     // person reads it: none of them reads a row they could not.
     // A wake is set for the person, wakes the conversation this session works
     // for, and is theirs alone to list and cancel.
+    let owner = member && !!ctx.person &&
+      await ctx.dir.role({ eid: space }, ctx.person) == 'owner'
     let waking: WakeOptions = {
       ...lentWakes,
       person: ctx.person ?? undefined,
+      carry: owner
+        ? async (query) => {
+          if (await ctx.dir.role({ eid: space }, ctx.person) != 'owner') {
+            throw refuse(
+              'access',
+              'Only a space owner can deliver rows to their linked machine.',
+            )
+          }
+          try {
+            let q = rowQuery(query)
+            await work.g.read(q, {
+              person: ctx.person,
+              level: 'owner',
+              eids: [space],
+            })
+          } catch (error) {
+            throw refuse(
+              'arguments',
+              `Cannot carry that query: ${String(error)}`,
+            )
+          }
+        }
+        : undefined,
       target: (session) => topOf(work.g, session),
     }
-    let kept = ownOf(work, { person: ctx.person, member }, {
+    let kept = ownOf(work, {
+      person: ctx.person,
+      member,
+      owner,
+    }, {
       with: {
         '@yaks/trial': { ...trials, picker: ctx.person ?? undefined },
         '@yaks/wake': waking,
@@ -1220,7 +1250,13 @@ export let runtime = <
         },
         (answer, state, keeps) =>
           !t.readOnly && !t.applied && state == 'done' && keeps !== false
-            ? target.apply(answer)
+            ? target.apply(
+              answer,
+              from == 'own' && t.name == 'subscription_set' &&
+                waking.carry && args.carry === true
+                ? { trusted: true }
+                : undefined,
+            )
             : answer,
       )
       let refusal = out.find((b) => b.refusal)
@@ -2045,7 +2081,11 @@ export let runtime = <
       }
       // A watch's query is its own, as the subscription wrote it.
       if (local) {
-        return await seenBy(store, { person, member: writes(ctx.role) })
+        return await seenBy(store, {
+          person,
+          member: writes(ctx.role),
+          owner: ctx.role == 'owner',
+        })
           .read(wholeLine(query))
       }
       // Each app it reads is asked to tell this store of its commits, so the
@@ -3261,6 +3301,19 @@ export let runtime = <
       carry_send: async (event, tx, write, attempt) => {
         let { effects } = await import('@yaks/reach/effects')
         let { carry_send } = effects({ vocab: g.vocab }, {
+          reading: async (person, row, query) => {
+            let at = await spaceOf(store)
+            if (!at || await dir().role({ eid: at }, person) != 'owner') return
+            let [shown] = await g.read(
+              and(...rowQuery(query).clauses, every()),
+              {
+                person,
+                level: 'owner',
+                eids: [row],
+              },
+            )
+            return shown
+          },
           reach: async (person) => {
             let at = await spaceOf(store)
             return at
