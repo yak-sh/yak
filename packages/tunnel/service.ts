@@ -100,6 +100,8 @@ let monitor = async (
       try {
         event = JSON.parse(line)
       } catch {
+        // What it says before it logs, such as a flag it does not know.
+        if (line.trim()) console.error(line)
         continue
       }
       if (event.tunnelID) tunnel = event.tunnelID
@@ -131,7 +133,7 @@ let connector = async (
         '--no-autoupdate',
         '--loglevel',
         'info',
-        '--logformat',
+        '--output',
         'json',
         'run',
       ]
