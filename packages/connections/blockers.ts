@@ -18,8 +18,9 @@
  *   `active`, read live (`Pointing`), a domain's bare name and `www` one step
  *   where they open one place: where it stands in one plain line, and the way
  *   to the Operator's conversation, which connects it. While a bare name waits,
- *   its step says the line its Domains row says (@yaks/domains/settings
- *   `unswitched`). Once the step's own name is live and another still waits,
+ *   its step says what to ask the Operator (@yaks/domains/settings
+ *   `pendingRecords`, `unswitched`), and its Domains row counts the records
+ *   left to add. Once the step's own name is live and another still waits,
  *   the step names that one (`unopened`). One connected by its nameservers
  *   says the one thing left to do, the switch. A name bought here, or under one, is no
  *   step, since the platform holds its DNS, nor is a name on the platform's
@@ -67,7 +68,6 @@ import { CallError } from '@yaks/tools/errors'
 import type { VocabDoc } from '@yaks/vocab'
 import blockersJson from './vocab/blockers.vocab.json' with { type: 'json' }
 import { connectAsk } from '@yaks/domains/settings'
-import type { MailUse } from '@yaks/domains/setup'
 import { platformSpace } from '@yaks/platform/names'
 import {
   BLOCKER,
@@ -126,10 +126,6 @@ export type Blocker = {
   address: string
   directions?: string
   after?: string[]
-  /** a domain's email choices, each turned on or off in the step, and the
-   * domain they are of */
-  email?: MailUse[]
-  domain?: string
 }
 
 /** A domain as it stands live: its name, the app it serves (none for the
@@ -145,9 +141,6 @@ export type Pointing = {
   said: string
   connected?: boolean
   directions?: string
-  /** its email choices, and the hostname they are of */
-  email?: MailUse[]
-  domain?: string
 }
 
 /** A connection as the space holds it. */
@@ -411,7 +404,6 @@ export let blockersOf = (asked: Asked): Blocker[] => {
       title: `Connect ${d.name}`,
       state: d.live ? 'done' : 'unpointed',
       directions: d.directions ?? d.said,
-      ...d.email && !d.live ? { email: d.email, domain: d.domain } : {},
       go: 'Continue with the Operator',
       href: d.connected ? chat : `${chat}?${new URLSearchParams({
         say: connectAsk(d.name, platformSpace(asked.space)),

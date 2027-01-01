@@ -15,14 +15,18 @@ import { Empty } from '@yaks/ui/Empty'
 import { ErrorNotice } from '@yaks/ui/ErrorNotice'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
-import { Modal } from '@yaks/ui/Modal'
 import { Notice } from '@yaks/ui/Notice'
 import { Rows } from '@yaks/ui/Rows'
 import { State } from '@yaks/ui/State'
 import type { El } from '@yaks/ui/parts'
-import { copyable, type PageSection, section } from '@yaks/ui/page-section'
+import {
+  copyable,
+  dialog,
+  type PageSection,
+  section,
+} from '@yaks/ui/page-section'
 
-export { copyable, type PageSection, section }
+export { copyable, dialog, type PageSection, section }
 
 /** The Connections page's section of services to add. */
 export let availableSection: PageSection = section(
@@ -420,50 +424,6 @@ export let nameFrom = (file: string): string => {
   return stem == 'index'
     ? ''
     : stem.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 63)
-}
-
-/** A dialog `id` over the page, a popover opened by whatever names it, asking
- * `title`, saying `said` under it, and holding `body`: a form whose Cancel
- * (`cancel`, a button's props) closes it, as its backdrop and Escape do. */
-export let dialog = (
-  id: string,
-  title: string,
-  said: Kids,
-  body: (cancel: Record<string, string>) => Kids,
-): El => {
-  let cancel = {
-    type: 'button',
-    popovertarget: id,
-    popovertargetaction: 'hide',
-  }
-  return h(
-    Modal,
-    {
-      as: 'div',
-      popover: '',
-      id,
-      role: 'dialog',
-      'aria-labelledby': `${id}-title`,
-      'aria-describedby': `${id}-description`,
-    },
-    h(Modal.Backdrop, {
-      as: 'button',
-      ...cancel,
-      tabIndex: -1,
-      'aria-label': 'Cancel',
-    }),
-    h(
-      Modal.Body,
-      null,
-      h(Modal.Head, {
-        title,
-        titleId: `${id}-title`,
-        close: cancel,
-      }),
-      h('p', { id: `${id}-description` }, said),
-      body(cancel),
-    ),
-  )
 }
 
 // Name and voice usually arrive after paint. Load them with the page

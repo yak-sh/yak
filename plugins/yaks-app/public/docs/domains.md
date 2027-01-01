@@ -421,8 +421,8 @@ site record for as long as the domain should serve on yaks.app.
 
 Connecting or attaching a domain sets up its website and no email. There are two
 separate choices, each turned on when the person wants it and off again later,
-with `domain_mail`, under **Email** on the domain's row in Domains, or in its
-step in Finish setting up:
+with `domain_mail`. When the Operator calls it, an owner approves it first. The
+domain's row in Domains says which are on, and no page has a switch for them:
 
 - **Sending** (`send: true`): this space and its apps can write from addresses
   at the domain. It adds a signing key, records that report bounced email, and a
@@ -473,20 +473,21 @@ Turning one off lists the records the person can remove.
 
 A domain that is not serving yet is also a step for the space's owners in
 **Finish setting up**, the card on their space's pages, and a row on their
-Domains page. Both say where it stands in one plain line, the same on both while
-a bare domain is not live, and link to their conversation with you. A domain
-connected with `domain_connect` says the one thing left to do: turn DNSSEC off,
-wait out the day after it, go over the records found with you, or set the two
-nameservers, and where. The nameservers show only once the rest is done. The
-step checks itself off once the domain is live, so a person who connects a
-domain for someone else can leave the change to them. A domain and its `www` are
-one step, or two when they open different places. A bare domain's step stays
-open until it is live. For a customer domain, the step asks the Operator which
-records to add at the current DNS provider. No record appears in the step. The
-records to add are on Domains, under **Set it up myself** on the domain's row: a
-name below a domain has them, and so does a bare domain sent to its `www`. A
-domain bought on yaks.app has no step, since its records are written for the
-buyer, and neither does a name under one, whose DNS yaks.app holds.
+Domains page. Both say where it stands in one plain line and link to their
+conversation with you. While records are left to add, the row says how many and
+where. A domain connected with `domain_connect` says the one thing left to do:
+turn DNSSEC off, wait out the day after it, go over the records found with you,
+or set the two nameservers, and where. The nameservers show only once the rest
+is done. The step checks itself off once the domain is live, so a person who
+connects a domain for someone else can leave the change to them. A domain and
+its `www` are one step, or two when they open different places. A bare domain's
+step stays open until it is live. For a customer domain, the step asks the
+Operator which records to add at the current DNS provider. No record appears in
+the step. The records to add are on Domains, under **Records to add** on the
+domain's row: a name below a domain has them, and so does a bare domain sent to
+its `www`. A domain bought on yaks.app has no step, since its records are
+written for the buyer, and neither does a name under one, whose DNS yaks.app
+holds.
 
 On Domains, **Use a domain you own** has a field for a domain's name and, once a
 Porkbun account is connected, a list of the domains in it. What the person types
@@ -542,7 +543,7 @@ A person who keeps their DNS can use the bare domain at any provider. Attach the
 2. `domain_attach(app, hostname: 'example.com', to: 'www.example.com')`
 
 The bare domain then needs up to three records, which `domain_attach`,
-`domain_status` and **Set it up myself** on its row in Domains list as each is
+`domain_status` and **Records to add** on its row in Domains list as each is
 ready:
 
 - **A security record**, a `CNAME` whose name starts `_acme-challenge`. It
@@ -663,25 +664,22 @@ them. Each can be released.
 
 ### Managing DNS records
 
-Space owners can open **DNS records** on a domain’s row in **Domains**, or ask
-its Operator to list, add, replace or remove records with `domain_dns`. The row
-lists the records under what each does (your website, your email, proving
-ownership, everything else) with its type beside it, and each has **Edit** and
-**Remove**. **New record** opens one form: pick a type and it asks only what
-that type needs, with TTL under **Advanced options**. Pasting what a service
-says to add fills the form. Leave the name empty, or use `@`, for the domain
-itself. With `domain_dns`, replace a record by giving the current record to
-remove as well as its replacement.
+A domain's DNS records are managed by asking. An owner gives the space's
+Operator what a service told them to add, in its own words, and the Operator
+lists, adds, replaces, removes or undoes records with `domain_dns`. No page
+lists or edits them. Name a record `@` for the domain itself. Replace a record
+by giving the current record to remove as well as its replacement.
 
 For a DNS zone that yaks.app can manage, the Operator returns a preview link.
 The preview shows exactly what will be removed and added and warns of possible
 website or email disruption. A signed-in owner must confirm the preview before
-any DNS record changes. Domains lists applied changes and offers **Review
-undo**. Undo is another DNS change and needs a new confirmation. If DNS has
-changed since that edit, review the current records and prepare a new change.
+any DNS record changes. `domain_dns` lists the applied changes, and its `undo`
+prepares the reverse of one. Undo is another DNS change and needs a new
+confirmation. If DNS has changed since that edit, review the current records and
+prepare a new change.
 
-For a domain whose DNS is managed elsewhere, Domains says where, links to that
-provider when its nameservers name one, and gives the records to copy there,
-with no form. The Operator and Domains show public DNS lookups for it, not an
+For a domain whose DNS is managed elsewhere, its row in Domains says how many
+records are still to add and where, and lists them under **Records to add**
+until each is found. `domain_dns` answers public DNS lookups for it, not an
 inventory of the zone. DNS record changes do not buy, renew or transfer a domain
 or change the nameservers at its registrar.

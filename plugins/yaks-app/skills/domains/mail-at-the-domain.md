@@ -2,8 +2,8 @@
 
 Connecting or attaching a domain sets up its website and no email. There are two
 separate choices, each turned on when the person wants it and off again later,
-with `domain_mail`, under **Email** on the domain's row in Domains, or in its
-step in Finish setting up:
+with `domain_mail`. When the Operator calls it, an owner approves it first. The
+domain's row in Domains says which are on, and no page has a switch for them:
 
 - **Sending** (`send: true`): this space and its apps can write from addresses
   at the domain. It adds a signing key, records that report bounced email, and a

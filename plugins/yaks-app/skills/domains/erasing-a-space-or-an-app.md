@@ -26,25 +26,22 @@ them. Each can be released.
 
 ### Managing DNS records
 
-Space owners can open **DNS records** on a domain’s row in **Domains**, or ask
-its Operator to list, add, replace or remove records with `domain_dns`. The row
-lists the records under what each does (your website, your email, proving
-ownership, everything else) with its type beside it, and each has **Edit** and
-**Remove**. **New record** opens one form: pick a type and it asks only what
-that type needs, with TTL under **Advanced options**. Pasting what a service
-says to add fills the form. Leave the name empty, or use `@`, for the domain
-itself. With `domain_dns`, replace a record by giving the current record to
-remove as well as its replacement.
+A domain's DNS records are managed by asking. An owner gives the space's
+Operator what a service told them to add, in its own words, and the Operator
+lists, adds, replaces, removes or undoes records with `domain_dns`. No page
+lists or edits them. Name a record `@` for the domain itself. Replace a record
+by giving the current record to remove as well as its replacement.
 
 For a DNS zone that yaks.app can manage, the Operator returns a preview link.
 The preview shows exactly what will be removed and added and warns of possible
 website or email disruption. A signed-in owner must confirm the preview before
-any DNS record changes. Domains lists applied changes and offers **Review
-undo**. Undo is another DNS change and needs a new confirmation. If DNS has
-changed since that edit, review the current records and prepare a new change.
+any DNS record changes. `domain_dns` lists the applied changes, and its `undo`
+prepares the reverse of one. Undo is another DNS change and needs a new
+confirmation. If DNS has changed since that edit, review the current records and
+prepare a new change.
 
-For a domain whose DNS is managed elsewhere, Domains says where, links to that
-provider when its nameservers name one, and gives the records to copy there,
-with no form. The Operator and Domains show public DNS lookups for it, not an
+For a domain whose DNS is managed elsewhere, its row in Domains says how many
+records are still to add and where, and lists them under **Records to add**
+until each is found. `domain_dns` answers public DNS lookups for it, not an
 inventory of the zone. DNS record changes do not buy, renew or transfer a domain
 or change the nameservers at its registrar.

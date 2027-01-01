@@ -300,18 +300,17 @@ equal(hasMx(await resolve('ada.com', 'MX')), true)
   tools read it out: each record with whether it has `arrived` and its
   `purpose`, the `hint` to leave one alone (`held`) or that one more is being
   prepared (`coming`), and why there is no `mail` record yet. `bare` is the type
-  the provider takes at a bare name. `foundWords` and `MAIL_TOO` are the words
-  it is shown with.
+  the provider takes at a bare name. `foundWords` says whether a record is there
+  yet.
 - `lookedUp(resolve, typed)`: what DNS says about a typed name: its `domain`,
   the `zone` that holds its DNS, the provider `host` when it is known, and
   whether the domain takes mail (`email`).
 - `planned(typed, found)`: the hostnames to attach. A bare name gives
   `www.<domain>` and the bare name pointing at it; a name below a domain gives
   only itself.
-- `mailUses({ at, mail, records, waiting, elsewhere })`: the two choices of
-  email for a domain, sending and receiving, each with whether it is on, what it
-  does and the records it adds. Receiving is `blocked` where another service
-  takes the mail at that name.
+- `mailUses({ at, mail, records, waiting })`: the two ways of email for a
+  domain, sending and receiving, each with whether it is on and whether it is
+  still waiting on its records.
 - `needs(domain, record, uses)`: whether a mail domain on for `uses` needs a
   record. `usesOf(mail)` reads the uses off a mail domain, and one it does not
   say is on.
@@ -628,9 +627,10 @@ needs of spaces, plans and addresses from its host; yaks.app's is
 `@yaks/platform/domain-host`.
 
 - `./pages` draws the Domains page: `domainsPage(host, apps, page)` lists the
-  domains owned, the form that connects one bought elsewhere and the search, and
-  `domainRenewals` the renewals due. The host (`DomainHost`) says where the
-  pages link and which renewal a plan includes.
+  domains owned (the app each opens, whether its website and email work, and any
+  records to add elsewhere), the form that connects one bought elsewhere and the
+  search, and `domainRenewals` the renewals due. The host (`DomainHost`) says
+  where the pages link and which renewal a plan includes.
 - `./settings` is the page's words: where each domain stands (`domainDetails`),
   and what a person asks to connect one (`connectAsk`).
 - `./renewing` works the annual renewal: what a space owes past its plan's

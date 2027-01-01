@@ -836,8 +836,10 @@ let drawn = async (
   let card = parseHTML(`<html><body>${html}</body></html>`).document.body
   let row = await look.row(name)
   assertEquals(card.querySelector('.Reason'), null)
-  row.querySelector('[data-domain-self]')?.remove()
-  row.querySelector('[data-domain-dns]')?.remove()
+  row.querySelector('[data-domain-adds]')?.remove()
+  // Where its records are added is said by name, so that line is read apart.
+  let standing = row.querySelector('[data-domain-standing]')!
+  standing.remove()
   let words = card.textContent! + row.textContent
   assert(
     !/DNS|ownership|certificate|zone|apex|CNAME|flatten|ALIAS|ANAME|Cloudflare|Resend/
@@ -846,7 +848,7 @@ let drawn = async (
   )
   return [
     card.querySelector('.Setup_Directions')!.textContent,
-    row.querySelector('[data-domain-standing]')!.textContent,
+    standing.textContent,
   ]
 }
 
@@ -1206,7 +1208,10 @@ test('a bare domain whose nameserver lookup fails keeps its step open', async ()
   let before = await look.step()
   assertEquals([before.title, before.state], [`Connect ${bare}`, 'unpointed'])
   let line = pendingRecords(`www.${bare}`)
-  assertEquals(await drawn(look, bare), [line, line])
+  assertEquals(await drawn(look, bare), [
+    line,
+    'Website: waiting for 1 record at Cloudflare.',
+  ])
   // The www name's record has arrived, so the next look finds it live, on the
   // same read that cannot learn who keeps the bare name's DNS.
   let { name, value } = held()
@@ -1460,7 +1465,7 @@ test('a live domain its provider dropped is set up again by the weekly sweep, no
 // Each record the records view of a domain's row lists: what it says under
 // each key.
 let listedIn = (row: Element) =>
-  [...row.querySelectorAll('[data-domain-self] [data-domain-records] > *')]
+  [...row.querySelectorAll('[data-domain-adds] [data-domain-records] > *')]
     .map((record) =>
       Object.fromEntries(
         [...record.querySelectorAll('dt')].map((key) => {
@@ -1486,12 +1491,12 @@ let takingNone = await paired([
   'dns2.namecheaphosting.com.',
 ])
 
-test('a bare name whose DNS provider takes a record there lists its records under Set it up myself', async () => {
+test('a bare name whose DNS provider takes a record there lists its records to add', async () => {
   let { look, bare } = taking
   let row = await look.row(bare)
   assertEquals(
     row.querySelector('[data-domain-standing]')!.textContent,
-    pendingRecords(`www.${bare}`),
+    'Website: waiting for 1 record at Namecheap.',
   )
   // The stand-in's Cloudflare sees the name here; its TXT is not in DNS yet.
   assertEquals(
@@ -1507,14 +1512,14 @@ test('a bare name whose DNS provider takes a record there lists its records unde
     ],
   )
   // A record's type, name and value are data. No sentence around them names
-  // one, nor a company.
+  // one, nor a company but the one they are added at.
   for (let key of row.querySelectorAll('[data-domain-records] dt')) {
     if (['Type', 'Name', 'Value'].includes(key.textContent!)) {
       key.nextElementSibling!.remove()
     }
   }
   assert(
-    !/apex|flatten|ALIAS|ANAME|CNAME|Namecheap|Cloudflare|Resend/i
+    !/apex|flatten|ALIAS|ANAME|CNAME|Cloudflare|Resend/i
       .test(row.textContent!),
     row.textContent!,
   )

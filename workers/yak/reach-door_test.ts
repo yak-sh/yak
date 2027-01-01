@@ -483,7 +483,7 @@ test('a tab attaches a domain its person already owns, lists the records to add,
   equal(done.status, 200, JSON.stringify(done.body))
   equal(
     done.body[0].attachDomain.said,
-    `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`,
+    `${host} is attached. The records to add are on its row in Your domains.`,
   )
   let [listed] = domainsOf(done.body)
   let challenge = k.cloudflare.hostname(host).ownership_verification!

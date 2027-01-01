@@ -1495,20 +1495,8 @@
   }
 }
 
-/* A DNS record's form asks only what its type needs: the hint and the fields
-   of the other types take no room. The app a domain opens and its Save share
-   a line where the row has room for both. */
+/* The app a domain opens, its Save and its menu share a line. */
 @layer sections {
-  [data-dns-form]:not(:has([data-dns-type] option[value='A']:checked)) [data-dns-for='A'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='CNAME']:checked)) [data-dns-for='CNAME'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='TXT']:checked)) [data-dns-for='TXT'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='MX']:checked)) [data-dns-for='MX'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='AAAA']:checked)) [data-dns-for='AAAA'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='SRV']:checked)) [data-dns-for='SRV'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='CAA']:checked)) [data-dns-for='CAA'],
-  [data-dns-form]:not(:has([data-dns-type] option[value='NS']:checked)) [data-dns-for='NS'] {
-    display: none;
-  }
   [data-domain-target-line] {
     flex-wrap: nowrap;
     justify-content: flex-end;

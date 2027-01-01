@@ -269,6 +269,26 @@ export let ESCALATING: Record<
       },
     }
   },
+  // Email at a domain is its owner's choice (T-12961): an agent asks as the need
+  // comes up, and no page offers it.
+  domain_mail: (a) => {
+    let at = String(a.hostname).trim().toLowerCase().replace(/^www\./, '')
+    let on = [
+      a.send === true && `send email from ${at}`,
+      a.receive === true && `receive email sent to ${at}`,
+    ].filter((w) => !!w)
+    let off = [
+      a.send === false && `stop sending email from ${at}`,
+      a.receive === false && `stop receiving email sent to ${at}`,
+    ].filter((w) => !!w)
+    let said = [...on, ...off].join(' and ')
+    if (!said) return
+    return {
+      say: capital(said) +
+        (on.length ? ', leaving any email it has elsewhere as it is' : ''),
+      always: true,
+    }
+  },
   service_connect: (a) => `Connect the service ${a.service} to ${a.app}`,
   // An app is given a connection only on the person's yes (T-12937): the
   // agent building it asks, and no page offers it. Where people outside the

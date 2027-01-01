@@ -1,4 +1,3 @@
-import { type Dns, dnsPasted } from '@yaks/domains/dns'
 /**
  * What a space's Settings, Domains and Trash pages draw and write
  * (@yaks/dashboard/space-pages), behind the page graph's door: each line read
@@ -301,50 +300,6 @@ export let offersFor = async (
   }
 }
 
-// A page form names exactly the same records as the tool.
-let dnsArgs = (f: Record<string, string> = {}): Record<string, unknown> => {
-  let pasted = f.pasted && !f.add_content ? dnsPasted(f.pasted) ?? {} : {}
-  let record = (k: string) => {
-    let of = (part: string) => f[`${k}_${part}`]
-    let [type, content, priority, ttl] = k == 'add'
-      ? [
-        f.add_content ? of('type') : pasted.type ?? of('type'),
-        of('content') || pasted.content,
-        of('priority') || pasted.priority,
-        of('ttl') || pasted.ttl,
-      ]
-      : [of('type'), of('content'), of('priority'), of('ttl')]
-    return {
-      type,
-      name: of('name') || (k == 'add' && pasted.name) || '@',
-      content,
-      ...priority ? { priority: Number(priority) } : {},
-      ...ttl ? { ttl: Number(ttl) } : {},
-    }
-  }
-  let held = () => {
-    try {
-      return [JSON.parse(f.record)]
-    } catch {
-      throw new CallError(
-        'arguments',
-        'List the current records and choose one again.',
-      )
-    }
-  }
-  if (f.op == 'undo') return { undo: f.undo }
-  if (f.op == 'remove') return { remove: held() }
-  if (f.op == 'replace') return { add: [record('add')], remove: held() }
-  return f.op == 'add'
-    ? {
-      add: [record('add')],
-      ...f.old_type || f.old_name || f.old_content
-        ? { remove: [record('old')] }
-        : {},
-    }
-    : {}
-}
-
 // A refusal of what was asked, said as a sentence.
 let refused = (e: unknown): never => {
   if (e instanceof Stale) {
@@ -562,72 +517,6 @@ export let spaceApply = async (
       await pointDomain(env, dir, space, as, name, destination).catch(refused)
       moved.add('domains')
       done(b, 'pointDomain', 'Saved.')
-    } else if (b.editDomainDns) {
-      let { name, input } = b.editDomainDns as {
-        name: string
-        input: Record<string, string>
-      }
-      let result = await pageTool(env, dir, person)('domain_dns', {
-        space: space.slug,
-        hostname: name,
-        ...dnsArgs(input),
-      }) as { value?: Dns }
-      if (!result.value) {
-        throw new CallError('unavailable', 'DNS records could not be read.')
-      }
-      let ids = result.value.changes.flatMap((c) => c.by ? [c.by] : [])
-      let writers = ids.length ? Object.fromEntries(await dir.writers(ids)) : {}
-      let said = result.value.preview
-        ? 'Nothing has changed yet. Review the change below.'
-        : input.op && input.op != 'list' && !result.value.manual
-        ? 'DNS already holds that. Nothing to change.'
-        : ''
-      answered.push({
-        ...b,
-        editDomainDns: {
-          space: eid,
-          name,
-          said,
-          dns: { ...result.value, writers },
-        },
-      })
-    } else if (b.emailDomain) {
-      let { name, use, on } = b.emailDomain as {
-        name: string
-        use: string
-        on: boolean
-      }
-      if (!['send', 'receive'].includes(use) || typeof on != 'boolean') {
-        throw new CallError('arguments', 'Choose sending or receiving.')
-      }
-      await pageTool(env, dir, person)('domain_mail', {
-        space: space.slug,
-        hostname: name,
-        [use]: on,
-      }).catch(refused)
-      let [zoned, orders] = await Promise.all([
-        dir.zoned(space),
-        dir.domainOrders(space),
-      ])
-      let ours = [
-        ...zoned,
-        ...orders.filter((o) => o.registered).map((o) => o.order.name),
-      ].some((d) => name == d || name.endsWith(`.${d}`))
-      moved.add('domains')
-      done(
-        b,
-        'emailDomain',
-        `${use == 'send' ? 'Sending' : 'Receiving'} is ${on ? 'on' : 'off'}. ` +
-          (ours
-            ? on
-              ? 'Its DNS records are added for you.'
-              : 'Its DNS records are removed for you.'
-            : on
-            ? `Add its records where your DNS is managed. They are under Email, on the row for ${name} in Domains.`
-            : use == 'send'
-            ? 'You can remove its bounce and DMARC records where your DNS is managed.'
-            : 'You can remove its MX record where your DNS is managed.'),
-      )
     } else if (b.attachDomain) {
       let { name, destination = '' } = b.attachDomain as {
         name: string
@@ -668,7 +557,7 @@ export let spaceApply = async (
         b,
         'attachDomain',
         !apex(host)
-          ? `${host} is attached. Its DNS records are under Set it up myself, on its row in Your domains.`
+          ? `${host} is attached. The records to add are on its row in Your domains.`
           : row.stage == 'active'
           ? `${host} is attached.`
           : `${host} is attached. ${

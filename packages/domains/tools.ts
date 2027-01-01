@@ -195,7 +195,7 @@ let dmarc = (mail: MailDomain) =>
     : ''
 
 // The records view of a bare name whose DNS provider takes a record at it: what
-// its row on the Domains page lists under Set it up myself, for an owner who
+// its row on the Domains page lists under Records to add, for an owner who
 // keeps its DNS (`web`), and those of the email turned on for it, which any
 // provider takes. Null where it takes none and no email waits, and where nothing is left to add,
 // which is told without asking DNS who it is.
@@ -239,8 +239,8 @@ let byHandText = ({ records = [], hint }: ReturnType<typeof toAdd>) => {
   return [
     ...records.length > sent.length
       ? [
-        'Only if they ask to keep its DNS where it is (Set it up myself, on ' +
-        'its row in Domains), they add these there:',
+        'Only if they ask to keep its DNS where it is, they add these there ' +
+        '(Records to add, on its row in Domains):',
       ]
       : [],
     ...hint ? [hint] : [],

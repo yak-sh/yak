@@ -384,8 +384,8 @@ export let pointings = async (
       let live = !shut.length
       // Where the step's own name already opens, what is left is named.
       let waits = glance || shut.includes(name) ? undefined : shut[0]
-      // While a bare name is not serving, the step says what its Domains row
-      // says.
+      // While a bare name is not serving, the step says what to ask the
+      // Operator; its Domains row counts the records left to add.
       let own = of.find((h) => h.name == domain && apex(h.name))
       let said = live
         ? 'Live.'
@@ -394,8 +394,6 @@ export let pointings = async (
         : own && shut.includes(domain)
         ? (platformSpace(space) ? unswitched : pendingRecords)(own.to)
         : 'Not live yet.'
-      let { email } = live ? {} : await emailOf(env, named, recall)
-      let choices = email ? { email, domain: named.name } : {}
       let pointing: Pointing = glance
         ? {
           ...base,
@@ -403,9 +401,8 @@ export let pointings = async (
           connected: true,
           said: live ? 'Live.' : glance.said,
           ...live ? {} : { directions: nextStep(glance, domain) },
-          ...choices,
         }
-        : { ...base, live, said, ...choices }
+        : { ...base, live, said }
       return [named.eid, pointing] as const
     }))).filter((p) => !!p),
   )
@@ -876,8 +873,8 @@ let renewalOf = async (
 }
 
 /** The email of a domain: its mail domain as its provider has it, and the
- * choices of it (@yaks/domains/setup `mailUses`), as its Domains row and its
- * setup step offer them. A `www` name has none, nor has one that opens nothing
+ * ways it is on (@yaks/domains/setup `mailUses`), as its Domains row says
+ * them. A `www` name has none, nor has one that opens nothing
  * with none on. */
 let emailOf = async (
   env: DomainsHost,
@@ -889,7 +886,7 @@ let emailOf = async (
   }
   let held = host.mail
   let { sends, receives } = usesOf(held)
-  let [mail, at, elsewhere] = await Promise.all([
+  let [mail, at] = await Promise.all([
     held
       ? recall(
         `mail:${held.name}:${sends}:${receives}`,
@@ -897,13 +894,6 @@ let emailOf = async (
       )
       : null,
     held ?? recall(`mail at:${host.name}`, () => env.mail.place(host.name)),
-    held && !receives
-      ? recall(`mx:${held.name}`, () => env.mail.elsewhere(held.name))
-        .catch((e) => {
-          report(e, 'look up where a domain takes mail', host.name)
-          return undefined
-        })
-      : undefined,
   ])
   return {
     mail,
@@ -912,7 +902,6 @@ let emailOf = async (
       mail: held,
       records: mail?.records,
       waiting: !!mail && !!(mail.waiting || mail.failed || mail.absent),
-      elsewhere,
     }),
   }
 }
@@ -1099,28 +1088,48 @@ export let ownedDomains = async (
   return await approvable(env, hosts, domains, recall)
 }
 
-// `domains`, each with where its owner approves the records it lists. A bare
-// name and its `www` are two rows, and either's link adds both their records.
+// Who manages the DNS of `domain`, by name, and the page its records are edited
+// on; null where its nameservers name nobody known.
+let whereOf = async (
+  env: DomainsHost,
+  domain: string,
+): Promise<Domain['where'] | null> => {
+  let at = await zoneOf(env, domain)
+    .catch((e) => report(e, 'look up nameservers', domain))
+  let host = at && dnsHostOf(at.ns)
+  return host ? { title: host.title, page: host.page(at!.zone) } : null
+}
+
+// `domains`, each that lists records with who manages its DNS and where its
+// owner approves them there. A bare name and its `www` are two rows, and
+// either's link adds both their records.
 let approvable = async (
   env: DomainsHost,
   hosts: Hostname[],
   domains: Domain[],
   recall: Recall,
 ): Promise<Domain[]> => {
-  let groups = Map.groupBy(domains, (d) => domainOf(d.name))
+  let groups = Map.groupBy(
+    domains.filter((d) => d.records?.length),
+    (d) => domainOf(d.name),
+  )
   let found = new Map(
-    await Promise.all([...groups].map(async ([domain, of]) =>
-      [
-        domain,
-        await linksOf(env, domain, {
-          records: of.flatMap((d) => d.records ?? []),
+    await Promise.all([...groups].map(async ([domain, of]) => {
+      let [connect, where] = await Promise.all([
+        linksOf(env, domain, {
+          records: of.flatMap((d) => d.records!),
           mail: hosts.find((h) => h.name == domain && !h.trashed)?.mail,
         }, recall),
-      ] as const
-    )),
+        recall(`dns host:${domain}`, () => whereOf(env, domain)),
+      ])
+      return [domain, { connect, where }] as const
+    })),
   )
   return domains.map((d) => {
-    let connect = d.records?.length ? found.get(domainOf(d.name)) : undefined
+    let { connect, where } = d.records?.length
+      ? found.get(domainOf(d.name))!
+      : {}
+    if (where) d = { ...d, where }
     if (!connect) return d
     let to = hosts.find((h) => h.name == d.name)?.to
     let { website: _, ...mail } = connect.urls

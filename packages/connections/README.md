@@ -1577,9 +1577,10 @@ of its apps is one until its stage is `active`, a domain's bare name and its
 none, since the platform holds its DNS, nor is a name on the platform's own
 zone. While it is not live it says where it stands in one plain line and leads
 to the space's Operator, with no reasons beside it. While a bare name waits, its
-step says the line its row on the Domains page says. The records a person adds
-for a domain are on that page, under Set it up myself. Reading the blocker asks
-Cloudflare, so it turns done on its own.
+step says what to ask the Operator, and its row on the Domains page says how
+many records are still to add and where. The records a person adds for a domain
+are on that page, under Records to add. Reading the blocker asks Cloudflare, so
+it turns done on its own.
 
 Done blockers stay in the card, checked, so a person sees how far they are; the
 next blocker that can be done opens by itself, and the card goes once every

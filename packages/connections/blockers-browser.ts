@@ -29,7 +29,6 @@ import { copying, shown as copiable } from '@yaks/ui/copy-browser'
 import { type Change, sidecar } from '@yaks/ux/sidecar'
 import { pageGraph } from '@yaks/dashboard/page-graph'
 import { spacePagesWords } from '@yaks/dashboard/space-pages'
-import { EMAIL } from '@yaks/domains/email-view'
 import { actionFailure } from '@yaks/dashboard/page-feedback'
 import {
   type Blocker,
@@ -44,7 +43,6 @@ import {
   type BlockersView,
   NEED,
   next,
-  type Note,
   SETUP,
   setupCount,
   SLOT,
@@ -82,11 +80,8 @@ export let bindBlockers = (
   let last = new Map<string, Blocker>()
   let finished: string | undefined
   let gone = false
-  let notes: Record<string, Note> = {}
   let paint = (all: Blocker[], fresh: Set<string>) => {
-    let steps = gone
-      ? null
-      : blockersSteps(all, open, { fresh, finished, notes })
+    let steps = gone ? null : blockersSteps(all, open, { fresh, finished })
     let drawn = pane.cloneNode(false) as HTMLElement
     drawn.append(fragment(doc, steps))
     morph(pane, drawn)
@@ -221,45 +216,9 @@ export let bindBlockers = (
     }
     go.disabled = false
   }
-  // A press on a domain's email choice. What came of it is said beside it, and
-  // the rows say how it stands.
-  let submitted = async (e: Event) => {
-    let form = (e.target as Element).closest<HTMLFormElement>(`[${EMAIL}]`)
-    if (!form) return
-    e.preventDefault()
-    let held = (name: string) =>
-      form.querySelector<HTMLInputElement>(`[name=${name}]`)!.value
-    let name = held('email_domain')
-    let button = form.querySelector('button')!
-    if (button.disabled) return
-    button.disabled = true
-    let note: Note
-    try {
-      let [done] = await graph.mutate([{
-        entity: { eid: mint() },
-        emailDomain: {
-          space: view.space,
-          name,
-          use: held('use'),
-          on: held('on') == 'true',
-        },
-      }], { optimistic: false })
-      note = {
-        words: (done?.emailDomain as { said?: string } | undefined)?.said ??
-          'Saved.',
-      }
-    } catch (error) {
-      let failed = 'That did not go through. Try again.'
-      note = { words: actionFailure(error, failed), refused: true }
-    }
-    button.disabled = false
-    notes = { ...notes, [name]: note }
-    paint([...last.values()], new Set())
-  }
   // A fold's toggle does not bubble, so the pane hears it on the way down.
   pane.addEventListener('toggle', toggled, true)
   pane.addEventListener('click', pressed)
-  pane.addEventListener('submit', submitted)
   car.addEventListener('sidecar', moved)
   let uncopy = copying(pane)
   let off = rows.subscribe(draw)
@@ -267,7 +226,6 @@ export let bindBlockers = (
   return () => {
     pane.removeEventListener('toggle', toggled, true)
     pane.removeEventListener('click', pressed)
-    pane.removeEventListener('submit', submitted)
     car.removeEventListener('sidecar', moved)
     uncopy()
     off()

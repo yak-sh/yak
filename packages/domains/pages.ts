@@ -15,10 +15,14 @@ import {
 } from '@yaks/ui/parts'
 import { Answer } from '@yaks/ux'
 import type { Choice, Links } from './connect.ts'
-import { type DnsView, dnsView } from './dns-view.ts'
-import { emailChoices } from './email-view.ts'
-import { foundWords, MAIL_TOO, type MailUse } from './setup.ts'
-import { copyable, type PageSection, section } from '@yaks/ui/page-section'
+import { FINISHING, foundWords, type MailUse } from './setup.ts'
+import {
+  copyable,
+  dialog,
+  type PageSection,
+  section,
+} from '@yaks/ui/page-section'
+import { MoreMenu } from '@yaks/ux/context-menu'
 import { amount } from '@yaks/text/money'
 import { type SpaceChoice, spacePick } from '@yaks/ui/space-pick'
 
@@ -88,7 +92,10 @@ export type Domain = {
   hint?: string
   /** Why its mail has no records to add yet, in a sentence. */
   mail?: string
-  /** Sending from it and receiving at it, each turned on by itself. */
+  /** Who manages the DNS its records are added at, and the page they are
+   * edited on, where its nameservers name one known. */
+  where?: { title: string; page: string }
+  /** Sending from it and receiving at it, each on or off by itself. */
   email?: MailUse[]
   /** Where its owner approves the records left to add, at a DNS provider that
    * can add them itself (./connect.ts). */
@@ -121,11 +128,10 @@ export type DomainOffer = {
 export type DomainApp = { eid: string; title: string; slug: string }
 
 /** What came of a press on the page, said where it was pressed. */
-export type Note = { words: string; refused?: boolean; dns?: DnsView }
+export type Note = { words: string; refused?: boolean }
 
 /** What came of each press, by the form it was in: `point:<name>`,
- * `transfer:<name>`, `choose:<name>`, `email:<name>`, and `search` for the search and its
- * checkouts. */
+ * `transfer:<name>`, `choose:<name>`, and `search` for the search and its checkouts. */
 export type Notes = Record<string, Note>
 
 // Where a form says what came of it: hidden until something did.
@@ -234,38 +240,43 @@ let suggestions = (
 let option = (id: string, name: string, current: string) =>
   h('option', { value: id, selected: id == current }, name)
 
+// Offering a domain to another space, in a dialog its row's menu opens.
 let transfer = (
   path: string,
+  id: string,
   name: string,
   spaces: SpaceChoice[],
   note?: Note,
 ) =>
-  h(
-    More,
-    { mod: 'quiet' },
-    h(More.Summary, { 'aria-label': `Transfer ${name}` }, 'Transfer…'),
-    h(
-      More.Body,
-      null,
+  dialog(
+    id,
+    `Transfer ${name}`,
+    'The domain and its renewal move to the other space once an owner there accepts.',
+    (cancel) =>
       h(
         Form,
         { method: 'post', action: path, 'data-domain-transfer': '' },
         hidden('transfer_domain', name),
         spacePick({
-          id: `transfer-${name}`,
+          id: `${id}-space`,
           name: 'receiving_space',
           label: 'Space to receive it',
           spaces,
           by: 'slug',
-          hint:
-            'An owner of that space can accept in Updates. The domain and its renewal then move to their space.',
+          hint: 'An owner of that space accepts in Updates.',
           empty:
             'You have no other space to move it to yet. Make one, or add a friend on yaks.app.',
         }),
-        spaces.length ? h(Button, { type: 'submit' }, 'Offer transfer') : null,
         noted(note, 'data-domain-message'),
+        h(
+          Form.Actions,
+          null,
+          h(Button, cancel, 'Close'),
+          spaces.length
+            ? h(Button, { type: 'submit', mod: 'go' }, 'Offer transfer')
+            : null,
+        ),
       ),
-    ),
   )
 
 let pair = (key: string, value: ReactNode) =>
@@ -302,23 +313,6 @@ let dnsRecords = (all: DnsRecord[]) =>
     ),
   )
 
-// Where a domain's setup stands, until it serves: what is wrong when
-// something is, and the records left to add.
-let setup = (domain: Domain) => [
-  domain.stage == 'pending' && web(domain).length > 0 && h(
-    Rows.Meta,
-    { 'data-domain-stage': 'pending' },
-    'Setting up. Make the changes below where this domain’s DNS is managed. DNS usually takes minutes and can take a day. Reload the page to check again. A daily check also puts the domain live once the changes arrive.',
-  ),
-  domain.problem && h(
-    Notice,
-    { mod: 'negative', 'data-domain-stage': 'error' },
-    `${domain.problem} Check that the records below match exactly.`,
-  ),
-  domain.hint && h(Rows.Meta, null, domain.hint),
-  web(domain).length > 0 && dnsRecords(web(domain)),
-]
-
 // The links that have a domain's DNS provider add the records of `choices`, once
 // its owner approves them there.
 let ADDS: Record<Choice, string> = {
@@ -353,60 +347,91 @@ let approve = ({ name, connect }: Domain, choices: Choice[]) => {
   )
 }
 
-// The email choices of a domain, folded under how each stands, and the records
-// the ones turned on still wait for.
-let email = (path: string, domain: Domain, note?: Note) => {
+let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
+let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
+
+// What is waited for of `records`: how many its owner has still to add, and
+// where; undefined once every one is found.
+let waitsFor = ({ where, connect }: Domain, records: DnsRecord[]) => {
+  let n = records.filter((r) => !r.arrived).length
+  let at = where?.title ?? connect?.title
+  return n
+    ? `waiting for ${n} record${n == 1 ? '' : 's'} ${
+      at ? `at ${at}` : 'where the domain is managed'
+    }`
+    : undefined
+}
+
+// Whether its website works, in a line.
+let standing = (domain: Domain) => {
+  let { stage, status, destination, hint } = domain
+  let records = web(domain)
+  let waits = waitsFor(domain, records)
+  if (stage == 'active') {
+    return status || (destination ? 'Website: working.' : 'Unattached')
+  }
+  if (!stage) return status || (destination ? 'Not live yet.' : 'Unattached')
+  return waits
+    ? `Website: ${waits}.`
+    : hint
+    ? 'Website: not live yet.'
+    : records.length
+    ? FINISHING
+    : status || 'Website: not live yet.'
+}
+
+// Which ways its email is on, in a line.
+let mailing = (domain: Domain) => {
   let uses = domain.email ?? []
-  if (!uses.length && !mailed(domain).length && !domain.mail) return null
-  let on = uses.filter((u) => u.on).map((u) =>
-    u.use == 'send' ? 'sending' : 'receiving'
-  )
-  return h(
+  if (!uses.length) return
+  let on = uses.filter((u) => u.on)
+  if (!on.length) return 'Email: off.'
+  let ways = on.map((u) => u.use == 'send' ? 'sending' : 'receiving')
+  let { at } = on[0]
+  let waits = waitsFor(domain, mailed(domain)) ??
+    (!domain.mail && on.some((u) => u.waiting) ? 'still being set up' : '')
+  return `Email: ${ways.join(' and ')} on${
+    at == domain.name ? '' : ` at ${at}`
+  }${waits && `, ${waits}`}.`
+}
+
+// The records its owner adds where its DNS is managed, folded; none once every
+// one is found, or where the platform adds them.
+let toAdd = (domain: Domain) => {
+  let { name, where, records = [] } = domain
+  return records.some((r) => !r.arrived) && h(
     More,
-    { mod: 'quiet', 'data-domain-mailing': '' },
+    { mod: 'quiet', 'data-domain-adds': '' },
     h(
       More.Summary,
-      { 'aria-label': `Email for ${domain.name}` },
-      uses.length
-        ? `Email · ${on.length ? `${on.join(' and ')} on` : 'off'}`
-        : 'Email',
+      { 'aria-label': `Records to add for ${name}` },
+      'Records to add',
     ),
     h(
       More.Body,
       null,
-      uses.length > 0 &&
-        emailChoices({ name: domain.name, email: uses, action: path, note }),
-      mailed(domain).length > 0 && h(Rows.Meta, null, MAIL_TOO),
-      approve(domain, ['send', 'receive']),
-      mailed(domain).length > 0 && dnsRecords(mailed(domain)),
-      domain.mail && h(Rows.Meta, { 'data-domain-mail': '' }, domain.mail),
+      h(
+        Rows.Meta,
+        { mod: 'wrap' },
+        'Add these ',
+        where
+          ? [
+            'at ',
+            h('a', { key: 'where', href: where.page }, where.title),
+          ]
+          : `where ${name} is managed`,
+        '. Each is usually found within minutes, and can take a day.',
+      ),
+      dnsRecords(records),
     ),
   )
 }
 
-let web = (domain: Domain) => (domain.records ?? []).filter((r) => !r.mail)
-let mailed = (domain: Domain) => (domain.records ?? []).filter((r) => r.mail)
-
-// What a person who keeps their own DNS does, folded away: every record the
-// website needs. A domain with nothing to
-// add has no fold.
-let byHand = (domain: Domain) =>
-  web(domain).length || domain.problem || domain.hint
-    ? h(
-      More,
-      { mod: 'quiet', 'data-domain-self': '' },
-      h(
-        More.Summary,
-        { 'aria-label': `Set up ${domain.name} myself` },
-        'Set it up myself',
-      ),
-      h(More.Body, null, ...setup(domain)),
-    )
-    : null
-
-/** A domain's row on a space's Domains page: its name, where it stands in one
- * plain line, and until it is live the way back to the Operator's
- * conversation. */
+/** A domain's row on a space's Domains page: its name, the app it opens,
+ * whether its website and its email work, a plain line each, and the records to
+ * add while its owner has some to add elsewhere. Its DNS records and its email
+ * are changed by asking the Operator (`domain_dns`, `domain_mail`). Until it is
+ * live the row leads back to the Operator's conversation. */
 export let ownedDomain = (
   at: DomainHost,
   domain: Domain,
@@ -416,13 +441,18 @@ export let ownedDomain = (
   spaces: SpaceChoice[] = [],
 ): El => {
   let path = at.domains
-  let app = apps.find((a) => a.eid == domain.destination)
-  let destination = domain.destination == 'space'
-    ? 'Opens this space'
-    : app
-    ? app.title || app.slug
-    : 'Unattached'
   let waiting = domain.stage == 'pending' || domain.stage == 'error'
+  let email = mailing(domain)
+  let stands = standing(domain)
+  let moving = `domain-transfer-${domain.name}`
+  let menu = domain.canTransfer && h(MoreMenu, {
+    id: `domain-menu-${domain.name}`,
+    label: `What to do with ${domain.name}`,
+    actions: {
+      ask: { label: 'Ask the Operator', href: at.chat, asks: true },
+      transfer: { label: 'Transfer…', opens: moving },
+    },
+  })
   return h(
     Rows.Item,
     { as: 'li', id: domain.name, 'data-owned-domain': '' },
@@ -433,9 +463,18 @@ export let ownedDomain = (
       h(
         Rows.Meta,
         { mod: 'wrap', 'data-domain-standing': '' },
-        domain.status || (waiting ? 'Not live yet.' : destination),
+        stands,
       ),
-      waiting && h(
+      domain.problem && h(
+        Notice,
+        { mod: 'negative', 'data-domain-stage': 'error' },
+        domain.problem,
+      ),
+      waiting && domain.hint && h(Rows.Meta, { mod: 'wrap' }, domain.hint),
+      email && h(Rows.Meta, { mod: 'wrap', 'data-domain-email': '' }, email),
+      domain.mail &&
+        h(Rows.Meta, { mod: 'wrap', 'data-domain-mail': '' }, domain.mail),
+      waiting && stands != FINISHING && h(
         Rows.Meta,
         null,
         h(
@@ -448,15 +487,8 @@ export let ownedDomain = (
     h(
       Rows.Detail,
       { mod: 'plain' },
-      approve(domain, ['website']),
-      byHand(domain),
-      dnsView(
-        at,
-        domain.name,
-        notes[`dns:${domain.name}`],
-        domain.records?.length ? dnsRecords(domain.records) : undefined,
-      ),
-      email(path, domain, notes[`email:${domain.name}`]),
+      approve(domain, ['website', 'send', 'receive']),
+      toAdd(domain),
       domain.renewal && h(Rows.Meta, null, domain.renewal),
       domain.chosen && h(Rows.Meta, null, 'Included domain'),
       domain.canChoose && h(
@@ -496,24 +528,13 @@ export let ownedDomain = (
           amount(domain.payment.cents + domain.payment.extra)
         } and automatically refunds ${amount(domain.payment.extra)}.`,
       ),
-      domain.canTransfer
-        ? transfer(
-          path,
-          domain.name,
-          spaces,
-          notes[`transfer:${domain.name}`],
-        )
-        : null,
     ),
-    domain.canPoint
-      ? h(
-        Rows.Actions,
-        {
-          as: 'form',
-          method: 'post',
-          action: path,
-          'data-domain-target': '',
-        },
+    (domain.canPoint || domain.canTransfer) && h(
+      Rows.Actions,
+      null,
+      domain.canPoint && h(
+        Rows.Form,
+        { method: 'post', action: path, 'data-domain-target': '' },
         hidden('point_domain', domain.name),
         h(
           Form.Line,
@@ -535,10 +556,20 @@ export let ownedDomain = (
             type: 'submit',
             'aria-label': `Save destination for ${domain.name}`,
           }, 'Save'),
+          menu,
         ),
         noted(notes[`point:${domain.name}`], 'data-domain-message'),
-      )
-      : null,
+      ),
+      !domain.canPoint && menu,
+    ),
+    domain.canTransfer &&
+      transfer(
+        path,
+        moving,
+        domain.name,
+        spaces,
+        notes[`transfer:${domain.name}`],
+      ),
   )
 }
 

@@ -1091,25 +1091,14 @@ test('the domains of a connected Porkbun account are listed for the space’s ow
     }])
     equal(await listed(them), [])
   }))
-test('a DNS preview from Domains is applied only by the signed-in owner and can be undone', async () => {
-  let reply = await spaceAct(k, owner, eids[slug], {
-    editDomainDns: {
-      name: domain,
-      input: {
-        op: 'add',
-        add_name: 'shop',
-        add_type: 'CNAME',
-        add_content: 'shops.example.net',
-      },
-    },
+test('a DNS preview is applied only by the signed-in owner and can be undone', async () => {
+  let asked = await agent.answer('domain_dns', {
+    space: slug,
+    hostname: domain,
+    add: [{ type: 'CNAME', name: 'shop', content: 'shops.example.net' }],
   })
-  equal(reply.status, 200)
-  let json = await reply.json() as {
-    editDomainDns?: { dns: { review: string } }
-  }[]
-  let link = json.find((b) => b.editDomainDns)?.editDomainDns?.dns.review
-  ok(link, JSON.stringify(json))
-  let path = new URL(link!).pathname
+  let link = String(asked.value?.review)
+  let path = new URL(link).pathname
   let press = (method: string, cookie: string, target = path) =>
     k.at(k.host, target, {
       method,

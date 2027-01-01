@@ -22,7 +22,6 @@
  * @module
  */
 import { createElement as h, Fragment, type ReactNode } from 'react'
-import { emailChoices } from '@yaks/domains/email-view'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
 import { Icon } from '@yaks/ui/Icon'
@@ -99,7 +98,6 @@ let step = (
   b: Blocker,
   open: boolean,
   fresh: boolean,
-  note?: Note,
 ): ReactNode => {
   let [tone, words] = STATES[b.state] ?? ['caution', b.state]
   let done = b.state == 'done'
@@ -149,23 +147,15 @@ let step = (
           : null,
         b.link ? outside(b.link) : null,
         waiting ? null : action(b),
-        b.email?.length
-          ? emailChoices({ name: b.domain!, email: b.email, note })
-          : null,
       ),
     ),
   )
 }
 
-/** What came of a press, said where it was pressed. */
-export type Note = { words: string; refused?: boolean }
-
 /** What the pane shows besides its steps: the steps that turned done since
  * the person has been looking (`fresh`), and once the last of them did the
  * title of the space it says is set up (`finished`). */
 export type Seen = {
-  /** what came of a press on a domain's email choices, by domain */
-  notes?: Record<string, Note>
   fresh?: ReadonlySet<string>
   finished?: string
 }
@@ -186,7 +176,7 @@ export let setupCount = (
 export let blockersSteps = (
   all: Blocker[],
   open?: true | string,
-  { fresh = new Set(), finished, notes = {} }: Seen = {},
+  { fresh = new Set(), finished }: Seen = {},
 ): ReactNode => {
   let { done } = setupCount(all)
   let over = done == all.length
@@ -210,14 +200,7 @@ export let blockersSteps = (
       h(
         Setup.List,
         null,
-        all.map((b) =>
-          step(
-            b,
-            opening == b.request,
-            fresh.has(b.request),
-            notes[b.domain ?? ''],
-          )
-        ),
+        all.map((b) => step(b, opening == b.request, fresh.has(b.request))),
       ),
     ),
   )

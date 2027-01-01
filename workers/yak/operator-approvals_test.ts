@@ -314,6 +314,19 @@ test('app_set waits when it opens the app to joining or lets it out of its sandb
   for (let [t, args, said] of cases) equal(await asked(t, args), said)
 })
 
+test('email at a domain always waits for a yes, and its question says what changes', async () => {
+  let [mail] = confirming([tool('domain_mail')], ask, { known }, needed)
+  let asked = async (args: Record<string, unknown>) => {
+    await mail.run({ hostname: 'www.oak.test', ...args })
+    return texts.at(-1)!.words.split('? Tap')[0]
+  }
+  equal(
+    await asked({ send: true, receive: true }),
+    'Send email from oak.test and receive email sent to oak.test, leaving any email it has elsewhere as it is',
+  )
+  equal(await asked({ send: false }), 'Stop sending email from oak.test')
+})
+
 test('connection_attach always waits for a yes, and its question names who outside the space it reaches', async () => {
   // Who outside the space each app lets call out, for the connection the
   // space keeps; any other connection is not the space's.

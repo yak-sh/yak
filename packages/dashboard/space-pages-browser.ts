@@ -36,7 +36,6 @@ import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { rebaseSave } from '@yaks/ux/save'
 import { refusal } from './page-feedback.ts'
 import type { Notes } from '@yaks/domains/pages'
-import { dnsPasted } from '@yaks/domains/dns'
 import { pageGraph } from './page-graph.ts'
 import { SAVE_THROUGH, type SavingForm } from './page-parts.ts'
 import { managePath } from '@yaks/platform/routes'
@@ -120,11 +119,6 @@ let DOMAIN_WRITES: [
   ['point_domain', 'pointDomain', 'point', (f) => ({
     destination: f.destination ?? '',
   })],
-  ['email_domain', 'emailDomain', 'email', (f) => ({
-    use: f.use,
-    on: f.on == 'true',
-  })],
-  ['dns_domain', 'editDomainDns', 'dns', (f) => ({ input: f })],
   ['choose_domain', 'chooseDomain', 'choose', () => ({})],
   ['transfer_domain', 'offerDomain', 'transfer', (f) => ({
     to: (f.receiving_space ?? '').trim().toLowerCase(),
@@ -235,19 +229,11 @@ export let bindSpace = (
   }
   // An act on the page, said where it was pressed under `key`.
   let act = async (key: string, bundle: Bundle, word: string) => {
-    if (word != 'editDomainDns') unsay(key)
+    unsay(key)
     let [done] = await write(
       [bundle],
       'The request could not be completed. Try again.',
     )
-    if (word == 'editDomainDns' && done?.[word]) {
-      let { said, dns } = done[word] as {
-        said: string
-        dns: NonNullable<Notes[string]['dns']>
-      }
-      state.notes = { ...state.notes, [key]: { words: said, dns } }
-      return draw()
-    }
     let said = (done?.[word] as { said?: string } | undefined)?.said
     say(key, said ?? 'Saved.')
   }
@@ -298,39 +284,6 @@ export let bindSpace = (
     }
     if (button) button.disabled = false
     pressed?.drawn(performance.now() - began)
-  }
-  // A domain's records are read as its fold opens, once.
-  let opened = async (e: Event) => {
-    let fold = e.target as HTMLDetailsElement
-    if (!fold.matches?.('details[data-domain-dns]') || !fold.open) return
-    let name = fold.getAttribute('data-domain-dns')!
-    let key = `dns:${name}`
-    if (state.notes[key]) return
-    say(key, 'Loading records…')
-    try {
-      await act(key, {
-        entity: { eid: mint() },
-        editDomainDns: { space, name, input: { op: 'list' } },
-      }, 'editDomainDns')
-    } catch (error) {
-      say(key, (error as Error).message, true)
-    }
-  }
-  // What a service said to add fills the record's form.
-  let pasted = (e: Event) => {
-    let box = e.target as HTMLTextAreaElement
-    if (!box.matches?.('[data-dns-paste]')) return
-    let found = dnsPasted(box.value)
-    let form = box.closest('form')
-    if (!found || !form) return
-    for (let [part, value] of Object.entries(found)) {
-      let el = form.querySelector<HTMLInputElement | HTMLSelectElement>(
-        `[name=add_${part}]`,
-      )
-      if (!el) continue
-      el.value = value
-      if (part == 'ttl') el.closest('details')?.setAttribute('open', '')
-    }
   }
   let field = () => root.querySelector<HTMLInputElement>('#domain-query')
   // The registrar's offers for `query`, watched until another is asked.
@@ -406,8 +359,6 @@ export let bindSpace = (
   root.addEventListener('click', click)
   root.addEventListener('submit', submit)
   root.addEventListener('input', typed)
-  root.addEventListener('input', pasted)
-  root.addEventListener('toggle', opened, true)
   let uncopy = copying(root)
   if (state.query) search(state.query)
   draw()
@@ -417,8 +368,6 @@ export let bindSpace = (
     root.removeEventListener('click', click)
     root.removeEventListener('submit', submit)
     root.removeEventListener('input', typed)
-    root.removeEventListener('input', pasted)
-    root.removeEventListener('toggle', opened, true)
     offersOff?.()
     offers?.close()
     for (let stop of off) stop()

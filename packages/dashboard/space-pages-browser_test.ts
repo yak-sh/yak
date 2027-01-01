@@ -324,54 +324,106 @@ let pending = domain({
   ],
 })
 
-test('a domain setting up by hand keeps every record under Set it up myself, each name and value copied', () => {
-  let { root } = bound({ on: 'domains', rows: held({ domains: [pending] }) })
+test('records to add elsewhere are counted in a line and listed once, each name and value copied', () => {
+  let where = { title: 'GoDaddy', page: 'https://dcc.godaddy.com/manage/dns' }
+  let { root } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [{
+        ...pending,
+        where,
+        records: pending.records!.map((r) => ({
+          ...r,
+          arrived: r.type == 'CNAME',
+        })),
+        email: [
+          { use: 'send', at: 'mail.shop.oak.test', on: false },
+          { use: 'receive', at: 'mail.shop.oak.test', on: true, waiting: true },
+        ],
+      }],
+    }),
+  })
   let row = root.querySelector('[data-owned-domain]')!
-  let fold = row.querySelector('details[data-domain-self]')!
-  equal(fold.hasAttribute('open'), false)
-  equal(fold.querySelector('summary')!.textContent, 'Set it up myself')
-  // The website's records are in this fold and its email's in their own.
-  let mailing = row.querySelector('details[data-domain-mailing]')!
   equal(
-    [root, fold, mailing].map((at) =>
-      at.querySelectorAll('[data-domain-records]').length
+    ['standing', 'email', 'continue'].map((part) =>
+      row.querySelector(`[data-domain-${part}]`)!.textContent
     ),
-    [2, 1, 1],
-  )
-  equal(
     [
-      row.querySelector('[data-domain-standing]')!.textContent,
-      row.querySelector('[data-domain-continue]')!.textContent,
-      row.querySelector('[data-domain-continue]')!.getAttribute('href'),
+      'Website: waiting for 1 record at GoDaddy.',
+      'Email: receiving on at mail.shop.oak.test, waiting for 1 record at GoDaddy.',
+      'Continue with the Operator',
     ],
-    ['Not live yet.', 'Continue with the Operator', '/ada/operator'],
   )
-  equal(/Ownership ·|DNS ·|Certificate ·/.test(row.textContent!), false)
-  let [records, mail] = root.querySelectorAll('[data-domain-records]')
-  let copied = (all: Element) =>
-    [...all.querySelectorAll('.Copy_Text')].map((n) => n.textContent)
-  equal(copied(records), [
+  let fold = row.querySelector('details[data-domain-adds]')!
+  equal(fold.hasAttribute('open'), false)
+  equal(fold.querySelector('a')!.getAttribute('href'), where.page)
+  equal(row.querySelectorAll('[data-domain-records]').length, 1)
+  equal([...fold.querySelectorAll('.Copy_Text')].map((n) => n.textContent), [
     'shop.oak.test',
     'origin.saas.yaks.app',
     '_cf.shop.oak.test',
     'token',
+    'mail.shop.oak.test',
+    'mx.test',
   ])
-  equal(copied(mail), ['mail.shop.oak.test', 'mx.test'])
-  equal(mail.textContent!.includes('MX · priority 10'), true)
+  equal(fold.textContent!.includes('MX · priority 10'), true)
+})
+
+test('a live domain says its website and email work, with no record and no switch', () => {
+  let { root } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [domain({
+        name: 'oak.test',
+        stage: 'active',
+        destination: 'space',
+        email: [
+          { use: 'send', at: 'oak.test', on: true },
+          { use: 'receive', at: 'oak.test', on: true },
+        ],
+      })],
+    }),
+  })
+  let row = root.querySelector('[data-owned-domain]')!
   equal(
-    records.textContent!.includes(
-      'ForLets yaks.app confirm that you control shop.oak.test.',
+    ['standing', 'email'].map((part) =>
+      row.querySelector(`[data-domain-${part}]`)!.textContent
     ),
-    true,
+    ['Website: working.', 'Email: sending and receiving on.'],
   )
+  equal(row.querySelector('details'), null)
   equal(
-    [...records.querySelectorAll<HTMLElement>('.Copy_Go')].every((b) =>
-      !b.hidden
+    [...row.querySelectorAll('form')].map((f) =>
+      ['target', 'transfer'].find((d) => f.hasAttribute(`data-domain-${d}`))
     ),
-    true,
+    ['target', 'transfer'],
   )
-  equal(records.textContent!.includes('Found'), true)
-  equal(records.textContent!.includes('Not found yet'), false)
+})
+
+test('a domain with every record found, or one still being prepared, asks for none', () => {
+  let found = pending.records!.filter((r) => !r.mail)
+  let hint = 'One more record for oak.test appears here in a few minutes.'
+  let { root } = bound({
+    on: 'domains',
+    rows: held({
+      domains: [
+        { ...pending, records: found },
+        domain({ name: 'oak.test', stage: 'pending', hint }),
+      ],
+    }),
+  })
+  let [done, coming] = root.querySelectorAll('[data-owned-domain]')
+  equal(
+    [done, coming].map((row) => [
+      row.querySelector('[data-domain-standing]')!.textContent,
+      row.querySelector('[data-domain-adds]'),
+    ]),
+    [
+      ['We are finishing up. Nothing more to do.', null],
+      ['Website: not live yet.', null],
+    ],
+  )
+  equal(coming.textContent!.includes(hint), true)
 })
 
 test('a domain connected by its nameservers is one plain line and the way to the Operator, with no record', () => {
@@ -393,7 +445,7 @@ test('a domain connected by its nameservers is one plain line and the way to the
     [
       waiting.querySelector('[data-domain-standing]')!.textContent,
       waiting.querySelector('[data-domain-continue]')!.textContent,
-      waiting.querySelector('[data-domain-self]'),
+      waiting.querySelector('[data-domain-adds]'),
       waiting.querySelector('[data-domain-records]'),
     ],
     [
@@ -407,9 +459,9 @@ test('a domain connected by its nameservers is one plain line and the way to the
     [
       live.querySelector('[data-domain-standing]')!.textContent,
       live.querySelector('[data-domain-continue]'),
-      live.querySelector('[data-domain-self]'),
+      live.querySelector('[data-domain-adds]'),
     ],
-    ['Opens this space', null, null],
+    ['Website: working.', null, null],
   )
 })
 
@@ -435,7 +487,7 @@ test('a domain stuck says what is wrong in a sentence', () => {
   })
   equal(
     root.querySelector('[data-domain-stage=error]')!.textContent,
-    'The hostname could not be served yet. Check that the records below match exactly.',
+    'The hostname could not be served yet.',
   )
 })
 
@@ -548,134 +600,4 @@ test('until each row is in, the page stays as the server drew it', () => {
   let before = root.innerHTML
   bindSpace(root, graph(ok))
   equal(root.innerHTML, before)
-})
-
-test('sending from a domain is turned on from its row, and what it came to said there', async () => {
-  let { root, g, submit } = bound({
-    on: 'domains',
-    rows: held({
-      domains: [domain({
-        name: 'oak.test',
-        email: [
-          { use: 'send', at: 'oak.test', on: false, does: 'Sends.' },
-          { use: 'receive', at: 'oak.test', on: true, does: 'Receives.' },
-        ],
-      })],
-    }),
-    answer: said('Sending is on.'),
-  })
-  let fold = root.querySelector('[data-domain-mailing]')!
-  equal(fold.querySelector('summary')!.textContent, 'Email · receiving on')
-  submit(fold.querySelector('[data-domain-email-use=send]')!)
-  await tick()
-  equal(acts(g), [[{
-    emailDomain: { space: SPACE, name: 'oak.test', use: 'send', on: true },
-  }]])
-  equal(
-    root.querySelector('[data-domain-mailing] [data-domain-message]')!
-      .textContent,
-    'Sending is on.',
-  )
-})
-
-let rec = { type: 'CNAME', name: 'shop.ada.test', content: 'shops.example.net' }
-let dnsAnswer = (b: Bundle[]) =>
-  Promise.resolve(b.map(({ entity, ...comps }) => ({
-    entity,
-    editDomainDns: {
-      ...comps.editDomainDns as object,
-      said: '',
-      dns: { domain: 'ada.test', records: [rec], changes: [] },
-    },
-  })))
-
-test('opening DNS records reads them once and lists each under what it does, with Edit filled in and Remove', async () => {
-  let { root, g, submit } = bound({
-    on: 'domains',
-    rows: held({ domains: [domain()] }),
-    answer: dnsAnswer,
-  })
-  let fold = root.querySelector('details[data-domain-dns]')!
-  let open = () => {
-    fold.setAttribute('open', '')
-    Object.assign(fold, { open: true })
-    fold.dispatchEvent(
-      new (root.ownerDocument.defaultView!).Event('toggle', { bubbles: true }),
-    )
-  }
-  open()
-  await tick()
-  open()
-  await tick()
-  equal(acts(g), [[{
-    editDomainDns: { space: SPACE, name: 'ada.test', input: { op: 'list' } },
-  }]])
-  equal(shown(root, '[data-dns-group]'), ['Your website'])
-  let row = root.querySelector('[data-dns-record]')!
-  equal(row.getAttribute('data-dns-record'), 'CNAME')
-  let edit = row.querySelector('[data-dns-edit] form')!
-  equal(
-    ['add_name', 'add_content'].map((n) =>
-      edit.querySelector(`[name=${n}]`)!.getAttribute('value')
-    ),
-    ['shop', 'shops.example.net'],
-  )
-  equal(
-    edit.querySelector('option[selected]')!.getAttribute('value'),
-    'CNAME',
-  )
-  equal(
-    JSON.parse(edit.querySelector('[name=record]')!.getAttribute('value')!),
-    rec,
-  )
-  equal(!!root.querySelector('[data-dns-new] [data-dns-paste]'), true)
-  equal(
-    root.querySelector('[data-dns-ask]')!.getAttribute('action'),
-    '/manage/ada/operator',
-  )
-  submit(row.querySelector('[data-dns-remove]')!)
-  await tick()
-  let sent = g.wrote.at(-1)![0].editDomainDns as {
-    input: Record<string, string>
-  }
-  equal([sent.input.op, JSON.parse(sent.input.record)], ['remove', rec])
-})
-
-test('DNS managed elsewhere says where and offers no form', async () => {
-  let { root } = bound({
-    on: 'domains',
-    rows: held({ domains: [domain()] }),
-    answer: (b) =>
-      Promise.resolve(b.map(({ entity, ...comps }) => ({
-        entity,
-        editDomainDns: {
-          ...comps.editDomainDns as object,
-          said: '',
-          dns: {
-            domain: 'ada.test',
-            records: [rec],
-            changes: [],
-            manual: true,
-            where: {
-              title: 'GoDaddy',
-              page: 'https://dcc.godaddy.com/manage/dns',
-            },
-          },
-        },
-      }))),
-  })
-  let fold = root.querySelector('details[data-domain-dns]')!
-  Object.assign(fold, { open: true })
-  fold.dispatchEvent(
-    new (root.ownerDocument.defaultView!).Event('toggle', { bubbles: true }),
-  )
-  await tick()
-  equal(
-    root.querySelector('[data-dns-elsewhere]')!.textContent!.includes(
-      'GoDaddy',
-    ),
-    true,
-  )
-  equal(root.querySelector('[data-dns-form]'), null)
-  equal(root.querySelector('[data-dns-remove]'), null)
 })

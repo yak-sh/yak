@@ -7,7 +7,7 @@ A person who keeps their DNS can use the bare domain at any provider. Attach the
 2. `domain_attach(app, hostname: 'example.com', to: 'www.example.com')`
 
 The bare domain then needs up to three records, which `domain_attach`,
-`domain_status` and **Set it up myself** on its row in Domains list as each is
+`domain_status` and **Records to add** on its row in Domains list as each is
 ready:
 
 - **A security record**, a `CNAME` whose name starts `_acme-challenge`. It

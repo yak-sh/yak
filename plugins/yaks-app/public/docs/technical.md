@@ -257,8 +257,8 @@ These limits apply to every plan:
 - **App email uses yaks.app addresses until you turn on email for a domain.** An
   app sends and receives at `<space>.<app>@yaks.app`, and the space's front page
   at `<space>@yaks.app`. Connecting a custom domain sets up its website only.
-  Sending from the domain and receiving at it are each turned on under **Email**
-  on the **Domains** page.
+  Sending from the domain and receiving at it are each turned on by asking the
+  Operator, which an owner approves.
 - **Images are resized to set widths only.** An upload's address with `?width=`
   answers a smaller WebP copy at 240, 360, 480, 640, 960, 1280, 1600 or 2048
   pixels, optionally cropped

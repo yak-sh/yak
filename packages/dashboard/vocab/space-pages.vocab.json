@@ -165,12 +165,17 @@
           "items": {
             "type": "object"
           },
-          "description": "sending from the domain and receiving at it, each {use, at, on, waiting, does, blocked} (@yaks/domains/setup MailUse)"
+          "description": "sending from the domain and receiving at it, each {use, at, on, waiting} (@yaks/domains/setup MailUse)"
         },
         "connect": {
           "$id": "urn:uuid:99024cf9-69e4-4022-9467-3b5431cbfdd6",
           "type": "object",
           "description": "where its owner approves the records left to add at their DNS provider, {title, urls} (@yaks/domains/connect Links)"
+        },
+        "where": {
+          "$id": "urn:uuid:2f39f8bb-a924-403d-bff9-4d167426809c",
+          "type": "object",
+          "description": "who manages the DNS its records are added at, {title, page}"
         }
       },
       "required": [
@@ -291,10 +296,15 @@
         "accounts": {
           "$id": "urn:uuid:5f83b9d4-1e46-4f33-a42e-eaa8a6882f58",
           "type": "array",
-          "items": { "type": "object" }
+          "items": {
+            "type": "object"
+          }
         }
       },
-      "required": ["space", "accounts"]
+      "required": [
+        "space",
+        "accounts"
+      ]
     },
     "restoreBinned": {
       "$id": "urn:uuid:136d7eb5-7ff1-451e-a033-5b8486401068",
@@ -344,73 +354,6 @@
       "required": [
         "space",
         "name"
-      ]
-    },
-    "editDomainDns": {
-      "$id": "urn:uuid:6e7f1c53-f389-4570-a4f4-ec0be8067181",
-      "component": true,
-      "type": "object",
-      "durable": "0s",
-      "description": "List or preview DNS records as the owner using the Domains page.",
-      "properties": {
-        "space": {
-          "$id": "urn:uuid:f4b51d75-c521-4192-aae5-d7b19691ade1",
-          "type": "string"
-        },
-        "name": {
-          "$id": "urn:uuid:3a5a2c6b-6ba9-4eb4-9867-000f65fbe58d",
-          "type": "string"
-        },
-        "input": {
-          "$id": "urn:uuid:692ef27c-240b-4b30-b176-a652b5137ff4",
-          "type": "object"
-        },
-        "said": {
-          "$id": "urn:uuid:26d0e363-4a2a-4677-9caa-c15f78ba623e",
-          "type": "string"
-        },
-        "dns": {
-          "$id": "urn:uuid:03267d60-42f2-4188-a4a4-e4ab5fd2eca1",
-          "type": "object"
-        }
-      }
-    },
-    "emailDomain": {
-      "$id": "urn:uuid:d3c19dc7-92a4-4ccc-b248-2868a3c7b98e",
-      "component": true,
-      "type": "object",
-      "description": "an owner turning sending from a domain, or receiving at it, on or off",
-      "properties": {
-        "space": {
-          "$id": "urn:uuid:2966f24c-c540-49b6-9d95-49b8acf888ed",
-          "type": "string"
-        },
-        "said": {
-          "$id": "urn:uuid:2620eb82-9ea8-454a-9f1b-6e5258092363",
-          "type": "string"
-        },
-        "name": {
-          "$id": "urn:uuid:6b9a8401-852a-41e3-b8b9-632515ca7ca9",
-          "type": "string"
-        },
-        "use": {
-          "$id": "urn:uuid:94497834-400c-4a8f-afac-e1ff551ee664",
-          "type": "string",
-          "enum": [
-            "send",
-            "receive"
-          ]
-        },
-        "on": {
-          "$id": "urn:uuid:2ee01e48-c8f7-4839-99cb-9daf7404a3b2",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "space",
-        "name",
-        "use",
-        "on"
       ]
     },
     "chooseDomain": {

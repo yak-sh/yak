@@ -200,28 +200,23 @@ export let receivingLine = (at: string): string =>
   `Email sent to ${at} arrives in this space. Adds an MX record, and a ` +
   'signing key if sending is off.'
 
-/** One way a domain's email can be on, as a person chooses it: which, where,
- * whether it is on and still `waiting` on its records, and what it does, or
- * why it cannot be turned on. */
+/** One way a domain's email can be on: which, where, and whether it is on and
+ * still `waiting` on its records. */
 export type MailUse = {
   use: 'send' | 'receive'
   at: string
   on: boolean
   waiting?: boolean
-  does: string
-  blocked?: string
 }
 
-/** The two choices of email for a domain. `at` is where its mail is or would
- * go, `mail` what is on, `records` what that needs and `elsewhere` the server
- * that takes mail at `at` for somebody else. */
+/** The two ways of email for a domain. `at` is where its mail is or would go,
+ * `mail` what is on and `records` what that needs. */
 export let mailUses = (
-  { at, mail, records = [], waiting, elsewhere }: {
+  { at, mail, records = [], waiting }: {
     at: string
     mail?: { sends?: boolean; receives?: boolean } | null
     records?: { type: string; name: string; arrived?: boolean }[]
     waiting?: boolean
-    elsewhere?: string
   },
 ): MailUse[] => {
   let { sends, receives } = usesOf(mail)
@@ -232,13 +227,6 @@ export let mailUses = (
     at,
     on,
     ...on && waits(uses) ? { waiting: true } : {},
-    does: use == 'send' ? sendingLine(at) : receivingLine(at),
-    ...use == 'receive' && !on && elsewhere
-      ? {
-        blocked:
-          `Email at ${at} already goes to another service and stays there.`,
-      }
-      : {},
   })
   return [
     one('send', sends, { sends: true, receives: false }),
