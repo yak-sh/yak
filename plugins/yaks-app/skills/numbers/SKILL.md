@@ -120,10 +120,10 @@ who does not write in the space is answered by the same guest helper, aloud. By
 text or by call, it knows which of the apps they can read have a form, offers
 the form to someone who wants to leave a request or sign up, and fills it in
 with them, one question at a time. When the carriers did not confirm a caller's
-number, what they fill in belongs to that call alone, and it opens no earlier
-answers from that number. A member who writes in the space texts the Operator as
-themselves. STOP, START and HELP are answered in the number's own words, whoever
-sends them.
+number, the call is a conversation of its own: the helper has nothing said from
+that number before, and what the caller fills in belongs to that call alone. A
+member who writes in the space texts the Operator as themselves. STOP, START and
+HELP are answered in the number's own words, whoever sends them.
 
 A number connected from a person's own voip.ms account knows its senders only by
 their number, and any of them may be its owner, so a text there that is no group
