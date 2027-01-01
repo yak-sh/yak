@@ -1801,6 +1801,14 @@ export let appPreviews = <E extends PreviewEnv>(
       )
       return privateResponse(to.door == '/line' ? cors(page) : page)
     }
+    // A script the page loads by its compiled module's name (the draft's
+    // modules, as its release will serve them: @yaks/esbuild/app-compiler `hashedRelease`).
+    // Its bytes are immutable; admission above already checked the link.
+    let named = moduleNamed(req, path)
+    if (named) {
+      let got = await filesDoor(env).fetch(new Request(moduleAt(named)))
+      return privateResponse(await moduleServed(req, got, false) ?? no())
+    }
     let app: Awaited<ReturnType<typeof following>>
     let time = env.CLOCK ?? system
     let began = time.now()
@@ -1838,13 +1846,6 @@ export let appPreviews = <E extends PreviewEnv>(
     if (!app) return privateResponse(cors(previewWaiting(req, true)))
     let took = time.now() - began
     signal?.throwIfAborted()
-    // A script the page loads by its compiled module's name (the draft's
-    // modules, as its release will serve them: @yaks/esbuild/app-compiler `hashedRelease`).
-    let named = moduleNamed(req, path)
-    if (named) {
-      let got = await filesDoor(env).fetch(new Request(moduleAt(named)))
-      return privateResponse(await moduleServed(req, got, false) ?? no())
-    }
     let asset = assetAtPage(req, path)
     let internal = bearing(req)
     let guide = !internal && styleGuideRead(req.method, path)
