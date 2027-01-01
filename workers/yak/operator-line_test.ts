@@ -25,7 +25,7 @@ import { textedFor } from '@yaks/operator/operator-line'
 import { lineSender } from '@yaks/phone/number-door'
 import { textControl } from '@yaks/phone/opt-out'
 import { ownPhones as owned } from './phones.ts'
-import { signupTools } from './operator-signup.ts'
+import { formTools } from './operator-signup.ts'
 import { rootOf } from '@yaks/operator/operator-root'
 import { conversationOf, workOf } from '@yaks/operator/operator-host'
 import { listed as listing } from '@yaks/operator/operator-view'
@@ -193,7 +193,7 @@ let said = (r: Request, words: RegExp) => {
 }
 // What the writer of a text back is offered, in their own conversation.
 let offered: Request['tools'] = []
-let signupOffered: Request['tools'] = []
+let signupOffered: string[] = []
 let memberOffered: Request['tools'] = []
 let service = operatorService(
   env,
@@ -211,10 +211,10 @@ let service = operatorService(
           name: 'Dr Alvarez',
           text: 'Does Tuesday at 3 work for his checkup?',
         })
-      : said(req, /By text from [^:]*: Is the hall free/)
+      : said(req, /By text from .*: Is the hall free/)
       ? (memberOffered = req.tools, reply('The hall is free Sunday.'))
-      : said(req, /By text, signing up for a form:/)
-      ? (signupOffered = req.tools,
+      : said(req, /to the space's number/)
+      ? (signupOffered = callable(req),
         memberOffered = req.tools,
         reply('Which form would you like?'))
       : said(req, /By text from \+12695550142/)
@@ -744,11 +744,13 @@ test("a text back from one of the fleet's numbers is a test account's, and a str
   )
 })
 
-test('a fresh text to the chosen voip.ms inbound number reaches only sign-up tools, and keywords preserve its opt-out', () => {
-  assertEquals(
-    signupOffered.map((t) => t.name).sort(),
-    [...signupTools(env, space, '', '').map((t) => t.name), 'tool_call'].sort(),
-  )
+test('a fresh text to the chosen voip.ms inbound number reaches a guest’s tools, and keywords preserve its opt-out', () => {
+  for (let { name } of formTools(env, space, '', '')) {
+    assert(signupOffered.includes(name))
+  }
+  for (let name of ['phone_send', 'graph_apply']) {
+    assert(!signupOffered.includes(name))
+  }
   assertEquals(signupBack.get('did'), '2695550111')
   assertEquals(signupBack.get('dst'), '2695550199')
   assertEquals(whileStopped, beforeControl)
@@ -787,9 +789,9 @@ test('numbers a silent provider kept from being listed are listed once it answer
   )
 })
 
-test("an inbound customer callback claiming a member's phone stays a sign-up without their seat", async () => {
+test("an inbound customer callback claiming a member's phone is a guest’s, without their seat", async () => {
   ok(!callable({ tools: memberOffered }).includes('phone_numbers'))
-  ok(callable({ tools: memberOffered }).some((n) => n.startsWith('signup_')))
+  ok(callable({ tools: memberOffered }).some((n) => n == 'form_entry'))
   let [request] = await store.g.read(
     '.operator_arrival&.text.from="+12695550177"&*',
   )

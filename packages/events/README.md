@@ -129,10 +129,10 @@ an app editor to read and to write, so tokens stay out of anonymous graph reads
 even in open apps, and one viewer never reads another person's.
 
 The Operator returns the link with the person's own registration progress.
-`signup_calendar` retrieves or replaces it for the vouched submitter, or for
+`form_calendar` retrieves or replaces it for the vouched submitter, or for
 website registrations matched through the platform person's verified phone or
-address. The registration id is optional. Replacing the token revokes the
-previous URL immediately. `registration.person` also supports feeds issued for
-directory people; it does not authorize a stranger to discover or replace
-another person's link. This package declares the feed shape; @yaks/forms/feed
-keeps and answers it, and @yaks/serving serves its address.
+address. Replacing the token revokes the previous URL immediately.
+`registration.person` also supports feeds issued for directory people; it does
+not authorize a stranger to discover or replace another person's link. This
+package declares the feed shape; @yaks/forms/feed keeps and answers it, and
+@yaks/serving serves its address.

@@ -571,7 +571,12 @@ export type Host<
     space: Space,
     store: OperatorStore,
   ) => Tool & import('./operator-route.ts').Routed
-  signupTools: (env: Env, space: Space, person: string, phone: string) => Tool[]
+  formsTold: (
+    env: Env,
+    space: Space,
+    who: { person: string; phone: string },
+  ) => Promise<string | undefined>
+  formTools: (env: Env, space: Space, person: string, phone: string) => Tool[]
   notificationSend: (
     ctx: Ctx,
     space: Space,

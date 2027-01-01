@@ -108,8 +108,6 @@ let text = async (from: string, words: string, says: string, held = false) => {
       media: [],
       via: 'telnyx',
     },
-    undefined,
-    { personal: true },
   )
   if (!held) await drain(store)
   return seen.slice(turns)

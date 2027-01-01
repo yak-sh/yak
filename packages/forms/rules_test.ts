@@ -60,6 +60,20 @@ test('a sign-up shared with the app writes its marked answers beside it, gone wi
     answers: { ask: 'For Ann' },
     at: '2026-11-10T12:00:00.000Z',
   }])
+  let change = (answers: object) =>
+    g.apply([{ entity: { eid: 'told' }, registration: { answers } }])
+  let heard = async () =>
+    (await g.read('.shared')).map((r) =>
+      (r.shared as { answers: object }).answers
+    )
+  await change({ with: 'Just the team', ask: 'For Ann' })
+  equal(await heard(), [])
+  await change({ with: 'Our church', ask: 'For Ann and Bo' })
+  equal(await heard(), [{ ask: 'For Ann and Bo' }])
+  await g.apply([{ entity: { eid: 'told' }, cancelled: {} }])
+  equal(await heard(), [])
+  await g.apply([{ entity: { eid: 'told' }, cancelled: null }])
+  equal(await heard(), [{ ask: 'For Ann and Bo' }])
   await g.apply([{ entity: { eid: 'told' }, $delete: true }])
   equal(await g.read('.shared'), [])
 })

@@ -135,25 +135,25 @@ On the space, a text to its number from someone who does not write in the space
 (a viewer, or a stranger such as a resident with a question) is answered by the
 space's guest helper, the Operator talking with them in their own conversation
 with only their permissions: it reads what anyone may read of the space's apps,
-searches and reads the web, and answers by text from the number. It changes
-nothing. What needs one of the space's people it raises in their Updates, and it
-tells the sender it passed it on. A number approved only for texts to people who
-know it is a personal line, and is answered this way. Once its campaign or
-verification stands it is the space's public line, and where the space holds a
-form, a stranger's text signs them up for it with the Operator instead. A caller
-who does not write in the space is answered by the same guest helper, aloud. By
-text or by call, it knows which of the apps they can read have a form, offers
-the form to someone who wants to leave a request or sign up, and fills it in
-with them, one question at a time. When the carriers did not confirm a caller's
-number, the call is a conversation of its own: the helper has nothing said from
-that number before, and what the caller fills in belongs to that call alone. A
-member who writes in the space texts the Operator as themselves. STOP, START and
-HELP are answered in the number's own words, whoever sends them.
+searches and reads the web, and answers by text from the number. A caller who
+does not write in the space is answered by the same guest helper, aloud. What
+needs one of the space's people it raises in their Updates, and it tells the
+sender it passed it on.
+
+By text or by call, the helper knows the space's open forms: what each asks, and
+who reads what is sent. It also knows what this person sent through them before.
+It can send an entry for them, such as a prayer request or a sign-up, and change
+or withdraw one of their own. It changes nothing else. When the carriers did not
+confirm a caller's number, the call is a conversation of its own: the helper has
+nothing said from that number before, and what the caller fills in belongs to
+that call alone. A member who writes in the space texts the Operator as
+themselves. STOP, START and HELP are answered in the number's own words, whoever
+sends them.
 
 A number connected from a person's own voip.ms account knows its senders only by
 their number, and any of them may be its owner, so a text there that is no group
-text and signs nobody up is told to the space's Operator, which tells the owners
-when it matters to them, and nobody answers it.
+text, in a space that holds no form, is told to the space's Operator, which
+tells the owners when it matters to them, and nobody answers it.
 
 ### A phone two people share, or a number that changes hands
 

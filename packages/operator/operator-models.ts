@@ -378,8 +378,7 @@ export let modelsOf = <Directory>({
           ...req,
           ...fast && from == 'openai' &&
               req.model == 'gpt-6.2-sol' && req.onText &&
-              job?.held.conversation && job.channel == 'chat' &&
-              !job.held.signup
+              job?.held.conversation && job.channel == 'chat'
             ? { serviceTier: 'fast' as const }
             : {},
           ...!unpriced && from != 'openai' && from != 'anthropic' &&

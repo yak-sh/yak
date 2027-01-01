@@ -1,15 +1,9 @@
 // A turn's words open the Reads whose titles they match in meaning, nearest
-// first and two at most; words matching none open none, and a message signing
-// someone up always opens the Read on signing up.
+// first and two at most; words matching none open none.
 import { FLOORS } from './embedding.ts'
 import { equal, test } from '@yaks/testing'
 import { batched, type Embedder } from '@yaks/embedding'
-import {
-  opened,
-  readNoteParts,
-  SIGNING_UP,
-  warmReads,
-} from '@yaks/operator/operator-reads'
+import { opened, readNoteParts, warmReads } from '@yaks/operator/operator-reads'
 
 // Each text a point on the axes of the words it holds.
 let AXES = ['voice', 'icon', 'text', 'app']
@@ -25,21 +19,14 @@ let read = (eid: string, title: string) => ({ entity: { eid }, doc: { title } })
 let names = [
   read('voices', 'Your voice: what voices you can use'),
   read('icon', 'An app icon'),
-  read(SIGNING_UP, 'Someone signing up'),
 ]
-let eids = async (words: string, signup = false) =>
-  (await opened(names, words, embed, FLOORS.floor, signup)).map((b) =>
-    b.entity.eid
-  )
+let eids = async (words: string) =>
+  (await opened(names, words, embed, FLOORS.floor)).map((b) => b.entity.eid)
 
 test('words open the Read whose title they match, and none when they match none', async () => {
   equal(await eids('what voice can you use?'), ['voices'])
   equal(await eids('make the icon blue'), ['icon'])
   equal(await eids('hello there'), [])
-})
-
-test('a message signing someone up opens the Read on signing up', async () => {
-  equal(await eids('hi, I am new here', true), [SIGNING_UP])
 })
 
 test('a stored Reads note projects a stable part for each document', () => {

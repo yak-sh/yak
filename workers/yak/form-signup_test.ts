@@ -88,222 +88,216 @@ let question = (id: string, props = {}): Bundle => ({
   entity: { eid: id },
   question: { form: 'form', kind: 'line', label: id, ...props },
 })
+type Entry = {
+  entry: string
+  state: string
+  answers: Record<string, unknown>
+  missing?: string[]
+}
 let start = await fixture([
-  question('optional', { order: 0 }),
-  question('required', { required: true, order: 1 }),
-  question('phone', {
+  question('Anything else', { order: 0 }),
+  question('Name', { required: true, order: 1 }),
+  question('Phone', {
     kind: 'phone',
     fills: 'individual.phone',
     required: true,
   }),
-  question('emergency', { kind: 'phone', required: true, order: 2 }),
+  question('Size', {
+    kind: 'choose',
+    choices: ['Small', 'Large'],
+    required: true,
+    order: 2,
+  }),
 ], [{
   entity: { eid: 'known' },
   individual: { first: 'Ann', phone: '+12695550142' },
   phone: { number: '+12695550142' },
 }])
-let begun = await start.run('start')
-let registration = begun.value.registration
-let refused = await start.run('answer', {
-  registration,
-  path: ['required'],
-  value: null,
+let before = (await start.run('read')).value
+let begun = await start.run('write', { answers: { name: 'Ann' } })
+let wrong = await start.run('write', { answers: { Size: 'Huge' } })
+let unasked = await start.run('write', { answers: { Age: 9 } })
+let sent = await start.run('write', { answers: { Size: 'large' } })
+let retried = await start.run('write', {
+  answers: { Name: 'Ann', Size: 'Large' },
 })
-let required = await start.run('answer', {
-  registration,
-  path: ['required'],
-  value: 'Ann',
+let second = await start.run('write', {
+  answers: { Name: 'Bo', Size: 'Small' },
 })
-let duplicate = await start.run('answer', {
-  registration,
-  path: ['required'],
-  value: 'Ann',
+let changed = await start.run('write', {
+  entry: sent.value.entry,
+  answers: { 'Anything else': 'By the window' },
 })
-let resumed = await start.run('start')
-let emergency = await start.run('answer', {
-  registration,
-  path: ['emergency'],
-  value: '+12695550143',
+let emptied = await start.run('write', {
+  entry: sent.value.entry,
+  answers: { Name: null },
 })
-let skipped = await start.run('answer', {
-  registration,
-  path: ['optional'],
-  value: null,
-})
-let another = await start.run('start')
-let kept = (await start.run('mine')).value
+let after = (await start.run('read')).value
 
-test('sign-ups resume from their rows, ask required questions first and persist optional skips', () => {
-  equal(begun.value.next.path, ['required'])
-  equal(begun.value.answers, { phone: '+12695550142' })
-  equal(refused.status, 400)
-  equal(required.value.next.path, ['emergency'])
-  equal(duplicate.status, 400)
-  equal(emergency.value.completed, true)
-  equal(resumed.value.registration, registration)
-  equal(resumed.value.next.path, ['emergency'])
-  equal(skipped.value.next, null)
-  equal(skipped.value.answers.optional, null)
-})
-
-test('a finished form can be filled in again, and the first stays as it was', () => {
-  equal(another.value.registration == registration, false)
-  equal(another.value.next.path, ['required'])
-  let first = kept.find((r: { registration: string }) =>
-    r.registration == registration
+test('a form is told whole, with what the person is already known by', () => {
+  equal(before.forms.length, 1)
+  let [form] = before.forms
+  equal([form.title, form.thanks, form.emails], ['Kids', 'See you Sunday.', 1])
+  equal(form.known, { Phone: '+12695550142' })
+  equal(
+    form.questions.find((q: { question: string }) => q.question == 'Size'),
+    {
+      question: 'Size',
+      kind: 'choose',
+      required: true,
+      choices: ['Small', 'Large'],
+    },
   )
-  equal(first.answers, skipped.value.answers)
+  ok(!JSON.stringify(before).includes('private'))
+  equal(before.entries, [])
 })
 
-test('a matched directory person does not confer ownership on another submitter', async () => {
-  let [row] = await start.g.get([registration])
+test('an entry takes answers in any order and is sent once none is missing', () => {
+  equal([begun.value.state, begun.value.missing], ['not sent', ['Size']])
+  equal([wrong.status, unasked.status], [400, 400])
+  ok(wrong.value.message.includes('Small'))
+  ok(unasked.value.message.includes('Name'))
+  equal(sent.value.entry, begun.value.entry)
+  equal(sent.value.state, 'sent')
+  equal(sent.value.answers, {
+    Phone: '+12695550142',
+    Name: 'Ann',
+    Size: 'Large',
+  })
+})
+
+test('the same entry sent again is one, other words are another, and a sent one is changed but never emptied', () => {
+  equal(retried.value.entry, sent.value.entry)
+  ok(second.value.entry != sent.value.entry)
+  equal(changed.value.answers['Anything else'], 'By the window')
+  equal(emptied.status, 400)
+  equal(after.entries.length, 2)
+  let first = after.entries.find((e: Entry) => e.entry == sent.value.entry)
+  equal([first.state, first.answers.Name], ['sent', 'Ann'])
+})
+
+test('people read and change only their own entries', async () => {
+  let entry = sent.value.entry
+  let [row] = await start.g.get([entry])
   equal((row.registration as Comp).person, 'known')
   equal((row.registration as Comp).submitter, 'sender')
-  equal((await start.run('mine', {}, 'someone-else')).value, [])
-  equal(
-    (await start.run('answer', {
-      registration,
-      path: ['optional'],
-      value: 'stolen',
-    }, 'someone-else')).status,
-    400,
-  )
-  equal((await start.run('mine')).value[0].registration, registration)
+  equal((await start.run('read', {}, 'someone-else')).value.entries, [])
+  for (let args of [{ answers: { Name: 'Eve' } }, { withdraw: true }]) {
+    let tried = await start.run('write', { entry, ...args }, 'someone-else')
+    equal(tried.status, 400)
+  }
+  equal(await start.g.get([entry]), [row])
 })
 
-test('form discovery omits closed forms, notification targets and private directory details', async () => {
+test('a withdrawn entry is no longer theirs to read or change', async () => {
+  let gone = await start.run('write', {
+    entry: second.value.entry,
+    withdraw: true,
+  })
+  equal(gone.value.state, 'withdrawn')
+  ok((await start.g.get([second.value.entry]))[0].cancelled)
+  equal((await start.run('read')).value.entries.length, 1)
+})
+
+test('a new entry leaves one on the waitlist as it was', async () => {
+  let waiting = await start.run('write', {
+    answers: { Name: 'Cy', Size: 'Small' },
+  })
+  let { entry } = waiting.value
+  await start.g.apply([{
+    entity: { eid: entry },
+    waitlisted: {},
+    completed: null,
+  }])
+  let next = await start.run('write', {
+    answers: { Name: 'Di', Size: 'Large' },
+  })
+  ok(next.value.entry != entry)
+  let { entries } = (await start.run('read')).value
+  let kept = entries.find((e: Entry) => e.entry == entry)
+  equal([kept.state, kept.answers.Name], ['waitlisted', 'Cy'])
+})
+
+test('a closed form is not told and takes nothing new', async () => {
   await start.g.apply([{ entity: { eid: 'closed' }, form: { capacity: 0 } }])
-  let shown = await start.run('forms')
-  equal(shown.value, [{ entity: { eid: 'form' }, doc: { title: 'Kids' } }])
+  equal((await start.run('read')).value.forms.length, 1)
+  equal((await start.run('write', { form: 'closed' })).status, 400)
 })
 
 let repeat = await fixture([
-  question('children', { kind: 'repeat', required: true }),
-  question('name', { within: 'children', required: true }),
-  question('note', { within: 'children' }),
+  question('Children', { kind: 'repeat', required: true }),
+  question('First name', { within: 'Children', required: true }),
+  question('Note', { within: 'Children' }),
 ])
-let repeated = await repeat.run('start')
-let rid = repeated.value.registration
-let two = await repeat.run('answer', {
-  registration: rid,
-  path: ['children'],
-  value: [{}, {}],
+let some = await repeat.run('write', {
+  answers: { Children: [{ 'First name': 'A' }, { Note: 'shy' }] },
 })
-let first = await repeat.run('answer', {
-  registration: rid,
-  path: ['children', 0, 'name'],
-  value: 'A',
+let all = await repeat.run('write', {
+  answers: { Children: [{ 'First name': 'A' }, { 'First name': 'B' }] },
 })
-let second = await repeat.run('answer', {
-  registration: rid,
-  path: ['children', 1, 'name'],
-  value: 'B',
-})
-let note = await repeat.run('answer', {
-  registration: rid,
-  path: ['children', 0, 'note'],
-  value: null,
-})
-test('repeated questions advance by their full path, with required entries before optional ones', () => {
-  equal(two.value.next.path, ['children', 0, 'name'])
-  equal(first.value.next.path, ['children', 1, 'name'])
-  equal(second.value.next.path, ['children', 0, 'note'])
-  equal(note.value.next.path, ['children', 1, 'note'])
+test('a repeating question takes a list of entries, each with its own required answers', () => {
+  equal([some.value.state, some.value.missing], ['not sent', ['First name']])
+  equal(all.value.state, 'sent')
+  equal(all.value.answers, {
+    Children: [{ 'First name': 'A' }, { 'First name': 'B' }],
+  })
 })
 
-let consent = await fixture([
-  question('texts', {
-    kind: 'check',
-    fills: 'sms_consent.consent',
-    label: 'Church announcements by text',
-    hint: 'Reply STOP to opt out.',
-  }),
-])
-let begunConsent = await consent.run('start')
-let cs = begunConsent.value.registration
-let before = await consent.g.read('.sms_consent')
-let yes = await consent.run('answer', {
-  registration: cs,
-  path: ['texts'],
-  value: true,
+let asking = question('Church announcements by text', {
+  kind: 'check',
+  fills: 'sms_consent.consent',
+  hint: 'Reply STOP to opt out.',
+})
+let agreeing = 'Church announcements by text'
+let consent = await fixture([asking])
+let silent = await consent.run('write')
+let unsaid = await consent.g.read('.sms_consent')
+let yes = await consent.run('write', {
+  entry: silent.value.entry,
+  answers: { [agreeing]: true },
   space: 'church',
 })
 let [consentPhone] = await consent.g.read('.phone')
 let [consentRow] = await consent.g.get([consentEid(consentPhone.entity.eid)])
-test('only an explicit answer to the mapped consent question agrees in the church’s words', async () => {
-  equal(before, [])
-  equal(yes.status, 200)
-  let [texter] = await consent.g.read('.phone.number="+12695550142"')
-  let person = texter.entity.eid
-  equal(consentRow.sms_consent, {
-    person,
-    consent: 'Church announcements by text\nReply STOP to opt out.',
-    at: '1970-01-01T00:00:01.000Z',
-    space: 'church',
-  })
-  ok((await consent.g.get([person]))[0].phone)
-})
-
-let no = await fixture([
-  question('texts', { kind: 'check', fills: 'sms_consent.consent' }),
-])
-let ns = (await no.run('start')).value.registration
-await no.run('answer', { registration: ns, path: ['texts'], value: false })
-test('declining a consent question does not agree to texts', async () => {
-  equal(await no.g.read('.sms_consent'), [])
-})
-
 let visible = async (person: string | null, level?: string) =>
   (await consent.g.read('.phone', { person, level })).length
-let firstReaders = await Promise.all([
+let readers = await Promise.all([
   visible(null),
   visible('reader', 'viewer'),
   visible('reader', 'editor'),
 ])
-await consent.g.apply([
-  { entity: { eid: 'second-form' }, form: {} },
-  {
-    entity: { eid: 'second-consent' },
-    question: {
-      form: 'second-form',
-      kind: 'check',
-      fills: 'sms_consent.consent',
-    },
-  },
-])
-let again =
-  (await consent.run('start', { form: 'second-form' })).value.registration
-await consent.run('answer', {
-  registration: again,
-  path: ['second-consent'],
-  value: 'yes',
+test('only a yes to the consent question agrees, in the church’s words, and taking it back ends it', async () => {
+  equal(unsaid, [])
+  equal(yes.status, 200)
+  equal(consentRow.sms_consent, {
+    person: consentPhone.entity.eid,
+    consent: 'Church announcements by text\nReply STOP to opt out.',
+    at: '1970-01-01T00:00:01.000Z',
+    space: 'church',
+  })
+  equal(readers, [0, 0, 1])
+  await consent.run('write', {
+    entry: silent.value.entry,
+    answers: { [agreeing]: 'no' },
+  })
+  equal(await consent.g.read('.sms_consent'), [])
 })
 
-test("a text sign-up's phone is kept to editors, including after the texter signs up again", async () => {
-  equal(firstReaders, [0, 0, 1])
-  equal(
-    await Promise.all([
-      visible(null),
-      visible('reader', 'viewer'),
-      visible('reader', 'editor'),
-    ]),
-    [0, 0, 1],
-  )
+let no = await fixture([asking])
+await no.run('write', { answers: { [agreeing]: false } })
+test('declining a consent question does not agree to texts', async () => {
+  equal(await no.g.read('.sms_consent'), [])
 })
 
-let known = await fixture([
-  question('texts', { kind: 'check', fills: 'sms_consent.consent' }),
-], [{
+let known = await fixture([asking], [{
   entity: { eid: 'staff' },
   phone: { number: '+12695550142' },
   doc: { title: 'Staff' },
 }])
 let original = await known.g.get(['staff'])
-let ks = (await known.run('start')).value.registration
-await known.run('answer', { registration: ks, path: ['texts'], value: true })
+await known.run('write', { answers: { [agreeing]: true } })
 test('agreeing to texts keeps an existing app-owned phone row as the app wrote it', async () => {
   equal(await known.g.get(['staff']), original)
-  equal((await known.g.read('.phone', { person: null })).length, 1)
   equal(
     ((await known.g.read('.sms_consent'))[0].sms_consent as Comp).person,
     'staff',
@@ -311,33 +305,20 @@ test('agreeing to texts keeps an existing app-owned phone row as the app wrote i
 })
 
 let unproved = await fixture([
-  question('phone', { kind: 'phone', fills: 'individual.phone', order: 0 }),
-  question('consent', {
-    kind: 'check',
-    fills: 'sms_consent.consent',
-    order: 1,
-  }),
+  question('Phone', { kind: 'phone', fills: 'individual.phone', order: 0 }),
+  asking,
 ], [{
   entity: { eid: 'victim' },
   individual: { first: 'Private name', phone: '+12695550142' },
   phone: { number: '+12695550142' },
 }])
-let unprovedStart = await unproved.run('start', {}, 'unverified')
-let unprovedAnswer = await unproved.run('answer', {
-  registration: unprovedStart.value.registration,
-  path: ['phone'],
-  value: null,
+let shown = await unproved.run('read', {}, 'unverified')
+let claimed = await unproved.run('write', {
+  answers: { [agreeing]: true },
 }, 'unverified')
-let unprovedConsent = await unproved.run('answer', {
-  registration: unprovedStart.value.registration,
-  path: ['consent'],
-  value: true,
-}, 'unverified')
-let unprovedRows = await unproved.g.read('.sms_consent')
-test('a callback phone with no platform proof cannot prefill a matching person or change their text consent', () => {
-  equal(unprovedStart.status, 200)
-  equal(unprovedStart.value.answers, {})
-  equal(unprovedAnswer.status, 200)
-  equal(unprovedConsent.status, 200)
-  equal(unprovedRows, [])
+test('a phone with no platform proof neither tells what its owner is known by nor changes their consent', async () => {
+  equal(shown.value.forms[0].known, undefined)
+  equal(claimed.status, 200)
+  equal(claimed.value.answers.Phone, undefined)
+  equal(await unproved.g.read('.sms_consent'), [])
 })

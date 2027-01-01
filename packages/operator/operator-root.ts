@@ -56,7 +56,6 @@ export let whoseOf = async (
     administrative?: boolean
     channel?: string
     confirm?: string
-    signup?: string
     record_app?: string
     content_app?: string
     proposal_review?: string

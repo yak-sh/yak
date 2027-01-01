@@ -390,7 +390,6 @@ export let takingIn = (
             ...guest && !request.attested
               ? { apart: request.call ?? row.entity.eid }
               : {},
-            ...request.channel == 'signup' ? { signup: request.address } : {},
             ...confirmOf(request, host.chat.platforms)
               ? { confirm: confirmOf(request, host.chat.platforms) }
               : {},

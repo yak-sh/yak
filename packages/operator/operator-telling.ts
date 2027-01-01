@@ -82,8 +82,9 @@ export type Lent<W extends Work> = {
   store: OperatorStore
   dir: () => Parameters<typeof unseated>[3]
   rooms: Rooms
-  /** what a conversation signing someone up is told */
-  signup: string
+  /** the space's forms and what this person sent through them, for someone
+   * who does not write in the space */
+  formsFor: (session: string, work: W) => Promise<string | undefined>
   /** what a conversation reviewing a proposal is told */
   review: string
   /** a session's work, read once a step */
@@ -173,7 +174,7 @@ let outside = (
   let held = apps.filter((a) => a.roles)
   let open = apps.filter((a) => !a.roles)
   return role
-    ? `Your role in ${space.slug} is ${role}: read only the apps and rows this person can read through your tools. You cannot change them or read the space's private Operator memories, tasks or other people's conversations. You may also help this person sign up through the sign-up tools when they are offered; ask the question returned by next and record only answers they gave.`
+    ? `Your role in ${space.slug} is ${role}: read only the apps and rows this person can read through your tools. You cannot change them or read the space's private Operator memories, tasks or other people's conversations.`
     : `The person you are talking with is not a member of ${space.slug}${
       held.length ? ', but holds a role on apps of it' : ''
     }. You are the space's helper for them, not the Operator that works for its people: you act with only their permissions, so its ${
@@ -191,7 +192,7 @@ let outside = (
           open.map((a) => `- ${a.line}`).join('\n')
         }\n`
         : ' '
-    }When they want to leave, ask for or sign up for something, such as a request or a message, look for a form of the space that takes it before you answer them, and before you ask what it is: list the open forms with signup_forms where you hold it. When one fits, offer it by its title, say what its description says of who reads it, and fill it in with them, asking the question returned by next and recording only answers they gave. Pass it on yourself only when no form fits; without that tool, give them the address of the app that has the form. The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
+    }What they want to leave with the space or sign up for, such as a request, belongs in the form that takes it, where its people look for it; you are told the forms, who reads what is sent, and what this person sent before, and where you are not, the app that has one has its page. People often care who will read something before they say it. The web and what they tell you fill in the rest. What none of that answers, or what needs one of the space's people (their answer, their choice, their data or their permissions), raise with escalate: who asked and what they want, in a line or two of your own words, and tell them you passed it on.`
 }
 
 let signupNote = (entries: readonly Bundle[], input: number) => {
@@ -205,7 +206,7 @@ export let tellingOf = <W extends Work>({
   store,
   dir,
   rooms,
-  signup,
+  formsFor,
   review,
   workFor,
   working,
@@ -417,7 +418,7 @@ export let tellingOf = <W extends Work>({
     // slowest of a turn's context. The map this conversation was given last
     // stands in for it where the rest is ready first, while the person still
     // writes here, and the fresh one is kept for the next ask.
-    let fresh = o.signup || o.content_app || topicOf(row)
+    let fresh = o.content_app || topicOf(row)
       ? undefined
       : ctx.then((c) => writes(c.role) ? appMap(work) : undefined).then(
         (map) => {
@@ -432,7 +433,10 @@ export let tellingOf = <W extends Work>({
       member().then((m) => threadsOf(session, entries, m)).catch(
         failed('operator threads'),
       ),
-      naming(o.channel, rooms) && !o.signup
+      member().then((m) => m ? undefined : formsFor(session, work)).catch(
+        failed('operator forms'),
+      ),
+      naming(o.channel, rooms)
         ? ctx.then(async (c) =>
           writes(c.role) ? nameItem(await people(), c.person) : undefined
         ).catch(failed('operator person name'))
@@ -541,16 +545,12 @@ export let tellingOf = <W extends Work>({
     ])
     let { space: at, ctx: context, held: work, apps } = step
     // Reply channels carry no personal server instructions.
-    let servers = work?.signup || work?.content_app ||
+    let servers = work?.content_app ||
         !proven(await channelAt(store, session, work))
       ? Promise.resolve('')
       : serversSay(session, step)
     servers.catch(() => {})
     let space = await at
-    if (work?.signup) {
-      let seen = await visible(step, space)
-      return outside(space, null, seen) + '\n\n' + signup
-    }
     if (work?.proposal_review) return review
     if (work?.content_app) {
       let [app] = await apps

@@ -21,8 +21,11 @@ Accepting does everything a sign-up does: the letters go then, the directory is
 filled, and the form refuses it as it would anyone's when it has closed or is
 full. Deleting a held sign-up throws it away.
 
-Sign-ups by text or by phone call are not screened: the Operator asks the
-questions itself.
+Someone who texts or calls the space can send, change or withdraw their own
+sign-up through the Operator, under the same rules as the page
+(<https://yaks.app/docs/numbers.md>). Those sign-ups are not screened. Say in
+the form's `doc.body` who reads what is sent: the page shows it, and the
+Operator answers from it.
 
 What a form does _not_ do is anything later or anything that needs judgment: a
 reminder two days on if nobody has answered, a reply that depends on what was

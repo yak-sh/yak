@@ -83,7 +83,7 @@ import { approvalLink } from '@yaks/operator/operator-approval-link'
 import { heardIn, unvouched } from '@yaks/operator/operator-heard'
 import { inApp, readIn } from '@yaks/operator/operator-graph-tools'
 import { confirmTextContact, contactAdd } from './operator-contacts.ts'
-import { signupTools } from './operator-signup.ts'
+import { formsTold, formTools } from './operator-signup.ts'
 import { notificationSend, updatesDismiss } from './operator-alerts.ts'
 import {
   chatRead,
@@ -236,7 +236,8 @@ let hosted = (): Hosted =>
     readIn,
     confirmTextContact,
     contactAdd,
-    signupTools,
+    formsTold,
+    formTools,
     notificationSend,
     updatesDismiss,
     chatRead,

@@ -112,7 +112,6 @@ export type Asking = {
   files?: File[]
   // The channel the words came by.
   channel?: string
-  signup?: string
   // The call the words were said on, where its caller may not be the person:
   // it is a conversation of its own (./operator-root.ts `callAt`), given
   // nothing of what the person said elsewhere.
@@ -138,8 +137,7 @@ export type Asking = {
 export type Listens = {
   /** Where words that came for `held` in `space` go, for the session bus to
    * take them in (@yaks/session `take`): their one conversation, begun where
-   * it has not been, the one signing up by text (`signup`, their number), or
-   * that of a call whose caller may not be them (`apart`);
+   * it has not been, or that of a call whose caller may not be them (`apart`);
    * what they are answered by (`using`): the model named, on its provider,
    * where that provider serves it, else the Operator's own;
    * and how they are taken in, waking whoever watches it (`give`). */
@@ -151,7 +149,6 @@ export type Listens = {
       | 'model'
       | 'provider'
       | 'effort'
-      | 'signup'
       | 'apart'
       | 'onboarding'
       | 'resume'
@@ -438,7 +435,6 @@ export let listeningOf = ({
           ? was.withholds
           : held.withholds ?? (joins ? was!.withholds : undefined),
         ...conversation ? { conversation } : {},
-        ...o.signup ? { signup: o.signup } : {},
         ...o.recordApp ? { record_app: o.recordApp } : {},
         ...o.contentApp ? { content_app: o.contentApp } : {},
         ...o.proposalReview ? { proposal_review: o.proposalReview } : {},
@@ -505,7 +501,6 @@ export let listeningOf = ({
     session: string,
     text: string,
     space: Space,
-    signup = false,
     embed = textEmbedding(space, text).embed,
     opening?: { text: string; empty: boolean },
   ): Promise<Bundle[]> => {
@@ -513,7 +508,7 @@ export let listeningOf = ({
     let body =
       await (opening != null
         ? signupRead(store.g, held, opening.text)
-        : readsNote(store.g, held, session, text, embed, floors.floor, signup))
+        : readsNote(store.g, held, session, text, embed, floors.floor))
         .catch(
           (e) => {
             caught(e, { request: 'operator reads' })
@@ -670,9 +665,7 @@ export let listeningOf = ({
     )
     using.catch(() => {})
     let session = o.resume ??
-      (o.signup
-        ? derivedEid(`operator-signup|${space.eid}|${held.person}`)
-        : o.apart
+      (o.apart
         ? callAt(space.eid, held.person, o.apart)
         : await rootAt(store, space.eid, held.person))
     if (!await conversed(store, session)) {
@@ -686,7 +679,7 @@ export let listeningOf = ({
       give: async (words, { files = [], said = '', with: more, turn } = {}) => {
         let channel = words.channel?.name
         let other = others(held, words)
-        let theirs = words.by == held.person && !o.signup && !words.system &&
+        let theirs = words.by == held.person && !words.system &&
           !UNASKED.has(channel ?? '')
         let first = theirs && !words.with?.heard && !o.resume && !o.apart &&
           await firstIn(session, held).catch((error) => {
@@ -716,7 +709,7 @@ export let listeningOf = ({
         let exploring = theirs && !o.contentApp && opening == null
         // Their earlier words, and what waits on them, are for them alone.
         let recalls = exploring && !o.apart
-        let { embed, share } = exploring || o.signup
+        let { embed, share } = exploring
           ? textEmbedding(space, said)
           : { embed: null, share: sharingText(said, clock) }
         // The notes beside the words (recall, decisions, Reads) wait on
@@ -736,10 +729,8 @@ export let listeningOf = ({
               reached('admit_waiting', b)
             )
             : none,
-          exploring || o.signup
-            ? prepared.then(() =>
-              readsBeside(session, said, space, !!o.signup, embed)
-            )
+          exploring
+            ? prepared.then(() => readsBeside(session, said, space, embed))
               .then((b) => reached('admit_reads', b))
             : none,
         ]).then((n) => n.flat())
@@ -760,15 +751,14 @@ export let listeningOf = ({
                 recordApp: o.recordApp,
                 contentApp: o.contentApp,
                 proposalReview: o.proposalReview,
-                ...o.signup ? { signup: o.signup } : {},
               },
-              !o.signup && !o.resume && !o.apart,
+              !o.resume && !o.apart,
             )
           ).then((b) => reached('admit_carried', b)),
           more,
           opening
             ? prepared.then(() =>
-              readsBeside(session, said, space, false, null, opening)
+              readsBeside(session, said, space, null, opening)
             )
             : [],
         ])
@@ -1065,7 +1055,6 @@ export let listeningOf = ({
                 words.session,
                 words.body,
                 space,
-                false,
                 embed,
               )
               : [],
@@ -1088,7 +1077,7 @@ export let listeningOf = ({
         }
         return [
           ...await chatFork(g, parent, session),
-          ...await readsBeside(session, body, space, false),
+          ...await readsBeside(session, body, space),
           // The task and its link are one commit: unlinked, it reads as open
           // work, and the task review took it up beside this conversation.
           {

@@ -79,7 +79,6 @@ export type ArrivalsHost<E> = {
     space: Space,
     arrival: Came,
     sender?: string,
-    options?: { personal?: boolean },
   ) => Promise<unknown>
   /** keep a line's opt-out, answering whether it stands */
   control: (
@@ -287,10 +286,7 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
     if (platform) return
     let own = await dir.textSpace(arrival.to)
     if (own) {
-      let { many } = await import('@yaks/phone/resale')
-      return await host.space(env, own, arrival, undefined, {
-        personal: !!held && !many(held.line),
-      })
+      return await host.space(env, own, arrival)
     }
     // An unassigned or returned number is not the platform's inbox; one it is
     // retiring still is.

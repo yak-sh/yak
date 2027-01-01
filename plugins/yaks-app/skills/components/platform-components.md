@@ -31,9 +31,9 @@ includes events with that person's completed registrations, excluding cancelled
 and waitlisted registrations and cancelled events. Every event keeps its own
 time zone. The token opens only that calendar and grants no access to app data
 or APIs. Feed rows require a viewer to read and an editor to write. The Operator
-returns the link with the person's own registrations; `signup_calendar`
-retrieves or replaces it after checking the registration's vouched submitter.
-Replacement revokes the previous link immediately.
+returns the link with the person's own registrations; `form_calendar` retrieves
+or replaces it for the person it is talking with. Replacement revokes the
+previous link immediately.
 
 **`doc`** — `title` (text), `body` (text). The text a person reads, and what
 `search` searches, along with any declared property marked searchable (below).

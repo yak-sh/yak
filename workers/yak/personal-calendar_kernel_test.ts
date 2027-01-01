@@ -1,7 +1,7 @@
 // Private subscription links through the app router and vouched sign-up tools.
 import { cleanup, equal, ok, test } from '@yaks/testing'
 import { connector, fresh, signIn } from './probe.ts'
-import { signupTools } from './operator-signup.ts'
+import { formsTold, formTools } from './operator-signup.ts'
 import type { Env } from './env.ts'
 import { KERNEL } from '@yaks/store/meta'
 import { meta } from './speaks.ts'
@@ -85,18 +85,21 @@ await agent.tool('graph_apply', {
     })),
   ],
 })
-let run = async (who: string, name: string, args = {}) =>
+let calendarOf = async (who: string, args = {}): Promise<string> =>
   JSON.parse(
-    await signupTools(env, space, who, '+12695550144')
-      .find((t) => t.name == `signup_${name}`)!.run({ app, ...args }) as string,
-  )
-let mine = (await run(person, 'mine'))[0].result
-let link: string = mine[0].calendar
+    await formTools(env, space, who, '+12695550144')
+      .find((t) => t.name == 'form_calendar')!.run({ app, ...args }) as string,
+  ).calendar
+let told = (await formsTold(env, space, {
+  person,
+  phone: '+12695550144',
+}))!
+let link = await calendarOf(person)
 let fetch = (link: string, init?: RequestInit) => {
   let url = new URL(link)
   return k.at(url.host, url.pathname + url.search, init)
 }
-let browserLink = (await run(browser, 'calendar'))[0].result.calendar
+let browserLink = await calendarOf(browser)
 let browserText = await (await fetch(browserLink)).text()
 let response = await fetch(link)
 let text = await response.text()
@@ -106,21 +109,10 @@ let wrong = await k.at(host, `/${app}/calendar/unknown.ics`)
 let forbidden = await k.at(host, `/${app}/api/query?q=.feed`, {
   headers: { authorization: `Bearer ${link.split('/').at(-1)!.slice(0, -4)}` },
 })
-let stolen = false
-try {
-  await run(other, 'calendar', {
-    registration: registrations[0],
-    replace: true,
-  })
-} catch {
-  stolen = true
-}
-let otherLink: string = (await run(other, 'mine'))[0].result[0].calendar
+let otherLink = await calendarOf(other, { replace: true })
+let unmoved = await fetch(link)
 let otherText = await (await fetch(otherLink)).text()
-let rotated: string = (await run(person, 'calendar', {
-  registration: registrations[0],
-  replace: true,
-}))[0].result.calendar
+let rotated = await calendarOf(person, { replace: true })
 let revoked = await fetch(link)
 let replacement = await fetch(rotated)
 let replacementText = await replacement.text()
@@ -135,10 +127,7 @@ await agent.tool('graph_apply', {
   }],
 })
 let removed = await (await fetch(rotated)).text()
-let afterCancellation = (await run(person, 'calendar', {
-  registration: registrations[0],
-  replace: true,
-}))[0].result.calendar
+let afterCancellation = await calendarOf(person, { replace: true })
 await agent.tool('app_set', { app, access: 'open' })
 let anonymous = await k.at(host, `/${app}/api/query?q=.feed`)
 let anonymousText = await anonymous.text()
@@ -166,7 +155,7 @@ test('private calendars contain only accepted sign-ups, once per event, with the
   for (let title of labels.filter((_, i) => i != 0 && i != 7)) {
     equal(text.includes(`SUMMARY:${title}\r\n`), false)
   }
-  equal(new Set(mine.map((row: { calendar: string }) => row.calendar)).size, 1)
+  ok(told.includes(link))
   equal(otherText.includes('SUMMARY:Mine\r\n'), false)
   equal(otherText.includes('SUMMARY:Website\r\n'), false)
   ok(text.includes('SUMMARY:Website\r\n'))
@@ -186,7 +175,8 @@ test('calendar tokens open only their feed, hide from anonymous graph reads, and
   equal(anonymous.status, 200)
   equal(anonymousText.includes('"token"'), false)
   equal(anonymousText.includes(person), false)
-  equal(stolen, true)
+  ok(otherLink != link)
+  equal(unmoved.status, 200)
 })
 
 test('a person replaces their link and subscription reads follow registration changes', () => {

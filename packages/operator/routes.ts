@@ -168,7 +168,6 @@ let kernels: Record<string, Answer> = {
   handoff,
   inbound: reply,
   control: reply,
-  signup: reply,
   guest: reply,
   mailed: reply,
   letter: reply,

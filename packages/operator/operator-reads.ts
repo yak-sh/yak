@@ -55,17 +55,14 @@ export let warmReads = async (
 }
 
 /** The Reads `words` open: those whose title they match in meaning at the
- * recall floor or nearer (`floor`), nearest first, and on a
- * signing-up turn the Read on signing up. */
+ * recall floor or nearer (`floor`), nearest first. */
 export let opened = async (
   names: Bundle[],
   words: string,
   embed: Embedder | null,
   floor: number,
-  signup = false,
 ): Promise<Bundle[]> => {
-  let forced = signup ? names.filter((b) => b.entity.eid == SIGNING_UP) : []
-  if (!embed || !words.trim() || !names.length) return forced
+  if (!embed || !words.trim() || !names.length) return []
   let [said, titles] = await Promise.all([
     embed.embed(words),
     vectors(names, embed).then((titles) =>
@@ -73,9 +70,8 @@ export let opened = async (
     ),
   ])
   let near = names.map((b, i) => ({ b, near: cosine(said, titles[i]) }))
-  let matched = near.filter((n) => n.near >= floor)
-    .sort((a, b) => b.near - a.near).map((n) => n.b)
-  return [...new Set([...forced, ...matched])].slice(0, MOST + forced.length)
+  return near.filter((n) => n.near >= floor)
+    .sort((a, b) => b.near - a.near).map((n) => n.b).slice(0, MOST)
 }
 
 let OPENED = 'Opened from your Reads for these words; follow it:\n\n'
@@ -101,10 +97,9 @@ export let readsNote = async (
   words: string,
   embed: Embedder | null,
   floor: number,
-  signup = false,
 ): Promise<string | undefined> => {
   let names = await readsOf(g, session, { bases })
-  let open = await opened(names, words, embed, floor, signup)
+  let open = await opened(names, words, embed, floor)
   if (!open.length) return
   return OPENED + open.map((b) => readText(g, b)).join(BETWEEN)
 }

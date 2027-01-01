@@ -34,8 +34,9 @@ let over =
     }, ...args)
 
 export let unagreed = over(signup.unagreed)
-export let signupTools = over(signup.signupTools)
-export let signupArrived = over(signup.signupArrived)
+export let formsTold = over(signup.formsTold)
+export let formTools = over(signup.formTools)
+export let appTexted = over(signup.appTexted)
 export let controlText = over(signup.controlText)
 export let controlReply = over(signup.controlReply)
 export let spaceArrived = over(signup.spaceArrived)

@@ -78,7 +78,7 @@ export let appArrived = (
       repliesOf: async (number) => (await lines()).repliesOf(env, number),
       signup: async (arrival) =>
         (await import('./operator-signup.ts'))
-          .signupArrived(env, to.space, arrival, sender),
+          .appTexted(env, to.space, arrival, sender),
     },
     arrival,
     answered,

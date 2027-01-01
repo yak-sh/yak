@@ -287,8 +287,9 @@ whose row has no `email{address}` is written to (`options.addressOf`).
 
 ```ts
 import { equal } from '@yaks/testing'
-import { type Form, step } from '@yaks/forms'
+import type { Form } from '@yaks/forms'
 import { formKeyword } from '@yaks/forms/text'
+import { asks, keyed, worded } from '@yaks/forms/worded'
 
 let form: Form = {
   form: {},
@@ -297,18 +298,18 @@ let form: Form = {
     question: { form: 'tea', label: 'Name', kind: 'line', required: true },
   }],
 }
-let got = step(form, {}, ['name'], 'Ann')
-equal([got?.answers, got?.complete], [{ name: 'Ann' }, true])
+equal(asks(form), [{ question: 'Name', kind: 'line', required: true }])
+equal(keyed(form, { name: 'Ann' }), { name: 'Ann' })
+equal(worded(form, { name: 'Ann' }), { Name: 'Ann' })
 equal(formKeyword('STOP'), 'stop')
 equal(formKeyword('Yes!'), null)
 ```
 
-A conversation asks one question at a time: `step(form, answers, path,
-value)`
-records a reply to the question `next` owes, refusing one for another question
-or a skipped required one, and says whether the registration is complete.
-`formKeyword` from `@yaks/forms/text` tells a carrier's STOP or HELP from a
-reply, a bare yes being a reply.
+A conversation names answers by the questions' own words: `asks` says what a
+form asks, `keyed` turns answers given that way into a registration's, refusing
+words the form has no question for, and `worded` turns them back. `formKeyword`
+from `@yaks/forms/text` tells a carrier's STOP or HELP from a reply, a bare yes
+being a reply.
 
 ## The door
 
@@ -379,13 +380,14 @@ a question now.
 
 ## Signing up in a conversation
 
-`signupIn` from `@yaks/forms/signup` answers one step of a sign-up held in a
-conversation, such as by text: it lists the open `forms`, `start`s a
-registration or resumes an unfinished one, takes an `answer`, lists a person's
-own (`mine`) and gives their `calendar` link. The host vouches for the person
-and lends their proved number and their row among the app's people.
-`@yaks/forms/feed` keeps each person's private calendar of the events they
-registered for, and answers its token. `formDoors` from
+`signupIn` from `@yaks/forms/signup` answers for a person someone is talking
+with, such as by text. `read` tells the open forms and the person's own entries.
+`write` files an entry, or changes or withdraws one of theirs: an entry missing
+a required answer is kept and says what is missing, and a whole one is completed
+under the same rules as the page's. `calendar` gives their calendar link. The
+host vouches for the person and lends their proved number and their row among
+the app's people. `@yaks/forms/feed` keeps each person's private calendar of the
+events they registered for, and answers its token. `formDoors` from
 `@yaks/forms/store-doors` is the routes a store answers both at, beside its
 forms.
 

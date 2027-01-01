@@ -43,8 +43,8 @@ let comp = (b: Bundle | undefined, name: string) =>
  * writer named, a machine's, is only told.
  *
  * Words from anyone else who holds no writer's seat, brought by the kernel,
- * are taken in the same way, in the sender's own conversation: a sign-up by
- * text (`/operator/signup`), and on `/operator/guest` a viewer's or a
+ * are taken in the same way, in the sender's own conversation: on `/operator/guest`,
+ * a viewer's or a
  * stranger's letter or text to the space's own address or number and a group
  * text, on the channel the kernel names (operator-trust.ts `ANSWERING`).
  *
@@ -108,7 +108,7 @@ export let operatorReply = async (
     await armed()
     return Response.json({ request: id }, { status: fresh ? 202 : 200 })
   }
-  if (path == '/operator/signup' || path == '/operator/guest') {
+  if (path == '/operator/guest') {
     if (!sender) {
       return Response.json({ message: 'No sender.' }, { status: 403 })
     }
@@ -119,7 +119,6 @@ export let operatorReply = async (
         ...request,
         space,
         person: sender,
-        channel: path == '/operator/signup' ? 'signup' : request.channel,
         administrative: false,
       },
       options?.id ?? crypto.randomUUID(),

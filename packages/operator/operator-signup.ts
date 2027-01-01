@@ -1,6 +1,7 @@
-// Signing up by text: the tools a texted conversation fills a form with, and
-// where a text to a space's own number goes. The form's own progress is
-// @yaks/forms/signup's, asked at the app's store.
+// A space's forms as its Operator knows them while it talks with someone:
+// what they take, what this person sent, and the tool that writes an entry.
+// Each entry is @yaks/forms/signup's, asked at the app's store. Also where a
+// text to a space's own number goes.
 import { costOf } from '@yaks/billing/text-spend'
 import type { Door } from '@yaks/durable-object/door'
 import { formKeyword } from '@yaks/forms/text'
@@ -23,11 +24,11 @@ import { storeName } from '@yaks/platform/names'
 import type { Tool } from '@yaks/session'
 import { KERNEL } from '@yaks/store/meta'
 import { type Starter, wake } from '@yaks/store/starting'
+import { part } from '@yaks/effects/progress'
 import { refuse } from '@yaks/tools/arguments'
 import { background, caught } from '@yaks/workerd/defects'
 import { lastAsked, lastTexted } from './operator-arrival.ts'
 import { reachOf } from './operator-beyond.ts'
-import { requestId } from './operator-letters.ts'
 import type { LineCtx, OperatorLines } from './operator-line.ts'
 import type { KernelAsk } from './operator-seat.ts'
 import { confirmOf } from './operator-trust.ts'
@@ -87,17 +88,9 @@ export let unagreed = async (
   return numbers.filter((_, i) => refused[i])
 }
 
-/** What the Operator is told of a turn that signs someone up by text. */
-export let SIGNUP: string =
-  'You are helping this person sign up by text. Only use the sign-up tools, directly. List the open forms and their own registrations to find what they want or resume where they stopped. The registration is the whole progress of the conversation: read it each turn, even if the transcript says something different. Ask only the question returned by next, in its own words, with its choices and hint. Required questions come first. Tell them each optional question can be skipped by replying skip, and record that as null. Record an answer only when the person gave it; never infer agreement to announcements or other text consent. Repeat groups take arrays of answer objects; ask how many entries, then their questions as next returns them. After required answers are complete, explain that they are signed up and offer the remaining optional questions. Once next is null, give the form’s thanks. Reply briefly in plain text. You only answer the text you received; never start a text, delegate, set a wake-up, subscribe, or change anything outside their own registrations and private calendar link.'
-
-let linked = (value: unknown, root: string): unknown => {
-  if (Array.isArray(value)) return value.map((row) => linked(row, root))
-  return value && typeof value == 'object' && 'calendar' in value &&
-      typeof value.calendar == 'string'
-    ? { ...value, calendar: new URL(value.calendar, root).href }
-    : value
-}
+// A store names its calendar links from its app's address.
+let linked = <T extends { calendar?: string }>(row: T, root: string): T =>
+  row.calendar ? { ...row, calendar: new URL(row.calendar, root).href } : row
 
 /** The space's apps whose store holds a form (@yaks/forms `form_held`):
  * the only ones a sign-up can reach. */
@@ -134,8 +127,84 @@ export let formsAs = async (
   return texted ? { person, phone: texted } : undefined
 }
 
-/** Form operations, bound to the person {@link formsAs} names. */
-export let signupTools = (
+/** One app's forms and the person's own entries on them, as its store tells
+ * them (@yaks/forms/signup `read`). */
+type Kept = { forms: object[]; entries: { calendar?: string }[] }
+
+/** Ask the form door of an app's store, as the kernel vouching for who. */
+let asked = async <T>(
+  host: SignupHost,
+  space: Space,
+  app: App,
+  who: { person: string; phone: string },
+  args: Record<string, unknown>,
+): Promise<T> =>
+  await host.store(space, app).consume(
+    '/signup',
+    async (response) => {
+      let result = await response.json() as T & { message?: string }
+      if (!response.ok) {
+        throw refuse('arguments', result.message ?? 'The form did not answer.')
+      }
+      return result
+    },
+    {
+      method: 'POST',
+      body: JSON.stringify({ ...args, ...who, space: space.eid }),
+    },
+    KERNEL,
+  )
+
+/** What the Operator knows of the space's forms as it talks with someone: what
+ * each takes and who reads it, and what this person already sent. An app that
+ * does not answer is reported and named, and the rest are told. None where
+ * the space holds no form. */
+export let formsTold = async (
+  host: SignupHost,
+  space: Space,
+  who: { person: string; phone: string },
+): Promise<string | undefined> => {
+  let apps = await formApps(host, space)
+  let missed: string[] = []
+  let read = await Promise.all(apps.map(async (app) => {
+    let got = await part(
+      () => asked<Kept>(host, space, app, who, { op: 'read' }),
+      (error) => caught(error, { request: 'forms told', space: space.slug }),
+    )
+    if (!got.ok) missed.push(app.title || app.slug)
+    if (!got.ok) return []
+    let at = appUrl(space, app, host.env), { forms, entries } = got.value
+    return [{
+      forms: forms.map((form) => ({ app: app.slug, ...form })),
+      entries: entries.map((entry) => ({
+        app: app.slug,
+        ...linked(entry, at),
+      })),
+    }]
+  }))
+  let kept = read.flat()
+  let forms = kept.flatMap((k) => k.forms)
+  let entries = kept.flatMap((k) => k.entries)
+  if (!forms.length && !entries.length && !missed.length) return
+  return [
+    `What people can send ${
+      space.title || space.slug
+    } through its forms, as they stand now. An entry is read by the owners and editors of its app, by the people its form emails when one arrives (\`emails\`, how many), and by whoever its form's own words in \`about\` name; an answer marked shared is also seen by the app's other people when \`shared_when\` holds. You send and change this person's entries with form_entry.`,
+    ...forms.length ? [`Forms: ${JSON.stringify(forms)}`] : [],
+    entries.length
+      ? `What this person has already sent or begun, newest first, theirs alone: ${
+        JSON.stringify(entries)
+      }`
+      : 'This person has sent nothing through them before.',
+    ...missed.length
+      ? [`The forms of ${missed.join(', ')} could not be read just now.`]
+      : [],
+  ].join('\n')
+}
+
+/** The Operator's hands on a form, bound to the person {@link formsAs} names:
+ * every entry is theirs, whatever the call says. */
+export let formTools = (
   host: SignupHost,
   space: Space,
   person: string,
@@ -144,131 +213,88 @@ export let signupTools = (
   let ask = async (op: string, args: Record<string, unknown>) => {
     let target = { app: args.app, space: space.slug }
     apart(target)
-    // Only an app whose store holds a form can answer; any other is not woken.
-    let all = await formApps(host, space)
-    let selected = target.app
-      ? all.filter((a) => a.eid == target.app || a.slug == target.app)
-      : all
-    if (target.app && !selected.length) {
-      throw refuse('missing', 'No such sign-up app.')
-    }
-    let out = await Promise.all(selected.map(async (app) => {
-      let value = await host.store(space, app).consume(
-        '/signup',
-        async (response) => {
-          let result = await response.json() as { message?: string }
-          if (!response.ok) {
-            throw refuse('arguments', result.message ?? 'Sign-up failed.')
-          }
-          return result
-        },
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            ...args,
-            op,
-            person,
-            phone,
-            space: space.eid,
-          }),
-        },
-        KERNEL,
-      )
-      return {
-        app: app.slug,
-        result: linked(value, appUrl(space, app, host.env)),
-      }
-    }))
-    return JSON.stringify(
-      out.filter(({ result }) => !Array.isArray(result) || result.length > 0),
+    let app = (await formApps(host, space)).find((a) =>
+      a.eid == target.app || a.slug == target.app
     )
+    if (!app) {
+      throw refuse('missing', 'No app of the space has a form by that name.')
+    }
+    return JSON.stringify(linked(
+      await asked<{ calendar?: string }>(host, space, app, { person, phone }, {
+        ...args,
+        op,
+      }),
+      appUrl(space, app, host.env),
+    ))
   }
   let string = { type: 'string' }
-  let tool = (
-    name: string,
-    description: string,
-    properties = {},
-    required: string[] = [],
-  ): Tool => ({
-    name: 'signup_' + name,
-    description,
-    parameters: { type: 'object', properties, required },
-    // A sign-up turn is about these, so they are sent whole.
-    deferred: false,
-    run: (args) => ask(name, args),
-  })
+  let app = { ...string, description: 'the app the form is in' }
   return [
-    tool(
-      'forms',
-      'List the open forms in this space; only public form descriptions are returned.',
-    ),
-    tool(
-      'start',
-      'Fill in this form for the person, or go on with one they left unfinished. A finished one stays as it is and this starts another, as the form does on the web. Returns next, the only question to ask now.',
-      { app: string, form: string },
-      ['app', 'form'],
-    ),
-    tool(
-      'answer',
-      'Record the person’s answer to next and return the next question still owed. Use null only when they skip an optional question. Supply the exact path returned by next.',
-      {
-        app: string,
-        registration: string,
-        path: { type: 'array', items: { type: ['string', 'number'] } },
-        value: {},
+    {
+      name: 'form_entry',
+      description:
+        "Send an entry to one of the space's forms for the person you are talking with, or change or withdraw one of theirs. Give the answers you have, in one call or several: with every required answer it is sent, and until then it is kept and the answer says what is missing. An answer is what they told you. A question marked `agrees` is their consent to be texted, which the law makes theirs alone to give, having heard its words.",
+      parameters: {
+        type: 'object',
+        properties: {
+          app,
+          form: { ...string, description: 'the form, for a new entry' },
+          entry: {
+            ...string,
+            description: 'their entry, to change or withdraw it',
+          },
+          answers: {
+            type: 'object',
+            additionalProperties: true,
+            description:
+              "answers by the question's own words; a repeating question takes a list of such objects; null leaves one blank",
+          },
+          withdraw: { type: 'boolean', description: 'take the entry back' },
+        },
+        required: ['app'],
       },
-      ['app', 'registration', 'path', 'value'],
-    ),
-    tool(
-      'mine',
-      'Show only this person’s registrations, their private calendar link and the next question each still owes.',
-    ),
-    tool(
-      'calendar',
-      'Get the person’s private calendar link for their registrations, including website sign-ups matched by their verified phone. A registration id is optional. Set replace to true only when they ask for a new link; the previous link then stops working.',
-      { app: string, registration: string, replace: { type: 'boolean' } },
-      ['app'],
-    ),
+      deferred: false,
+      run: (args) => ask('write', args),
+    },
+    {
+      name: 'form_calendar',
+      description:
+        'The private calendar link of the events this person signed up for, on the website too. `replace` makes a new link and ends the old one.',
+      parameters: {
+        type: 'object',
+        properties: { app, replace: { type: 'boolean' } },
+        required: ['app'],
+      },
+      run: (args) => ask('calendar', args),
+    },
   ]
 }
 
-/** Start every store the sign-up tools ask, whole, while the turn's first
- * model call runs: cold, the three stores one space's forms live in took up to
- * 1.2 s each to start inside signup_mine (bug 6c530977). */
+/** Start every store a turn is told the forms of, whole, as their words
+ * arrive: cold, the three stores one space's forms live in took up to 1.2 s
+ * each to start (bug 6c530977). */
 let formsWoken = (host: SignupHost, space: Space) =>
   background(
     formApps(host, space).then((apps) => {
       for (let app of apps) {
         wake(host.starter, storeName(space, app), background, { whole: true })
       }
-    }).catch((error) => caught(error, { request: 'sign-up store wake' })),
+    }).catch((error) => caught(error, { request: 'form store wake' })),
   )
 
-/** A reply-only form request, with a stable provider receipt for redelivery. */
-export let signupArrived = async (
+/** A text to an app's own number that is no keyword: answered by the space's
+ * Operator, in the sender's own conversation. */
+export let appTexted = async (
   host: SignupHost,
   space: Space,
   arrival: Came,
-  person?: string,
-): Promise<boolean> => {
-  if (formKeyword(arrival.text) || !arrival.text.trim()) return false
+  sender?: string,
+): Promise<void> => {
+  if (formKeyword(arrival.text) || !arrival.text.trim()) return
   formsWoken(host, space)
-  person ??= await host.phonedIn(arrival.from)
-  let response = await host.ask(space.eid)('/operator/signup', {
-    say: arrival.text,
-    request: {
-      channel: 'signup',
-      address: arrival.from,
-      reply_to: arrival.to,
-      via: arrival.via,
-    },
-    options: { id: requestId(space.eid, `${arrival.via}:${arrival.id}`) },
-  }, { 'x-yak-person': person })
-  if (!response.ok) {
-    throw new Error('Operator sign-up intake failed: ' + await response.text())
-  }
-  await response.body?.cancel()
-  return response.status == 202
+  let person = sender ?? await host.phonedIn(arrival.from)
+  let { role } = await reachOf(host.directory, space, person)
+  await host.textedOperator(space, person, arrival, { guest: !writes(role) })
 }
 
 /** Keep the line's opt-out where queued Operator answers can see it. */
@@ -296,26 +322,25 @@ export let controlText = async (
  * from a number that said STOP reaches a model; a group text is the group's
  * conversation (`group`, @yaks/operator/operator-text-arrivals `textedOperator`); someone who
  * writes in the space writes in their own conversation with its Operator,
- * which has their reach (`own`). A stranger signs up, with only the form
- * tools, where the line `signs` people up: its campaign or verification
- * stands and the space holds a form. On a line connected from someone's own
- * account, whose senders are known only by a number scoped to it (`scoped`,
- * @yaks/phone/number-door `lineSender`) and may be its owner, a stranger's text is
- * told to the space's owners (`told`). Anyone else, a viewer or a stranger,
- * is answered by the space's guest helper in their own conversation, with
- * only their permissions (`guest`, @yaks/operator/operator-telling `outside`), the sign-up tools
- * beside it where the space holds a form (@yaks/operator/operator-runtime `roster`).
+ * which has their reach (`own`). Anyone else, a viewer or a stranger, is
+ * answered by the space's guest helper in their own conversation, with only
+ * their permissions (`guest`, @yaks/operator/operator-telling `outside`), told of the space's
+ * forms and what they sent through them ({@link formsTold}). On a line
+ * connected from someone's own account, whose senders are known only by a
+ * number scoped to it (`scoped`, @yaks/phone/number-door `lineSender`) and may
+ * be its owner, a stranger is answered only where the space holds a form for
+ * them (`takes`); else their text is told to the space's owners (`told`).
  */
 export let textRoute = (
   word: string | null,
   stopped: boolean,
   role: Role | null,
-  { group = false, signs = false, scoped = false }: {
+  { group = false, takes = false, scoped = false }: {
     group?: boolean
-    signs?: boolean
+    takes?: boolean
     scoped?: boolean
   } = {},
-): 'control' | 'quiet' | 'group' | 'own' | 'signup' | 'told' | 'guest' =>
+): 'control' | 'quiet' | 'group' | 'own' | 'told' | 'guest' =>
   word
     ? 'control'
     : stopped
@@ -324,24 +349,18 @@ export let textRoute = (
     ? 'group'
     : writes(role)
     ? 'own'
-    : role
-    ? 'guest'
-    : signs
-    ? 'signup'
-    : scoped
+    : !role && scoped && !takes
     ? 'told'
     : 'guest'
 
 /** A text to a space's own number or inbound line, sent where `textRoute`
  * says. `sender` is a connected line's scoped sender (@yaks/phone/number-door
- * `lineSender`), and a `personal` number one approved only for texts to people
- * who know it (@yaks/phone/resale `many`), which signs nobody up. */
+ * `lineSender`). */
 export let spaceArrived = async (
   host: SignupHost,
   space: Space,
   arrival: Came,
   sender?: string,
-  { personal = false }: { personal?: boolean } = {},
 ): Promise<void> => {
   let word = formKeyword(arrival.text)
   let { stopped } = await controlText(host, space, arrival, sender)
@@ -352,11 +371,11 @@ export let spaceArrived = async (
     ? await reachOf(host.directory, space, person)
     : { role: null }
   let group = !!arrival.group?.length
-  let signs = !!person && !role && !group && !personal &&
+  let takes = sender != null && !!person && !role && !group &&
     (await formApps(host, space)).length > 0
   let route = textRoute(word, stopped, role, {
     group,
-    signs,
+    takes,
     scoped: sender != null,
   })
   if (route == 'quiet') return
@@ -364,12 +383,7 @@ export let spaceArrived = async (
     return await controlReply(host, space, arrival, word as Keyword)
   }
   if (route == 'told') return await ownersTold(host, space, arrival)
-  if (route == 'signup') {
-    if (await signupArrived(host, space, arrival, person)) {
-      await host.counted(space, costOf(arrival.text))
-    }
-    return
-  }
+  if (route == 'guest') formsWoken(host, space)
   await host.textedOperator(space, person, arrival, { guest: route != 'own' })
 }
 

@@ -12,6 +12,7 @@
     "./text": "./text.ts",
     "./routes": "./routes.ts",
     "./signup": "./signup.ts",
+    "./worded": "./worded.ts",
     "./feed": "./feed.ts",
     "./store-doors": "./store-doors.ts"
   },

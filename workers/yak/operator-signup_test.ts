@@ -11,7 +11,7 @@ import { unwatched } from '../../packages/operator/testing-kernel.ts'
 import { operatorDoors } from './operator-host.ts'
 import { textControl, textStopped } from '@yaks/phone/opt-out'
 import { textRoute } from '@yaks/operator/operator-signup'
-import { signupArrived, signupTools, spaceArrived } from './operator-signup.ts'
+import { appTexted, formTools, spaceArrived } from './operator-signup.ts'
 import { drain } from '@yaks/operator/operator-drain'
 import { receive } from '@yaks/operator/operator-receive'
 import { rootOf } from '@yaks/operator/operator-root'
@@ -63,7 +63,7 @@ let board = (await dir.app(space, 'bulletin'))!
 await declared(env, space, app)
 await declared(env, space, board)
 let store = operatorMemory()
-let seen: ModelRequest[] = [], replies: string[] = [], texts: string[] = []
+let seen: ModelRequest[] = [], texts: string[] = []
 let script: Item[][] | undefined
 let operator = operating(store, env, {
   directory: () => dir,
@@ -84,10 +84,6 @@ let operator = operating(store, env, {
   }),
 })
 handleChannels(operator, env, {
-  signup: (_, answer) => {
-    replies.push(answer.text)
-    return Promise.resolve({})
-  },
   text: (request, answer) => {
     texts.push(`${request.address}: ${answer.text}`)
     return Promise.resolve({})
@@ -122,8 +118,8 @@ let arrival = (from: string, text = 'KIDS'): Arrival & { via: string } => ({
   via: 'voipms',
 })
 let first = arrival('+12695550142')
-let accepted = await signupArrived(env, space, first)
-let redelivered = await signupArrived(env, space, first)
+await spaceArrived(env, space, first)
+await spaceArrived(env, space, first)
 await drain(store)
 await spaceArrived(env, space, arrival('+12695550143'))
 await drain(store)
@@ -136,11 +132,10 @@ let asked = (person: string) =>
   requests.filter((b) =>
     (b.operator_item as { person: string }).person == person
   )
-let tools = (i: number) => seen[i].tools.map((t) => t.name).sort()
 let offered = (i: number) => callable(seen[i])
-let FORMS = signupTools(env, space, '', '').map((t) => t.name).sort()
+let FORMS = formTools(env, space, '', '').map((t) => t.name).sort()
 
-test('a text to a space is answered by keyword, kept quiet after STOP, and otherwise is a writer’s own, a sign-up, or the guest helper’s', () => {
+test('a text to a space is answered by keyword, kept quiet after STOP, and otherwise is a writer’s own or the guest helper’s', () => {
   let route = (
     word: string | null,
     stopped: boolean,
@@ -149,13 +144,13 @@ test('a text to a space is answered by keyword, kept quiet after STOP, and other
   ) => textRoute(word, stopped, role, line)
   equal([
     route('help', true, 'owner'),
-    route('stop', false, null, { signs: true }),
+    route('stop', false, null),
     route(null, true, 'owner'),
     route(null, false, 'owner', { group: true }),
-    route(null, false, null, { group: true, signs: true }),
+    route(null, false, null, { group: true }),
     route(null, false, 'editor'),
-    route(null, false, 'viewer', { signs: true, scoped: true }),
-    route(null, false, null, { signs: true, scoped: true }),
+    route(null, false, 'viewer', { scoped: true }),
+    route(null, false, null, { takes: true, scoped: true }),
     route(null, false, null, { scoped: true }),
     route(null, false, null),
   ], [
@@ -166,30 +161,36 @@ test('a text to a space is answered by keyword, kept quiet after STOP, and other
     'group',
     'own',
     'guest',
-    'signup',
+    'guest',
     'told',
     'guest',
   ])
 })
 
-test('a text from someone with no seat in the space runs as them, with only form tools', async () => {
-  equal([accepted, redelivered], [true, false])
-  let held = [...FORMS, 'tool_call']
-  equal([tools(0), tools(1)], [held, held])
+test('a text from someone with no seat in the space runs as them, in their own conversation, with a guest’s tools', async () => {
+  for (let i of [0, 1]) {
+    for (let name of FORMS) ok(offered(i).includes(name))
+    for (let name of ['graph_apply', 'unrelated', 'text_send']) {
+      ok(!offered(i).includes(name))
+    }
+  }
   equal([asked(stranger).length, asked(walkIn).length], [1, 1])
-  equal(replies, ['Which form would you like?', 'Which form would you like?'])
+  equal(memberTexts.slice(0, 2), [
+    '+12695550142: Which form would you like?',
+    '+12695550143: Which form would you like?',
+  ])
   ok(!JSON.stringify(seen.slice(0, 2)).includes('Private member tool'))
-  equal((await store.g.get([rootOf(spaceId, walkIn)]))[0], undefined)
+  ok((await store.g.get([rootOf(spaceId, walkIn)]))[0]?.works_for)
 })
 
 test("a member's text to the space's number is theirs to their own Operator, with their own tools", async () => {
   equal(memberTurns, 3)
   ok(offered(2).includes('graph_query'))
   ok(offered(2).includes('unrelated'))
-  ok(!tools(2).some((t) => t.startsWith('signup_')))
+  ok(!offered(2).some((t) => FORMS.includes(t)))
   equal(asked(member).length, 1)
   ok((await store.g.get([rootOf(spaceId, member)]))[0]?.works_for)
-  equal(memberTexts, ['+12695550100: Which form would you like?'])
+  equal(memberTexts.slice(2), ['+12695550100: Which form would you like?'])
 })
 
 let control = async (text: string) => {
@@ -212,7 +213,7 @@ let stopped = await control('STOP')
 let after = await control('KIDS')
 let helped = await control('HELP')
 let started = await control('START')
-let keyword = await signupArrived(env, space, arrival(first.from, 'HELP'))
+await appTexted(env, space, arrival(first.from, 'HELP'))
 test('STOP persists until START, and carrier keywords never start a model turn', () => {
   equal([stopped.stopped, after.stopped, helped.stopped, started.stopped], [
     true,
@@ -220,7 +221,6 @@ test('STOP persists until START, and carrier keywords never start a model turn',
     true,
     false,
   ])
-  equal(keyword, false)
   equal(memberTurns, 3)
 })
 
@@ -251,7 +251,7 @@ await store.g.apply([
 await drain(store)
 let [suppressed] = await store.g.get([pending])
 test('STOP suppresses a queued sign-up answer before the carrier is called', () => {
-  equal(replies.length, 2)
+  equal(memberTexts.length, 3)
   ok(suppressed.bounced)
   equal(suppressed.delivered, undefined)
 })
@@ -307,8 +307,16 @@ env.STORE = {
     return {
       fetch: async (req: Request) => {
         if (new URL(req.url).pathname != '/signup') return await door.fetch(req)
-        registrations.push(await req.json())
-        return Response.json([{ title: 'Sunday school' }])
+        let asked = await req.json()
+        registrations.push(asked)
+        return Response.json(
+          asked.op == 'read'
+            ? {
+              forms: [{ form: 'school', title: 'Sunday school' }],
+              entries: [],
+            }
+            : { entry: 'e', state: 'sent' },
+        )
       },
     }
   },
@@ -322,7 +330,7 @@ let call = (name: string, args: unknown): Item[] => [{
 }]
 script = [
   call('graph_query', { q: '.doc' }),
-  call('signup_forms', {}),
+  call('form_entry', { app: 'notices', form: 'school', answers: {} }),
   [{
     kind: 'assistant',
     text: 'Sunday service is at ten. You can sign up for Sunday school.',
@@ -340,12 +348,14 @@ test("a viewer's text reads only their reach and offers sign-up without writer t
   ok(transcript.includes('Sunday school'))
   ok(!transcript.includes('Private Operator memory'))
   ok(!transcript.includes('hidden (editor)'))
-  for (let name of FORMS) ok(tools(3).includes(name))
+  for (let name of FORMS) ok(offered(3).includes(name))
   for (let name of ['graph_apply', 'unrelated', 'text_send', 'memory_recall']) {
     ok(!offered(3).includes(name))
   }
-  equal(registrations[0].person, viewer)
-  equal(registrations[0].phone, '+12695550144')
+  for (let asked of registrations.filter((r) => r.person == viewer)) {
+    equal(asked.phone, '+12695550144')
+  }
+  ok(registrations.some((r) => r.op == 'write' && r.person == viewer))
   ok(viewerRoot?.works_for)
   equal(
     viewerText,
@@ -366,8 +376,6 @@ await spaceArrived(
   env,
   space,
   arrival('+12695550145', 'When is the service?'),
-  undefined,
-  { personal: true },
 )
 await drain(store)
 let resident = (await dir.phoned('+12695550145'))!
@@ -392,7 +400,7 @@ test("a stranger's text to the space's own number is answered by its guest helpe
   let read = JSON.stringify(seen[7])
   ok(read.includes('Choir practice Thursday at seven'))
   ok(!read.includes('Sunday service at ten'))
-  for (let name of ['escalate', ...FORMS]) ok(tools(6).includes(name))
+  for (let name of ['escalate', ...FORMS]) ok(offered(6).includes(name))
   for (let name of ['graph_apply', 'unrelated', 'text_send', 'memory_recall']) {
     ok(!offered(6).includes(name))
   }
@@ -468,7 +476,6 @@ await dir.apply({
 let calledIn = async (id: string, attested: boolean) => {
   let from = seen.length, had = registrations.length
   script = [
-    call('signup_forms', {}),
     [{ kind: 'assistant', text: 'There is a form for that.' }],
   ]
   await receive(store, {
@@ -484,7 +491,7 @@ let calledIn = async (id: string, attested: boolean) => {
   await drain(store)
   return {
     told: JSON.stringify(seen[from]),
-    tools: tools(from),
+    tools: offered(from),
     as: registrations.slice(had).map((r) => r.person),
   }
 }
@@ -496,6 +503,7 @@ let shownLater = await calledIn('call-3', false)
 test("a stranger's call is offered the space's forms, and one the carriers did not vouch for opens no earlier answers", () => {
   for (let one of [vouchedCall, shownCall]) {
     ok(one.told.includes('it has a form people can fill in'))
+    ok(one.told.includes('Sunday school'))
     for (let name of FORMS) ok(one.tools.includes(name))
   }
   ok(vouchedCall.as.length > 0 && shownCall.as.length > 0)

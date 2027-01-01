@@ -54,26 +54,6 @@ export type Approval = {
 }
 
 /**
- * Whether a number texts many people, or has asked carriers to: its 10DLC
- * campaign is registered, or its toll-free verification filed. Such a number
- * is a space's public line, where a stranger's text signs them up with the
- * Operator when the space holds a form; any other texts only people who know
- * it, a personal line, which signs nobody up. Elsewhere the space's guest
- * helper answers a stranger's text.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * import { many } from '@yaks/phone/resale'
- * equal(many({ campaign: null, verification: null }), false)
- * equal(many({ campaign: 'CX1', verification: null }), true)
- * equal(many({ campaign: null, verification: 'tfv-1' }), true)
- * ```
- */
-export let many = (
-  line: { campaign: string | null; verification: string | null },
-): boolean => !!line.campaign || !!line.verification
-
-/**
  * What a number is approved for, as its line says and, for texts to many,
  * as its 10DLC campaign or its toll-free verification (`verified`) stands:
  * calls, texts to people who texted it first or know it, and texts to many

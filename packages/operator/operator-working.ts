@@ -21,7 +21,6 @@ export type Working = {
   administrative?: boolean
   channel?: string
   confirm?: string
-  signup?: string
   record_app?: string
   content_app?: string
   proposal_review?: string
@@ -46,7 +45,6 @@ export type Ask = Asker & { space: string }
 
 const AUTHORITY = ['channel', 'confirm', 'administrative'] as const
 const SCOPE = [
-  'signup',
   'record_app',
   'content_app',
   'proposal_review',

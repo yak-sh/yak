@@ -34,9 +34,52 @@ export let formRules = (
   name: '@yaks/forms',
   admission: () => true,
   hooks: {
-    rules: hook(['registration', 'completed'], (bundles, tx) => {
+    rules: hook(['registration', 'completed', 'cancelled'], (bundles, tx) => {
       let rows = composed(bundles), counts = new Map<string, number>()
       let out = [...bundles]
+      // A finished sign-up that is changed or withdrawn changes what it
+      // shares: what its sender no longer shares is no longer read.
+      let reshare = (row: Bundle) =>
+        after(tx.get([row.entity.eid]), ([before]) => {
+          if (!before?.completed || !before.registration) return
+          let registration = {
+            ...comp(before, 'registration'),
+            ...comp(row, 'registration'),
+          }
+          let id = String(registration.form)
+          let gone = row.cancelled === undefined
+            ? before.cancelled
+            : row.cancelled
+          return after(
+            tx.get([id, share(row.entity.eid)]),
+            (rows) => {
+              let source = rows.find((b) => b.entity.eid == id)
+              let held = rows.find((b) => b.shared)
+              if (!source?.form) return
+              return after(tx.read(line`.question.form=${id}`), (questions) => {
+                let told = gone ? undefined : shared(
+                  {
+                    form: comp(source, 'form'),
+                    questions: questions as unknown as Form['questions'],
+                  },
+                  registration.answers as Answers ?? {},
+                )
+                if (!told && !held) return
+                out.push({
+                  entity: { eid: share(row.entity.eid) },
+                  shared: told
+                    ? {
+                      form: id,
+                      registration: row.entity.eid,
+                      answers: told,
+                      at: registration.at ?? new Date(now()).toISOString(),
+                    }
+                    : null,
+                })
+              })
+            },
+          )
+        })
       let complete = (row: Bundle) =>
         after(tx.get([row.entity.eid]), ([before]) => {
           if (before?.completed) return
@@ -122,7 +165,18 @@ export let formRules = (
           undefined,
           (_, row) => complete(row),
         ),
-        () => out,
+        () =>
+          after(
+            each<Bundle, void>(
+              rows.filter((b) =>
+                b.cancelled !== undefined ||
+                comp(b, 'registration').answers !== undefined
+              ),
+              undefined,
+              (_, row) => reshare(row),
+            ),
+            () => out,
+          ),
       )
     }),
   },

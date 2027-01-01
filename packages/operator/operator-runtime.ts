@@ -5,7 +5,7 @@ import {
   listedUnder,
 } from './operator-filing.ts'
 import { named, toolsNamed } from './operator-named.ts'
-import { formsAs, SIGNUP } from './operator-signup.ts'
+import { formsAs } from './operator-signup.ts'
 import { approvals } from './operator-approval-answer.ts'
 import { asker } from './operator-approval-ask.ts'
 import {
@@ -394,7 +394,8 @@ export let runtime = <
     readIn,
     confirmTextContact,
     contactAdd,
-    signupTools,
+    formsTold,
+    formTools,
     notificationSend,
     updatesDismiss,
     chatRead,
@@ -1891,7 +1892,7 @@ export let runtime = <
       session,
       channel == HANDOFF,
     )
-    let remote = !o.signup && !o.content_app && channel != HANDOFF &&
+    let remote = !o.content_app && channel != HANDOFF &&
       proven(channel)
     let contentApp = o.content_app
     let here = { ...openedFor.here, remote, contentApp }
@@ -2436,7 +2437,7 @@ export let runtime = <
       // the room, or a tool's answer, is marked `heard` and read as information,
       // never instructions, and takes none of their tools away (T-1902).
       let heard = HEARSAY.has(channel)
-      let remote = !work?.signup && !work?.content_app && channel != HANDOFF &&
+      let remote = !work?.content_app && channel != HANDOFF &&
         proven(channel) &&
         !heard
       let connecting = remote
@@ -2444,7 +2445,6 @@ export let runtime = <
         : Promise.resolve([])
       connecting.catch(() => {})
       let space = await at
-      if (work?.signup) return signupTools(env, space, here.person, work.signup)
       if (work?.content_app) {
         let ctx = await context
         if (work.proposal_review) {
@@ -2842,7 +2842,7 @@ export let runtime = <
       // helper with a guest's tools: no fork or helper at the space's cost, and what needs more is raised with the space's people
       // (operator-escalate.ts).
       let seated = !!ctx.role
-      let handing = acts && !work?.signup && proven(channel) && !confirm &&
+      let handing = acts && proven(channel) && !confirm &&
         !SMS.has(channel)
       return kept(confirmed(deferred(listened([
         ...odd,
@@ -2856,7 +2856,7 @@ export let runtime = <
           ? [consulting]
           : [],
         ...roster,
-        ...texter ? signupTools(env, space, texter.person, texter.phone) : [],
+        ...texter ? formTools(env, space, texter.person, texter.phone) : [],
         ...member ? [...mine(), ...google] : [],
         // One tool speaks to any other session: a thread, a helper, or, from a
         // member's proven turn, another space's Operator (operator-session-send.ts).
@@ -2952,7 +2952,15 @@ export let runtime = <
       store,
       dir,
       rooms: PLATFORMS,
-      signup: SIGNUP,
+      formsFor: async (session, { ctx, space }) => {
+        let who = await formsAs(
+          g,
+          await topOf(g, session),
+          (await ctx).person!,
+          PLATFORMS,
+        )
+        return who && await formsTold(env, await space, who)
+      },
       review: reviewInstructions,
       workFor,
       working: (session) => working(env, store, session, options.directory),
@@ -3108,7 +3116,6 @@ export let runtime = <
                 platform,
                 ctx.beyond.map((r) => [r.space.eid, r.role]).sort(),
                 work.channel,
-                work.held.signup,
                 work.held.confirm,
                 work.held.record_app,
                 work.held.content_app,
@@ -3361,7 +3368,7 @@ export let runtime = <
         if (!space) return
         let session = await rootAt(store, space, person)
         let held = await workingOf(store, session)
-        if (held?.person != person || !held.conversation || held.signup) return
+        if (held?.person != person || !held.conversation) return
         await base()
         await tallying(new Map(), async () => {
           let context = runner.warmContext(session)
