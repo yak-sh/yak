@@ -29,7 +29,6 @@
 import { tally } from '@yaks/fp'
 import type { Finding } from '@yaks/tools'
 import { drift } from './archetype.ts'
-import { aside } from './aside.ts'
 import { located } from './measure.ts'
 import type { Driver } from '@yaks/sql'
 
@@ -96,17 +95,8 @@ let asking = async (
 ): Promise<Finding[]> => {
   let file = located(driver)
   if (!file) return look(driver, asked)
-  let found = await aside<Finding[]>(
-    () =>
-      new Worker(new URL('./check_worker.ts', import.meta.url), {
-        type: 'module',
-      }),
-    { file, asked },
-    signal,
-  )
-  // A check that was stopped has no verdict, and must not read as a clean one.
-  if (!found) throw signal!.reason
-  return found
+  let { checkFile } = await import('#check-thread')
+  return checkFile(file, asked, signal)
 }
 
 /** The adapter's diagnostics, over the database its connection holds. */

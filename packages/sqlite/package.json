@@ -35,6 +35,10 @@
     "./testing": "./testing.ts"
   },
   "imports": {
+    "#check-thread": {
+      "workerd": "./check-thread-worker.ts",
+      "default": "./check-thread.ts"
+    },
     "#platform": {
       "bun": "@yaks/bun/sqlite",
       "deno": "./ffi/engine.ts",

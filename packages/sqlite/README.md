@@ -1148,9 +1148,11 @@ cap inspection at 160 tables. The tools declared by `sqliteDoc` check foreign
 keys, SQLite integrity, and archetype pointers;
 `runs({ storage: storage(sql, vocab) }, { sample })` implements them on the
 application's database. They read all of it, so a file is checked in a Worker
-over a read-only connection of its own (./check_worker.ts) and the caller's
-thread never waits on it; a database in memory is checked where it is. They
-report findings without repairing data.
+over a read-only connection of its own (./check_worker.ts), without blocking the
+caller's thread. Each process keeps at most one idle check thread for reuse;
+concurrent checks use separate threads so stopping one does not stop another. A
+database in memory is checked where it is. The checks report findings without
+repairing data.
 
 ```ts
 import { open } from '@yaks/sqlite/db'

@@ -1,24 +1,22 @@
-/// <reference no-default-lib="true" />
-/// <reference lib="deno.worker" />
-// The thread a file is checked on (./check.ts): a read-only connection of its
-// own, the check, and the answer, once.
+// The thread a file is checked on (./check.ts). It opens a read-only
+// connection for each check and closes it before answering.
+import { parentPort } from 'node:worker_threads'
 import type { Finding } from '@yaks/tools'
 import type { Said } from './aside.ts'
 import { type Asked, look } from './check.ts'
-import { open } from './db.ts'
+import { open } from './read-db.ts'
 
-self.onmessage = ({ data: { file, asked } }: MessageEvent<
-  { file: string; asked: Asked }
->) => {
-  let tell = (said: Said<Finding[]>) => self.postMessage(said)
+parentPort!.on('message', ({ file, asked }: { file: string; asked: Asked }) => {
+  let said: Said<Finding[]>
   try {
-    let db = open(file, { readOnly: true })
+    let db = open(file)
     try {
-      tell({ value: look(db, asked) })
+      said = { value: look(db, asked) }
     } finally {
       db.close()
     }
   } catch (e) {
-    tell({ error: e instanceof Error ? e.stack ?? e.message : String(e) })
+    said = { error: e instanceof Error ? e.stack ?? e.message : String(e) }
   }
-}
+  parentPort!.postMessage(said)
+})
