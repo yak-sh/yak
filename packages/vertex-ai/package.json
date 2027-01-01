@@ -5,6 +5,7 @@
   "exports": {
     ".": "./mod.ts",
     "./auth": "./auth.ts",
+    "./billing": "./billing.ts",
     "./provider": "./provider.ts"
   },
   "license": "Apache-2.0",

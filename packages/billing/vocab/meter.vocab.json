@@ -271,6 +271,50 @@
         }
       }
     },
+    "credit_reading": {
+      "$id": "urn:uuid:a8230b7d-3fc7-4074-a42a-8d60ac2ff1fd",
+      "component": true,
+      "type": "object",
+      "identity": [
+        "provider"
+      ],
+      "required": [
+        "provider"
+      ],
+      "description": "What a provider's own billing says its credit grant has paid, as last read from it: one row for each provider, written over by each reading. What is left and when it runs out are computed from the grant.",
+      "properties": {
+        "provider": {
+          "$id": "urn:uuid:de43b68b-3a87-41ee-aa21-723fde96f413",
+          "type": "string",
+          "description": "the provider, as the grant names it (provider-credits.ts `billed`): google-cloud"
+        },
+        "through": {
+          "$id": "urn:uuid:d139f7bd-3855-4308-a2b3-290864195d8b",
+          "type": "string",
+          "format": "date",
+          "description": "the last UTC day the provider's billing held, which may still have been filling"
+        },
+        "used": {
+          "$id": "urn:uuid:4d3a06cf-be0b-453a-9162-1f53d9bf32d4",
+          "type": "number",
+          "description": "dollars of the grant used through that day"
+        },
+        "rate": {
+          "$id": "urn:uuid:ed2e15a9-c912-434d-a3c4-6d53893d9a68",
+          "type": "number",
+          "description": "dollars of the grant used a day, over the two weeks before it"
+        },
+        "services": {
+          "$id": "urn:uuid:71584b64-993b-48e9-bf4a-10ab719f5d1b",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "each service's cost through that day, `{name, dollars}`, the most first; discounts are not taken off"
+        }
+      },
+      "$comment": "@yaks/admin/credit-watch writes it; the admin's Spending page reads it"
+    },
     "account_alert": {
       "$id": "urn:uuid:23329b0c-60f1-4172-9444-2d5c485b0e21",
       "component": true,

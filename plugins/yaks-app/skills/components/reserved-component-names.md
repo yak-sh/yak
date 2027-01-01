@@ -30,33 +30,34 @@ The complete list of reserved names:
     connection_gone connection_hold_lapse connection_holds
     connection_limited connection_linked connection_owner_gone
     connection_sealed contains content conversation cost counted created
-    credential_purge credential_purged decided decision decision_ask
-    delegates delete_upload deliver delivered demo deploy desk_aside
-    desk_sidebar desk_sidecar desk_skin directions directory_indexed
-    directory_order dismissed_suggestions dispatch dns_applied doc
-    document_extract document_page document_text domain_choice
-    domain_courtesy domain_credit_used domain_dns_busy domain_dns_change
-    domain_order domain_refunded domain_refused domain_registered
-    domain_renewal domain_renewal_failing domain_renewal_paid
-    domain_renewal_refused domain_renewals_due domain_transfer
-    domain_transfer_answer domain_unplaced domain_zone donation_loan done
-    draft draft_rows draft_writer drops durable_retirement edge effect
-    effect_hour email embed_texts entity entry erasure error event exception
-    execution exit face face_copy face_embed_request face_embed_work
-    face_embedded face_group face_import face_index_batch face_index_expand
-    face_index_request face_index_work face_merged face_name_request
-    face_name_suggestion face_note face_recognition face_rejection
-    face_review face_scan_request face_scan_work faces_set_aside failed
-    favorite featured fee feed feedback feedback_page fetch file
-    file_retirement filed files_extra finding finish_phone_release fired
-    forget_replays form form_guest form_held form_mail form_phone form_post
-    former forms free_ai_budget free_spaces friend_invite fund fund_receipt
-    fundraiser_confirmed fundraiser_offer fundraiser_page
-    fundraiser_published fundraiser_purchase fundraiser_released
-    fundraiser_revision gallery geocode gift git_retirement gitobj
-    gmail_cursor gmail_mailbox gmail_outbox gmail_poll grant grants_listed
-    handoff_spent heard heard_turn hearing held history_pruned holds home
-    hook hostname identified image inference install installed integration
+    credential_purge credential_purged credit_reading decided decision
+    decision_ask delegates delete_upload deliver delivered demo deploy
+    desk_aside desk_sidebar desk_sidecar desk_skin directions
+    directory_indexed directory_order dismissed_suggestions dispatch
+    dns_applied doc document_extract document_page document_text
+    domain_choice domain_courtesy domain_credit_used domain_dns_busy
+    domain_dns_change domain_order domain_refunded domain_refused
+    domain_registered domain_renewal domain_renewal_failing
+    domain_renewal_paid domain_renewal_refused domain_renewals_due
+    domain_transfer domain_transfer_answer domain_unplaced domain_zone
+    donation_loan done draft draft_rows draft_writer drops
+    durable_retirement edge effect effect_hour email embed_texts entity
+    entry erasure error event exception execution exit face face_copy
+    face_embed_request face_embed_work face_embedded face_group face_import
+    face_index_batch face_index_expand face_index_request face_index_work
+    face_merged face_name_request face_name_suggestion face_note
+    face_recognition face_rejection face_review face_scan_request
+    face_scan_work faces_set_aside failed favorite featured fee feed
+    feedback feedback_page fetch file file_retirement filed files_extra
+    finding finish_phone_release fired forget_replays form form_guest
+    form_held form_mail form_phone form_post former forms free_ai_budget
+    free_spaces friend_invite fund fund_receipt fundraiser_confirmed
+    fundraiser_offer fundraiser_page fundraiser_published
+    fundraiser_purchase fundraiser_released fundraiser_revision gallery
+    geocode gift git_retirement gitobj gmail_cursor gmail_mailbox
+    gmail_outbox gmail_poll grant grants_listed handoff_spent heard
+    heard_turn hearing held history_pruned holds home hook hostname
+    identified image inference install installed integration
     integration_install interrupted invite invite_link invite_used inviting
     invoice_attempt issue_plan_invoice keep_domain_zones keep_toolkit
     keep_trials key keyword_replies knock last_deploy lease lent lent_turn

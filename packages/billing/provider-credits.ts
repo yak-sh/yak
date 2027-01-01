@@ -7,6 +7,16 @@ export type SubscriptionCredits = {
   tier: string
 }
 
+/** What a provider's billing says its grant has paid, as the directory keeps
+ * it (`credit_reading`). */
+export type CreditReading = {
+  provider: string
+  through: string
+  used: number
+  rate: number
+  services?: { name: string; dollars: number }[]
+}
+
 export type CreditPool = {
   name: string
   unit: 'credits' | 'dollars'
@@ -21,6 +31,11 @@ export type CreditPool = {
   /** a new grant of the same amount starts each month, on the day it ends */
   renews?: true
   subscription?: SubscriptionCredits
+  /** the provider whose `credit_reading` is this grant's balance */
+  billed?: string
+  /** dollars used a day lately, where the provider's billing says */
+  rate?: number
+  services?: CreditReading['services']
 }
 
 /** Platform provider grants in spending order where pools can cover the same
@@ -112,12 +127,42 @@ export let creditPools = (
     unit: 'dollars',
     amount: 25_000,
     sources: ['vertex-ai', 'google'],
+    billed: 'google-cloud',
     issuedOn: '2026-11-17',
     ends: '2028-11-17',
     left: 24_868.92,
     readOn: '2026-11-30',
   },
 ]
+
+/** A grant with the balance its provider's billing gives, or as it was where
+ * none has been read.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { billedPool, type CreditPool } from '@yaks/billing/provider-credits'
+ * let pool: CreditPool = {
+ *   name: 'Cloud', unit: 'dollars', amount: 100, billed: 'cloud',
+ * }
+ * let reading = { provider: 'cloud', through: '2026-12-25', used: 30, rate: 2 }
+ * equal(billedPool(pool, [reading]).left, 70)
+ * equal(billedPool(pool, []), pool)
+ * ```
+ */
+export let billedPool = (
+  pool: CreditPool,
+  readings: CreditReading[],
+): CreditPool => {
+  let read = readings.find((r) => r.provider == pool.billed)
+  if (!read || pool.amount == null) return pool
+  return {
+    ...pool,
+    left: Math.max(0, pool.amount - read.used),
+    readOn: read.through,
+    rate: read.rate,
+    services: read.services,
+  }
+}
 
 /** Why ElevenLabs refused to read the subscription, in its own words where
  * its answer has them: `{detail: {status, message}}`, or `detail` as text.
@@ -260,6 +305,7 @@ export let creditRate = (
   today: string,
 ): number | undefined => {
   let { amount, issuedOn, left, readOn, subscription } = pool
+  if (pool.rate != null) return pool.rate
   if (amount == null || !issuedOn) return undefined
   let daily = (used: number, read: string) => {
     let days = (Date.parse(read) - Date.parse(issuedOn)) / 86_400_000
@@ -267,6 +313,45 @@ export let creditRate = (
   }
   if (left != null && readOn) return daily(amount - left, readOn)
   if (subscription?.limit == amount) return daily(subscription.used, today)
+}
+
+/** The day a grant runs out at its present rate, where that is before it ends.
+ * A monthly grant is meant to be used up, so it never does.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { type CreditPool, runsOut } from '@yaks/billing/provider-credits'
+ * let pool: CreditPool = {
+ *   name: 'Cloud', unit: 'dollars', amount: 100, ends: '2027-02-01',
+ *   left: 70, readOn: '2026-12-25', rate: 7,
+ * }
+ * equal(runsOut(pool, '2026-12-27'), '2027-01-04')
+ * equal(runsOut({ ...pool, rate: 1 }, '2026-12-27'), undefined)
+ * ```
+ */
+export let runsOut = (pool: CreditPool, today: string): string | undefined => {
+  let { left, subscription, readOn, ends, renews } = pool
+  let rate = creditRate(pool, today)
+  let rest = left ?? subscription?.left
+  if (renews || !ends || !rate || rest == null) return undefined
+  let days = Math.floor(rest / rate)
+  // A date past what `Date` holds is no risk.
+  if (days > 36_500) return undefined
+  let out = new Date(Date.parse(readOn ?? today) + days * 86_400_000)
+    .toISOString().slice(0, 10)
+  return out < ends.slice(0, 10) ? out : undefined
+}
+
+/** What a reader is told of a grant that runs out early. */
+export let shortfall = (
+  pool: CreditPool,
+  today: string,
+): string | undefined => {
+  let out = runsOut(pool, today)
+  return out &&
+    `At the present rate this runs out on ${out}, before it ends on ${
+      pool.ends!.slice(0, 10)
+    }.`
 }
 
 /** The readout for a pool, using the dashboard date for the live reading. */
@@ -302,7 +387,15 @@ export let creditFacts = (
     'Average spend per day',
     unit == 'credits' ? credits(rate) : money(rate),
   ])
-  if (readOn) balance.push(['Balance read on', readOn])
+  if (readOn) {
+    balance.push([
+      pool.rate == null ? 'Balance read on' : 'Billed through',
+      readOn,
+    ])
+  }
+  for (let { name, dollars } of pool.services ?? []) {
+    balance.push([`${name} cost`, money(dollars)])
+  }
   return [
     [
       'Grant',

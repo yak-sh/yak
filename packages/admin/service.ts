@@ -1,6 +1,6 @@
-// The box's watch over yaks.app, as one service with two looks: the deploy
-// catch-up each minute, and the usage watch (usage.ts). One process
-// takes it, under the `@yaks/admin` lease.
+// The box's watch over yaks.app, as one service with three looks: the deploy
+// catch-up each minute, the usage watch (usage.ts), and the credit watch each
+// day (credit-watch.ts). One process takes it, under the `@yaks/admin` lease.
 //
 // The deploy catch-up (catchup.ts decides; this looks and acts) reads
 // main's head from origin; once that head is late, it reads what
@@ -46,6 +46,12 @@ import {
   versions,
 } from './push.ts'
 import { making } from './make.ts'
+import {
+  type CreditDoors,
+  creditDoors,
+  type CreditOptions,
+  lookCredits,
+} from './credit-watch.ts'
 import { destinations, type Release, RELEASED } from './released.ts'
 import {
   blobs,
@@ -162,6 +168,8 @@ export type Options = {
   analytics?: string
   /** the Cloudflare account the usage watch reads */
   account?: string
+  /** the provider billing the credit watch reads each day */
+  credits?: CreditOptions
   /** the owner's addresses: the first is sent a copy of every support answer
    * (./support-copy.ts), as @yaks/mail's `bcc` is sent every letter */
   copy?: string[]
@@ -839,6 +847,7 @@ export let service = async (
   signal: AbortSignal = AbortSignal.abort(),
   doors: Doors = box(options, signal, host),
   usage: Usage = analytics(options, host.observed),
+  credits: CreditDoors | undefined = creditDoors(host, options.credits),
 ): Promise<void> => {
   let report: Report = async (error, context) => {
     try {
@@ -854,6 +863,13 @@ export let service = async (
     catchUp(host.graph, options, signal, doors, report),
     watch(usage?.hour, hourly(checks), signal, doors, report),
     watch(usage?.burst, rapid(checks.activity), signal, doors, report),
+    watch(
+      credits,
+      daily(host.graph, doors, options.credits?.project),
+      signal,
+      doors,
+      report,
+    ),
   ])
 }
 
@@ -1113,26 +1129,40 @@ let lookBurst = async (
   }
 }
 
-type Schedule = {
+type Schedule<Read = ReadUsage> = {
+  duty: string
   since: (now: number) => number
   every: number
-  look: (usage: ReadUsage, report: Report, since: number) => Promise<unknown>
+  look: (read: Read, report: Report, since: number) => Promise<unknown>
 }
 
 let hourly = (checks: UsageChecks): Schedule => ({
+  duty: 'usage watch',
   since: (now) => Math.floor((now - SETTLE) / HOUR) * HOUR - HOUR,
   every: 5 * EVERY,
   look: (usage, report, since) => look(usage, report, since, checks),
 })
 let rapid = (activity?: ReadActivity): Schedule => ({
+  duty: 'usage watch',
   since: (now) => Math.floor((now - BURST_SETTLE) / MINUTE) * MINUTE - BURST,
   every: MINUTE,
   look: (usage, report, since) => lookBurst(usage, report, since, activity),
 })
 
-let watch = async (
-  usage: ReadUsage | undefined,
-  schedule: Schedule,
+let daily = (
+  g: Graph,
+  doors: Pick<Doors, 'now'>,
+  project?: string,
+): Schedule<CreditDoors> => ({
+  duty: 'credit watch',
+  since: (now) => Math.floor(now / (24 * HOUR)),
+  every: HOUR,
+  look: (read) => lookCredits(g, read, doors.now(), project),
+})
+
+let watch = async <Read>(
+  usage: Read | undefined,
+  schedule: Schedule<Read>,
   signal: AbortSignal,
   doors: Pick<Doors, 'now' | 'wait'>,
   report: Report,
@@ -1159,10 +1189,10 @@ let watch = async (
         down ??= at
         let outage = error instanceof Unavailable
         if (
-          error instanceof Unavailable &&
-          (error.counted || doors.now() - down < OUTAGE)
+          (error instanceof Error && 'counted' in error && error.counted) ||
+          (outage && doors.now() - down < OUTAGE)
         ) {
-          console.warn(`@yaks/admin — usage watch: ${String(error)}`)
+          console.warn(`@yaks/admin — ${schedule.duty}: ${String(error)}`)
         } else if (!told) {
           told = true
           let since = new Date(down).toISOString()
@@ -1175,7 +1205,7 @@ let watch = async (
                 },
               )
               : error,
-            { tags: { duty: 'usage watch' } },
+            { tags: { duty: schedule.duty } },
           )
         }
       }

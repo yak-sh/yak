@@ -86,6 +86,7 @@
     "@yaks/tracker": "0.2.43",
     "@yaks/tunnel": "0.2.43",
     "@yaks/ui": "0.2.43",
+    "@yaks/vertex-ai": "0.2.36",
     "@yaks/visits": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "@yaks/workerd": "0.2.43",

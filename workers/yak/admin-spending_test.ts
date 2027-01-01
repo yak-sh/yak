@@ -111,6 +111,20 @@ let tables = (d: ParentNode) =>
     )
   )
 
+// What the box read of Google's billing: fast enough to run out early.
+await dir.apply({
+  entities: [{
+    entity: { eid: '$reading' },
+    credit_reading: {
+      provider: 'google-cloud',
+      through: '2026-12-25',
+      used: 5000,
+      rate: 100,
+      services: [{ name: 'Compute Engine', dollars: 4990 }],
+    },
+  }],
+}, kernel)
+
 let page = await get('/admin/spending')
 let [sources, operator, people, spaces, top, runs, fixed] = tables(
   page.document,
@@ -162,6 +176,19 @@ test('provider grants show dated balances and their daily spend rates', () => {
     'Of it, given by the platform',
     '$0.00',
   ])
+})
+
+test('the Google Cloud card shows its billed balance, costs and early end', () => {
+  let card = [...page.document.querySelectorAll('h3')].find((h) =>
+    h.textContent == 'Google Cloud'
+  )!.closest('.Card')!
+  let said = texts(card, 'dt, dd')
+  let fact = (name: string) => said[said.indexOf(name) + 1]
+  assertEquals(fact('Grant used'), '$5,000.00')
+  assertEquals(fact('Grant left'), '$20,000.00')
+  assertEquals(fact('Billed through'), '2026-12-25')
+  assertEquals(fact('Compute Engine cost'), '$4,990.00')
+  assertStringIncludes(card.textContent!, 'runs out on 2027-07-13')
 })
 
 // The page as ElevenLabs answers its subscription read with `res`.

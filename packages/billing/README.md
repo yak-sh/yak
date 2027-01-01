@@ -36,6 +36,9 @@ option: a directory (`billing-host`), a ledger, a payment provider.
   (`reading`, `metered`), and the room a space has left for a write (`full`,
   `fullFiles`, `mediaRoom`), over the directory, bucket and analytics a host
   lends (`UsageHost`)
+- `provider-credits`: the credit providers gave the platform: what each grant
+  has left, its daily rate and when it runs out (`creditPools`, `billedPool`,
+  `runsOut`, `shortfall`, `creditFacts`)
 - `usage-alert`: when the whole account's use is worth a letter (`warning`)
 - `budget`: `SpaceBudget`, a space's monthly model and voice budget, and
   `budgetLines`, the lines a person reads it in

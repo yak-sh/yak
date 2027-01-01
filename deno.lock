@@ -3542,6 +3542,7 @@
             "npm:@yaks/tracker@0.2.43",
             "npm:@yaks/tunnel@0.2.43",
             "npm:@yaks/ui@0.2.43",
+            "npm:@yaks/vertex-ai@0.2.36",
             "npm:@yaks/visits@0.2.43",
             "npm:@yaks/vocab@0.2.43",
             "npm:@yaks/web@0.2.43",

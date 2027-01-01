@@ -20,8 +20,8 @@ Space, app, directory, kernel and Operator are
 - The **forwarding service** is the separate process that holds the platform
   admin's sign-in and passes requests on.
 
-The deploy catch-up, the usage watch and a push's base version are defined in
-their own sections.
+The deploy catch-up, the usage watch, the credit watch and a push's base version
+are defined in their own sections.
 
 `@yaks/admin/store-rules` lists the migration rules the hosted store loads.
 Their move functions belong to the packages that own the affected data.
@@ -1018,6 +1018,31 @@ reported at once.
 alone. Each look reads it and skips the query if it is missing. The usage watch
 runs when `account` is set.
 
+### The credit watch
+
+Once a day the same service reads what Google Cloud's billing export says our
+credit has paid, writes it to yaks.app's directory as
+`credit_reading{provider, through, used, rate, services}`, and Admin Spending
+shows it on the Google Cloud card: the credit used and left, and each service's
+cost. Google's export runs days behind, so the card says which day it is billed
+through. Where the credit would run out before it ends at the last two weeks'
+rate, the card says when, and the watch knocks at `project`, at most once a
+month.
+
+```json
+{
+  "credits": {
+    "key": { "secret": "connection:<the google-cloud-box connection>" },
+    "table": "project.dataset.gcp_billing_export_v1_ACCOUNT",
+    "project": "P-1"
+  }
+}
+```
+
+`key` is a service account's JSON key with BigQuery Job User and Data Viewer. It
+is read at each look and never leaves this box. The watch runs when `table` is
+set.
+
 ## App stores
 
 `query` reads a store, `apply` writes rows to it (`--check` rehearses the batch,
@@ -1129,7 +1154,7 @@ yak admin app-icons --queue --as admin@bot.yak.sh
 | `@yaks/admin/vocab`   | `adminDoc`: the commands and `public_work`, `rebuilt`, `deployed` and `admin_action` |
 | `@yaks/admin/tools`   | the tools' implementations over the host's graph, config and vault                   |
 | `@yaks/admin/cli`     | binds `--as` to the tools' `as` input, and `throwaway` and `client`                  |
-| `@yaks/admin/service` | the deploy catch-up and the usage watch                                              |
+| `@yaks/admin/service` | the deploy catch-up, the usage watch and the credit watch                            |
 | `@yaks/admin/graph`   | `keepers`: `worker`, `oauth-client`                                                  |
 | `@yaks/admin/routes`  | `GET /bot/work`                                                                      |
 | `@yaks/admin/watched` | `WATCHED`                                                                            |

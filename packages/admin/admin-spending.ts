@@ -31,10 +31,13 @@ import { budget, byPerson, monthOf, SOURCES } from '@yaks/billing/meter'
 import { receiptEid } from '@yaks/billing/model-spend'
 import { NAMES as PLANS, paid, planTier } from '@yaks/platform/plans'
 import {
+  billedPool,
   creditFacts,
   creditPools,
+  type CreditReading,
   currentCycle,
   recordedSpend,
+  shortfall,
   subscriptionCredits,
   subscriptionRefusal,
 } from '@yaks/billing/provider-credits'
@@ -138,16 +141,18 @@ export let spendingPage = async (
   { dir, free, spending, creditKey }: SpendingHost,
 ): Promise<AdminView> => {
   let now = Date.now()
-  let [read, work, pools, unsure] = await Promise.all([
+  let [read, work, pools, unsure, readings] = await Promise.all([
     dir.read(line`.space&.fields=${fieldsOf({
       spaces: [...TILES.spaces, 'trend', 'space.test'],
     }).spaces!}`) as Promise<Row[]>,
     dir.read(line`.work_spend.last>=${spendingSince(now)}&.fields=work_spend`),
     creditKey().then(providerCredits),
     unmeasured((q) => dir.read(q), monthOf(new Date(now))),
+    dir.read(line`.credit_reading&.fields=credit_reading`),
   ])
   let today = new Date(now).toISOString().slice(0, 10)
   let since = new Date(now - 29 * 86_400_000).toISOString().slice(0, 10)
+  let billed = readings.map((r) => r.credit_reading as CreditReading)
   let trends = read.map((r) => r.trend)
   let attributed = byPerson(
     workOf(work),
@@ -205,15 +210,17 @@ export let spendingPage = async (
       names: new Map(named.map((r) => [r.entity.eid, personName(r)])),
       attributed,
       sellers: SOURCES,
-      grants: pools.map((pool) => currentCycle(pool, today)).map((pool) => ({
-        name: pool.name,
-        facts: creditFacts(
-          pool,
-          today,
-          pool.sources && recordedSpend(trends, pool.sources, since),
-        ),
-        note: pool.note,
-      })),
+      grants: pools.map((pool) => currentCycle(billedPool(pool, billed), today))
+        .map((pool) => ({
+          name: pool.name,
+          facts: creditFacts(
+            pool,
+            today,
+            pool.sources && recordedSpend(trends, pool.sources, since),
+          ),
+          note: [shortfall(pool, today), pool.note].filter(Boolean).join(' ') ||
+            undefined,
+        })),
     }),
   )
 }

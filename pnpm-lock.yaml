@@ -596,6 +596,9 @@ importers:
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
+      '@yaks/vertex-ai':
+        specifier: 0.2.36
+        version: link:../vertex-ai
       '@yaks/visits':
         specifier: 0.2.43
         version: link:../visits
