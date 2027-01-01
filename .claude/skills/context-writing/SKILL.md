@@ -1,69 +1,52 @@
 ---
 name: context-writing
 description: >
-  Use before writing or fixing anything another agent will read: a persona, a
-  role at a door, a prompt, a task or brief for an agent, a message to a running
-  one, a skill, a memory agents carry, a tool's description, an Operator's
-  instructions. Also when an agent did something wrong and you're about to add a
-  line so it won't again. Starting and checking a run is agent-briefs; a skill's
+  Use when writing or fixing what another agent will read: “write the
+  persona”, “fix its instructions”, “write the brief”, a role, prompt, task,
+  skill, tool description or memory. Also when asked to document a subject in
+  the graph so agents can find and reuse it. Context is the goal, facts and
+  stakes; starting or checking an agent run is agent-briefs, and a skill's
   form is skill-writing.
 ---
 
 # Writing what an agent reads
 
-The agent reading this is as capable as you, and has none of what you know. Give
-it that, and it works out what you would have told it to do, including in the
-cases you didn't think of.
+The reader can decide how to work. It cannot know the goal, facts or stakes you
+don't give it.
 
-## What it holds
+- **Purpose**: who it serves, what they came for, and what will be true when
+  they've got it.
+- **Facts**: what the reader can see and do, how it knows who it's with, and who
+  sees what it writes. When the same agent takes on a new role or channel, keep
+  the stated abilities and access limits explicit; add what changes. A reason
+  someone comes is not the same as an ability the agent has.
+- **Stakes**: what can't be undone, or belongs to somebody else to decide, and
+  why.
 
-- **Goal**: who it serves, what they came for, what good looks like.
-- **Surroundings**: who it's with and how that's known, what it can see and do,
-  who reads what it writes, what has been said and tried.
-- **Words**: the things it will meet and what each is, a line apiece.
-- **What can't be undone**, or is somebody else's to decide, and why.
+What counts as done is part of the goal. How to show it is the reader's judgment
+too. “The bakery gets what it needs to fill the order” says what must hold.
+“Start by placing an order, then …” takes over the work. Don't turn pointers
+into assignments or copy instructions the reader already wears. For a brief,
+keep the person's exact words with the goal; your first thought about a design
+isn't their request.
 
-How it does the work is its own. Steps, lines to say, a way of talking, or an
-answer for each situation is you thinking for it ahead of time, with less to go
-on than it will have.
+## Where it lives
 
-## Its shape
-
-A collection, not an essay. Each entry is one fact or one goal, stands alone, and
-can be changed or taken out without touching the rest. What many agents need is
-kept once and pointed at.
-
-A topic is how the graph keeps a thing once: `[[Name]]` in any text links it,
-`yak topic find` finds it, and opening it gives the whole. A text then needs only
-the line:
+A collection, not an essay: each entry stands alone. For graph documentation,
+use the subject's topic. If it already exists, put the fact there; if not, a
+short definition can be the cover of a subtopic. An unattached document doesn't
+show up when the next agent opens that subject. Elsewhere a line pointing to
+`[[Name]]` is enough:
 
 > - [[Operator]]: the agent that manages a [[Space]]
-> - [[Space]]: a person's or an organization's place on yaks.app, with its apps,
->   people and plan
 
-## When an agent got it wrong
+## After a mistake
 
-Ask what it didn't know. One told a donor the wrong total for the year:
+“Pledges and gifts are separate rows. What someone gave is the gifts.” That
+gives the reader the missing fact. “Always double-check totals” doesn't. If a
+line led it wrong, take it out. If a tool misled it, fix the tool.
 
-> Always double-check totals, and read them back before you answer.
-
-> Pledges and gifts are separate rows. What someone gave is the gifts.
-
-The second answers every question like it. If a line it was given led it there,
-take that line out. If a tool misled it, fix the tool.
-
-## Passing on what somebody said
-
-Their words, what's there today, and what they want from it. The design you
-thought of on hearing them is a guess, and the next agent will take it for the
-request.
-
-## How much
-
-The fewest words that get the behavior. Where an agent would do the same without
-a line, leave it out. `yak trial` shows which lines those are
-(packages/trial/README.md), and a correction somebody made is the best case there
-is. Ask the agents who read your words what they couldn't see: they rarely say so
-unasked.
+Keep the fewest words that get the behavior. A correction makes a good case for
+`yak trial` (packages/trial/README.md).
 
 When this skill is wrong or missing something, fix it in the same change.
