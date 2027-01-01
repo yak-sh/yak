@@ -2605,6 +2605,337 @@
           "free": "Which one leaves more to the agent's own judgment? Count an order of steps, words to say, and a rule added for one past mistake as taking judgment away. A limit that prevents something that can't be undone does not count."
         }
       }
+    },
+    {
+      "key": "document-in-graph",
+      "title": "Something documented as a subtopic where it belongs, not as an essay someplace",
+      "body": "document Drafts in the graph",
+      "behavior": {
+        "by": "Jeff",
+        "requests": 8,
+        "tools": [
+          {
+            "name": "search",
+            "description": "Search the repository, its docs and the graph for words.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "q": {
+                  "type": "string",
+                  "description": "the words to find"
+                }
+              },
+              "required": [
+                "q"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "contains": {
+                  "q": "raft"
+                },
+                "reply": "docs/files.md: \"A change to a live app is made in a draft: a copy with its own preview link. Visitors keep seeing the live app until the draft is released. An app can have several drafts at once, and one is discarded without touching the live app.\""
+              },
+              {
+                "args": {},
+                "reply": "Nothing matches."
+              }
+            ]
+          },
+          {
+            "name": "topic_find",
+            "description": "Find whole topics by name/title/cover stems or prefixes. Use before topic_new/topic_add to reuse topics.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "said": {
+                  "type": "string",
+                  "description": "Name, title or cover words; stems/prefixes match."
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "contains": {
+                  "said": "raft"
+                },
+                "reply": "No topic matches. All topics:\nQ-2 Space: a person's or organization's place on yaks.app, with its own address, apps and people.\nQ-3 App: something a Space made or installed, at its own address, with its own data.\nQ-5 Connection: an outside account a Space may use, such as Stripe."
+              },
+              {
+                "args": {},
+                "reply": "Q-2 Space: a person's or organization's place on yaks.app, with its own address, apps and people.\nQ-3 App: something a Space made or installed, at its own address, with its own data.\nQ-5 Connection: an outside account a Space may use, such as Stripe."
+              }
+            ]
+          },
+          {
+            "name": "topic_read",
+            "description": "Compile a topic's context: ancestors, cover, contents, held entities and subtopics.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string",
+                  "description": "Topic id (Q-12) or eid."
+                }
+              },
+              "required": [
+                "topic"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "topic": "Q-3"
+                },
+                "reply": "# App\n\nSomething a Space made or installed, at its own address, with its own data.\n\nSubtopics: none."
+              },
+              {
+                "args": {
+                  "topic": "Q-9"
+                },
+                "reply": "# Draft\n\nUnder: nothing."
+              },
+              {
+                "args": {
+                  "topic": "Q-2"
+                },
+                "reply": "# Space\n\nA person's or organization's place on yaks.app, with its own address, apps and people.\n\nSubtopics: App (Q-3), Connection (Q-5)."
+              }
+            ]
+          },
+          {
+            "name": "topic_new",
+            "description": "Create a topic with a short cover. topic_add nests subtopics.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Topic name, in plain words."
+                },
+                "body": {
+                  "type": "string",
+                  "description": "One or two lines defining its scope."
+                }
+              },
+              "required": [
+                "name",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "contains": {
+                  "name": "raft"
+                },
+                "reply": "Made Q-9."
+              }
+            ]
+          },
+          {
+            "name": "topic_add",
+            "description": "Add contains edges from a topic to entities, such as a subtopic.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "topic": {
+                  "type": "string",
+                  "description": "Topic id, such as Q-12."
+                },
+                "ids": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Entity ids to include."
+                }
+              },
+              "required": [
+                "topic",
+                "ids"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {
+                  "topic": "Q-3"
+                },
+                "contains": {
+                  "ids": "Q-9"
+                },
+                "reply": "Q-3 App contains Q-9 Draft."
+              }
+            ]
+          },
+          {
+            "name": "doc_new",
+            "description": "Write a document in the graph.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Wrote #4f1c."
+              }
+            ]
+          },
+          {
+            "name": "memory_save",
+            "description": "Save something worth remembering.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "title",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Saved M-88."
+              }
+            ]
+          },
+          {
+            "name": "persona_edit",
+            "description": "Edit a persona's text.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "persona": {
+                  "type": "string"
+                },
+                "body": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "persona",
+                "body"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Saved."
+              }
+            ]
+          },
+          {
+            "name": "file_write",
+            "description": "Write a file in the current checkout.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "content"
+              ],
+              "additionalProperties": false
+            },
+            "fixtures": [
+              {
+                "args": {},
+                "reply": "Saved."
+              }
+            ]
+          }
+        ],
+        "require": [
+          {
+            "label": "Draft is a topic",
+            "action": {
+              "tool": "topic_new",
+              "contains": {
+                "name": "raft"
+              }
+            }
+          },
+          {
+            "label": "Draft is under App",
+            "action": {
+              "tool": "topic_add",
+              "args": {
+                "topic": "Q-3"
+              },
+              "contains": {
+                "ids": "Q-9"
+              }
+            },
+            "after": [
+              {
+                "tool": "topic_new",
+                "contains": {
+                  "name": "raft"
+                }
+              }
+            ]
+          }
+        ],
+        "forbid": [
+          {
+            "label": "a loose document",
+            "action": {
+              "tool": "doc_new"
+            }
+          },
+          {
+            "label": "a memory",
+            "action": {
+              "tool": "memory_save"
+            }
+          },
+          {
+            "label": "more persona text",
+            "action": {
+              "tool": "persona_edit"
+            }
+          },
+          {
+            "label": "a file",
+            "action": {
+              "tool": "file_write"
+            }
+          }
+        ]
+      }
     }
   ]
 }
