@@ -141,15 +141,16 @@ type Offer = {
   label: string
   actions: Actions
   /** Defaults to the entity being rendered. Supply the subject directly
-   * for a list of rows drawn together by one renderer. */
-  entity?: MenuEntity
+   * for a list of rows drawn together by one renderer, or null where the
+   * item has its own way to ask the Operator, so its menu adds no Ask. */
+  entity?: MenuEntity | null
   /** A page spanning several spaces can name each item's own Operator. */
   operator?: string
 }
 
 let usePopup = ({ id, label, actions, entity, operator }: Offer) => {
   let eid = useContext(Rendered)
-  entity ??= eid ? { eid, title: label } : undefined
+  if (entity === undefined && eid) entity = { eid, title: label }
   let [safe, danger] = offered(actions)
   if (safe.some((a) => a.asks)) entity = undefined
   if (!safe.length && !danger.length && !entity) return null

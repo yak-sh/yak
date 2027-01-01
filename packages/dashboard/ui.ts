@@ -149,6 +149,20 @@ export let kits: Record<string, Kit> = {
           }),
         ],
         [
+          'A question with a long choice',
+          drawn('guide-long-choice', {
+            needs: true,
+            words: 'When should orders close?',
+            choices: [
+              {
+                label: 'Thursday, after the evening market has closed',
+                description: 'One day is left to bake.',
+              },
+              { label: 'Wednesday', description: 'Time to buy flour.' },
+            ],
+          }),
+        ],
+        [
           'A task',
           drawn('guide-task', {
             needs: true,

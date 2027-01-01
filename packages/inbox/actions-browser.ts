@@ -156,7 +156,7 @@ export let bindActions = (
       )
       if (!until) return
       inboxAction.answer = until
-      form.querySelector('details')?.removeAttribute('open')
+      form.closest<HTMLElement>('[popover]')?.hidePopover?.()
     }
     let send = async () => {
       try {

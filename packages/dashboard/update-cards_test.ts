@@ -1,7 +1,7 @@
 import { equal, test } from '@yaks/testing'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { parseHTML } from 'linkedom'
-import { card, updateActions } from './updates-view.ts'
+import { card, menuActions, updateActions } from './updates-view.ts'
 import type { Update } from './offer-rows.ts'
 import { Carded, cards, parts, updatePart } from './update-cards.ts'
 import { createElement as h } from 'react'
@@ -60,8 +60,9 @@ test('a friend request is answered while it needs the person', () => {
   let friend = { person: 'p', suggested: false }
   let labels = (u: Update) =>
     Object.values(updateActions(at, u, [])).flatMap((a) => a ? [a.label] : [])
-  equal(labels(update({ friend })), ['Add friend', 'Not now', 'Copy link'])
-  equal(labels(update({ friend, needs: false })), ['Copy link'])
+  equal(labels(update({ friend })), ['Add friend', 'Not now'])
+  equal(labels(update({ friend, needs: false })), [])
+  equal(menuActions(at, update({ friend })).snooze, undefined)
   equal(drawn(update({ friend })).querySelector('input[name=snooze]'), null)
 })
 

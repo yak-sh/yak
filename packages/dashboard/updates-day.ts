@@ -53,7 +53,7 @@ export type Counted = { eid: string; slug: string; title?: string }
 let COUNT = once(() => new Intl.NumberFormat('en'))
 
 /** The Operator's word on the last day: the visits across `apps` by their
- * `views`, and the busiest of them, when there are any to count. The server
+ * `views`, and the busiest of them, when there were any. The server
  * knows no one's clock, so it is the last day and not today. None where
  * visits are not counted. */
 export let dayLine = (
@@ -65,13 +65,13 @@ export let dayLine = (
     let counted = apps.map((a) => ({ a, n: views.get(a.eid) ?? 0 }))
       .filter((c) => c.n > 0).sort((x, y) => y.n - x.n)
     let total = counted.reduce((sum, c) => sum + c.n, 0)
-    said.push(
-      total
-        ? `In the last day, your apps had ${COUNT().format(total)} visit${
+    if (total) {
+      said.push(
+        `In the last day, your apps had ${COUNT().format(total)} visit${
           total == 1 ? '' : 's'
-        }.`
-        : 'Nobody visited your apps in the last day.',
-    )
+        }.`,
+      )
+    }
     if (counted.length > 1) {
       said.push(`${counted[0].a.title || counted[0].a.slug} was the busiest.`)
     }

@@ -182,18 +182,18 @@ equal((await answer.json())[0].href, '/docs')
 
 ## Exports
 
-| subpath                  | what it exports                                                                                                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `./Sidebar`              | `Sidebar`, the sidebar of a signed-in app, and its props type                                                                                                                                      |
-| `./ui`                   | `kits`: `Sidebar` and an Update's card, with their stylesheets (`Sidebar.css`, `Update.css`) and specimens                                                                                         |
-| `./updates-page`         | `updatesPage`, `allUpdatesPage`, `allUpdatesCards`, `archiveUnavailable`: the Updates pages as a column, its search and its tabs, over the rows a host read; `Page`, `Column`, `Shelf`             |
-| `./updates-view`         | `card`, `cardsView`, `updateActions`, `updatesControls`, `updatesAt`, `updateResultAt`, `placedIn`, `answerBox`, `cardKind`; `Cards`, `Paths`, `UpdateKind`, `At`, `Spot`, `Placed`, `UpdatesView` |
-| `./views`                | `views`: the card kinds every host has, a notice, a question with its choices and a task                                                                                                           |
-| `./updates-list-browser` | `bindUpdates`, `keepUpdates`: the cards drawn again from a page graph; `Redrawing`, `Hidden`, `VIEW`, `AHEAD`                                                                                      |
-| `./updates-browser`      | `bindCardActions`: the cards' actions, taken in a page graph                                                                                                                                       |
-| `./places`               | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                                                      |
-| `./update-rows`          | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder`                          |
-| `./vocab`                | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                                            |
+| subpath                  | what it exports                                                                                                                                                                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `./Sidebar`              | `Sidebar`, the sidebar of a signed-in app, and its props type                                                                                                                                                     |
+| `./ui`                   | `kits`: `Sidebar` and an Update's card, with their stylesheets (`Sidebar.css`, `Update.css`) and specimens                                                                                                        |
+| `./updates-page`         | `updatesPage`, `allUpdatesPage`, `allUpdatesCards`, `archiveUnavailable`: the Updates pages as a column, its search and its tabs, over the rows a host read; `Page`, `Column`, `Shelf`                            |
+| `./updates-view`         | `card`, `cardsView`, `updateActions`, `menuActions`, `updatesControls`, `updatesAt`, `updateResultAt`, `placedIn`, `answerBox`, `cardKind`; `Cards`, `Paths`, `UpdateKind`, `At`, `Spot`, `Placed`, `UpdatesView` |
+| `./views`                | `views`: the card kinds every host has, a notice, a question with its choices and a task                                                                                                                          |
+| `./updates-list-browser` | `bindUpdates`, `keepUpdates`: the cards drawn again from a page graph; `Redrawing`, `Hidden`, `VIEW`, `AHEAD`                                                                                                     |
+| `./updates-browser`      | `bindCardActions`: the cards' actions, taken in a page graph                                                                                                                                                      |
+| `./places`               | `Item`, `Picture`, `Section`, `Across`, `Counts`; `link`, `section`, `acrossBadge`, `countOf`                                                                                                                     |
+| `./update-rows`          | `Update`, `Place`, `Shown`, `UpdateFilter`; `updateRows`, `updatesIn`, `rowsOf`, `updateCards`, `cardsSpace`, `updateFilter`, `updateSearch`, `updateAnchor`, `newsOrder`                                         |
+| `./vocab`                | `updateWords`, `docs`, `description`: `updateCard{space, rank, update}`                                                                                                                                           |
 
 The signed-in pages take their names, addresses and directory row types from
 [@yaks/platform](../platform/README.md), which does not import this package.

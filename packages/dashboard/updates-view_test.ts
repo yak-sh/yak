@@ -102,12 +102,12 @@ test('Updates in adjacent views open their own menus and send their own forms', 
 })
 
 // One update's card as the page draws it: what its menu offers, what the
-// card itself offers to press or follow outside its menu, and what each of
-// the menu's presses sends.
-let drawn = (more: Partial<Update>) => {
+// card itself offers to press or follow outside its menu, what each of the
+// card's presses sends, and the boxes it has for words.
+let drawn = (more: Partial<Update>, on = at) => {
   let u = { ...notice, ...more }
   let { document } = parseHTML(
-    `<html><body>${renderToStaticMarkup(card(at, u, apps))}</body></html>`,
+    `<html><body>${renderToStaticMarkup(card(on, u, apps))}</body></html>`,
   )
   let root = document.querySelector<HTMLElement>('[data-key]')!
   let menu = document.getElementById(root.dataset.contextMenu!)!
@@ -119,7 +119,10 @@ let drawn = (more: Partial<Update>) => {
       [...root.querySelectorAll('.Update_Meta a, button[form]')]
         .filter((e) => !menu.contains(e)),
     ),
-    sends: [...menu.querySelectorAll<HTMLButtonElement>('button[form]')].map(
+    boxes: [...root.querySelectorAll('textarea')].map((t) =>
+      t.getAttribute('placeholder')
+    ),
+    sends: [...root.querySelectorAll<HTMLButtonElement>('button[form]')].map(
       (b) => {
         let form = document.getElementById(b.getAttribute('form')!)
         let field = form?.querySelector('[type=hidden]')?.getAttribute('name')
@@ -130,10 +133,11 @@ let drawn = (more: Partial<Update>) => {
   }
 }
 
-test("an update's menu offers what its card does, sent by the card's form", () => {
+test("an update's card has its answers and one box, and its menu only the rest", () => {
   equal(drawn({ about: 'app-notes', aboutKind: 'task' }), {
-    menu: ['See the chat', 'Open Notes', 'View task', 'Copy link', 'Dismiss'],
+    menu: ['Snooze', 'Copy link'],
     card: ['Dismiss', 'See the chat', 'Open Notes', 'View task'],
+    boxes: ['Ask Elihu…'],
     sends: ['dismiss'],
   })
   equal(
@@ -146,16 +150,27 @@ test("an update's menu offers what its card does, sent by the card's form", () =
       }],
     }),
     {
-      menu: ['Blue', 'Red', 'See the chat', 'View decision', 'Copy link'],
+      menu: ['Snooze', 'Copy link'],
       card: ['See the chat', 'View decision', 'Blue', 'Red'],
+      boxes: ['Answer, or ask Elihu…'],
       sends: ['choose choice=Blue', 'choose choice=Red'],
     },
   )
   equal(drawn({ needs: true, task: true }), {
-    menu: ['See the chat', 'View task', 'Copy link'],
+    menu: ['Snooze', 'Copy link'],
     card: ['See the chat', 'View task'],
+    boxes: ['Answer, or ask Elihu…'],
     sends: [],
   })
+  equal(drawn({ snoozed: '2026-11-06T00:00:00Z' }).menu, [
+    'Unsnooze',
+    'Copy link',
+  ])
+  let alone = { ...at, space: { ...at.space, operator: undefined } }
+  equal(drawn({ needs: true }, alone as unknown as typeof at).boxes, [
+    'Your own answer…',
+  ])
+  equal(drawn({}, alone as unknown as typeof at).boxes, [])
 })
 
 test('a task card says its words, when it is due and what waits on it', () => {

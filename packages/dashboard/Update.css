@@ -54,9 +54,9 @@
 .Update_Draft .Preview_Frame {
   height: 20rem;
 }
-.Update_Other .Update_Form,
-.Update_Reply .Update_Form {
+.Update_Form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .5rem;
 }
 .Update_Status {
@@ -66,7 +66,6 @@
 .Update[hidden],
 .Update_Form[hidden],
 .Update_Needs[hidden],
-.Update_Other[hidden],
 .Update_Status[hidden] {
   display: none;
 }

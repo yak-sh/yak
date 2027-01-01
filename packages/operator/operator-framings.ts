@@ -290,11 +290,14 @@ export let framings = (host: Pick<ChannelsHost, 'chat' | 'rebuilding'>): Record<
   update: (_, __, about) => {
     let decision = part<Comp>(about, 'decision')
     let asked = decision?.question
-    // A choice, or under "Other" their own words, answers it; words sent
-    // while it is open ask about it.
+    // A choice answers it. Words sent while it is open came from the card's
+    // one box, for an answer or a question, and the Operator tells which.
     let chose = part<Comp>(about, 'decided')?.choice
     let [how, own] = chose == null
-      ? ['asking about', '']
+      ? [
+        'writing about',
+        ', which still waits on them. If these words answer it, record them as their answer with decision_relay and go on with the work; if they ask something, answer that and leave it open',
+      ]
       : (decision?.choices as Choice[] | undefined)?.some((c) =>
           c.label == chose
         )

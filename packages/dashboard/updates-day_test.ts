@@ -11,8 +11,8 @@ test('the last day in a line: visits and the busiest app', () => {
     'In the last day, your apps had 86 visits. Recipe box was the busiest.',
   )
   equal(line([['a2', 1]]), 'In the last day, your apps had 1 visit.')
-  equal(line([]), 'Nobody visited your apps in the last day.')
-  // Visits not switched on, or no apps to count: nothing to say.
+  // No visits, visits not switched on, or no apps to count: nothing to say.
+  equal(line([]), '')
   equal(line(undefined), '')
   equal(dayLine(apps, null), '')
   equal(line([['a0', 5]], []), '')

@@ -364,7 +364,7 @@ test('the Updates page shows what needs the person, counts it in the side, and a
   await service.drain()
 })
 
-test('"Other" answers a question in the person\'s own words, which the Operator reads as the answer', async () => {
+test("words in a question's one box go to the Operator, which records them as the person's answer", async () => {
   await store.g.apply([{
     entity: { eid: 'when' },
     task: {},
@@ -379,23 +379,21 @@ test('"Other" answers a question in the person\'s own words, which the Operator 
   let who = { person: ada, role: 'owner' as const, space: eid }
   let page = parseHTML(await (await updatesPage(p.env, space, who)).text())
     .document
-  let other = page.querySelector('#u-when .Update_Other')!
-  assertEquals(other.querySelector('summary')?.textContent, 'Other')
+  let boxes = page.querySelectorAll('#u-when textarea')
+  assertEquals(boxes.length, 1)
+  assertEquals(boxes[0].getAttribute('name'), 'say')
   assertEquals(
-    other.querySelector('input[name=choose]')?.getAttribute('value'),
+    boxes[0].closest('form')?.querySelector('input[name=reply]')
+      ?.getAttribute('value'),
     'when',
-  )
-  assertEquals(
-    other.querySelector('textarea[name=choice]')?.getAttribute('placeholder'),
-    'Your own answer…',
   )
   let sent = await updatesAnswer(
     updatesDesk(p.env),
     new Request('https://yaks.app' + talkPath('updates', 'club'), {
       method: 'POST',
       body: new URLSearchParams({
-        choose: 'when',
-        choice: 'Only on Sundays',
+        reply: 'when',
+        say: 'Only on Sundays',
         id: 'r2',
       }),
     }),
@@ -403,22 +401,21 @@ test('"Other" answers a question in the person\'s own words, which the Operator 
     who,
   )
   assertEquals(sent.status, 303)
-  script.push(said('We will meet on Sundays.'))
+  script.push(
+    call('decision_relay', { decision: 'when' }),
+    said('We will meet on Sundays.'),
+  )
   await service.drain()
   let [row] = await store.g.get(['when'])
   assertEquals((row.decided as { choice: string }).choice, 'Only on Sundays')
   assertEquals((row.decided as { by: string }).by, ada)
   assertStringIncludes(
     asked.at(-1)!,
-    'The person answered your question “When should it meet?”',
-  )
-  assertStringIncludes(
-    asked.at(-1)!,
-    'Answer: Only on Sundays',
+    'writing about your question “When should it meet?”',
   )
 })
 
-test('a question with no choices asks for their words, in a box already open', async () => {
+test('a question with no choices has the same one box', async () => {
   await store.g.apply([{
     entity: { eid: 'subject' },
     task: {},
@@ -430,9 +427,9 @@ test('a question with no choices asks for their words, in a box already open', a
   let who = { person: ada, role: 'owner' as const, space: eid }
   let card = parseHTML(await (await updatesPage(p.env, space, who)).text())
     .document.querySelector('#u-subject')!
-  assertEquals(card.querySelector('.Update_Other'), null)
+  assertEquals(card.querySelectorAll('textarea').length, 1)
   assertEquals(
-    card.querySelector('form:has(textarea[name=choice]) input[name=choose]')
+    card.querySelector('form:has(textarea[name=say]) input[name=reply]')
       ?.getAttribute('value'),
     'subject',
   )

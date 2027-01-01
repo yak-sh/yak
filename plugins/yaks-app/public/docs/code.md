@@ -1430,10 +1430,10 @@ step's query matches it:
 - **The question** is shown alone in their Updates, read later and apart from
   any chat, so it says in plain words what it is about and what each choice
   does.
-- **Choices**: two to four, each a label and a line saying what it means.
-  "Other" is always there for an answer in their own words, and `choice` is then
-  those words. A question with no `choices` asks for their words alone, such as
-  a name or an address.
+- **Choices**: two to four, each a label and a line saying what it means. They
+  can always answer in their own words instead, and `choice` is then those
+  words. A question with no `choices` asks for their words alone, such as a name
+  or an address.
 - **Something to do**: a real-world task is a decision whose choices are its
   outcomes, such as `Done` and `Couldn't`, and the next step matches the one it
   goes on from.

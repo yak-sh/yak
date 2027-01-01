@@ -47,7 +47,7 @@ import {
 } from './updates-view.ts'
 import { views as shared } from './views.ts'
 import { messageLine } from './friend-message-view.ts'
-import { chatPath, talkPath, taskEntityPath } from '@yaks/platform/routes'
+import { chatPath, talkPath } from '@yaks/platform/routes'
 import type { Update } from './offer-rows.ts'
 
 // What an offer is sent under (an app or domain offered, a friend request),
@@ -136,12 +136,6 @@ let messageBody = (at: At, { message }: Update) => {
   )
 }
 
-// A game a message asks them to join, the newest of them.
-let gameActions = (_: At, { message }: Update): Actions => {
-  let game = message!.said.findLast((m) => m.invite)?.invite
-  return { game: game ? { label: 'Join game', href: game } : undefined }
-}
-
 // Review a proposal as text. Opening this card never loads the proposed app.
 let proposalBody = (at: At, u: Update): ReactNode => {
   let change = u.proposal!
@@ -219,7 +213,6 @@ export let views: Registry<UpdateKind> = define<UpdateKind>([
   cardKind('transfer', offer),
   cardKind('friend', offer),
   cardKind('message', {
-    actions: gameActions,
     body: messageBody,
     corner: (_, u: Update) =>
       h(Card.Action, {
@@ -234,10 +227,9 @@ export let views: Registry<UpdateKind> = define<UpdateKind>([
 ])
 
 /** Where yaks.app's cards lead. */
-export let paths: Required<Paths> = {
+export let paths: Required<Omit<Paths, 'entity'>> = {
   updates: (space) => talkPath('updates', space),
   chat: chatPath,
-  entity: taskEntityPath,
 }
 
 /** What yaks.app draws its cards with. */

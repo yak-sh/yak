@@ -143,6 +143,15 @@ h1.Card_Title {
 .Card_Head > .Card_Actions > * {
   max-width: 100%;
 }
+/* A long label wraps within the card instead of running past its edge. */
+.Card_Actions > .Button {
+  max-width: 100%;
+  min-block-size: max(var(--control-height), var(--tap));
+  block-size: auto;
+  padding-block: var(--half-gap);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .Card_Head .Button.Card_Action {
   max-width: 100%;
   min-block-size: max(var(--control-height), var(--tap));
