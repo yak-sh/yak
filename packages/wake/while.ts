@@ -131,7 +131,7 @@ export let rouse = async (
         entity: wake.entity,
         [WAKE]: { at: iso(choice.at) },
         $was: { [WAKE]: { at: token(w.at) } },
-      }], { now: iso(now) })
+      }], { now: iso(now), trusted: true })
       result.roused.push(
         ...applied.filter((b) => b.entity.eid == wake.entity.eid),
       )

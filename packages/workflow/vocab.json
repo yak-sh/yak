@@ -249,6 +249,20 @@
           "type": "string",
           "enum": ["write", "commit"],
           "description": "`write` runs inside the write that made it match, `commit` (the default) after that write commits; a step carrying `wake` or `watch` runs when that fires instead"
+        },
+        "author": {
+          "$id": "urn:uuid:540780b8-cdd2-46fd-9e72-423fe0ee978a",
+          "type": "string",
+          "ref": "entity",
+          "death": "keep",
+          "stamped": true,
+          "description": "who last changed what it does (`match`, `write`, `when`, or the `wake` or `watch` on it), whom its writes are signed and checked as"
+        },
+        "shipped": {
+          "$id": "urn:uuid:0d234693-8ad5-46ab-bd7e-b870fd01b701",
+          "type": "boolean",
+          "stamped": true,
+          "description": "the host vouches for it as its own code, such as a step the platform installs: it may run inside a write and writes as whoever made it match. Only the host sets it, and a person's change to the step clears it"
         }
       }
     },

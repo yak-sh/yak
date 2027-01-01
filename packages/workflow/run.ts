@@ -43,6 +43,7 @@ import {
   type Eid,
   type Graph,
   type Hook,
+  hook,
   identityEid,
   type Match,
   match,
@@ -52,6 +53,7 @@ import {
   type ReadTx,
   sha256,
   signed,
+  writers,
 } from '@yaks/graph'
 import type { Actor } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
@@ -541,6 +543,79 @@ let inWrite = (report?: Report): Hook => (bundles, tx, _err, context) => {
   })
 }
 
+// What a step does and when it does it. Who last changed any of it is the
+// step's author.
+let DOES: Record<string, string[] | undefined> = {
+  step: ['match', 'write', 'when'],
+  wake: undefined,
+  watch: undefined,
+}
+
+let moved = (b: Bundle, was: Bundle | undefined, comp: string): boolean => {
+  if (!(comp in b)) return false
+  let patch = b[comp] as Comp | null, held = was?.[comp] as Comp | undefined
+  if (!patch || !held) return !!patch != !!held
+  return (DOES[comp] ?? Object.keys(patch)).some((k) =>
+    k in patch && canon(patch[k]) != canon(held[k])
+  )
+}
+
+/** The `precondition` hook that keeps `step.author`: read from the batch as
+ * its caller sent it, so what a declared rule adds to it names nobody. A
+ * person's change also ends the host's word for the step (`shipped`). The
+ * host's own unsigned write, such as a wake's next instant, changes neither,
+ * and a trusted write may say both itself. */
+let authoring: Hook = hook(
+  Object.keys(DOES),
+  (bundles, tx, _err, context) => {
+    let v = (context?.graph as Graph | undefined)?.vocab
+    if (
+      !v?.prop('step', 'author') || context?.admission ||
+      context?.stamp === false
+    ) return bundles
+    let comps = Object.keys(DOES).filter((c) => v.comp(c))
+    let touched = bundles.filter((b) =>
+      !dead(b) && comps.some((c) => c in b) &&
+      !['author', 'shipped'].some((k) => k in (b.step as Comp | null ?? {}))
+    )
+    if (!touched.length) return bundles
+    let writer = writers(bundles)
+    return after(
+      tx.get([...new Set(touched.map((b) => b.entity.eid))], comps),
+      (rows) => {
+        let held = new Map(rows.map((r) => [r.entity.eid, r]))
+        let steps = new Set([
+          ...rows.filter((r) => r.step).map((r) => r.entity.eid),
+          ...touched.filter((b) => b.step).map((b) => b.entity.eid),
+        ])
+        let changed = new Map<Bundle, Comp>()
+        let said = new Set<Eid>()
+        for (let b of touched) {
+          let { eid } = b.entity, was = held.get(eid), { by } = writer(eid)
+          if (
+            said.has(eid) || !steps.has(eid) || b.step === null ||
+            context?.trusted && !by ||
+            !comps.some((c) => moved(b, was, c))
+          ) continue
+          said.add(eid)
+          let prior = was?.step as Comp | undefined
+          changed.set(b, {
+            ...by || prior?.author ? { author: by ?? null } : {},
+            ...prior?.shipped ? { shipped: null } : {},
+          })
+        }
+        return changed.size
+          ? bundles.map((b) =>
+            changed.has(b)
+              ? { ...b, step: { ...b.step as Comp, ...changed.get(b) } }
+              : b
+          )
+          : bundles
+      },
+    )
+  },
+)
+
 /** The workflow plugin: runs the graph's steps in each write, and owes the
  * runs of those that run after it commits. A step that cannot run is told
  * to `report`. */
@@ -550,7 +625,7 @@ export let workflows = (report: Report = console.error): Plugin => ({
   // A check keeps nothing, and the steps leave it alone (`inWrite`), so it
   // needs no dry run of its own.
   admission: () => true,
-  hooks: { rules: inWrite(report) },
+  hooks: { precondition: authoring, rules: inWrite(report) },
 })
 
 /**

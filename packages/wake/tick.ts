@@ -75,6 +75,7 @@ export type TickOpts = {
  * and not again while later looks are refused for the same reason. `now` is
  * in epoch milliseconds and becomes both `fired.at` and
  * the graph's `#Now` resource. Missed occurrences collapse into one firing, and
+ * each is the store's own write (`trusted`), whoever set the wake, and
  * the recurrence advances past now — at the cadence of the first `while`
  * condition that holds at `now`, else its own `every`, else not at all.
  *
@@ -102,7 +103,7 @@ export let tick = async (
   // again meanwhile keeps its new time.
   for (let back of await lapsed(graph, now)) {
     try {
-      await graph.apply([back], { now: at })
+      await graph.apply([back], { now: at, trusted: true })
     } catch (error) {
       if (!(error instanceof Stale)) {
         result.refused.push({ wake: back, error })
@@ -173,7 +174,7 @@ export let tick = async (
           while: token(w.while),
         },
       },
-    }, ...records], { now: at })
+    }, ...records], { now: at, trusted: true })
     if (looked && !looked.changes) return []
     return applied.filter((b) => b.entity.eid == wake.entity.eid)
   }
