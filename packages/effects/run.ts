@@ -16,11 +16,13 @@ export let said = (err: unknown): string =>
 
 // What is reported when a run gives up. A reporter drops a refusal and counts a
 // service's silence as a warning (@yaks/tracker/report `refused`), since some
-// caller hears the answer. Nobody hears a run's, so one that ends it is
-// reported as the plain failure it is, caused by what was thrown.
+// caller hears the answer, and adds nothing to one already counted where it
+// failed. Nobody hears a run's, so one that ends it is reported as the plain
+// failure it is, caused by what was thrown.
 export let final = (err: unknown): unknown => {
-  let own = (err as { status?: unknown } | null)?.status
+  let { status: own, counted } = Object(err) as Record<string, unknown>
   let answer = err instanceof CallError || status(err) != 500 ||
+    counted === true ||
     typeof own == 'number' && own >= 400 && own < 500
   if (!answer) return err
   let e = new Error(said(err), { cause: err })

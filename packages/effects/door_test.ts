@@ -664,6 +664,25 @@ for (let [kind, kept] of Object.entries(stores)) {
     equal(errors.length, 2)
   })
 
+  test(`a failure reported where it happened reaches the store marked so, until it ends the run (${kind})`, async () => {
+    let { g, hire, runs, time, errors } = made()
+    await g.apply([post])
+    let w = hire({
+      post_note: () => {
+        throw Object.assign(new Error('no answer'), { counted: true })
+      },
+    })
+    await w.work()
+    let row = (await runs('post_note'))[0].effect as Comp
+    equal([row.state, row.error], ['pending', 'no answer'])
+    await time.advance(1000)
+    await w.work()
+    equal(
+      errors.map((e) => (e as { counted?: true }).counted),
+      [true, undefined],
+    )
+  })
+
   test(`a worker whose store goes dormant ends at once, and its run waits there (${kind})`, async () => {
     let { g, hire, runs, get, time, errors, nap } = made()
     await g.apply([post])

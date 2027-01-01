@@ -101,7 +101,14 @@ export type Claimed = {
  * either. With neither, the run is done. */
 export type Answer = {
   bundles?: Bundle[]
-  failure?: { error: string; stack?: string; retry?: Failure }
+  failure?: {
+    error: string
+    stack?: string
+    retry?: Failure
+    /** it was reported where it failed, so the store's reporter adds nothing
+     * (@yaks/tracker/report `counted`) */
+    counted?: true
+  }
   /** try again no sooner than this many ms from now, as the same attempt */
   defer?: { ms: number; reason?: string }
   /** how long the handler ran, in ms, by the worker's clock */
@@ -725,6 +732,7 @@ export let door = (g: Access, opts: Opts): Door => {
             let err = Object.assign(new Error(failure.error), {
               ...failure.stack ? { stack: failure.stack } : {},
               ...failure.retry ? { retry: failure.retry } : {},
+              ...failure.counted ? { counted: true } : {},
             })
             return await fail(run, token, row, bundles, err)
           }

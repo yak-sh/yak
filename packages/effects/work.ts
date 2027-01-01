@@ -368,6 +368,9 @@ export let worker = (
           error: said(err),
           ...err instanceof Error && err.stack ? { stack: err.stack } : {},
           ...retry ? { retry } : {},
+          ...(err as { counted?: unknown } | null)?.counted === true
+            ? { counted: true }
+            : {},
         },
       }
     }

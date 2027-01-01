@@ -4,6 +4,7 @@
 import { evicted } from '@yaks/durable-object/resets'
 import { Unsent } from '@yaks/host/senders'
 import { counted } from '@yaks/tracker/report'
+import { onFile } from './defects.ts'
 import { HELD, heldError } from './held.ts'
 
 /** How the work ended: with what it came to, or with the failure that ended
@@ -16,8 +17,9 @@ export type Ended<T = unknown> = {
     stack?: string
     /** when it asks to be tried again (@yaks/effects `Failure`) */
     retry?: { after?: number; defer?: boolean }
-    /** an observer was told of it already (@yaks/outside `CallFailed`), so a
-     * reporter on the other side adds nothing */
+    /** an observer was told of it already (@yaks/outside `CallFailed`), or it
+     * is on file (./defects.ts `onFile`), so a reporter on the other side adds
+     * nothing */
     counted?: true
   }
 }
@@ -39,7 +41,7 @@ export let ended = async <T>(
         message,
         stack,
         ...retry ? { retry } : {},
-        ...counted(e) ? { counted: true } : {},
+        ...counted(e) || onFile(e) ? { counted: true } : {},
       },
     }
   }
