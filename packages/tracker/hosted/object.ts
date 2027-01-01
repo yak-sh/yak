@@ -177,9 +177,12 @@ export let repairing =
   (kernel: NonNullable<Settings['KERNEL']>, space: string) =>
   (app: string, open: boolean) =>
     behind(() => kernel.repairing!(space, app, open))
-// The ceiling's lanes (@yaks/durable-object `lane`): intake's deliveries and
-// the alarm's drain each spend a share of every window of their own.
-export let INTAKE = 'intake', DRAIN = 'drain'
+// The ceiling's lanes (@yaks/durable-object `lane`): the queue's deliveries,
+// a box's outbox and the alarm's drain each spend a share of every window of
+// their own. The outbox posts again as soon as it may, so on the queue's share
+// it took all that share earned, and production's reports waited behind it.
+export let INTAKE = 'intake', OUTBOX = 'outbox', DRAIN = 'drain'
+let SHARES = { [INTAKE]: 0.25, [OUTBOX]: 0.125 }
 // Let each lane spend a minute of its share up front. A burst of queue
 // deliveries or effects can then pause for more capacity within the hour.
 let BURST = 60_000
@@ -277,7 +280,7 @@ export class Tracker extends Durable {
           this.scope,
           this.env.TRACKER_SECRET,
           (request) => this.accept(request),
-          this.ingest,
+          (rows) => this.#admit(OUTBOX, rows),
         ),
         subs: subscriptions(tracker.graph),
         frame: this.#message,
@@ -472,21 +475,22 @@ export class Tracker extends Durable {
     )
     if (Number.isFinite(at)) await this.clock.arm(at)
   }
-  ingest = (rows: Bundle[]): Promise<void> =>
+  ingest = (rows: Bundle[]): Promise<void> => this.#admit(INTAKE, rows)
+  #admit = (lane: string, rows: Bundle[]): Promise<void> =>
     this.#run(
-      'ingest',
-      () => this.ceiling.lane(INTAKE, () => this.#ingest(rows)),
+      lane == INTAKE ? 'ingest' : lane,
+      () => this.ceiling.lane(lane, () => this.#ingest(lane, rows)),
     )
-  #ingest = async (rows: Bundle[]): Promise<void> => {
+  #ingest = async (lane: string, rows: Bundle[]): Promise<void> => {
     if (rows.some((row) => row.trace || row.span)) {
       throw Error('trace intake requires platform admission')
     }
     if (batch(rows).scope != this.scope) {
       throw Error('tracker intake scope mismatch')
     }
-    // Intake paces its own quarter of each window. A paused delivery keeps
+    // Each lane paces its own share of each window. A paused delivery keeps
     // grouping's earlier alarm; a hard stop moves it to the window's end.
-    let wait = this.ceiling.under(0.25, 0, INTAKE, BURST)
+    let wait = this.ceiling.under(SHARES[lane], 0, lane, BURST)
     if (wait) {
       let hard = this.ceiling.refusal(true)
       if (hard) await this.#soon()

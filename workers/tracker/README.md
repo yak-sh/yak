@@ -208,11 +208,13 @@ million or 500,000 in an hour. A stopped object takes no statement until the
 window ends (past its written rows only, it still reads), and a stop is no
 failure: nothing reports it, and nothing spends an attempt on it.
 
-- Intake and the alarm's drain have separate shares of each row window. Intake
-  gets a quarter, the drain gets half, and the rest is for foreground work. Each
-  can spend a minute of its hourly share up front. The remaining share becomes
-  available over the hour, so a burst pauses until it earns enough capacity for
-  more work. A paused delivery preserves grouping's earlier alarm.
+- The queue's intake, a box's outbox (`POST /errors`) and the alarm's drain have
+  separate shares of each row window: a quarter, an eighth and a half. The rest
+  is for foreground work. So a flood on a box slows its own outbox and never
+  holds back production's reports or a deploy's canary. Each can spend a minute
+  of its hourly share up front. The remaining share becomes available over the
+  hour, so a burst pauses until it earns enough capacity for more work. A paused
+  delivery preserves grouping's earlier alarm.
 - Intake that must wait is put back on `yak-errors` as a new message, delayed
   until capacity returns (packages/tracker/hosted/queue.ts `consume`, `later`),
   and the message is acknowledged. So a stop spends none of a message's hundred

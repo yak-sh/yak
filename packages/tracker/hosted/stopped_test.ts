@@ -448,3 +448,48 @@ test('a burst of intake leaves capacity within the hour for errors and a deploy 
   ])
   equal((receipt.error as { bug?: string }).bug, undefined)
 })
+
+// A box's outbox behind a flood posts a full batch whenever the door takes one
+// (2027-01-01: about 4,000 rows written every two minutes, all that the queue's
+// share earned, so a deploy's canary waited fourteen minutes).
+let boxed = await held(WINDOWS, Date.now())
+// This storage counts no rows, so a full batch is charged as it is admitted,
+// to whatever lane admits it.
+let taking = boxed.object.tracker!, take = taking.ingest
+taking.ingest = (rows) => {
+  if (rows.length >= 100) {
+    bounded(boxed.db).count({
+      shape: () => 'box batch',
+      rowsRead: 0,
+      rowsWritten: 4_000,
+      returned: 0,
+    })
+  }
+  return take(rows)
+}
+let post = async () =>
+  (await boxed.w.fetch(
+    new Request('https://tracker.test/errors?scope=platform', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await sign({
+          scope: platform,
+          person: platform,
+          admin: true,
+          ingest: true,
+          exp: Date.now() / 1000 + 300,
+        }, SECRET)}`,
+      },
+      body: JSON.stringify(Array.from({ length: 100 }, () => report()).flat()),
+    }),
+  )).status
+let posted = [await post(), await post()]
+let besideBox = report()
+let besideSaid = await boxed.deliver(besideBox)
+
+test("a box's outbox spends its own share, never the queue's", async () => {
+  equal(posted, [200, 429])
+  equal(besideSaid, ['ack'])
+  equal(boxed.queued, [])
+  ok(await boxed.kept(besideBox[0].entity.eid))
+})
