@@ -310,3 +310,66 @@ test('a goal the persona also reads is said once, as a goal', () => {
   let worn = now(aims(link('n1', 'reads', 'g1')), 'n1')!
   assertEquals([ids(worn.goals), ids(worn.names)], [['g1', 'g2', 'g3'], []])
 })
+
+// A glossary: n1 contains the topics space and app; space requires app and
+// operator, and operator requires space back.
+let topic = (eid: string, title: string, cover: string): Bundle =>
+  says(eid, title, cover, { topic: { name: title.toLowerCase() } })
+let glossed = (...more: Bundle[]) =>
+  graph(
+    topic('q1', 'Space', 'a place'),
+    topic('q2', 'App', 'a thing a *Space* made'),
+    topic('q3', 'Operator', 'the agent of a *Space*'),
+    link('n1', 'contains', 'q1', 1),
+    link('q1', 'requires', 'q3', 1),
+    link('q3', 'requires', 'q1'),
+    ...more,
+  )
+let shape = (ts: Worn['topics']): unknown[] =>
+  ts.map((t) =>
+    t.needs.length ? [t.b.entity.eid, shape(t.needs)] : t.b.entity.eid
+  )
+
+test('a topic a persona contains is a line of its glossary, never a document', () => {
+  let worn = now(glossed(), 'n1')!
+  assertEquals(ids(worn.contains), [])
+  assertEquals(shape(worn.topics), [['q1', ['q3']]])
+  let text = voice(said)(worn)
+  assert(text.includes('## Topics'), text)
+  assert(
+    text.includes(
+      '- [Space](#q1): a place\n  - [Operator](#q3): the agent of a *Space*',
+    ),
+    text,
+  )
+})
+
+test('a topic is drawn once: a ring ends, and one the persona lists stays at the top', () => {
+  let worn = now(
+    glossed(
+      link('n1', 'contains', 'q2', 2),
+      link('q1', 'requires', 'q2', 2),
+      link('q3', 'requires', 'q2'),
+    ),
+    'n1',
+  )!
+  assertEquals(shape(worn.topics), [['q1', ['q3']], 'q2'])
+})
+
+test('a topic in the glossary is not also a Read, and folds in once', () => {
+  let g = glossed(
+    voiced('n2', 'base', 'the floor'),
+    link('n1', 'reads', 'q3'),
+    link('n1', 'contains', 'n2'),
+    link('n2', 'contains', 'q3'),
+    link('n2', 'contains', 'q2'),
+  )
+  let worn = now(g, 'n1')!
+  assertEquals(ids(worn.names), [])
+  // n2 lists q3 itself, so it stays at the top rather than under q1.
+  assertEquals(shape(worn.topics), ['q1', 'q2', 'q3'])
+  let base = now(g, 'n2')!
+  assertEquals(shape(fold(base, now(glossed(), 'n1')!).topics), ['q2', ['q3', [
+    'q1',
+  ]]])
+})

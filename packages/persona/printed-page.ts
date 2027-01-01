@@ -83,7 +83,7 @@ export type Change = { proposal: Bundle; words?: string }
  * contains it and no words, takes it out: its body the whole persona as it
  * would be printed (`say`), its sets the rows adopting it writes. */
 /// let doc = (eid: string, body: string) => ({ entity: { eid }, doc: { title: eid, body } })
-/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A')], names: [], tools: [], queries: [], goals: [] }
+/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A')], names: [], topics: [], tools: [], queries: [], goals: [] }
 /// let say = (w: typeof worn) => [w.persona, ...w.contains].map((b) => b.doc.body).join('|')
 /// let edit = proposal({ eid: 'n', title: 'Edit a', worn, part: 'a', words: 'B', say })
 /// [edit.variant, edit.proposed, edit.doc] -> [{ body: 'P|B', sets: [{ entity: { eid: 'a' }, doc: { body: 'B' } }] }, {}, { title: 'Edit a' }]
@@ -541,6 +541,44 @@ let Reads = (
   )
 }
 
+/** The glossary, as printed: its heading, then a line a topic, each line a
+ * link to the topic it names. */
+let Topics = (
+  { page, topics }: { page: Page; topics: NonNullable<Printed['topics']> },
+) => {
+  let tokens = cost(
+    [topics.head, ...topics.lines.map((l) => l.text)].join('\n'),
+  )
+  return h(
+    ui.Printed.Part,
+    { id: 'part-topics', 'data-part': 'topics' },
+    h(ui.Printed.Text, {}, topics.head),
+    ...topics.lines.map((s) =>
+      h(
+        ui.Printed.Text,
+        { key: s.b.entity.eid, 'data-topic': s.b.entity.eid },
+        h('a', { href: page.io.link(s.b.entity.eid) }, s.text),
+      )
+    ),
+    h(
+      ui.Printed.Margin,
+      {},
+      h(
+        ui.Printed.Fact,
+        {},
+        h('strong', { 'data-cost': tokens }, count(tokens, 'token')),
+      ),
+      h(
+        ui.Printed.Fact,
+        {},
+        `${
+          count(topics.lines.length, 'topic')
+        }, each by its cover. Edit a topic's cover to change its line.`,
+      ),
+    ),
+  )
+}
+
 /** The goals, as printed: their heading, then a line each, each line a link
  * to the goal it says. */
 let Goals = (
@@ -579,9 +617,10 @@ let Goals = (
 
 /** The whole text, by its parts, as a bar. */
 let Bar = (
-  { page, said, goals, reads }: {
+  { page, said, topics, goals, reads }: {
     page: Page
     said: Said[]
+    topics?: Printed['topics']
     goals?: Printed['goals']
     reads?: Printed['reads']
   },
@@ -607,6 +646,16 @@ let Bar = (
           : undefined,
       })
     }),
+    topics
+      ? h(ui.Shares.Share, {
+        key: 'topics',
+        i: said.length + (goals ? 1 : 0) + (reads ? 1 : 0),
+        href: '#part-topics',
+        share: cost(topics.lines.map((l) => l.text).join('\n')) /
+          Math.max(1, page.total),
+        label: `Topics: ${count(topics.lines.length, 'line')}`,
+      })
+      : null,
     goals
       ? h(ui.Shares.Share, {
         key: 'goals',
@@ -642,6 +691,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
       : { text: '' }
   })
   let said = value.parts?.said ?? []
+  let topics = value.parts?.topics
   let goals = value.parts?.goals
   let reads = value.parts?.reads
   let around = useAround(
@@ -674,6 +724,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
           { 'data-facts': '' },
           count(total, 'token'),
           `${count(said.length, 'part')} in full`,
+          ...topics ? [count(topics.lines.length, 'topic')] : [],
           ...goals ? [count(goals.lines.length, 'goal')] : [],
           ...reads ? [count(reads.lines.length, 'Read')] : [],
           ...pending ? [count(pending, 'proposal') + ' waiting'] : [],
@@ -683,7 +734,7 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
     !ready && !said.length ? h(ui.Loading, {}) : h(
       ui.Stack,
       {},
-      h(Bar, { page, said, goals, reads }),
+      h(Bar, { page, said, topics, goals, reads }),
       h(
         ui.Printed,
         {},
@@ -693,6 +744,12 @@ export let PrintedPersona = ({ e, io }: Props): JSX.Element => {
           ...said.flatMap((s, i) => [
             i ? h(ui.Printed.Rule, { key: `rule-${i}` }, '---') : null,
             h(Part, { key: s.b.entity.eid, page, s, own: i == 0 }),
+            !i && topics
+              ? [
+                h(ui.Printed.Rule, { key: 'rule-topics' }, '---'),
+                h(Topics, { key: 'topics', page, topics }),
+              ]
+              : null,
           ]),
           goals
             ? [

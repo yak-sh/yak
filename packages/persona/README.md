@@ -114,6 +114,17 @@ composed vocabulary does not declare contributes nothing rather than throwing.
   `offer(worn)` names them, and a native session wearing the persona is offered
   those tools and no others ([@yaks/harness](../harness)). A persona containing
   none leaves a session its runner's own tools.
+- **A contained topic is a line of the glossary.** A topic
+  ([@yaks/topic](../topic)'s `topic{name}`) that a persona contains, or that a
+  persona it includes contains, is in `worn.topics` and never said in full. They
+  print as a `## Topics` section straight after the persona's own text, one line
+  each: the title linked to its id, then the first paragraph of its cover
+  (`doc.body`), as `- [Space](Q-74): a person's place`. The topics one
+  `requires` are listed under it, indented, with no link from the persona. A
+  topic is drawn once, where it is first met, so a ring of topics ends; one the
+  persona contains itself stays at the top. A better cover changes the line in
+  every persona listing the topic. `listed(worn.topics)` is every topic of the
+  glossary, and @yaks/harness's `read_open` opens any of them in full.
 - **A persona running a project carries its goals.** A persona whose home is a
   project, other than the project's common persona, carries the open goals
   ([@yaks/goal](../goal)) of its home, of every project filed under it, and
@@ -245,7 +256,8 @@ Each is a content file ([@yaks/yaml](../yaml)'s `front`): the frontmatter is the
 bundle and the document under it is the `doc` body. One file carries `persona`
 and lists under `contains` the names of the others, in the order it says them;
 each other file is a document it contains. A name is the file's name without
-`.md`.
+`.md`. A file carrying `topic` is a line of the glossary, and may list under
+`requires` the topic files drawn under it, which the persona need not list.
 
 ```md
 ---

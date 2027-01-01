@@ -14,6 +14,12 @@ contains:
   - platform
   - remembering
   - conversation
+  # Its glossary: each a topic, said as one line, with the topics it requires
+  # under it.
+  - space
+  - operator
+  - app
+  - person
 reads:
   - work
   - building

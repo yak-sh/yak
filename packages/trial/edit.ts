@@ -66,7 +66,7 @@ let reoffer = <O extends Offered>(o: O, { part, with: text }: Edit): O => {
 }
 
 /// let doc = (eid: string, title: string, more = {}) => ({ entity: { eid }, doc: { title, body: title }, ...more })
-/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A'), doc('s', 'testing', { skill: {} })], names: [], tools: [], queries: [], goals: [] }
+/// let worn = { persona: doc('p', 'P'), contains: [doc('a', 'A'), doc('s', 'testing', { skill: {} })], names: [], topics: [], tools: [], queries: [], goals: [] }
 /// let said = { handed: worn, from: 'whole', say: (w: typeof worn) => [w.persona, ...w.contains].map((b) => b.doc.body).join('|') }
 /// edited(said, [{ part: 'a' }]).variant -> { body: 'P|testing', from: 'whole', edits: [{ part: 'a' }] }
 /// edited(said, [{ part: 'a', with: 'B' }]).variant -> { body: 'P|B|testing', from: 'whole', edits: [{ part: 'a', with: 'B' }] }

@@ -9,6 +9,7 @@ import { human, short } from '@yaks/id'
 import {
   beside,
   fold,
+  listed,
   offer,
   PART,
   type Reads,
@@ -128,13 +129,16 @@ let callsOf = (g: Graph, b: Bundle): string[] =>
   ].map((s) => s.trim().toLowerCase().replace(/^#/, '')).filter(Boolean)
 
 /** The Reads a transcript's persona names ({@link openedAs}): the documents
- * it, or a base under it, links by `reads`, each read where it is kept. */
+ * it, or a base under it, links by `reads`, and the topics of its glossary,
+ * each read where it is kept. */
 export let readsOf = async (
   g: Graph,
   session: Eid,
   how: Wear = {},
-): Promise<Bundle[]> =>
-  (await worn(g, await openedAs(g, session), how.bases))?.names ?? []
+): Promise<Bundle[]> => {
+  let w = await worn(g, await openedAs(g, session), how.bases)
+  return w ? [...w.names, ...listed(w.topics)] : []
+}
 
 /** The Read among `names` that `asked` names: by its id or title, or,
  * `loosely`, by its id and more words or the start of its title. */
@@ -158,8 +162,12 @@ export let readAt = (
 /** A Read as one text: its id and title as a heading, then its body. */
 export let readText = (g: Graph, b: Bundle): string => {
   let doc = (b.doc ?? b.content ?? {}) as Comp
+  // A topic's cover is its doc and its contents its content: both are said.
+  let contents = b.doc && b.topic
+    ? String((b.content as Comp | undefined)?.body ?? '').trim()
+    : ''
   return `# ${human(g.vocab)(b)} ${doc.title ?? ''}`.trim() + '\n\n' +
-    String(doc.body ?? '')
+    String(doc.body ?? '') + (contents ? `\n\n${contents}` : '')
 }
 
 /**
@@ -178,8 +186,9 @@ export let readOpen = (how: Wear = {}): NamedTool => ({
     icon: 'read',
   },
   description:
-    'Open one of the Reads your instructions list under "## Reads", in full, ' +
-    'by its id there (or its title). Open one before work it covers.',
+    'Open one of the Reads your instructions list under "## Reads", or a ' +
+    'topic under "## Topics", in full, by its id there (or its title). ' +
+    'Open one before work it covers.',
   inputSchema: {
     type: 'object',
     properties: {

@@ -85,3 +85,33 @@ test('files that do not make one persona are refused', () => {
     rows({ 'base.md': file('entity: {eid: x}\npersona: {}', 'x') })
   )
 })
+
+test('a topic among the files is a line of the glossary, what it requires under it', async () => {
+  let topic = (title: string, cover: string, requires = '') =>
+    file(
+      `topic: {name: ${title.toLowerCase()}}\ndoc:\n  title: ${title}${requires}`,
+      cover,
+    )
+  let files = {
+    'base.md': base(['space']),
+    'space.md': topic('Space', 'A place.', '\nrequires: [app]'),
+    'app.md': topic('App', 'A thing.'),
+  }
+  let { text } = await keep(files)
+  assertEquals(
+    text.includes('- [Space](#hspace): A place.\n  - [App](#happ): A thing.'),
+    true,
+    text,
+  )
+  let { writes, text: after } = await keep(files, {
+    ...files,
+    'space.md': topic('Space', 'A place.'),
+    'base.md': base(['space', 'app']),
+  })
+  assertEquals(writes.some((b) => b.$delete), true)
+  assertEquals(
+    after.includes('- [Space](#hspace): A place.\n- [App](#happ): A thing.'),
+    true,
+    after,
+  )
+})

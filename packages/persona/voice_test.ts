@@ -22,6 +22,7 @@ let who = (over: Partial<Worn> = {}): Worn => ({
   },
   contains: [],
   names: [],
+  topics: [],
   tools: [],
   queries: [],
   goals: [],
@@ -81,4 +82,28 @@ test('a control byte in a title never reaches the document', () => {
 test('a doc with no title is its id, and one with no body is its heading', () => {
   let out = told({ contains: [says('m1', 3, '', '')] })
   assertEquals(out.split('---\n\n')[1], '# M-3\n')
+})
+
+test('the glossary follows its own text: a line a topic, what it requires under it', () => {
+  let q = (eid: string, num: number, title: string, body: string) =>
+    ({
+      entity: { eid, num, prefix: 'Q' },
+      doc: { title, body },
+      topic: {},
+    }) as Bundle
+  let out = told({
+    topics: [{
+      b: q('q1', 74, 'Space', 'a place\nof its own\n\nMore, left out.'),
+      needs: [{ b: q('q2', 75, 'App', ''), needs: [] }],
+    }],
+    contains: [says('m1', 3, 'style', 'plain')],
+  })
+  assertEquals(
+    out.split('\n\n---\n\n').slice(0, 3).map((p) => p.split('\n\n').at(-1)),
+    [
+      'the voice itself',
+      '- [Space](Q-74): a place of its own\n  - [App](Q-75)',
+      'plain\n',
+    ],
+  )
 })

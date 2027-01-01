@@ -21,7 +21,9 @@
 // top of it without anybody copying its text. A persona reached by `reads` is
 // only listed: the edge records where it is, not that its text belongs here.
 // A registered tool it contains is offered to whoever wears it rather than
-// said, and an included persona's tools are offered with its own. A saved
+// said, and an included persona's tools are offered with its own. A topic it
+// contains (@yaks/topic) is a line of its glossary: its title and its cover,
+// with the topics it `requires` listed under it, each drawn once. A saved
 // query it contains (@yaks/project's `board{query}`) is not said either: its
 // rows are, when they are delivered (reference at authoring, resolve at
 // delivery), and an included persona's queries are run with its own.
@@ -54,7 +56,7 @@ import { EDGE, linkable } from '@yaks/edge'
 import { DOC } from '@yaks/doc'
 import type { Vocab } from '@yaks/vocab'
 import { PERSONA } from './comp.ts'
-import type { Worn } from './voice.ts'
+import type { Topic, Worn } from './voice.ts'
 
 /** The relation whose far end is included in full. */
 export let CONTAINS = 'contains'
@@ -68,6 +70,14 @@ export let TOOL = 'tool'
 /** A saved query (@yaks/project): contained, its rows are delivered, not its
  * text. */
 export let QUERY = 'board'
+
+/** A topic (@yaks/topic): contained, it is a line of the glossary, its title
+ * and its cover, not a document said in full. */
+export let TOPIC = 'topic'
+
+/** The relation from a topic to one to understand first (@yaks/task's word):
+ * its far end is listed under it in the glossary. */
+export let REQUIRES = 'requires'
 
 /** A standing purpose (@yaks/goal): a persona running its project carries
  * it, one line apiece. */
@@ -187,6 +197,68 @@ let goalsOf = (
   })
 }
 
+// The glossary of some topics: each with the topics it requires under it, a
+// level at a time. A topic is drawn once, where it is first met, so a ring of
+// topics ends and one required twice is listed once; a topic the persona
+// contains itself stays at the top.
+let glossary = (
+  storage: Reads,
+  tag: string | undefined,
+  tops: Bundle[],
+): Topic[] | Promise<Topic[]> => {
+  let roots: Topic[] = tops.map((b) => ({ b, needs: [] }))
+  let seen = new Set(tops.map(eidOf))
+  let level = roots
+  return after(
+    each(Array.from({ length: DEPTH }), null, () => {
+      if (!tag || !level.length) return null
+      let at = new Map(level.map((t) => [eidOf(t.b), t]))
+      return after(
+        storage.read(
+          and(eq(`${EDGE}.from`, value([...at.keys()])), present(tag)),
+        ),
+        (edges) => {
+          let sorted = edges.filter(far).sort(served)
+          return after(
+            storage.get([...new Set(sorted.map(far))]),
+            (rows) => {
+              let by = new Map(rows.map((b) => [eidOf(b), b]))
+              let next: Topic[] = []
+              for (let e of sorted) {
+                let b = by.get(far(e))
+                let from = at.get(str(e, EDGE, 'from'))
+                if (!b?.[TOPIC] || !from || seen.has(far(e)) || undecided(b)) {
+                  continue
+                }
+                seen.add(far(e))
+                let t: Topic = { b, needs: [] }
+                from.needs.push(t)
+                next.push(t)
+              }
+              level = next
+              return null
+            },
+          )
+        },
+      )
+    }),
+    () => roots,
+  )
+}
+
+// The topics of `topics` not yet in `seen`, each with what it requires that
+// is not, and `seen` now holding them.
+let fresh = (topics: Topic[], seen: Set<Eid>): Topic[] =>
+  topics.flatMap((t) => {
+    if (seen.has(eidOf(t.b))) return []
+    seen.add(eidOf(t.b))
+    return [{ b: t.b, needs: fresh(t.needs, seen) }]
+  })
+
+/** Every topic of a glossary, those a topic requires after it. */
+export let listed = (topics: Topic[] = []): Bundle[] =>
+  topics.flatMap((t) => [t.b, ...listed(t.needs)])
+
 /**
  * The documents one persona is built from, read out of a storage. Returns
  * `undefined` when the eid does not exist, or is not a persona — what to do
@@ -266,6 +338,7 @@ let gathered = (
       let names = new Map<Eid, Bundle>()
       let tools = new Map<Eid, Bundle>()
       let queries = new Map<Eid, Bundle>()
+      let topics = new Map<Eid, Bundle>()
       let seen = new Set<Eid>([eid])
       let level = [eid]
       return after(
@@ -285,6 +358,10 @@ let gathered = (
                   }
                   if (b?.[QUERY]) {
                     queries.set(id, b)
+                    continue
+                  }
+                  if (b?.[TOPIC] && !b[PERSONA]) {
+                    if (!undecided(b)) topics.set(id, b)
                     continue
                   }
                   // `seen` holds the persona itself, so a cycle of
@@ -320,24 +397,37 @@ let gathered = (
             ))
         }),
         () =>
-          after(goals, (goals) => {
-            // Inclusion wins: a document listed in one place and included in
-            // another is included once, and never appears twice. The persona
-            // itself is neither — its text is what the document opens with.
-            // A goal's line says more than a Read's, so a goal is not read.
-            for (let id of [...contained.keys(), ...goals.map(eidOf)]) {
-              names.delete(id)
-            }
-            names.delete(eid)
-            return {
-              persona,
-              contains: [...contained.values()],
-              names: [...names.values()],
-              tools: [...tools.values()],
-              queries: [...queries.values()],
+          after(
+            both(
               goals,
-            }
-          }),
+              glossary(storage, tags[REQUIRES], [...topics.values()]),
+            ),
+            ([goals, topics]) => {
+              // Inclusion wins: a document listed in one place and included in
+              // another is included once, and never appears twice. The persona
+              // itself is neither — its text is what the document opens with.
+              // A goal's line says more than a Read's, so a goal is not read.
+              for (
+                let id of [
+                  ...contained.keys(),
+                  ...goals.map(eidOf),
+                  ...listed(topics).map(eidOf),
+                ]
+              ) {
+                names.delete(id)
+              }
+              names.delete(eid)
+              return {
+                persona,
+                contains: [...contained.values()],
+                names: [...names.values()],
+                topics,
+                tools: [...tools.values()],
+                queries: [...queries.values()],
+                goals,
+              }
+            },
+          ),
       )
     })
 }
@@ -356,6 +446,8 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
   let tools = new Map(head.tools.map((b) => [eidOf(b), b]))
   let queries = new Map(head.queries.map((b) => [eidOf(b), b]))
   let goals = new Map(head.goals.map((b) => [eidOf(b), b]))
+  let met = new Set<Eid>()
+  let topics = [head, ...more].flatMap((w) => fresh(w.topics ?? [], met))
   for (let w of more) {
     for (let b of [w.persona, ...w.contains]) {
       if (eidOf(b) != lead && !contained.has(eidOf(b))) {
@@ -369,13 +461,14 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
     }
     for (let b of w.goals) if (!goals.has(eidOf(b))) goals.set(eidOf(b), b)
   }
-  for (let id of [lead, ...contained.keys(), ...goals.keys()]) {
+  for (let id of [lead, ...contained.keys(), ...goals.keys(), ...met]) {
     names.delete(id)
   }
   return {
     persona: head.persona,
     contains: [...contained.values()],
     names: [...names.values()],
+    topics,
     tools: [...tools.values()],
     queries: [...queries.values()],
     goals: [...goals.values()].sort(numbered),
@@ -386,18 +479,21 @@ export let fold = (head: Worn, ...more: Worn[]): Worn => {
  * What `w` says that `said` does not: a document `said` includes is dropped in
  * both forms, and one it only names loses only its name, since including it in
  * full still earns its place. `w` keeps its own lead and its tools, which are
- * offered, not said, its queries, whose rows are delivered, and the goals
- * `said` does not carry. How a file read beside another avoids saying
+ * offered, not said, its queries, whose rows are delivered, and the topics
+ * and goals `said` does not carry. How a file read beside another avoids saying
  * anything twice.
  */
 export let beside = (w: Worn, said: Worn): Worn => {
   let included = new Set([said.persona, ...said.contains].map(eidOf))
   let named = new Set([...included, ...said.names.map(eidOf)])
   let aimed = new Set(said.goals.map(eidOf))
+  let met = new Set(listed(said.topics).map(eidOf))
+  for (let id of met) named.add(id)
   return {
     persona: w.persona,
     contains: w.contains.filter((b) => !included.has(eidOf(b))),
     names: w.names.filter((b) => !named.has(eidOf(b))),
+    topics: fresh(w.topics ?? [], met),
     tools: w.tools,
     queries: w.queries,
     goals: w.goals.filter((b) => !aimed.has(eidOf(b))),

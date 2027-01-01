@@ -34,6 +34,13 @@ let doc: VocabDoc = {
     },
     contains: { component: true, type: 'object', edge: true },
     reads: { component: true, type: 'object', edge: true },
+    requires: { component: true, type: 'object', edge: true },
+    // @yaks/topic's topic, which a persona lists in its glossary.
+    topic: {
+      component: true,
+      type: 'object',
+      properties: { name: { type: 'string' } },
+    },
     references: { component: true, type: 'object', edge: true },
     content: {
       component: true,

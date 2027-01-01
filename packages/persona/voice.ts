@@ -46,6 +46,10 @@ import type { Vocab } from '@yaks/vocab'
 import { PART } from './part.ts'
 export { PART }
 
+/** A topic a persona lists in its glossary (@yaks/topic), and under it the
+ * topics to understand first (`requires`), each drawn once. */
+export type Topic = { b: Bundle; needs: Topic[] }
+
 /** A persona and the documents it is built from: both sets, already resolved
  * and ordered, and the tools it offers. */
 export type Worn = {
@@ -55,6 +59,9 @@ export type Worn = {
   contains: Bundle[]
   /** the documents it only mentions: one line apiece */
   names: Bundle[]
+  /** its glossary: each topic it contains, one line apiece, its title and
+   * its cover, with the topics that one requires listed under it */
+  topics: Topic[]
   /** the tools a session wearing it is offered: each registered tool
    * (@yaks/tools' `tool{name}`) it or a persona it includes contains. Never
    * part of its text. */
@@ -68,6 +75,14 @@ export type Worn = {
    * one line apiece, its title and its measure */
   goals: Bundle[]
 }
+
+/** The heading over a persona's glossary of topics. */
+export let TOPICS = '## Topics'
+
+// Printed once, under that heading. Which tool opens one is the caller's
+// business, as it is for a Read.
+let OPEN =
+  'What things here are called, a line each. Open one by its id for its full guide and subtopics.'
 
 /** The heading over the goals a persona carries. */
 export let GOALS = '## Goals'
@@ -103,6 +118,15 @@ let prop = (b: Bundle, name: string): string => {
  *
  * ---
  *
+ * ## Topics
+ *
+ * What things here are called, a line each. Open one by its id for its full guide and subtopics.
+ *
+ * - [Space](Q-74): a person's place, with its own apps and people
+ *   - [App](Q-75): something a *Space* made or installed
+ *
+ * ---
+ *
  * # M-3 delegation discipline
  *
  * an included document, in full
@@ -131,11 +155,14 @@ let prop = (b: Bundle, name: string): string => {
 export let voice = (vocab: Vocab): (worn: Worn) => string => {
   let print = printed(vocab)
   return (worn) => {
-    let { said, goals, reads } = print(worn)
+    let { said, topics, goals, reads } = print(worn)
     let list = (l: Listed) =>
       [l.head, l.lines.map((s) => s.text).join('\n')].join('\n\n')
+    let [own, ...docs] = said
     return [
-      ...said.map((p) => p.text),
+      own.text,
+      ...topics ? [list(topics)] : [],
+      ...docs.map((p) => p.text),
       ...goals ? [list(goals)] : [],
       ...reads ? [list(reads)] : [],
     ].join(PART) + '\n'
@@ -152,11 +179,13 @@ export type Said = { b: Bundle; text: string }
 export type Listed = { head: string; lines: Said[] }
 
 /** A persona as {@link voice} prints it, in parts: what it says in full,
- * in order, the goals it carries, and the Reads it names by title, each line
- * beside the bundle it names. `voice` joins these and nothing else, so a page
+ * in order, the glossary of topics that follows its own text, the goals it
+ * carries, and the Reads it names by title, each line beside the bundle it
+ * names. `voice` joins these and nothing else, so a page
  * drawing them draws the very text an agent is given. */
 export type Printed = {
   said: Said[]
+  topics?: Listed
   goals?: Listed
   reads?: Listed
 }
@@ -170,7 +199,27 @@ export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
       .trim()
     return `- ${head(b)}${measure ? ` — measure: ${measure}` : ''}`
   }
-  return ({ persona, contains, names, goals }) => {
+  // A topic as the glossary names it: its title linked to its id, then the
+  // first paragraph of its cover, and under it the topics it requires.
+  let entry = (t: Topic, indent = ''): Said[] => {
+    let doc = (t.b[DOC] ?? {}) as Comp
+    let name = safe(
+      String(doc.title || (t.b.topic as Comp | undefined)?.name || ''),
+    ).trim()
+    let cover = safe(
+      String(doc.body ?? '').trim().split(/\n\s*\n/)[0].replace(/\s+/g, ' '),
+    )
+    return [
+      {
+        b: t.b,
+        text: `${indent}- [${name || id(t.b)}](${id(t.b)})${
+          cover ? `: ${cover}` : ''
+        }`,
+      },
+      ...t.needs.flatMap((n) => entry(n, indent + '  ')),
+    ]
+  }
+  return ({ persona, contains, names, goals, topics = [] }) => {
     // A body's eids are drawn as the ids of what the persona carries, or as
     // short handles (@yaks/markdown `drawn`): an agent never reads a uuid.
     let own = new Map(
@@ -186,6 +235,14 @@ export let printed = (vocab: Vocab): (worn: Worn) => Printed => {
     })
     return {
       said: [persona, ...contains].map(part),
+      ...topics.length
+        ? {
+          topics: {
+            head: `${TOPICS}\n\n${OPEN}`,
+            lines: topics.flatMap((t) => entry(t)),
+          },
+        }
+        : {},
       ...goals.length
         ? {
           goals: {

@@ -43,7 +43,7 @@ import { lineage } from '@yaks/project'
 import { PERSONA } from './comp.ts'
 import { slug } from './agent.ts'
 import { voice, type Worn } from './voice.ts'
-import { beside, fold, wear } from './worn.ts'
+import { beside, fold, listed, wear } from './worn.ts'
 import { banner, common, projection } from './owed.ts'
 import { pass, type Source } from './pass.ts'
 
@@ -141,7 +141,15 @@ export let personaFiles = async (graph: Source): Promise<Files> => {
   let render = voice(g.vocab)
   let wearing = wear(g.storage, g.vocab)
   let heard = (w: Worn): Worn => {
-    for (let b of [w.persona, ...w.contains, ...w.names, ...w.goals]) {
+    for (
+      let b of [
+        w.persona,
+        ...w.contains,
+        ...w.names,
+        ...w.goals,
+        ...listed(w.topics),
+      ]
+    ) {
       said.add(eidOf(b))
     }
     return w
