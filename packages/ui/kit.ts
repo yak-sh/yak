@@ -42,6 +42,7 @@ import * as copy from './Copy.ts'
 import * as doc from './Doc.ts'
 import * as dot from './Dot.ts'
 import * as drop from './Drop.ts'
+import * as dropField from './DropField.ts'
 import * as edit from './Edit.ts'
 import * as empty from './Empty.ts'
 import * as field from './Field.ts'
@@ -183,6 +184,7 @@ let modules = {
     Pills: pills,
     Form: form,
     Drop: drop,
+    DropField: dropField,
     Notice: notice,
     Toast: toast,
     ErrorNotice: errorNotice,

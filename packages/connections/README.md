@@ -160,10 +160,13 @@ them.
   with PKCE, through [@yaks/oauth](../oauth)); one without is a pasted key.
   `fields` are what a person gives to connect one that takes more than a key,
   each `{name, label, shown}`: S3's access key ID, secret key and region. The
-  connections page asks for each by its label, masked unless `shown`. None is
-  one key, the field `key`. A field's `header` is the request header `call`,
-  `probe` and `yak connection request` send it in, as Porkbun's `X-API-Key`; a
-  single key that names none is sent as a bearer token.
+  connections page asks for each by its label, masked unless `shown`. One that
+  comes as a file names it in `file` (`AuthKey_{key_id}.p8`, or an ending such
+  as `.json`), so the page takes the file dropped or chosen as well as its text
+  pasted, and its name fills the `key_id` field. None is one key, the field
+  `key`. A field's `header` is the request header `call`, `probe` and
+  `yak connection request` send it in, as Porkbun's `X-API-Key`; a single key
+  that names none is sent as a bearer token.
   `signs{id, issuer, key,
   audience}` names the fields a short-lived ES256
   token is made of, for a service that takes one in place of its key: `call` and

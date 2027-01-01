@@ -1,0 +1,53 @@
+/* A field that also takes its value as a file: a text well, and under it the
+   press that chooses one. The whole of it takes a drop, so its zone draws no
+   box of its own until a file is held over it. Holding a file, it shows the
+   file's line in place of the well. */
+.Drop_Zone.DropField_Zone {
+  --pencil: transparent;
+  place-items: stretch;
+  gap: calc(var(--half-gap) / 2);
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: auto;
+}
+.DropField_Zone.Drop_Zone-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+.Field.DropField_Value {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 8rem;
+}
+/* Masked as a password is, its placeholder still words. */
+.DropField_Value-secret:not(:placeholder-shown) {
+  -webkit-text-security: disc;
+}
+.DropField_Pick {
+  display: inline-flex;
+  align-items: center;
+  gap: .35ch;
+  justify-self: start;
+  min-height: var(--tap);
+  font-size: var(--small);
+  cursor: pointer;
+}
+.DropField_Pick:has(.Drop_File:disabled) {
+  cursor: not-allowed;
+}
+.DropField_Or {
+  color: var(--muted);
+}
+/* A phone has nothing to drop. */
+@media (pointer: coarse) {
+  .DropField_Or {
+    display: none;
+  }
+}
+.DropField_Zone:has(.Drop_Item) :is(.DropField_Value, .DropField_Pick) {
+  display: none;
+}

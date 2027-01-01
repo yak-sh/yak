@@ -15,6 +15,7 @@ import {
   useState,
 } from 'react'
 import { Button, Field as Box, Form, Section } from '@yaks/ui'
+import { DropField } from '@yaks/ux/drop-field'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 import type { Pasted } from './paste.ts'
 
@@ -34,7 +35,8 @@ let labeled = (id: string, label: Kids, control: Kids, hint: Kids = '') =>
  * its label; or, for a service that asks for several fields, a box for each
  * under its own label, masked unless the field is shown, and the button under
  * them. Each box shows what its field looks like, where the integration says,
- * and a row of dots where it does not. {@link givenOf} reads what was typed. */
+ * and a row of dots where it does not. A field that comes as a file takes the
+ * file too, pasted, chosen or dropped. {@link givenOf} reads what was typed. */
 export let keyBox = (
   id: string,
   label: Kids,
@@ -43,23 +45,38 @@ export let keyBox = (
   fields: Field[] = [KEY],
 ): Kids => {
   let box = (at: string, name: string, f: Field) =>
-    h(Box, {
-      id: at,
-      name,
-      type: f.shown ? 'text' : 'password',
-      placeholder: f.example ||
-        (f.shown && f.name == 'username' ? f.label : '••••••••'),
-      autocomplete: 'off',
-      spellcheck: 'false',
-      required: true,
-    })
+    f.file != null
+      ? h(DropField, {
+        id: at,
+        name,
+        secret: !f.shown,
+        // The other fields are posted as `key.<name>`.
+        fills: f.file.replaceAll('{', '{key.'),
+        placeholder: f.example || '••••••••',
+        required: true,
+      })
+      : h(Box, {
+        id: at,
+        name,
+        type: f.shown ? 'text' : 'password',
+        placeholder: f.example ||
+          (f.shown && f.name == 'username' ? f.label : '••••••••'),
+        autocomplete: 'off',
+        spellcheck: 'false',
+        required: true,
+      })
   if (fields.length == 1) {
-    return labeled(
+    let [f] = fields
+    let only = box(id, 'key', f)
+    let field = labeled(
       id,
-      fields[0].label == KEY.label ? label : fields[0].label,
-      h(Form.Line, null, box(id, 'key', fields[0]), send),
+      f.label == KEY.label ? label : f.label,
+      f.file == null ? h(Form.Line, null, only, send) : only,
       hint,
     )
+    return f.file == null || !send
+      ? field
+      : [field, h(Form.Actions, null, send)]
   }
   return [
     ...fields.map((f) =>
@@ -90,7 +107,9 @@ export let givenOf = (
   form: { get: (name: string) => unknown },
   fields: Field[],
 ): Pasted | string => {
-  let at = (k: string) => String(form.get(k) ?? '').trim()
+  // A form is sent with each line break as two characters.
+  let at = (k: string) =>
+    String(form.get(k) ?? '').replace(/\r\n?/g, '\n').trim()
   if (fields.length == 1) {
     return at('key')
       ? { key: at('key') }

@@ -15,6 +15,7 @@ import { type El, Select } from '@yaks/ui/parts'
 import { createElement as h, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
+import { DropField } from '@yaks/ui/DropField'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { MoreMenu } from '@yaks/ux/context-menu'
@@ -181,8 +182,8 @@ let logoCard = (s: SpaceSettings, note?: Note) =>
         { slug: s.slug, title: s.title, logo: s.logo },
         'large',
       ),
-      h(Field, {
-        type: 'file',
+      h(DropField, {
+        wants: 'file',
         name: 'logo',
         'aria-label': 'Logo',
         hint: 'PNG, JPEG, WebP or GIF',

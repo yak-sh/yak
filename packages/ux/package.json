@@ -47,6 +47,8 @@
     "./image-fallback": "./image-fallback.ts",
     "./upload": "./upload-browser.ts",
     "./attaching": "./attaching.ts",
+    "./drop-field": "./DropField.ts",
+    "./drop-field-browser": "./drop-field-browser.ts",
     "./token-picker": "./TokenPicker.ts",
     "./face-tagger": "./face/FaceTagger.ts",
     "./schema-fields": "./schema-fields.ts"
@@ -170,6 +172,12 @@
       "browser"
     ],
     "./upload": [
+      "browser"
+    ],
+    "./drop-field": [
+      "browser"
+    ],
+    "./drop-field-browser": [
       "browser"
     ],
     "./attaching": [

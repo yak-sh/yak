@@ -278,6 +278,10 @@ ${
       ? `<script type="module" src="${module('_composer.js')}"></script>`
       : ''
   }${
+    main.includes('DropField_')
+      ? `<script type="module" src="${module('_drop-field.js')}"></script>`
+      : ''
+  }${
     framed || main.includes('Select_')
       ? `<script type="module" src="${module('_select.js')}"></script>`
       : ''

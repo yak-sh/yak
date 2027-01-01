@@ -312,6 +312,10 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9-]+$",
                 "description": "the request header it is sent in as it is, when a request goes through the connection: Porkbun's X-API-Key. Where no field names one, a single key is sent as a bearer token"
+              },
+              "file": {
+                "type": "string",
+                "description": "for a value that comes as a file, such as a private key or a service account's JSON: the file's name as the service gives it, or only its ending (.json). The page then takes the file dropped or chosen as well as its text pasted. A {field} in the name is another field's name, filled from it: Apple's AuthKey_{key_id}.p8"
               }
             }
           },
@@ -1039,6 +1043,10 @@
                 "type": "string",
                 "pattern": "^[A-Za-z0-9-]+$",
                 "description": "the request header it is sent in as it is, when a request goes through the connection: Porkbun's X-API-Key. Where no field names one, a single key is sent as a bearer token"
+              },
+              "file": {
+                "type": "string",
+                "description": "for a value that comes as a file, such as a private key or a service account's JSON: the file's name as the service gives it, or only its ending (.json). The page then takes the file dropped or chosen as well as its text pasted. A {field} in the name is another field's name, filled from it: Apple's AuthKey_{key_id}.p8"
               }
             }
           },

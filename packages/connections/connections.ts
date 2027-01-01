@@ -405,6 +405,7 @@ let fielded = (fields: Field[]): Field[] => {
     ...f.shown ? { shown: true } : {},
     ...f.example ? { example: f.example } : {},
     ...f.header ? { header: f.header } : {},
+    ...f.file ? { file: String(f.file) } : {},
   }))
   for (let f of out) {
     if (!FIELD.test(f.name)) {
@@ -418,12 +419,22 @@ let fielded = (fields: Field[]): Field[] => {
     if (f.header && !HEADER.test(f.header)) {
       throw new CallError('fields', `${f.header} is not a header's name`)
     }
+    for (let [, at] of (f.file ?? '').matchAll(/\{([^{}]*)\}/g)) {
+      if (!out.some((o) => o.name == at)) {
+        throw new CallError('fields', `${f.file} names no field ${at}`)
+      }
+    }
   }
   if (new Set(out.map((f) => f.name)).size < out.length) {
     throw new CallError('fields', 'each field is named once')
   }
   return out
 }
+
+// What an integration asks for, apart from how the page takes it, so asking
+// again without naming the file is no change.
+let askedFor = (fields: Field[]) =>
+  JSON.stringify(fielded(fields).map(({ file: _, ...f }) => f))
 
 // A binding is a name in the app's own code, so it must be one.
 let NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
@@ -650,7 +661,7 @@ let asked = async (
   }
   if (
     fields.length && i?.fields &&
-    JSON.stringify(fielded(i.fields)) != JSON.stringify(fields)
+    askedFor(i.fields) != askedFor(fields)
   ) {
     throw new CallError(
       'fields',

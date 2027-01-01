@@ -19,6 +19,7 @@ import type { Bundle } from '@yaks/graph'
 import { loadVocab } from '@yaks/vocab'
 import { Conversation, conversationAt } from './Conversation.ts'
 import { Disclosure, disclosureAt } from './Disclosure.ts'
+import { DropField } from './DropField.ts'
 import { Edit } from './Edit.ts'
 import { Order, orderAt } from './Order.ts'
 import { Submit, submitAt, type SubmitProps } from './Submit.ts'
@@ -29,7 +30,7 @@ import { Part } from './Part.ts'
 import { Save } from './Save.ts'
 import { SignIn, signInAt, type SignInState } from './SignIn.ts'
 import { Sort, sortAt } from './Sort.ts'
-import { Button, Form, Notice, Table, Transcript } from '@yaks/ui/parts'
+import { Button, Field, Form, Notice, Table, Transcript } from '@yaks/ui/parts'
 import { heldDrafts, type Host, Ux } from './host.ts'
 import { defineKit, type Kit } from './kit.ts'
 import { uxDoc } from './vocab.ts'
@@ -488,6 +489,56 @@ export let kit: Kit = defineKit({
         'Drag a row between two others',
         h('div', {}, h(OrderSample, {})),
       ]],
+    },
+    DropField: {
+      Component: DropField,
+      description:
+        'A value pasted, chosen as a file or dropped, given to the form as text or as the file',
+      state: [],
+      specimens: () => [
+        [
+          'A key, its file’s name filling the Key ID',
+          h(
+            Form,
+            {},
+            h(
+              Form.Field,
+              {},
+              h(Form.Label, { htmlFor: 'drop-key-id' }, 'Key ID'),
+              h(Field, {
+                id: 'drop-key-id',
+                name: 'key_id',
+                placeholder: '2X9R4HXF34',
+              }),
+            ),
+            h(
+              Form.Field,
+              {},
+              h(Form.Label, { htmlFor: 'drop-key' }, 'Private key'),
+              h(DropField, {
+                id: 'drop-key',
+                secret: true,
+                fills: 'AuthKey_{key_id}.p8',
+              }),
+            ),
+          ),
+        ],
+        [
+          'Text in the open',
+          h(
+            'div',
+            {},
+            h(DropField, {
+              placeholder: 'Paste rows from a spreadsheet',
+              'aria-label': 'Guests',
+            }),
+          ),
+        ],
+        [
+          'The file itself',
+          h('div', {}, h(DropField, { wants: 'file', 'aria-label': 'Photo' })),
+        ],
+      ],
     },
     Fields: {
       Component: Fields,

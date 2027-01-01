@@ -289,7 +289,9 @@ let field = (el: TElement, s: Style, c: Ctx): Seg[] => {
   let value = safe(
     el.isContentEditable ? el.textContent : el.attr('value') ?? '',
   )
-  if (type == 'password') value = '•'.repeat(value.length)
+  if (type == 'password' || el.hasAttribute('data-sensitive')) {
+    value = value.replace(/[^\n]/g, '•')
+  }
   let hint = value ? [] : seg(
     safe(el.attr('placeholder') ?? ''),
     inherit(s, c.sheet.Entry_Hint ?? base.Entry_Hint),

@@ -14,6 +14,10 @@
  * `data-count` the most files, past which a file is left out and the zone
  * says so (`Drop_Said`).
  *
+ * A file pasted in a zone, or while the pointer is over one and nothing is
+ * being typed in, is given to it the same way. Files copied with words, as
+ * from a document, leave a box that takes words its words.
+ *
  * A file let go anywhere else on a page is kept from opening in place of
  * it, which would take what was typed there along. A part that takes files
  * of its own (a chat app's message box, @yaks/ux `Conversation.Box`) takes
@@ -90,11 +94,17 @@ export let drops = (page: Page): void => {
         `${f.name} is larger than ${bytes(most)}, so it was left out.`
       ),
       ...kept.length > count
-        ? [`Up to ${count} files go at a time, so the rest were left out.`]
+        ? [
+          count == 1
+            ? 'One file goes here, so the rest were left out.'
+            : `Up to ${count} files go at a time, so the rest were left out.`,
+        ]
         : [],
     ]
     let said = partOf(input)?.querySelector('.Drop_Said')
     if (said) said.textContent = left.join(' ')
+    // Nothing that fits: what was chosen before stays.
+    if (files.length && !kept.length) return
     let held = new page.DataTransfer()
     for (let f of kept.slice(0, count)) held.items.add(f)
     input.files = held.files as FileList
@@ -183,5 +193,22 @@ export let drops = (page: Page): void => {
     if (input && !input.disabled && e.dataTransfer!.files.length) {
       put(input, [...e.dataTransfer!.files])
     }
+  })
+  page.addEventListener('paste', (e: ClipboardEvent) => {
+    let files = [...e.clipboardData?.files ?? []]
+    if (e.defaultPrevented || !files.length) return
+    let at = e.target as Element | null
+    let typing = at?.matches?.(
+      'input:not([type=file]), textarea, [contenteditable]',
+    )
+    let zone = zoneOf(e) ??
+      (typing ? null : doc.querySelector('.Drop_Zone:hover'))
+    let input = fileOf(zone)
+    if (!input || input.disabled) return
+    // A copied file brings its name as words.
+    let words = e.clipboardData!.getData('text/plain').trim()
+    if (typing && words && !files.some((f) => f.name == words)) return
+    e.preventDefault()
+    put(input, files)
   })
 }

@@ -25,6 +25,13 @@
   max-block-size: 60vh;
   overflow-y: auto;
 }
+/* One line stands in the middle of it, as in a field beside it. */
+.Field:where(textarea) {
+  padding-block: max(
+    4px,
+    calc((max(var(--control-height), var(--tap)) - 1lh) / 2 - 1px)
+  );
+}
 .Field-bare,
 .Field-bare:focus {
   background: none;

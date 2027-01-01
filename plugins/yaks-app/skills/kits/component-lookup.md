@@ -43,6 +43,7 @@ never writes its own scrolling, draft keeping or Enter handling:
 | a modal with its own address, closed by Back                       | `navigable` from `@yaks/ui/navigable`                                                |
 | several values picked by typing                                    | `TokenPicker` from `@yaks/ux/token-picker`                                           |
 | files dropped, picked or pasted, uploaded with resume              | [`bindUploads`](../files/uploading-files-from-a-page.md#uploading-files-from-a-page) |
+| a value pasted, chosen as a file or dropped, as text or the file   | `DropField` from `@yaks/ux/drop-field`                                               |
 | a person signed in where they are, by a code sent to them          | `SignIn`, given the `door` it calls                                                  |
 
 The

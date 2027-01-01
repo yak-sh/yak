@@ -4,14 +4,16 @@
 
 /** One thing a person gives to connect a pasted-key integration: what an app
  * reads it by, what the page asks for it by, whether it is typed in the open,
- * as a username or a region is, what it looks like, and the request header it
- * is sent in. */
+ * as a username or a region is, what it looks like, the request header it is
+ * sent in, and the name of the file it comes in. A `{field}` in that name is
+ * another field the file's name says: Apple's `AuthKey_{key_id}.p8`. */
 export type Field = {
   name: string
   label: string
   shown?: boolean
   example?: string
   header?: string
+  file?: string
 }
 
 /** The one field of an integration that declares none: its key. */

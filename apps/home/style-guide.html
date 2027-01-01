@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <base href="https://yaks.app/">
-    <meta name="yak-drawing" content="6a4ce0a831">
+    <meta name="yak-drawing" content="0fce0beea8">
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="preload" as="image"
@@ -1846,6 +1846,91 @@ Check changes against the tests, and say which test catches each one.
                       <textarea placeholder="Say something…"
                         class="Surface_Well Field"></textarea>
                     </div>
+                  </div>
+                </figure>
+              </div>
+            </section>
+            <section id="DropField" data-skin="kit" class="Catalog_Entry">
+              <h3 class="Catalog_Title">DropField</h3>
+              <p
+                class="Catalog_Sub">A field that takes a value pasted, chosen as a file or dropped on it.</p>
+              <p class="Catalog_Sub">kit rendering</p>
+              <div data-yak-container="" class="Gallery">
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, Zone, Pick, Or</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone"><textarea aria-label="Private key" placeholder="Paste it here" data-sensitive="" autoComplete="off" autoCapitalize="off" spellCheck="false" class="Surface_Well Field DropField_Value DropField_Value-secret"></textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
+                      <p role="status" class="Drop_Said"></p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, a file held over it</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone Drop_Zone-over"><textarea aria-label="Private key" placeholder="Paste it here" data-sensitive="" autoComplete="off" autoCapitalize="off" spellCheck="false" class="Surface_Well Field DropField_Value DropField_Value-secret"></textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
+                      <p role="status" class="Drop_Said"></p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, holding a file</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone"><textarea aria-label="Private key" placeholder="Paste it here" data-sensitive="" autoComplete="off" autoCapitalize="off" spellCheck="false" class="Surface_Well Field DropField_Value DropField_Value-secret"></textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"><li class="Drop_Item"><span class="Drop_Name">AuthKey_2X9R4HXF34.p8</span><span class="Drop_Size">257 B</span><button type="button" aria-label="Remove AuthKey_2X9R4HXF34.p8" class="Surface_Press Button">Remove</button></li></ul></div>
+                      <p role="status" class="Drop_Said"></p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, holding pasted text</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone"><textarea aria-label="Private key" placeholder="Paste it here" data-sensitive="" autoComplete="off" autoCapitalize="off" spellCheck="false" class="Surface_Well Field DropField_Value DropField_Value-secret">-----BEGIN PRIVATE KEY-----
+example
+-----END PRIVATE KEY-----</textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
+                      <p role="status" class="Drop_Said"></p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, a file refused</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone"><textarea aria-label="Private key" placeholder="Paste it here" data-sensitive="" autoComplete="off" autoCapitalize="off" spellCheck="false" class="Surface_Well Field DropField_Value DropField_Value-secret"></textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
+                      <p role="status"
+                        class="Drop_Said">holiday.jpg isn’t text, so it was left out.</p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, text in the open</figcaption>
+                  <div class="Gallery_Stage">
+                    <div class="Drop DropField">
+                      <div
+                        class="Drop_Zone DropField_Zone"><textarea aria-label="Guests" placeholder="Paste rows from a spreadsheet" class="Surface_Well Field DropField_Value"></textarea><label class="DropField_Pick"><input type="file" class="Drop_File"/><span class="Drop_Choose">Choose a file</span><span class="DropField_Or"> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
+                      <p role="status" class="Drop_Said"></p>
+                    </div>
+                  </div>
+                </figure>
+                <figure class="Gallery_Figure">
+                  <figcaption
+                    class="Gallery_Caption">DropField, wanting the file</figcaption>
+                  <div class="Gallery_Stage">
+                    <div
+                      class="Drop"><label class="Drop_Zone"><input aria-label="A photo" type="file" class="Drop_File"/><span class="Drop_Say"><span class="Drop_Choose">Choose a file</span> or drop it here</span></label><ul aria-live="polite" class="Drop_Chosen"></ul></div>
                   </div>
                 </figure>
               </div>
@@ -6899,5 +6984,6 @@ Bring the big pot.&lt;/pre&gt;" class="Attachments_Frame"></iframe>
     <script type="module" src="_select.js"></script>
     <script type="module" src="_overlays.js"></script>
     <script type="module" src="_drop.js"></script>
+    <script type="module" src="_drop-field.js"></script>
   </body>
 </html>

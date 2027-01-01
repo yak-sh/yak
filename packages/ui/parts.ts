@@ -58,6 +58,8 @@ export { Check } from './Check.ts'
 export { Pills } from './Pills.ts'
 // @ask Drop "Make a target where I can drag the spreadsheet to upload it."
 export { Drop } from './Drop.ts'
+// @ask DropField "Let people paste their API key or drop the key file they downloaded, whichever they have."
+export { DropField, type DropFieldProps } from './DropField.ts'
 // @ask Form "Arrange the signup inputs with consistent spacing and place the final action below them."
 export { drawFormParts, Form } from './Form.ts'
 // @ask More "Keep the less common row actions under an ellipsis control."

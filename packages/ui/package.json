@@ -67,6 +67,8 @@
     "./Button": "./Button.ts",
     "./At": "./At.ts",
     "./Drop": "./Drop.ts",
+    "./DropField": "./DropField.ts",
+    "./drop-browser": "./drop-browser.ts",
     "./drop-browser": "./drop-browser.ts",
     "./drop-page": "./drop-page.ts",
     "./contributions": "./contributions.ts",

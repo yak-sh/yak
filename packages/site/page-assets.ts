@@ -26,6 +26,12 @@ export let pageAssets: Asset[] = [
     named: true,
   },
   { name: '_drop.js', bundle: of('@yaks/ui/drop-page'), named: true },
+  // A field that reads its value from a file (@yaks/site/document).
+  {
+    name: '_drop-field.js',
+    bundle: of('@yaks/ux/drop-field-browser'),
+    named: true,
+  },
   // A signed-in page's links followed in place (@yaks/site/document).
   { name: '_navigate.js', bundle: of('@yaks/web/navigate'), named: true },
   { name: '_ready.js', bundle: of('@yaks/web/ready'), named: true },

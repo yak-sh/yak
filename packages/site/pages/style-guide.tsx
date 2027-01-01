@@ -217,6 +217,7 @@ export let StyleGuide = ({ worn }: { worn: Composition }) => {
           <script type='module' src='_select.js' />
           <script type='module' src='_overlays.js' />
           <script type='module' src='_drop.js' />
+          <script type='module' src='_drop-field.js' />
         </>
       }
     >

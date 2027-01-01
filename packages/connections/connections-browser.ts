@@ -33,6 +33,7 @@ import { fragment } from '@yaks/html/dom'
 import { able, answer as signed, declined } from '@yaks/passkey/browser'
 import { copying, shown as copyable } from '@yaks/ui/copy-browser'
 import type { RecoveryKey } from './recovery-browser.ts'
+import { dropFields } from '@yaks/ux/drop-field'
 import { searchFor } from '@yaks/ux/search'
 import type { Bundle } from '@yaks/graph'
 import type { Client } from '@yaks/client'
@@ -520,6 +521,7 @@ export let bindConnections = (
   nav.start()
   root.ownerDocument.addEventListener(DRAW, drawing)
   let uncopy = copying(root)
+  dropFields(root.ownerDocument)
   root.addEventListener('click', click)
   root.addEventListener('cancel', cancel, true)
   find?.addEventListener('input', typed)

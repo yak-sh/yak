@@ -269,6 +269,9 @@ let bindForms = (
           for (let { g, value } of fields) {
             if (privateForm(form)) {
               if (same(read(g.controls), value)) put(g.controls, g.before)
+              form.dispatchEvent(
+                new doc.defaultView!.Event('save-restored', { bubbles: true }),
+              )
             } else g.before = value
             if (g.sent && same(g.sent, value)) g.sent = undefined
             if (unconfirmed(g)) keep(g)
@@ -462,7 +465,9 @@ let bindForms = (
     }
     draw()
     for (let form of forms) {
-      form.dispatchEvent(new doc.defaultView!.Event('save-restored'))
+      form.dispatchEvent(
+        new doc.defaultView!.Event('save-restored', { bubbles: true }),
+      )
     }
   })
   return {
