@@ -9,7 +9,7 @@
  */
 import { refuse } from '@yaks/api/refuse'
 import { CHECK_ALARM } from '@yaks/directory/store-alarm'
-import type { queryMemory } from '@yaks/durable-object'
+import type { queryMemory, State } from '@yaks/durable-object'
 import type { Alarms, Clock } from '@yaks/durable-object/alarm'
 import {
   type Bookmarked,
@@ -42,7 +42,9 @@ import { CLAIM, workerAsked, workerDoor } from './operator-worker-door.ts'
 /** What an object lends its door. What the object makes as it is first needed
  * is asked for, never held. */
 export type ObjectLent = {
-  ctx: () => Restartable & { storage: DurableStorage & Alarms }
+  ctx: () => Restartable & Pick<State, 'id'> & {
+    storage: DurableStorage & Alarms
+  }
   /** the bookmarks the object noted of itself */
   notes?: () => Notes | undefined
   /** the space the object is, where the runtime names it */
@@ -132,8 +134,14 @@ let checked: Answer = ({ request, lent }) => {
     clock: lent.clock(),
     rings,
     expected,
-    report: (error) =>
-      caught(error, { request: 'lost alarm', space: lent.space() }),
+    report: (error, { alarm, work }) =>
+      caught(error, {
+        request: 'lost alarm',
+        space: lent.space(),
+        object: lent.ctx().id?.toString().slice(0, 12),
+        prior_alarm: alarm == null ? 'unset' : new Date(alarm).toISOString(),
+        owed_work: work,
+      }),
   })
 }
 

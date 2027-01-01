@@ -1,7 +1,7 @@
 // The Operator's half of the directory's hourly alarm check.
 import { alarmTelling, CHECK_ALARM } from '@yaks/directory/store-alarm'
 import { late, soonest } from '@yaks/wake'
-import { armed } from '@yaks/wake/cloudflare'
+import { LOST } from '@yaks/wake/cloudflare'
 import type { Alarms, Clock } from '@yaks/durable-object/alarm'
 import type { Kv } from '@yaks/durable-object/ceiling'
 import { apart } from '@yaks/workerd/hops'
@@ -77,28 +77,43 @@ export let checkOperatorAlarm = async (request: Request, {
   clock: Pick<Clock, 'arm'>
   rings: Pick<ReturnType<typeof alarmTelling>, 'says'>
   expected: () => boolean
-  report: (error: Error) => void
+  report: (error: Error, evidence: {
+    alarm: number | null
+    work: 'expected' | 'late' | 'scheduled' | 'effect'
+  }) => void
   now?: () => number
 }): Promise<Response> => {
   let shut = kernelOnly(request, [CHECK_ALARM])
   if (shut) return shut
-  let held = () => ringing() ? Promise.resolve(now()) : armed(storage, now())
-  if (await held() == null) {
+  let probe = async () => {
+    let at = now()
+    if (ringing()) return { held: at, alarm: null }
+    let alarm = await storage.getAlarm()
+    return { held: alarm != null && alarm < at - LOST ? null : alarm, alarm }
+  }
+  if ((await probe()).held == null) {
     let standing = await stands()
     if (standing == null) return new Response(null, { status: 503 })
     let owes = async () => {
-      if (expected()) return true
+      if (expected()) return 'expected' as const
       let { g, fx } = await open()
       let at = now()
-      return await late(g, at) || await soonest(g, at) != null ||
-        await fx.next(g, at) != null
+      if (await late(g, at)) return 'late' as const
+      if (await soonest(g, at) != null) return 'scheduled' as const
+      if (await fx.next(g, at) != null) return 'effect' as const
     }
-    let owed = standing && await owes()
-    if (owed && await held() == null) {
-      await clock.arm(now())
-      report(new Error('an Operator owed work and had lost its alarm'))
+    let work = standing && await owes()
+    if (work) {
+      let { held, alarm } = await probe()
+      if (held == null) {
+        await clock.arm(now())
+        report(new Error('an Operator owed work and had lost its alarm'), {
+          alarm,
+          work,
+        })
+      }
     }
   }
-  await rings.says(held)
+  await rings.says(async () => (await probe()).held)
   return new Response(null, { status: 204 })
 }

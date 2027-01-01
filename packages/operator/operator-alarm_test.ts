@@ -7,6 +7,7 @@ import {
 } from '@yaks/directory/store-alarm'
 import { equal, test } from '@yaks/testing'
 import { tick } from '@yaks/wake'
+import { LOST } from '@yaks/wake/cloudflare'
 import { HOUR, store, T0, woken } from '../wake/testing.ts'
 import type { Bundle } from '@yaks/graph'
 import { loadVocab, type VocabDoc } from '@yaks/vocab'
@@ -39,11 +40,12 @@ let directoryWords: VocabDoc = {
 }
 let directoryVocab = loadVocab([directoryWords])
 
-let fixture = () => {
+let fixture = (expected = false) => {
   let directory = graph({ vocab: directoryVocab, storage: ram(directoryVocab) })
   let s = store(), g = woken(s)
   let now = T0, alarm: number | null = null, mark: string | null = null
   let reports: string[] = [], asked: string[] = [], opens = 0
+  let evidence: unknown[] = []
   let telling: Promise<void> = Promise.resolve()
   let storage = {
     getAlarm: () => Promise.resolve(alarm),
@@ -87,8 +89,11 @@ let fixture = () => {
         opens++
         return Promise.resolve({ g, fx: { next: () => Promise.resolve(null) } })
       },
-      expected: () => false,
-      report: (error) => reports.push(error.message),
+      expected: () => expected,
+      report: (error, detail) => {
+        reports.push(error.message)
+        evidence.push(detail)
+      },
     })
   let sweep = () =>
     checkStores({
@@ -113,6 +118,7 @@ let fixture = () => {
     sweep,
     asked,
     reports,
+    evidence,
     told: () => telling,
     opens: () => opens,
     held: () => alarm,
@@ -151,10 +157,23 @@ test('the sweep recovers and reports a lost Operator alarm without a visitor', a
   equal(await f.sweep(), 1)
   equal(f.asked, ['space/space'])
   equal(f.reports, ['an Operator owed work and had lost its alarm'])
+  equal(f.evidence, [{ alarm: null, work: 'late' }])
   equal(f.held(), T0 + HOUR + GRACE)
   await f.timer.ring()
   let [fired] = await f.s.read('.wake&.fired.at') as Bundle[]
   equal(fired?.entity.eid, 'schedule')
+})
+
+test('the sweep keeps the stale runtime alarm in its report when only its mark owes work', async () => {
+  let marked = fixture(true)
+  await marked.directory.apply([{ entity: { eid: 'space' }, space: {} }])
+  await marked.timer.arm(T0)
+  await marked.told()
+  marked.pass(LOST + 1)
+  equal(await marked.sweep(), 1)
+  equal(marked.evidence, [{ alarm: T0, work: 'expected' }])
+  equal(marked.opens(), 0)
+  equal(marked.held(), T0 + LOST + 1)
 })
 
 let healthy = fixture()
