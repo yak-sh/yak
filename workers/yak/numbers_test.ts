@@ -77,6 +77,13 @@ let telnyx = endpoints(globalThis).open(async (req) => {
   if (path == '/calls/retired/actions/reject') {
     return Response.json({ data: {} })
   }
+  if (path == '/credential_connections' && req.method == 'GET') {
+    assertEquals(
+      url.searchParams.get('filter[connection_name][contains]'),
+      `yaks-number-${FREE.slice(1)}-`,
+    )
+    return Response.json({ data: [] })
+  }
   if (path == '/messaging_profiles') {
     return Response.json({ data: [{ id: 'profile-1' }] })
   }
@@ -422,25 +429,30 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       at: new Date().toISOString(),
     })
     assertStringIncludes(await tool('number_status'), 'holds no number')
-    assertEquals(calls.filter((c) => !c.includes('messaging_profiles')), [
-      'GET /available_phone_numbers',
-      'GET /available_phone_numbers',
-      'POST /number_orders',
-      'GET /available_phone_numbers',
-      'GET /available_phone_numbers',
-      'POST /messaging_tollfree/verification/requests',
-      'GET /messaging_tollfree/verification/requests/tfv-1',
-      'GET /messaging_tollfree/verification/requests/tfv-1',
-      // Its calls still went to the Operator once its texts were an app's.
-      'POST /calls/pointed/actions/answer',
-      'POST /calls/retired/actions/reject',
-      // Restored: its calls are routed here again.
-      'GET /phone_numbers',
-      'GET /call_control_applications',
-      'PATCH /phone_numbers/number-1',
-      'GET /phone_numbers',
-      'DELETE /phone_numbers/number-1',
-    ])
+    assertEquals(
+      calls.filter((c) =>
+        !c.includes('messaging_profiles') && c != 'GET /credential_connections'
+      ),
+      [
+        'GET /available_phone_numbers',
+        'GET /available_phone_numbers',
+        'POST /number_orders',
+        'GET /available_phone_numbers',
+        'GET /available_phone_numbers',
+        'POST /messaging_tollfree/verification/requests',
+        'GET /messaging_tollfree/verification/requests/tfv-1',
+        'GET /messaging_tollfree/verification/requests/tfv-1',
+        // Its calls still went to the Operator once its texts were an app's.
+        'POST /calls/pointed/actions/answer',
+        'POST /calls/retired/actions/reject',
+        // Restored: its calls are routed here again.
+        'GET /phone_numbers',
+        'GET /call_control_applications',
+        'PATCH /phone_numbers/number-1',
+        'GET /phone_numbers',
+        'DELETE /phone_numbers/number-1',
+      ],
+    )
 
     // Bought again, its row wakes on that day next month and spends a month.
     let bought = Date.now()
