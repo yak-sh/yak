@@ -95,6 +95,8 @@ export type Lent = {
   chat: (space: Space, person: string, args: Args) => Promise<Response>
   /** a call's audio, by the ticket the kernel opened */
   call: (space: Space, ticket: Args) => Promise<Response>
+  /** a ringing call's first words, '' where none came */
+  ringing: (space: Space, ticket: Args) => Promise<string>
   /** a call on a speech provider's own line */
   carried: (space: Space, ticket: Args) => Promise<Response>
   /** a call from a browser */
@@ -186,6 +188,9 @@ let kernels: Record<string, Answer> = {
     armed(lent, await lent.support(space, await bodyOf<Carried>(request))),
   call: async ({ request, lent, space }) =>
     lent.call(await standing(lent, space), ticketOf(request)),
+  ringing: async ({ request, lent, space }) => ({
+    hello: await lent.ringing(await standing(lent, space), ticketOf(request)),
+  }),
   // A message heard on a chat platform, from a person here or a guest the
   // kernel already told apart.
   chat: async ({ request, lent, space }) => {

@@ -87,6 +87,17 @@ export let operatorDoors = (
     let { answering, host } = await calls(env)
     return answering(host, await work(), space, ticket as Ticket, armed)
   },
+  ringing: async (space, ticket) => {
+    let [{ firstWords, wordless }, { host }] = await Promise.all([
+      import('@yaks/operator/operator-call-opening'),
+      calls(env),
+    ])
+    return firstWords(host, await work(), space, ticket as Ticket)
+      .catch((error) => {
+        if (wordless(error)) return ''
+        throw error
+      })
+  },
   carried: async (space, ticket) => {
     let [{ carrying }, { host }] = await Promise.all([
       import('@yaks/operator/operator-carried'),

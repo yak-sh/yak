@@ -14,10 +14,11 @@
 // that conversation too, starting no turn (operator-runtime.ts `note`): the
 // caller's as theirs, and the model's as the Operator's own words.
 //
-// A call has one greeting (`greeting`), said as it is answered, and the
-// caller is heard only once it has played (@yaks/speech `first`), so a hello
-// of theirs or the sound of the line picking up is no turn answered with a
-// second greeting in other words. Around the Operator's own model it is
+// A call has one greeting, in the Operator's own words
+// (operator-call-opening.ts), said as it is answered, and the caller is heard
+// only once it has played (@yaks/speech `first`), so a hello of theirs or the
+// sound of the line picking up is no turn answered with a second greeting in
+// other words. Around the Operator's own model it is
 // spoken here; a talking model's stream opens on it (`talk`'s `opens`).
 //
 // Anyone can show a number that is someone else's, and whoever does hears the
@@ -90,24 +91,20 @@ import {
   ASK,
   backed,
   FIXED,
-  GUEST,
   instructed,
   opening,
   paged,
   spokenIn,
   TAKE_NOTES,
   type Ticket,
-  UNKNOWN,
-  UNPROVEN,
   vouched,
 } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
+import { callerOf, toldOf } from './operator-call-opening.ts'
 import { NOTES } from './operator-framings.ts'
-import { looks, recentText } from './operator-glance.ts'
+import { looks } from './operator-glance.ts'
 import { requestId } from './operator-letters.ts'
-import { doorOf, roleOf } from './operator-role.ts'
 import { bases, settled } from './operator-persona.ts'
-import { type Holds, holdsIn } from './operator-phoned.ts'
 import { receive } from './operator-receive.ts'
 import { callAt } from './operator-root.ts'
 import type { Operator } from './operator-runtime.ts'
@@ -260,36 +257,14 @@ export let calling = async (
 ): Promise<OnCall> => {
   let { setup } = o
   let proven = vouched(ticket)
-  // A call to a number serves the role that number has; a call goes on without
-  // a role it cannot read.
-  let door = ticket.browser || ticket.room
-    ? undefined
-    : doorOf({ channel: 'voice', reply_to: ticket.to })
-  // A voice room's people are told apart as they speak, and a browser's call
-  // is opened to those who may talk with the Operator.
-  let [holds, role] = await Promise.all([
-    ticket.room || ticket.browser
-      ? 'seat' as Holds
-      : holdsIn(host.directory(), space, ticket.person),
-    door &&
-    roleOf(operator.store.g, space.eid, door)
-      .then((found) => found?.body)
-      .catch((e) => {
-        defect(e, { ...CALL, request: 'call role' })
-        return undefined
-      }),
-  ])
-  let guest = holds == 'nothing'
-  // Whose things the call may tell of, and whether its answers are said on it.
-  let known = proven && !guest
-  let aloud = proven || guest
-  let apart = guest && !proven
+  let caller = await callerOf(host, operator, space, ticket)
+  let { holds, role, known, aloud, apart } = caller
   let opens = opening(
     proven ? ticket : { ...ticket, first: undefined },
     space.operator ?? 'your Operator',
     Date.now(),
     dropped(ticket.call),
-    role,
+    setup.talks,
   )
   let turn = 0
   let key = keyOf(space.eid, ticket.person)
@@ -532,12 +507,7 @@ export let calling = async (
   // What a talking model knows as its session opens: the time and the
   // newest of the conversation, in its instructions. Appended to a stream
   // already open, GPT-Live speaks up, and said it aloud after the greeting.
-  let told = [
-    aloud ? '' : UNPROVEN,
-    guest ? GUEST : '',
-    guest && !proven ? UNKNOWN : '',
-    proven && setup.talks ? await recentText(glance) : '',
-  ]
+  let told = await toldOf(caller, ticket, glance, setup.talks)
   words = callWords([space.operator ?? '', ...await naming])
   let how: How = {
     instructions: [
@@ -572,7 +542,7 @@ export let calling = async (
           instructions: `${
             backed(name, new Date(), await glance.zone())
           } For web research, use the ask tool.${
-            door ? `\n\n${ANOTHER}` : ''
+            ticket.browser || ticket.room ? '' : `\n\n${ANOTHER}`
           }\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
           webSearch: false,
           tools: [

@@ -9,7 +9,7 @@
 // https://aistudio.google.com/docs/live-api/duplex
 import type { Provider, Said, Setup, Voice } from './mod.ts'
 import { base64, unbase64 } from './audio.ts'
-import { DELEGATE, greet, HEARS, liveTalker, SAYS } from './google.ts'
+import { DELEGATE, HEARS, liveTalker, SAYS } from './google.ts'
 
 let VOICES: Voice[] = [{ id: 'Fola', name: 'Fola', about: '' }]
 
@@ -141,7 +141,7 @@ let created = (setup: Setup) =>
           setup.words.join(', ')
         }.`
         : '',
-      setup.opens ? `As the session begins: ${greet(setup.opens)}` : '',
+      setup.opens ? `As the session begins: ${setup.opens}` : '',
     ].filter(Boolean).join('\n\n'),
     tools: [{ type: 'function', ...DELEGATE }],
     generation_config: {

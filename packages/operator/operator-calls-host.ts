@@ -1,6 +1,7 @@
 // What a host lends the calls a space's Operator takes: what its channels are
 // lent (operator-channels-host.ts), its phones, its speech account and the
 // object each space's Operator runs in.
+import type { Model } from '@yaks/model'
 import type { Phones } from '@yaks/phone/chosen'
 import type { Space } from '@yaks/platform/directory-types'
 import type { Host } from '@yaks/platform/host'
@@ -33,6 +34,12 @@ export type CallsHost =
     whereabouts: () => Promise<
       Parameters<typeof import('@yaks/friends/located').zoneOf>[0]
     >
+    /** the quickest model here, for a few words someone waits on, charged to
+     * `space` as `person`'s */
+    quick: (
+      space: Space,
+      person: string,
+    ) => Promise<{ ask: Model; model: string }>
     /** the object `space`'s Operator runs in */
     builder: (space: string) => OperatorDoor
   }

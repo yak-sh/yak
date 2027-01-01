@@ -49,6 +49,7 @@
     "./operator-call-doors": "./operator-call-doors.ts",
     "./operator-role": "./operator-role.ts",
     "./operator-call-words": "./operator-call-words.ts",
+    "./operator-call-opening": "./operator-call-opening.ts",
     "./operator-calls": "./operator-calls.ts",
     "./operator-calls-host": "./operator-calls-host.ts",
     "./operator-carried": "./operator-carried.ts",

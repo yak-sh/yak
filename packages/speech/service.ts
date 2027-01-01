@@ -13,7 +13,15 @@ import {
   TALK_ID,
 } from './audio-socket.ts'
 import type { Observe } from '@yaks/outside'
-import { type Fired, Lost, type Open, OPENAI, type Talk, talk } from './mod.ts'
+import {
+  exactly,
+  type Fired,
+  Lost,
+  type Open,
+  OPENAI,
+  type Talk,
+  talk,
+} from './mod.ts'
 
 export type Options = {
   audioSocket?: {
@@ -122,7 +130,7 @@ export let call = async (
           observe,
           format: { encoding: 'mulaw', rate: 8000 },
           instructions: line.instructions,
-          opens: line.greeting,
+          opens: line.greeting && exactly(line.greeting),
           told: {
             audio: (bytes) => {
               let joined = new Uint8Array(tail.length + bytes.length)

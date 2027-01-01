@@ -109,7 +109,8 @@ export type Around = {
   ask: (text: string) => Promise<void>
   /** on a line many share, the account there that began speaking */
   spoke?: (account: string) => void
-  /** what is said when the call is answered */
+  /** what is said when the call is answered; of a talking model, what it is
+   * asked for then (@yaks/speech `Talking.opens`) */
   hello: string
   /** what the call used since it was last charged: seconds of the line and
    * the dollars of what it heard, every CHARGED and as it ends */

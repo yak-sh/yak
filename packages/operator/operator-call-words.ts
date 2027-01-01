@@ -27,6 +27,9 @@ export type Ticket = {
   at: number
   /** the caller's first name, when the platform knows what to call them */
   first?: string
+  /** its first words, thought of while it rang (./operator-call-opening.ts),
+   * for a model that writes what is spoken; a talking model finds its own */
+  hello?: string
   /** the speech provider whose own line carries the call, with its id for
    * it in `call`; none for a call streamed to us */
   carried?: string
@@ -62,32 +65,45 @@ export let vouched = (
   ticket: Pick<Ticket, 'attested' | 'browser' | 'room'>,
 ): boolean => !!(ticket.attested || ticket.browser || ticket.room)
 
+/** A ticket as a header carries it: JSON in ASCII, since a header holds
+ * Latin-1 alone and a name or first words may not. */
+/// JSON.parse(ticketed({ first: '李' })) -> { first: '李' }
+/// ticketed({ first: 'é' }) -> '{"first":"\\u00e9"}'
+export let ticketed = (ticket: Partial<Ticket>): string =>
+  JSON.stringify(ticket).replace(
+    /[^\x20-\x7e]/g,
+    (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
+  )
+
 /**
- * What the Operator says on picking up, brisk as a personal assistant: hello,
- * by name when it knows the caller's, who is answering, and an offer to help.
+ * What is said on picking up when the Operator's own first words did not come
+ * in time: hello, by name when it knows the caller's, who is answering, and an
+ * offer to help.
  */
 /// greeting('Elihu', 'Jeff') -> 'Hi Jeff, Elihu here. How can I help?'
 /// greeting('Elihu') -> 'Hi, Elihu here. How can I help?'
-/// greeting('Elihu', 'Jeff', 'Greeting: “Locust Grove.”') -> 'Locust Grove.'
-export let greeting = (
-  operator: string,
-  first?: string,
-  role?: string,
-): string =>
-  greetingIn(role) ??
-    `Hi${first ? ` ${first}` : ''}, ${operator} here. How can I help?`
+export let greeting = (operator: string, first?: string): string =>
+  `Hi${first ? ` ${first}` : ''}, ${operator} here. How can I help?`
 
-/** The words a door's role (./operator-role.ts) has said as a call is
- * answered: its `Greeting:` line, where it has one. */
-/// greetingIn('Be brief.\n**Greeting:** "Hello, Locust Grove."') -> 'Hello, Locust Grove.'
-/// greetingIn('Greet callers warmly.') -> undefined
-export let greetingIn = (role = ''): string | undefined =>
-  /^[-*_ ]*greeting[*_ ]*:[*_ ]*["“]?(.*?)["”]?[*_ ]*$/im.exec(role)?.[1] ||
-  undefined
+/** What a model is asked for as it picks up: a greeting of its own, from all
+ * it was told of the line, the caller and what was said before. */
+export let picksUp = (operator: string, first?: string, room = false): string =>
+  room
+    ? `You have just joined the voice room. Say hello in a few words of your own, so the people there know ${operator} is here, then listen.`
+    : `You are picking up this call now, and the caller has not spoken yet${
+      first
+        ? `; their first name is ${first}, yours to use in this greeting`
+        : ''
+    }. Greet them as you see fit, in your own words: someone new wants to know whom they have reached, someone you were just talking with does not need telling again, and both should hear that you are ready for what they called about. Keep it to a breath or two, then listen.`
+
+// What a talking model is asked for when its line comes back mid-call.
+let RETURNS =
+  'The line dropped for a moment and you are back on the same call. Say so in a few words, without greeting them again, then listen.'
 
 /** One opening of a call's stream ({@link opening}). */
 export type Opening = {
-  /** what is said as it opens, '' for nothing */
+  /** what is said as it opens, or what a talking model is asked for then;
+   * '' for nothing */
   hello: string
   /** the minutes the call has left */
   minutes: number
@@ -117,19 +133,26 @@ export type Opening = {
  * equal(again.turn(1) == first.turn(1), false)
  * equal(opening(ticket, 'Elihu', 120_000, 119_000).hello, '')
  * equal(opening(ticket, 'Elihu', 120_000, 110_000).hello, BACK)
+ * let own = { ...ticket, hello: 'Jeff, good to hear you again.' }
+ * equal(opening(own, 'Elihu', 1000).hello, own.hello)
  * ```
  */
 export let opening = (
-  ticket: Pick<Ticket, 'call' | 'via' | 'at' | 'first' | 'minutes'>,
+  ticket: Pick<
+    Ticket,
+    'call' | 'via' | 'at' | 'first' | 'minutes' | 'hello' | 'room'
+  >,
   operator: string,
   now: number = Date.now(),
   dropped?: number,
-  role?: string,
+  talks = false,
 ): Opening => ({
   hello: now - ticket.at <= RESUMED
-    ? greeting(operator, ticket.first, role)
+    ? talks
+      ? picksUp(operator, ticket.first, !!ticket.room)
+      : ticket.hello || greeting(operator, ticket.first)
     : dropped != undefined && now - dropped > NOTICED
-    ? BACK
+    ? talks ? RETURNS : BACK
     : '',
   minutes: (ticket.minutes ?? MINUTES) - (now - ticket.at) / 60_000,
   began: now - ticket.at <= RESUMED,
@@ -229,7 +252,7 @@ let butler = (name: string, room?: string, browser = false) =>
       : browser
       ? 'on a voice call in their chat'
       : 'on the phone with them'
-  }. Speak like a refined British butler: cool, calm, professional, and brisk: a sentence or two, each short, in plain speech. The call opening handles the greeting. In every reply, address the caller as “you” and leave their name out, even when it appears in your notes or the Operator's words.`
+  }. Speak like a refined British butler: cool, calm, professional, and brisk: a sentence or two, each short, in plain speech. You greet them once, as the call opens. In every reply after that, address the caller as “you” and leave their name out, even when it appears in your notes or the Operator's words.`
 
 // What a turned model is told of what to answer and how it asks.
 let TURNED =
@@ -273,6 +296,22 @@ export let ANOTHER: string =
 // The role the number called has (./operator-role.ts), said to its model.
 let serving = (role: string) =>
   `Your role on this line, which you serve as the same Operator, in your own manner:\n\n${role}`
+
+/** What a model that writes a call's first words while it rings is told:
+ * `told` is what the call's own voice would know of the caller. */
+export let opener = (
+  name: string,
+  told: string[],
+  first?: string,
+  role?: string,
+): string =>
+  [
+    butler(name),
+    ...role ? [serving(role)] : [],
+    ...told,
+    picksUp(name, first),
+    'Your answer is spoken to them as it is: write only the words to say.',
+  ].filter(Boolean).join('\n\n')
 
 /** What a talking model is told: who it is, how it sounds, and that the
  * Operator does the work, through `ask`, or for a `duplex` model, which has

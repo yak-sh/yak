@@ -964,7 +964,7 @@ export let OPENAI: Provider = {
       JSON.stringify({ type: 'response.create' }),
     ],
     say: (text) => appended('commentary', text),
-    opens: (text) => appended('commentary', greet(text)),
+    opens: (text) => appended('commentary', text),
     tell: (text) => appended('thinking', text),
   }],
 }
@@ -989,7 +989,7 @@ let live = (setup: Setup) => ({
       input: [{
         type: 'message',
         role: 'developer',
-        content: [{ type: 'input_text', text: greet(setup.opens) }],
+        content: [{ type: 'input_text', text: setup.opens }],
       }],
     }
     : {},
@@ -1019,10 +1019,6 @@ let live = (setup: Setup) => ({
     }
     : { type: 'client' },
 })
-
-// What GPT-Live is asked for as its stream opens.
-let greet = (text: string) =>
-  `Say exactly this to the caller now, word for word: "${text}" Then pause and listen.`
 
 let posted = (path: string, body?: object) => ({
   path,

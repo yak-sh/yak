@@ -186,13 +186,14 @@ Each name below is an export of `@yaks/operator`.
 - Calls: `operator-call-doors` (a ring on the host's number, and the stream its
   provider opens with a sealed ticket), `operator-calls` (the call itself, by
   phone, browser or voice room), `operator-call-words` (its ticket, greeting,
-  instructions and tools), `operator-carried` (calls on a speech provider's own
-  line), `operator-voice-rooms` (`voice_join` and `voice_notes`), and
-  `operator-calls-host` (what a host lends them).
+  instructions and tools), `operator-call-opening` (who is calling, and the
+  first words thought of while the phone rings), `operator-carried` (calls on a
+  speech provider's own line), `operator-voice-rooms` (`voice_join` and
+  `voice_notes`), and `operator-calls-host` (what a host lends them).
 - `operator-role`: the role a number or address has, an ordinary doc the space's
   persona reads, titled for its door, such as “Your role on calls to (866)
   812-0002”. A turn is told the door it came through, and a call to the number
-  says the role's `Greeting:` line.
+  is opened and held with the role in mind.
 - `operator-voices`: the tools that list, speak in, design and clone ElevenLabs
   voices, over the speech account and files a host lends (`VoicesHost`).
 - Operator tools and turns: `operator-api-page`, `operator-door`,

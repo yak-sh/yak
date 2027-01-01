@@ -388,6 +388,9 @@ export let caller = (
         stream_track: 'inbound_track',
         stream_bidirectional_mode: 'rtp',
         stream_bidirectional_codec: 'PCMU',
+        // A ring sent again while the first is still being answered is
+        // answered once: Telnyx ignores a command id it had within a minute.
+        command_id: `answer-${id}`,
       }),
     greet: (id, words) =>
       act(id, 'answer', { client_state: greetState(words) }),

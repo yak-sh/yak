@@ -36,7 +36,7 @@ import { defect } from '@yaks/workerd/defects'
 import { setupOf } from '@yaks/speech/choices'
 import { LINES, onHere, passed, speechOf } from '@yaks/serving/speech-account'
 import { reached } from './operator-call-doors.ts'
-import type { Ticket } from './operator-call-words.ts'
+import { type Ticket, ticketed } from './operator-call-words.ts'
 import { calling, callOf, upgraded } from './operator-calls.ts'
 import type { CallsHost } from './operator-calls-host.ts'
 import { bases, settled } from './operator-persona.ts'
@@ -126,7 +126,7 @@ export let carriedDoor = async (
     {},
     {
       'x-yak-person': ticket.person,
-      'x-yak-call': JSON.stringify(ticket),
+      'x-yak-call': ticketed(ticket),
     },
   )
 }

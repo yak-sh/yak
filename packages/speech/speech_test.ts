@@ -850,14 +850,12 @@ test('a stream that opens on the model’s first words asks for them once, and t
   )
   let caller = line(s, stream)
   s.fire('open')
-  // Its own words, so they name no source to read aloud, and it has no
-  // tool to ask for in place of saying them.
+  // Asked beside all it was told, with no tool to call in place of speaking.
   equal(s.json().filter((m) => m.type == 'response.create'), [{
     type: 'response.create',
     response: {
-      instructions:
-        `Say only the message below, without reading its source label aloud:\n${HELLO}`,
-      tool_choice: 'none',
+      instructions: `${s.json()[0].session.instructions}\n\n${HELLO}`,
+      tools: [],
     },
   }])
   // A hello of the caller's as the line picks up, and another over half a
@@ -1594,18 +1592,16 @@ test('GPT-Live opens on its first words, asked for as it starts and once it has,
       delta: btoa(String.fromCharCode(byte).repeat(seconds * MULAW.rate)),
     })
   s.fire('open')
-  let greet =
-    `Say exactly this to the caller now, word for word: "${HELLO}" Then pause and listen.`
   equal(s.json()[0].session.input, [{
     type: 'message',
     role: 'developer',
-    content: [{ type: 'input_text', text: greet }],
+    content: [{ type: 'input_text', text: HELLO }],
   }])
   event({ type: 'session.started' })
   equal(s.json().slice(1), [{
     type: 'session.commentary.append',
     delegation_id: null,
-    content: greet,
+    content: HELLO,
   }])
   // The caller's hello before it speaks, over its greeting, and in the
   // 0.4 s it pauses between two sentences of it, is a quiet line.

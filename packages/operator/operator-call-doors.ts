@@ -15,7 +15,8 @@ import type { Provider } from '@yaks/speech'
 import { MINUTES } from '@yaks/speech/call'
 import { setupOf } from '@yaks/speech/choices'
 import { defect } from '@yaks/workerd/defects'
-import type { Ticket } from './operator-call-words.ts'
+import { ringing } from './operator-call-opening.ts'
+import { type Ticket, ticketed } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
 import { carried } from './operator-kernel-marks.ts'
 import { personWearing } from './operator-phoned.ts'
@@ -36,7 +37,9 @@ export let reached = async (
   host: CallsHost,
   ring: Pick<Ring, 'from'>,
   provider?: Provider,
-): Promise<{ person: string; space: Space; first?: string } | null> => {
+): Promise<
+  { person: string; space: Space; first?: string; talks: boolean } | null
+> => {
   let env = await host.keyed()
   let dir = host.directory()
   let person = await dir.phoned(ring.from)
@@ -48,11 +51,17 @@ export let reached = async (
   ])
   if (!space) return null
   // The provider its voice speaks through, as its persona says.
-  let voiced = provider ??
-    setupOf(onHere(env), await host.settings(space, person))
-      .provider
-  if (await paused(env, voiced)) return null
-  return { person, space, first: name?.trim().split(/\s+/)[0] || undefined }
+  // A call on a provider's own line is its talking model's, whatever that says.
+  let setup = provider
+    ? { provider, talks: true }
+    : setupOf(onHere(env), await host.settings(space, person))
+  if (await paused(env, setup.provider)) return null
+  return {
+    person,
+    space,
+    first: name?.trim().split(/\s+/)[0] || undefined,
+    talks: setup.talks,
+  }
 }
 
 /** What a caller to a space's own number hears. */
@@ -82,8 +91,8 @@ let spaceRang = async (
     dir.nameAt(person),
     host.settings(space, person),
   ])
-  let voiced = setupOf(onHere(env), settings).provider
-  if (await paused(env, voiced)) return await caller.reject(ring.id)
+  let { provider, talks } = setupOf(onHere(env), settings)
+  if (await paused(env, provider)) return await caller.reject(ring.id)
   let ticket: Ticket = {
     space: space.eid,
     person,
@@ -95,7 +104,11 @@ let spaceRang = async (
     first: name?.trim().split(/\s+/)[0] || undefined,
     ...ring.attested ? { attested: true } : {},
   }
-  let sealed = await seal('call', ticket, secretOf(host))
+  let sealed = await seal(
+    'call',
+    talks ? ticket : await ringing(host, ticket),
+    secretOf(host),
+  )
   await caller.answer(
     ring.id,
     `wss://${apex(host.env)}/${via}/stream?call=${encodeURIComponent(sealed)}`,
@@ -150,7 +163,11 @@ export let rang = async (
     first: who.first,
     ...ring.attested ? { attested: true } : {},
   }
-  let sealed = await seal('call', ticket, secretOf(host))
+  let sealed = await seal(
+    'call',
+    who.talks ? ticket : await ringing(host, ticket),
+    secretOf(host),
+  )
   await caller.answer(
     ring.id,
     `wss://${apex(host.env)}/${via}/stream?call=${encodeURIComponent(sealed)}`,
@@ -190,7 +207,7 @@ export let streamDoor = async (
     out.headers.set(SPACE, ticket.space)
     out.headers.set('x-yak-kernel', '1')
     out.headers.set('x-yak-person', ticket.person)
-    out.headers.set('x-yak-call', JSON.stringify(ticket))
+    out.headers.set('x-yak-call', ticketed(ticket))
     return out
   })
 }

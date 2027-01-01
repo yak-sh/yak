@@ -150,10 +150,6 @@ export let DELEGATE = {
   },
 }
 
-// What Gemini Live is asked for as its session opens.
-export let greet = (text: string) =>
-  `Say exactly this to the caller now, word for word: "${text}" Then pause and listen.`
-
 let realtime = (input: object) => JSON.stringify({ realtimeInput: input })
 
 /**
@@ -380,7 +376,7 @@ export let liveTalker = (o: {
       text: `Say this to the caller now, in your own words: ${text}`,
     }),
   ],
-  opens: (text) => [realtime({ text: greet(text) })],
+  opens: (text) => [realtime({ text })],
   // Words it knows from now on, with no answer asked for.
   tell: (text) => [JSON.stringify({
     clientContent: {

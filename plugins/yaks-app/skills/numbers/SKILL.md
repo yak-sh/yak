@@ -60,9 +60,10 @@ Toll-free softphone calls also share a carrier spending limit.
 A local number's calls ring its softphone. A toll-free number's softphone only
 makes calls: yaks.app answers the calls to it, and `calls` says how, apart from
 where it texts. `'operator'` is the space's Operator, which answers as it does a
-text, with the minutes charged to the space. `'greeting'` is one short greeting,
-with the name of the space's public front page when it has one, and the call
-ends. Nothing rings.
+text, with the minutes charged to the space. It picks up in its own words, from
+what it knows of the caller and its role on that number. `'greeting'` is one
+short greeting, with the name of the space's public front page when it has one,
+and the call ends. Nothing rings.
 
     number_assign(space, number, calls: 'operator')
     number_assign(space, number, calls: 'greeting')

@@ -333,15 +333,16 @@ equal(heardAs('ask Rebacca now', 'Rebecca'), true)
 
 ### The first words
 
-- `opens` is the model's first words, a call's greeting. Either kind of model is
-  asked for them once as the stream opens, and the caller's audio reaches it as
-  a quiet line (`muted`) until they have played: a hello the caller says over
-  them, or the sound of the line picking up, is no turn for the model to answer
-  with a greeting of its own. A `Turned` model writes them faster than they are
-  said, so they have played once the line has run as long as they last; a
-  `Duplex` one has said them once it spoke and was quiet 0.6 s. A model that
-  begins none in 6 s hears the caller anyway. A call the provider's own line
-  carries is asked for them too, its audio heard throughout.
+- `opens` is what the model is asked for as its first words: how to greet, in
+  words of its own, or `exactly(words)` for set ones. Either kind of model is
+  asked once as the stream opens, and the caller's audio reaches it as a quiet
+  line (`muted`) until they have played: a hello the caller says over them, or
+  the sound of the line picking up, is no turn for the model to answer with a
+  greeting of its own. A `Turned` model writes them faster than they are said,
+  so they have played once the line has run as long as they last; a `Duplex` one
+  has said them once it spoke and was quiet 0.6 s. A model that begins none in 6
+  s hears the caller anyway. A call the provider's own line carries is asked for
+  them too, its audio heard throughout.
 - `first(format)` is that rule for whoever speaks a call's first words
   themselves, as a call around `turns` and `speak` does: `said(audio)` takes the
   words' audio as it is given to the line and `done()` that it all was, and

@@ -4,6 +4,9 @@
 // with a fake directory and caller.
 import { equal, test } from '@yaks/testing'
 import { rang } from './operator-call-doors.ts'
+import { opened } from '@yaks/platform/seal'
+import { ringing } from './operator-call-opening.ts'
+import type { Ticket } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
 
 let SPACE = crypto.randomUUID()
@@ -16,10 +19,11 @@ let ring = {
 }
 
 let fake = (o: { held: unknown; textSpace: boolean }) => {
-  let did: string[] = []
+  let did: string[] = [], streamed = ''
   let caller = {
     answer: (id: string, stream: string) => {
       did.push(`answer ${id} ${stream.split('?')[0]}`)
+      streamed = stream
       return Promise.resolve()
     },
     greet: (id: string, words: string) => {
@@ -52,17 +56,27 @@ let fake = (o: { held: unknown; textSpace: boolean }) => {
     phoneAt: () => Promise.resolve(phone),
     platformAt: () => Promise.resolve(false),
     settings: (s: unknown) => Promise.resolve(s),
+    builder: () => () =>
+      Promise.resolve(Response.json({ hello: 'Locust Grove, Menno.' })),
   } as unknown as CallsHost
-  return { host, did }
+  let ticket = () =>
+    opened<Ticket>(
+      'call',
+      new URL(streamed).searchParams.get('call')!,
+      'secret',
+    )
+  return { host, did, ticket }
 }
 
 let live = { line: { trashed: false }, space: { trashed: false, eid: SPACE } }
 
 test('a call to a number its space wears is answered for that space', async () => {
-  let { host, did } = fake({ held: live, textSpace: true })
+  let { host, did, ticket } = fake({ held: live, textSpace: true })
   await rang(host, 'telnyx', ring)
   equal(did.length, 1)
   equal(did[0].startsWith('answer C-1 wss://'), true)
+  // The words thought of while it rang come with the call.
+  equal((await ticket())?.hello, 'Locust Grove, Menno.')
 })
 
 test('a call to an app number keeps the plain greeting', async () => {
@@ -91,4 +105,26 @@ test('a call to a trashed number is rejected', async () => {
   let { host, did } = fake({ held, textSpace: true })
   await rang(host, 'telnyx', ring)
   equal(did, ['reject C-1'])
+})
+
+let ticket = {
+  space: SPACE,
+  person: PERSON,
+  call: 'C-1',
+  from: ring.from,
+  to: ring.to,
+  via: 'telnyx',
+  at: 0,
+}
+let rings = (answer: () => Promise<Response>, wait?: number) =>
+  ringing({ builder: () => answer }, ticket, wait)
+
+test('a ring carries the first words its Operator thought of, and is answered without them when they are late', async () => {
+  let said = () => Promise.resolve(Response.json({ hello: 'Locust Grove.' }))
+  equal((await rings(said)).hello, 'Locust Grove.')
+  equal(await rings(() => new Promise(() => {}), 1), ticket)
+  equal(
+    await rings(() => Promise.resolve(Response.json({ hello: '' }))),
+    ticket,
+  )
 })

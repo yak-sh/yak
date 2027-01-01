@@ -1,6 +1,7 @@
 // What this Worker lends the calls a space's Operator takes
 // (@yaks/operator/operator-calls): its directory, chat bots, phones, speech
 // account and spaces' objects. Callers load it as a call comes.
+import { listPrice } from '@yaks/model'
 import type { CallsHost } from '@yaks/operator/operator-calls-host'
 import { builderOf, spaceGraph } from './build-door.ts'
 import { chatHost } from './chat.ts'
@@ -34,5 +35,28 @@ export let callsHost = (env: Env): CallsHost => ({
   spaceFor: async (...asked) =>
     (await import('./operator-texts.ts')).spaceFor(env, ...asked),
   whereabouts: async () => (await import('./whereabouts.ts')).kept(env),
+  quick: async (space, person) => {
+    let [{ agents, operatorProviders }, { accounted }, providers] =
+      await Promise.all([
+        import('./config.ts'),
+        import('./meter.ts'),
+        import('./providers.ts'),
+      ])
+    let held = await keyed(env)
+    let { platform, ready, served } = providers
+    let quick = agents.free.find((c) =>
+      ready(held, c.provider, operatorProviders)
+    )
+    if (!quick) throw new Error('no model provider holds a key')
+    let ask = accounted(
+      held,
+      (dir) => dir.at(space.eid),
+      served(held, () => platform(held), operatorProviders)[quick.provider],
+      () => Promise.resolve(listPrice(quick.model)),
+      () => Promise.resolve({ person }),
+      quick.provider,
+    )
+    return { ask, model: quick.model }
+  },
   builder: (space) => builderOf(env, space),
 })

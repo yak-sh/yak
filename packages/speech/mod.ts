@@ -311,7 +311,7 @@ export type Setup = {
   speed: number
   instructions: string
   tools: { name: string; description: string; parameters: object }[]
-  /** its first words, said as the stream opens (`Talking.opens`) */
+  /** what it is asked for as the stream opens (`Talking.opens`) */
   opens?: string
   /** words its hearing should expect, such as the names it is called by */
   words?: string[]
@@ -599,7 +599,7 @@ export type Duplex = {
    * mid-stream, so what it is asked to say or told goes with the next work
    * it is answered (`Talk.wordless`) */
   say?: (text: string) => string[]
-  /** the model asked for its first words, `text`, once its session started;
+  /** the model asked for its first words, as `text` says, once its session started;
    * the session it is set up with (`Setup.opens`) asks the same */
   opens: (text: string) => string[]
   /** the larger models it hands its work to on the provider's side
@@ -1586,6 +1586,11 @@ let TALK = {
 let HEEDING =
   'You only listen now. This turn is put to you as a choice of tools, never words. listen, letting it pass, is the usual choice: for anything not said to you, and anything that asks nothing of you, such as news, a plan, agreement or a question to others. Call answer only when you are named, even where the transcript mishears the name, or asked a question yourself. Use another tool only for work someone asked of you. When unsure, listen.'
 
+/** What a talking model is asked for (`Talking.opens`) to say `words` as they
+ * are. */
+export let exactly = (words: string): string =>
+  `Say exactly this to the caller now, word for word: "${words}" Then pause and listen.`
+
 /** How a talking model is set up: its model, voice, pace, instructions and
  * tools, each its provider's own where none is given. */
 export type Talking = {
@@ -1597,7 +1602,8 @@ export type Talking = {
   speed?: number
   instructions: string
   tools?: Setup['tools']
-  /** its first words, said as the stream opens: the model is asked for them
+  /** what it is asked for as the stream opens, its first words: how to greet
+   * in words of its own, or words to say (`exactly`). It is asked
    * once, and the caller's audio reaches it as a quiet line until they have
    * played, so a sound made as the call is picked up, or a hello said over
    * them, is no turn it answers */
@@ -1712,15 +1718,15 @@ export let hangup = (o: Calling & { call: string }): Promise<boolean> =>
  * provider's `talk` entry for `model` says how (its first model by default);
  * one without it refuses.
  *
- * Given `opens`, the model's first words, it is asked for them as the stream
+ * Given `opens`, the model is asked for its first words as the stream
  * opens, and the caller's audio reaches it as a quiet line (`muted`) until
  * they have played: what the caller says over them, a hello or the sound of
  * picking up, is no turn the model answers with a greeting of its own. A
  * model that never begins them hears the caller after `SILENT`. A call its
  * own line carries is asked for them too, its audio heard throughout.
  *
- * Asked to say given words (`opens`, `say`), a `Turned` model answers with
- * no tool, and only its answer plays: a part it says before the answer
+ * Asked for its first words or to say given ones (`opens`, `say`), a
+ * `Turned` model answers with no tool, and only its answer plays: a part it says before the answer
  * (`Said.aside`) would be the words a second time.
  *
  * A `Duplex` model takes its own turns and hands its work to
@@ -1870,8 +1876,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
   // before it (`aside`) is the words a second time, or words of its own.
   let scripts = new Set<string>(), scripted = false
   let asides = new Set<string>()
-  let script = (text: string) => {
-    let m = t.respond({ text })
+  let script = (m: string) => {
     scripts.add(m)
     ask(m)
   }
@@ -2060,7 +2065,13 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
         ? o.told.ended?.()
         : o.told.lost?.(why),
   )
-  if (o.opens) script(o.opens)
+  // A response's own instructions stand in for the session's, so they say both.
+  if (o.opens) {
+    script(t.respond({
+      instructions: `${set.instructions}\n\n${o.opens}`,
+      tools: [],
+    }))
+  }
   return {
     send: (audio) => {
       if (s.closed() || !o.format) return
@@ -2075,7 +2086,7 @@ let turned = (o: Talks, t: Talker & Turned): Talk => {
       quiet = 0
       if (pending) withdraw(), ended = false
     },
-    say: (text, from) => script(wording(text, from)),
+    say: (text, from) => script(t.respond({ text: wording(text, from) })),
     tell: (text, from) => {
       for (let m of t.tell(wording(text, from))) s.send(m)
     },

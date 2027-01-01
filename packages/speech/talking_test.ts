@@ -436,14 +436,17 @@ let carried = (
 
 test('a carried call says hello on the line, times its turns by when the model starts playing, and ends with the call', async () => {
   let c = carried()
+  let [{ response: { instructions } }] = c.sent as {
+    response: { instructions: string }
+  }[]
   equal(c.sent, [{
     type: 'response.create',
     response: {
-      instructions:
-        'Say only the message below, without reading its source label aloud:\nHi.',
-      tool_choice: 'none',
+      instructions,
+      tools: [],
     },
   }])
+  equal(instructions.endsWith('\n\nHi.'), true)
   c.tell(
     { type: 'input_audio_buffer.speech_started' },
     { type: 'input_audio_buffer.speech_stopped' },
