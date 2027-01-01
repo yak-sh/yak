@@ -116,7 +116,12 @@ let Head = (
     <meta name='twitter:image:alt' {...attr('content', 'frame.alt')} />
     <link rel='apple-touch-icon' href='apple-touch-icon.png' />
     <link rel='stylesheet' href={sheet} />
-    <script src='idle.js' async />
+    {
+      /* React lifts an async script to the top of the head, ahead of the error
+      reporter that takes the sheet's place (@yaks/site/sheets), unless it has
+      a load handler, which is never written to the page. */
+    }
+    <script src='idle.js' async onLoad={() => {}} />
     <script type='module' src='away.js' />
     {children}
   </head>
