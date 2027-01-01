@@ -7,6 +7,7 @@ import {
   type Basics,
   kept,
   messageEid,
+  notice,
   type Page,
   type Platform,
   recounted,
@@ -180,7 +181,9 @@ export let keptAs = async (
     id,
     room,
     author: { id: String(a.id ?? ''), name: String(a.name ?? 'someone') },
-    text: String(comp(b, 'doc').body ?? ''),
+    text: b.chat_private
+      ? notice(b.entity.eid, String(comp(b, 'chat_private').to)).text
+      : String(comp(b, 'doc').body ?? ''),
     at: String(m.at ?? comp(b, 'delivered').at ?? ''),
     ...m.reply_to ? { reply_to: String(m.reply_to) } : {},
     ...m.thread ? { thread: String(m.thread) } : {},

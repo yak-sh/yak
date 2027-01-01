@@ -2924,8 +2924,8 @@ export let runtime = <
       whereaboutsOf: async (person, space) =>
         await (await whereabouts())
           .whereaboutsItem(env, person, space),
-      threadsOf: (session, member) =>
-        threadsItem(store, PLATFORMS, session, member),
+      threadsOf: (session, entries, member) =>
+        threadsItem(store, PLATFORMS, session, entries, member),
     })
     let {
       requestItems,

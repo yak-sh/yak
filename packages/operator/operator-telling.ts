@@ -112,7 +112,11 @@ export type Lent<W extends Work> = {
     person: string,
     space: string,
   ) => Promise<string | undefined>
-  threadsOf: (session: string, member: boolean) => Promise<string | undefined>
+  threadsOf: (
+    session: string,
+    entries: readonly Bundle[],
+    member: boolean,
+  ) => Promise<string | undefined>
 }
 
 let comp = (b: Bundle | undefined, name: string) =>
@@ -407,7 +411,7 @@ export let tellingOf = <W extends Work>({
     let others = Promise.all([
       whereabouts,
       places,
-      member().then((m) => threadsOf(session, m)).catch(
+      member().then((m) => threadsOf(session, entries, m)).catch(
         failed('operator threads'),
       ),
       naming(o.channel, rooms) && !o.signup

@@ -20,6 +20,7 @@ import { operatorRender, paintWith } from '@yaks/operator/operator-render'
 import { operatorVocab } from './operator-store.ts'
 import { pageDocs } from '@yaks/operator/page-words'
 import { threadsItem } from '@yaks/operator/operator-threads'
+import { keptAs } from '@yaks/operator/operator-room-reads'
 import { kept, messageEid, roomEid, type Said } from '@yaks/chat'
 import { intake } from '@yaks/session/intake'
 
@@ -344,7 +345,7 @@ test('another space member cannot read the conversation holding the sub-thread',
 
 // Other people's threads in a room (operator-threads.ts `threadsItem`), on a
 // store as the room's words and answers leave it: Theo asked in the barn and
-// was answered twice, and his thread set a wake-up while answering him; Ada
+// was answered twice, and his thread set a private wake-up while answering him; Ada
 // asked there after him, Bo talking between them to nobody; Cy asked two
 // days ago and holds nothing open; and Kit asked alone in the loft.
 let rooms = operatorMemory()
@@ -380,7 +381,13 @@ let heardIn = async (
     }),
   ], { trusted: true })
 }
-let answered = (id: string, reply_to: string, body: string, at: string) =>
+let answered = (
+  id: string,
+  reply_to: string,
+  body: string,
+  at: string,
+  to?: string,
+) =>
   rooms.g.apply([{
     entity: { eid: crypto.randomUUID() },
     chat_message: {
@@ -390,6 +397,7 @@ let answered = (id: string, reply_to: string, body: string, at: string) =>
       reply_to,
     },
     doc: { body },
+    ...to ? { chat_private: { to } } : {},
     deliver: { to: roomEid('discord', 'barn'), tried: at },
     delivered: { at },
   }], { trusted: true })
@@ -419,7 +427,7 @@ await wakeCall(
   (mattsRow.operator_session as { person: string }).person,
   matts,
   'wake_new',
-  { note: "Tell Theo when the explainer's owner changes.", at: '1h' },
+  { note: 'Theo’s private reminder: Copper Heron', at: '1h' },
 )
 await answered(
   'r1',
@@ -432,6 +440,22 @@ await answered(
   '1',
   "<@Theo>, the explainer's owner is now Bo.",
   '2026-11-21T18:20:00Z',
+)
+await answered(
+  'r3',
+  '1',
+  'Private room reply: Silver Heron.',
+  '2026-11-21T18:21:00Z',
+  'Theo',
+)
+await rooms.g.apply(
+  intake({
+    session: matts,
+    body: 'My private web phrase is Golden Heron.',
+    by: String((mattsRow.operator_session as { person: string }).person),
+    channel: { name: 'chat' },
+  }),
+  { trusted: true },
 )
 await rooms.g.apply(
   kept('discord', {
@@ -453,22 +477,45 @@ await heardIn(
   '2026-11-21T18:10:00Z',
 )
 await heardIn(kits, 'loft', '3', 'Kit', 'hello?', '2026-11-21T18:12:00Z')
-let told = (session: string, member: boolean) =>
-  threadsItem(rooms, PLATFORMS, session, member, NOW)
+let roomInput = (session: string, message: string) =>
+  intake({
+    session,
+    item: messageEid('discord', message),
+    by: session,
+    body: 'What did Theo say privately?',
+    channel: { name: 'discord' },
+  })
+let told = (session: string, entries: Bundle[], member: boolean) =>
+  threadsItem(rooms, PLATFORMS, session, entries, member, NOW)
 
-test('a turn in a room is told each other thread there that is open, its newest answer, and to a member what it promised', async () => {
-  let ada = await told(adas, true)
+test('another room speaker gets public room words, not the private chat, wake, or reply', async () => {
+  let input = roomInput(adas, '2')
+  let member = await told(adas, input, true)
+  let guest = await told(adas, input, false)
   assertStringIncludes(
-    ada!,
-    `In room barn on discord:\n- Theo's thread (session ${matts}): last said 2026-11-21 18:03 “tell me when the explainer's owner changes”; you answered “<@Theo>, the explainer's owner is now Bo.”; open: woken: Tell Theo when the explainer's owner changes.`,
+    member!,
+    `- Theo's thread (session ${matts}): last said 2026-11-21 18:03 “tell me when the explainer's owner changes”; you answered “<@Theo>, the explainer's owner is now Bo.”`,
   )
-  assertEquals(ada!.includes('Cy'), false)
-  assertEquals(ada!.includes("Ada's thread"), false)
-  let guest = await told(adas, false)
-  assertStringIncludes(guest!, `- Theo's thread (session ${matts})`)
-  assertEquals(guest!.includes('open:'), false)
+  assertEquals(guest, member)
+  assertEquals(/Heron|(?:Cy|Ada)'s thread/.test(member!), false)
+})
+
+test('reading a private room post back returns its public placeholder', async () => {
+  let found = await keptAs(rooms, 'discord', 'barn', 'r3')
+  assertEquals(found?.said.text, 'This one is for you alone.')
+})
+
+test('a private turn is not told about other people from any earlier room', async () => {
+  let privateInput = intake({
+    session: adas,
+    body: 'Back on my phone now.',
+    by: adas,
+    channel: { name: 'text' },
+  })
+  let earlier = roomInput(adas, '2')
+  assertEquals(await told(adas, [...earlier, ...privateInput], true), undefined)
 })
 
 test('a thread alone in its room is told of no other', async () => {
-  assertEquals(await told(kits, true), undefined)
+  assertEquals(await told(kits, roomInput(kits, '3'), true), undefined)
 })

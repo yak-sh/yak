@@ -255,6 +255,7 @@ export let instructed = (
     duplex
       ? `${butler(name, room, browser)}\n\n${DUPLEX}`
       : `${butler(name, room, browser)} ${TURNED}`,
+    'You are the same Operator people talk to elsewhere. For earlier words or promises, look up what you can for this person. If it is out of reach, say what you can do next without saying it never happened.',
     'Before using a tool in a turn where you are speaking, acknowledge what they asked in one short, specific sentence. Keep doing the work as soon as they hear you.',
     ...room ? [ROOM(name)] : [],
     safetyStance +

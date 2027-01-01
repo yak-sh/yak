@@ -61,6 +61,21 @@ export let roomsOf = async (
   )
 }
 
+/** The room this input actually came from, not a room visited earlier. */
+export let roomOfInput = async (
+  { g }: Store,
+  vias: Vias,
+  input: Bundle,
+): Promise<Heard | undefined> => {
+  let via = String(comp(input, 'channel').name ?? '')
+  let item = comp(input, 'intake').item
+  if (!item || ![...vias.keys()].includes(via)) return
+  let [row] = await g.get([String(item)], ['chat_message', 'chat_private'])
+  if (row?.chat_private || comp(row, 'chat_message').via != via) return
+  let [room] = await roomsIn(g, [row], true)
+  return room
+}
+
 /** Whether the room a conversation was last addressed in is private: one
  * the space says only its own people talk in (`chat_room{private}`), where
  * anyone whose role allows an act may vouch for who asked it

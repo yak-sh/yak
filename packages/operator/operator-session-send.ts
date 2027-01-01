@@ -106,7 +106,7 @@ let toThread = async (
   let [known, role, rooms] = await Promise.all([
     dir.known(person),
     dir.role(space, person),
-    threadsOf(store, vias, to.session, false),
+    threadsOf(store, vias, to.session),
   ])
   let named = rooms.flatMap((r) => r.threads).find((t) => t.session == own)
   let given = await give(
@@ -198,7 +198,7 @@ async (note) => {
       topOf(store.g, id),
     ])
     let theirs = reach.member ||
-      (await threadsOf(store, vias, from, false)).some((r) =>
+      (await threadsOf(store, vias, from)).some((r) =>
         r.threads.some((t) => t.session == top)
       )
     if (!theirs || top == own) throw cannotWake()
