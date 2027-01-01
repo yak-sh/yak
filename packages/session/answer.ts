@@ -96,7 +96,8 @@ export let unreplied = async (g: Graph, session: Eid): Promise<boolean> => {
  * before it, with a helper's report standing for the inputs of the turn whose
  * call started it. A reply hears up to the ask that wrote it: words given
  * while it was being written are left to the next. `calls` names that call for each child
- * (`spawned{parent, call}`). Of a transcript's newest lines alone (`whole`
+ * (`spawned{parent, call}`), and a child it does not name was started by none.
+ * Of a transcript's newest lines alone (`whole`
  * false), it is undefined where the inputs lie before them.
  *
  * ```ts
@@ -110,7 +111,7 @@ export let unreplied = async (g: Graph, session: Eid): Promise<boolean> => {
  *   line('d', { content: { body: 'Found it' }, delivery: { child: 'h' } }),
  * ]
  * equal(origins(lines, 4, new Map([['h', 'c']]))?.map((b) => b.entity.eid), ['a'])
- * equal(origins(lines.slice(2), 2, new Map(), false), undefined)
+ * equal(origins(lines.slice(2), 2, new Map([['h', 'c']]), false), undefined)
  * let late = [
  *   line('a', { content: { body: 'Write the guide' } }),
  *   line('k', { ask: { through: 'a' } }),
@@ -151,9 +152,12 @@ export let origins = (
       found.push(b)
       continue
     }
-    let call = entries.findIndex((c) =>
-      c.entity.eid == calls.get(String(child))
-    )
+    // A helper no call started stands for no one's words, however far back
+    // the lines go: looking for its call read a whole conversation at the end
+    // of each turn (bug f022e26b).
+    let started = calls.get(String(child))
+    if (!started) continue
+    let call = entries.findIndex((c) => c.entity.eid == started)
     if (call < 0 && !whole) return
     let more = call < 0 ? [] : origins(entries, call, calls, whole)
     if (!more) return

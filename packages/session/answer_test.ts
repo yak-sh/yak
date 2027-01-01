@@ -1,5 +1,5 @@
 import { test } from '@yaks/testing'
-import { assertEquals } from '@std/assert'
+import { assert, assertEquals } from '@std/assert'
 import { graph } from '@yaks/graph'
 import { kernelDoc } from '@yaks/kernel'
 import { ram } from '@yaks/ram'
@@ -108,6 +108,37 @@ test("a conversation's turn answers the words its helper's report stands for", a
     ],
     ['The app is fine.', 'talk-6', ['talk-3']],
   )
+})
+
+// A long conversation told of a helper that none of its calls started.
+await g.apply([
+  { entity: { eid: 'long' }, session: {} },
+  { entity: { eid: 'uncalled' }, session: {}, spawned: { parent: 'long' } },
+  ...lines(
+    'long',
+    ...Array.from({ length: 150 }, () => [words('More?'), reply('Yes.')])
+      .flat(),
+    { ...words('child uncalled settled'), delivery: { child: 'uncalled' } },
+    reply('The caller is unknown.'),
+  ),
+])
+
+test('a report no call started is answered without reading the conversation back to its start', async () => {
+  let read = 0
+  let counting = {
+    ...g,
+    read: (async (...args: Parameters<typeof g.read>) => {
+      let rows = await g.read(...args)
+      read += rows.length
+      return rows
+    }) as typeof g.read,
+  }
+  let answer = await answerOf(counting, 'long')
+  assertEquals(
+    [answer.text, answer.mark?.entity.eid, answer.given],
+    ['The caller is unknown.', 'long-301', []],
+  )
+  assert(read < 100, `${read} rows read of a conversation of 302 lines`)
 })
 
 test("a helper's turn answers nobody's words: its report is its parent's", async () => {
