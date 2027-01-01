@@ -1,3 +1,4 @@
+import type { Comp } from '@yaks/graph'
 // A night restored to a directory on this machine, and read back from it.
 import { addressed } from '@yaks/blob/pin'
 import { driver } from '@yaks/durable-object/sql'
@@ -17,8 +18,8 @@ let words: Words = ({ kind }) => ({
   vocab: kind === 'git' ? gitVocab : vocab,
   options: { derived: directoryDerived },
 })
-let night = async (refused?: string) => {
-  let w = await recoveryWorld(refused)
+let night = async (refused?: string, legacyOperator = false) => {
+  let w = await recoveryWorld(refused, legacyOperator)
   w.host.commit = () => Promise.resolve(commit)
   await graphAt(driver(w.directory)).apply([{
     entity: { eid: 'run' },
@@ -100,6 +101,25 @@ test('a night is left in a directory where everything reads back', async () => {
   equal((await bucket.list({ prefix: '.restore/' })).objects, [])
   equal(await bucket.head(addressed(whole.goneSha)), null)
   close()
+})
+
+test('a cold Operator with the old entity table reads after restore', async () => {
+  await using legacy = await night(undefined, true)
+  ok(await legacy.restore())
+  let legacyRecord: Record = JSON.parse(
+    await Deno.readTextFile(`${legacy.path}/restore.json`),
+  )
+  equal((await checkRestored(legacy.path, words, identity)).failed, [])
+  let operator = legacyRecord.stores.find(({ kind }) => kind === 'operator')!
+  let sql = open(`${legacy.path}/${operator.file}`, { readOnly: true })
+  try {
+    equal(
+      ((await graphAt(sql).get(['operator-note']))[0]?.doc as Comp)?.title,
+      'kept turn',
+    )
+  } finally {
+    sql.close()
+  }
 })
 
 test('what the night lacked and owed is named, and nothing owed is left to run', async () => {

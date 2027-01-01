@@ -197,7 +197,7 @@ export let world = async (
 
 // The same physical format for app, Git and Operator stores. No fixture
 // replaces the restore target or the snapshot import.
-export let recoveryWorld = async (refused?: string) => {
+export let recoveryWorld = async (refused?: string, legacyOperator = false) => {
   let directory = durable(),
     operator = durable(),
     app = durable(),
@@ -219,6 +219,21 @@ export let recoveryWorld = async (refused?: string) => {
     { entity: { eid: 'note' }, doc: { title: 'kept' } },
     { entity: { eid: 'deleted' }, doc: { title: 'erased' } },
   ], { trusted: true })
+  if (legacyOperator) {
+    await makeGraph(operator).apply([{
+      entity: { eid: 'operator-note' },
+      doc: { title: 'kept turn' },
+    }], { trusted: true })
+    let sql = driver(operator)
+    for (
+      let [kind, name] of [
+        ['trigger', 'entity_series_insert'],
+        ['trigger', 'entity_series_update'],
+        ['index', 'entity_num_prefix'],
+      ] as const
+    ) sql.query({ t: 'drop', kind, name, ifExists: true })
+    sql.query({ t: 'alter table', table: 'entity', drop: 'prefix' })
+  }
   await operator.put('checkpoint', 'kept turn')
   await operator.setAlarm(42)
   let stores = new Map([

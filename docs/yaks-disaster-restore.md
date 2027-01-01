@@ -1,17 +1,20 @@
 # yaks.app disaster recovery
 
-This is the path from a lost Cloudflare account to all of yaks.app's data in a
-directory on an ordinary Linux machine. It needs the backup at Backblaze, its
-witness on GitHub and an owner's recovery key, and no Cloudflare account.
+Use this runbook to recover yaks.app data to a Linux directory when the source
+Cloudflare account is suspended or lost. You need the Backblaze backup, its
+GitHub witness, and an owner's recovery identity. You do not need access to
+Cloudflare or a new Cloudflare account. See the
+[vault-only procedure](../packages/connections/README.md#exports) if you only
+need to recover credentials.
 
 **It recovers the data only. Serving yaks.app from the restored directory isn't
 built yet (T-12346).** Until it is, people's apps and files are safe and
 readable, but nobody can sign in or open them.
 
-The restore has been tested with made-up data only. Do not enable the nightly
-copy in production until a night of staging (`yaks.fyi`), which holds only test
-data, has been restored this way (T-11535). Give staging a bucket prefix,
-witness branch and recovery key of its own.
+The December 31, 2026 staging backup was restored to Linux without Cloudflare
+access (T-11535). Staging uses a separate Backblaze bucket prefix, GitHub
+witness branch, progress bucket and recovery identity. This drill did not
+restore production data or test serving from the recovered directory.
 
 ## 1. Stop the source and check the witness
 
@@ -76,9 +79,9 @@ closely.
 
 ## 3. Restore the night
 
-Use a Linux machine with Deno, git and an encrypted disk. The restored stores
-and files are not encrypted by the restore itself. The disk needs room for the
-files once and the stores twice, because each store is staged beside the
+Use a Linux machine with Deno, Git, pnpm and an encrypted disk. The restored
+stores and files are not encrypted by the restore itself. The disk needs room
+for the files once and the stores twice, because each store is staged beside the
 directory before it is kept.
 
 From the checkout of step 2, after `pnpm install`:
@@ -88,12 +91,12 @@ deno run -A bin/restore-yak.ts <new-directory> <when-the-source-stopped|now> <B2
 ```
 
 The directory must be new or empty. For a night of staging, put `APEX=yaks.fyi`
-before the command: a space's Git history is found by the domain it was served
-from.
+before the command so Git history lookup uses the staging space origins.
 
 It asks for the keys from step 1 and nothing else. It passes over a night that
-is damaged, incomplete or expired and tries the next date. It stages the night,
-removes what was erased since, and then lists what each store still owed when it
+is damaged or expired and tries the next date. An intact night that records a
+missing store or file is eligible. The command stages the night, removes
+recorded erasures since its cut, and lists what each store still owed when it
 was copied:
 
 - `effect`: a letter, payment, model call or other background run not finished
@@ -153,8 +156,11 @@ without the first no stored credential opens, and without the second everyone is
 signed out.
 
 Before anything serves the directory, read the witness's erasure tail again. If
-it has moved since step 3, restore again into a new directory. Delete the
-directory when a drill is over.
+it has moved since step 3, restore again into a new directory. For a drill,
+compare the restored fixture rows and the files' sizes and SHA-256 digests
+against values recorded before the copy. Check that the missing store is
+reported and that any app and file erased after the night are absent. Delete the
+restored directory and any remaining scratch files when the drill ends.
 
 ## Data not restored
 

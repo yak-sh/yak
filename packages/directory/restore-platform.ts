@@ -23,6 +23,7 @@ import { type Classes, restoreWorkbench } from '@yaks/sandbox/backup'
 import { opened } from '@yaks/secrets/export'
 import { whole } from '@yaks/query'
 import type { Driver } from '@yaks/sql'
+import { columns } from '@yaks/sqlite'
 import { visits } from '@yaks/visits/visits'
 import { GIT_STORE } from './backup-source.ts'
 import { inventoryReading } from './backup-inventory.ts'
@@ -63,6 +64,19 @@ export type StagedPlatform = {
   missing: readonly Missing[]
 }
 
+/** Cold stores can be backed up before their host adds series numbering.
+ * Preserve their numbers and supply the nullable column the graph reads. */
+export let fitRestoredSpine = (sql: Driver): void => {
+  let spine = columns(sql, 'entity')
+  if (spine.length && !spine.includes('prefix')) {
+    sql.query({
+      t: 'alter table',
+      table: 'entity',
+      add: { name: 'prefix', type: 'text' },
+    })
+  }
+}
+
 let restoredStore = async (sql: Driver, body: Body, directory: boolean) => {
   let take = directory ? inventoryReading() : undefined
   let reader = take && snapshotReader()
@@ -77,6 +91,7 @@ let restoredStore = async (sql: Driver, body: Body, directory: boolean) => {
       }),
     )
   let { at, beside } = await restored(sql, stream ?? body)
+  fitRestoredSpine(sql)
   return { state: { at, ...backupState(beside) }, addresses: take?.addresses() }
 }
 
