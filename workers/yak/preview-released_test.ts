@@ -25,6 +25,7 @@ let visits: Visit[] = []
 let did: string[] = []
 let k: Kernel
 let blocking: number | undefined
+let holdTimings = false
 let browsing: Browsing = {
   acquire: () => Promise.resolve('session'),
   connect: () => {
@@ -67,6 +68,11 @@ let browsing: Browsing = {
               on: () => {},
               send: (method: string, params?: { expression?: string }) => {
                 let expression = params?.expression
+                if (
+                  holdTimings && expression?.includes('long-animation-frame')
+                ) {
+                  return new Promise(() => {})
+                }
                 let width = visit.view.width
                 let value = expression?.includes('innerText')
                   ? new Function(
@@ -227,6 +233,25 @@ test('a public release opens as a visitor sees it', async () => {
   equal(visits.at(-1)!.cookies, [])
   assertStringIncludes(String(said.text), 'as a visitor sees it')
   assertStringIncludes(String(said.text), 'The open release')
+})
+
+test('app_preview says when browser diagnostics are incomplete, outside page errors', async () => {
+  holdTimings = true
+  try {
+    let said = await opened('open')
+    assertStringIncludes(String(said.text), 'HTTP 200')
+    assertStringIncludes(String(said.text), 'The open release')
+    assertStringIncludes(
+      String(said.text),
+      'Errors: []\nBrowser diagnostics incomplete (not a page error):',
+    )
+    equal(
+      said.value?.diagnosticsIncomplete,
+      "The browser's own read while reading page timings timed out after 2.5 seconds",
+    )
+  } finally {
+    holdTimings = false
+  }
 })
 
 test('a cold reader names the lines of the page a visitor would find odd', async () => {

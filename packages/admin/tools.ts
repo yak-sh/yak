@@ -727,6 +727,11 @@ export let runs = (
               'warning  The screenshot directory disappeared during the visit.',
             ]
             : [],
+          ...got.diagnosticsIncomplete
+            ? [
+              `warning  Browser diagnostics incomplete: ${got.diagnosticsIncomplete}.`,
+            ]
+            : [],
           ...(got.timings ?? []).map((t) => `timing    ${timed(t)}`),
           ...(got.evaluated ?? []).map((v) => `eval      ${v}`),
           ...got.dialogs.map((d) => `dialog    ${d.type}: ${d.message}`),

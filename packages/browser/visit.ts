@@ -563,6 +563,8 @@ export type Rendered = {
   browserTiming?: BrowserTiming
   /** The accessibility check, unless the visit asked for none. */
   accessibility?: Checked
+  /** The browser ran out of time reading diagnostics; earlier reads remain. */
+  diagnosticsIncomplete?: string
   /** How long the page took to load, and each move a step made in place
    * (`timeline`). */
   timings?: Timing[]
@@ -1708,6 +1710,7 @@ let missing = async (
 
 type Reading = {
   accessibility?: Checked
+  diagnosticsIncomplete?: string
   fit?: Fit
   text: string
   elements?: string[]
@@ -1853,7 +1856,7 @@ let checked = async (
     await bounded(
       time,
       drawn ? DRAWN_READ : READ,
-      () => `Not a page error: the browser's own read, while ${stage},`,
+      () => `The browser's own read while ${stage}`,
       async (signal) => {
         try {
           await diagnose(signal, await isolated(page, signal))
@@ -1866,7 +1869,8 @@ let checked = async (
       },
     )
   } catch (e) {
-    report(e)
+    if (e instanceof BrowserTimeout) read.diagnosticsIncomplete = e.message
+    else report(e)
   }
   if (axe && inert) {
     read.accessibility = {
@@ -2643,10 +2647,8 @@ export let capture = async (
           page,
           visit.audit === false ? null : browsing.axe,
           time,
-          // A read past its deadline is the visited page holding its thread
-          // or Cloudflare's browser answering late, and the caller is told on
-          // the answer's errors. So is a page that navigated during the read.
-          // Only a read that broke is a fault of ours.
+          // A scroll sample past its deadline or a page that navigated
+          // during a read is not a fault of ours. Only a read that broke is.
           (e) => {
             let gone = interruption(e)
             if (

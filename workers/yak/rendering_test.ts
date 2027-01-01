@@ -1412,25 +1412,35 @@ for (let scripted of [false, true]) {
   })
 }
 
-test('slow timing diagnostics preserve the completed accessibility check and visible text', async () => {
+test('a slow WebGL preview distinguishes incomplete diagnostics from page errors', async () => {
   let p = page({
+    webgl: 'load',
     world: (expression) =>
       expression.includes('PerformanceObserver')
         ? new Promise(() => {})
+        : expression.includes('combobox')
+        ? ['button#go']
         : axe(expression),
   })
   let time = clock()
   let running = reported(() =>
     render(bound(p.browsing, time), { url: 'https://x.invalid/', view })
   )
-  await time.advance(READ)
+  await time.advance(DRAWN_READ)
   let { result, reports } = await running
+  assertEquals(result.softwareGL, true)
+  assertEquals(result.status, 200)
+  assertEquals(result.image, 'png-bytes')
   assertEquals((result.accessibility as Audit).problems[0].rule, 'image-alt')
   assertEquals(result.text, 'Meetings\nAgenda')
   assertEquals(result.fit, WIDE)
-  assertStringIncludes(
-    result.errors.at(-1)!,
-    "Not a page error: the browser's own read, while reading page timings,",
+  assertEquals(result.elements, ['button#go'])
+  assertEquals(result.timings, undefined)
+  assertEquals(result.errors.length, 1)
+  assertStringIncludes(result.errors[0], 'page exception')
+  assertEquals(
+    result.diagnosticsIncomplete,
+    "The browser's own read while reading page timings timed out after 10 seconds",
   )
   assertEquals(reports, '[]')
   assertEquals(time.pending(), 0)
@@ -1541,7 +1551,9 @@ test('a browse whose timing read stalls answers its text and tells only the call
   await time.advance(READ)
   let result = await running
   assertEquals(result.text, 'Meetings\nAgenda')
-  assertStringIncludes(result.errors.at(-1)!, 'reading page timings')
+  assertStringIncludes(result.diagnosticsIncomplete!, 'reading page timings')
+  assertEquals(result.errors.length, 1)
+  assertStringIncludes(result.errors[0], 'page exception')
   assertEquals(faults, [])
   assertEquals(time.pending(), 0)
 })

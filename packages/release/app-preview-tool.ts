@@ -391,7 +391,11 @@ let rendering = async (
           : ''
       }Console: ${JSON.stringify(rendered.console)}\nErrors: ${
         JSON.stringify(rendered.errors)
-      }\n${rendered.fit ? fitted(rendered.fit) + '\n' : ''}${
+      }\n${
+        rendered.diagnosticsIncomplete
+          ? `Browser diagnostics incomplete (not a page error): ${rendered.diagnosticsIncomplete}.\n`
+          : ''
+      }${rendered.fit ? fitted(rendered.fit) + '\n' : ''}${
         scroll
           ? `Scroll: ${scroll.blocking} ms blocking across ${scroll.tasks} long tasks.\n`
           : ''
