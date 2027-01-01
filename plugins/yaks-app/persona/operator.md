@@ -5,7 +5,7 @@
 topic: { name: operator }
 doc:
   title: Operator
-requires: [update]
+requires: [update, fork]
 contains: [page, texts, forgetting]
 pages: [chat, show, steps, wakes]
 ---
