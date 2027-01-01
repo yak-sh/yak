@@ -81,10 +81,10 @@ export let planTier = (
 // Spaces the platform comps. `yak` holds its own directory, whose requests
 // serve every space. The demo space is its shopfront, with the example apps
 // every home page links to, known by its handle (`DEMO_STORE`). Neither has
-// app/data or visitor ceilings (`ceilings` below); platform traffic must not
+// app or data ceilings (`ceilings` below); platform traffic must not
 // shut the directory's public doors.
 //
-// These two platform spaces keep their unlimited app/data/visit exemption.
+// These two platform spaces keep their unlimited app/data exemption.
 // Operational comps are stamped comp{tier, reason, by} rows, managed through
 // the platform-only comp.ts door independently of Stripe's subscription.
 type SpacePlan = string | { slug: string; store?: unknown }
@@ -134,21 +134,18 @@ export let tierOf = (
 // ---- the ceilings (T-32758) ------------------------------------------------
 //
 // At 80% the agent gets one line on the unseen channel (unseen.ts `ceiling`).
-// Request units are never a ceiling on visitors: however many come, they are
-// served, and the owner is told when a month's units pass the plan's figure.
+// Request units are no ceiling: however many visitors come, they are served.
 
 let GB = 1024 ** 3
 
 /** What a plan holds a space to: its apps, its connections and its custom
- * domains (null for as many as it likes, 0 for none), the month's request
- * units, its app data and its photos and files. A connection counts once it
- * holds a key or a grant, a domain once it serves the space or an app
- * (@yaks/domains/attach `others`). */
+ * domains (null for as many as it likes, 0 for none), its app data and its
+ * photos and files. A connection counts once it holds a key or a grant, a
+ * domain once it serves the space or an app (@yaks/domains/attach `others`). */
 export type Ceilings = {
   apps: number | null
   connections: number | null
   domains: number | null
-  requests: number
   bytes: number
   files: number
 }
@@ -158,7 +155,6 @@ export let FREE: Ceilings = {
   apps: 5,
   connections: 3,
   domains: 0,
-  requests: 50_000,
   bytes: GB,
   files: GB,
 }
@@ -166,7 +162,6 @@ export let PLUS: Ceilings = {
   apps: null,
   connections: null,
   domains: null,
-  requests: 1_000_000,
   bytes: 10 * GB,
   files: 50 * GB,
 }
@@ -176,7 +171,6 @@ export let PRO: Ceilings = {
   apps: null,
   connections: null,
   domains: null,
-  requests: 5_000_000,
   bytes: 50 * GB,
   files: 250 * GB,
 }
@@ -238,7 +232,7 @@ export let extraPrice = (gb: number): number => gb * FILE_PRICE
 // Where the warning line sits, as a fraction of a ceiling.
 export let WARN: number = 0.8
 
-// Comped spaces retain their app/data/visit exemption independently of the Plus plan.
+// Comped spaces retain their app/data exemption independently of the Plus plan.
 export let ceilings = (
   tier: Tier | null,
   space: SpacePlan = '',

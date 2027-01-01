@@ -157,14 +157,15 @@ and the allowance can change. The Plus plan includes $8 of AI use per month,
 unlimited apps, 10 GB of app data, 50 GB of photos and files, and 2,500 emails
 per month. The Pro plan includes $35 of AI use per month, unlimited apps, 50 GB
 of app data, 250 GB of photos and files, and 10,000 emails per month. Visitors
-are never capped on any plan: an app is served to however many people come. The
-hourly meter estimates each space's request units (an ordinary request uses one
-unit; incoming WebSocket messages use one unit per 20 messages, as Cloudflare
-bills them), and your assistant is told when a month passes 50,000 on Free,
-1,000,000 on the Plus plan or 5,000,000 on the Pro plan. Operations that exceed
-a limit are refused, but existing apps and data are not deleted. Your assistant
-receives a notice when usage reaches 80% of a limit, and the space's Operator is
-told when it reaches one, so it can tell the owners.
+are never capped on any plan: an app is served to however many people come.
+Operations that exceed a limit are refused, but existing apps and data are not
+deleted. Your assistant receives a notice when usage reaches 80% of a limit, and
+the space's Operator is told when it reaches one, so it can tell the owners.
+
+The hourly meter estimates each space's request units (an ordinary request uses
+one unit; incoming WebSocket messages use one unit per 20 messages, as
+Cloudflare bills them). No plan limits them; your assistant can read the count
+with `app_list`.
 
 A space on the Plus plan or the Pro plan can hold more photos and files than its
 plan includes. Its owner chooses how many GB more in the space's settings

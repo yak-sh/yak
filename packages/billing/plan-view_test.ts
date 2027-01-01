@@ -190,7 +190,6 @@ test('billing shows each allowance and whom it bills', () => {
   let GB = 1024 ** 3
   let limits = {
     apps: { used: 3, limit: 5 },
-    requests: { used: 41_000, limit: 50_000 },
     bytes: { used: 0, limit: GB },
     files: { used: GB, limit: GB },
     emails: { used: 12, limit: 100 },

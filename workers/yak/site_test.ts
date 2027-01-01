@@ -542,7 +542,6 @@ test('the pricing page tabulates the limits the code holds a space to', () => {
       'More photos and files',
       (t) => STORES_MORE.includes(t) ? `$${FILE_PRICE} per GB per month` : 'No',
     ],
-    ['Visits per month', (t) => count(LIMITS[t].requests)],
     ['Emails per month', (t) => count(LETTERS[t])],
     ['AI use per month', (t) => t == 'free' ? 'Included' : `$${BUDGET[t]}`],
     [

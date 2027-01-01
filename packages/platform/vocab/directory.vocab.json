@@ -2072,12 +2072,6 @@
           "format": "date-time",
           "stamped": true
         },
-        "requests": {
-          "$id": "urn:uuid:81219581-fb84-4c96-b993-a42fd3d73ec4",
-          "type": "string",
-          "format": "date-time",
-          "stamped": true
-        },
         "bytes": {
           "$id": "urn:uuid:de99b564-69f1-489e-afa7-264e2e890eff",
           "type": "string",

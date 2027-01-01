@@ -423,12 +423,9 @@ let space = (meter: Partial<Meter> = {}, tier: Tier | null = null): Space => ({
 
 test('a space is near a ceiling at 80% and over it at 100%', () => {
   assertEquals(level(space(), 1, NOW), 'ok')
-  assertEquals(level(space({ requests: 39_999 }), 1, NOW), 'ok')
-  assertEquals(level(space({ requests: 40_000 }), 1, NOW), 'near')
-  assertEquals(level(space({ requests: 50_000 }), 1, NOW), 'over')
-  assertEquals(level(space({ ws_messages: 800_000 }), 1, NOW), 'near')
-  assertEquals(level(space({ ws_messages: 1_000_000 }), 1, NOW), 'over')
-  // Any of the four is enough, and the apps are counted, not metered.
+  // No plan limits request units.
+  assertEquals(level(space({ requests: 10_000_000 }), 1, NOW), 'ok')
+  // Any one of them is enough, and the apps are counted, not metered.
   assertEquals(level(space(), 4, NOW), 'near')
   assertEquals(level(space(), 5, NOW), 'over')
   assertEquals(level(space({ emails: 81 }), 1, NOW), 'near')
@@ -438,7 +435,7 @@ test('a space is near a ceiling at 80% and over it at 100%', () => {
   assertEquals(level(space({ emails: LETTERS.plus }, 'plus'), 9, NOW), 'over')
   // Last month's reading is not this month's usage.
   assertEquals(
-    level(space({ month: '2026-08', requests: 60_000 }), 1, NOW),
+    level(space({ month: '2026-08', emails: 100 }), 1, NOW),
     'ok',
   )
 })
@@ -473,7 +470,6 @@ test('Plus ceilings are distinct and comped apps/data stay uncapped', () => {
     apps: null,
     connections: null,
     domains: null,
-    requests: 1_000_000,
     bytes: 10 * 1024 ** 3,
     files: 50 * 1024 ** 3,
   })
@@ -531,15 +527,15 @@ test("a space's month is one line, and names a ceiling only near or at it", () =
       // a bare number reads as live (C-32869 item 6).
       '(as of 12:00 UTC)',
       '3 of 5 apps',
-      '39,000 of 50,000 request units',
+      '39,000 request units',
       '700 MB of 1 GB of app data',
       '0 of 100 emails',
       "30% of jeff's model and voice budget used (5% on voice)",
     ]
   ) assertStringIncludes(line, said)
   assert(!line.includes('limit') && !line.includes('\n'), line)
-  let near = gauged(space({ requests: 41_000, emails: 100 }), 3, NOW)
-  assertStringIncludes(near, 'at or near the limit for request units')
+  let near = gauged(space({ emails: 100 }), 4, NOW)
+  assertStringIncludes(near, 'at or near the limit for apps')
   assertStringIncludes(near, 'emails; plan settings: ')
   assertStringIncludes(near, 'https://yaks.app/manage/jeff/billing')
   assertStringIncludes(gauged(space(), 5, NOW), 'at the limit for apps;')
@@ -552,7 +548,6 @@ test("a space's month is one line, and names a ceiling only near or at it", () =
   let early = gauged(space({ at: '', emails: 3 }), 1, NOW)
   assertStringIncludes(early, 'request units not read yet')
   assertStringIncludes(early, '3 of 100 emails')
-  assert(!early.includes('of 50,000'), early)
 })
 
 // Every door's refusal: a stored ceiling's says what the space holds too.

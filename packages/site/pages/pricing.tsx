@@ -125,7 +125,6 @@ export let Pricing = () => (
                 data: noted('data'),
                 files: noted('files'),
                 more: noted('more'),
-                visits: noted('visits'),
                 emails: noted('emails'),
                 ai: noted('ai'),
                 past: noted('past'),

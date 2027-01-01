@@ -100,13 +100,12 @@ test('app_list says what the month cost, what is held and where it stands', asyn
   equal(at.apps[0].usage, { requests: 40_500, bytes: 241 * MB })
   equal(at.apps[0].held, { bytes: 241 * MB, files: 5 * MB })
   equal(at.standing.limits.apps, { used: 1, limit: 5 })
-  equal(at.standing.limits.requests?.used, 40_500)
+  equal(at.standing.requests, 40_500)
   equal(at.standing.limits.files?.used, 5 * MB)
   let said = (await ask({})).text ?? ''
   for (
     let part of [
-      '40,500 of 50,000 request units',
-      'near the limit for request units',
+      ', 40,500 request units,',
       '5 MB of 1 GB of photos and files',
     ]
   ) equal(said.includes(part), true, part)

@@ -57,7 +57,6 @@ import { archive, openIn, serve } from './unseen.ts'
 import { KERNEL, metaOf } from '@yaks/store/meta'
 import { PLATFORM_STORE } from '@yaks/platform/names'
 import { sweep } from './usage-testing.ts'
-import { FREE, PLUS } from '@yaks/platform/plans'
 import { monthOf } from '@yaks/billing/meter'
 import { size } from '@yaks/fp'
 import { seeded } from './testing.ts'
@@ -1975,12 +1974,11 @@ test('visitors are served however many request units a month has seen', async ()
     await using k = await router(() => new Response('the router'), [
       '/garden/*',
     ])
-    let limit = tier == 'plus' ? PLUS.requests : FREE.requests
     await stamp(k.env, {
       entities: [{
         entity: { eid: k.space.eid },
         plan: { tier },
-        meter: { month: monthOf(new Date()), requests: limit * 10 },
+        meter: { month: monthOf(new Date()), requests: 50_000_000 },
       }],
     })
     for (let path of ['/', '/garden/', '/cookbook/style.css']) {

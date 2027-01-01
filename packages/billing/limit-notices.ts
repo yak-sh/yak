@@ -25,9 +25,6 @@ let REACHED: Record<
   apps: (g, plan) =>
     `has all ${count(g.limit)} apps ${plan} allows. To make another, ` +
     `delete one`,
-  requests: (g, plan) =>
-    `has passed the ${count(g.limit)} request units per month ${plan} ` +
-    `includes. Visitors are still served`,
   bytes: (g, plan) =>
     `has reached the ${size(g.limit)} of app data ${plan} holds. To save ` +
     `more, delete what it no longer needs`,

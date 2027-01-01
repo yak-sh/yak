@@ -86,6 +86,8 @@ export type SpaceStanding = {
   read: string | null
   level: Level
   limits: Partial<Record<Ceiling, Gauge>>
+  /** request units this month, a count no plan limits */
+  requests: number
   /** dollars measured on models and on voice; `held` is what open holds draw
    * beside them, and `estimated` what unmeasured calls most likely cost, which
    * draws nothing */
@@ -345,8 +347,8 @@ export type Gauge = { used: number; limit: number }
 // what it holds).
 let reading = (m: Meter): Held => ({ bytes: m.bytes, files: m.files ?? 0 })
 
-// Each ceiling a space answers to this month: apps, request units and app data
-// where its plan limits them, and the allowances every plan carries. The
+// Each ceiling a space answers to this month: apps and app data where its plan
+// limits them, and the allowances every plan carries. The
 // space's dollar budget is checked through `budget`.
 // What it holds is the sweep's last reading unless a caller has the space's
 // apps in hand and passes what they hold now (workers/yak held.ts `holding`).
@@ -362,7 +364,6 @@ export let gauges = (
     ...(free?.apps == null ? {} : { apps: { used: apps, limit: free.apps } }),
     ...(free
       ? {
-        requests: { used: requestUnits(m), limit: free.requests },
         bytes: { used: held.bytes, limit: free.bytes },
       }
       : {}),
@@ -405,7 +406,7 @@ export let share = (n: number, of: number): string =>
 // When the metered figures were last read. Everything but the app count comes
 // from the hourly sweep above, not from a live counter, so a line that prints
 // those numbers bare reads as live and looks broken: the ninth user test made
-// ~25 requests to a new app and was told `0 of 50,000 requests` (C-32869
+// ~25 requests to a new app and was told they had made none (C-32869
 // item 6). A reading says its hour; no reading says so instead of saying zero.
 let asOf = (at: string) => {
   let read = new Date(at)
@@ -435,6 +436,7 @@ export let standingOf = (
     read: m.at || null,
     level: level(space, apps, now, held),
     limits: gauges(space, apps, now, held),
+    requests: requestUnits(m),
     models: measured('models'),
     voice: measured('realtime'),
     held: draw.held,
@@ -446,11 +448,8 @@ export let standingOf = (
 }
 
 // Each ceiling as a person reads it: what it is called, and how much of it.
-// Request units say that visitors are served past it, since a spike is news to
-// the owner, never a reason to stop serving.
 let NAME: Record<Ceiling, string> = {
   apps: 'apps',
-  requests: 'request units (visitors are always served)',
   bytes: 'app data',
   files: 'photos and files',
   emails: 'emails',
@@ -459,21 +458,15 @@ let NAME: Record<Ceiling, string> = {
 
 let READ: Record<Ceiling, (g: Gauge) => string> = {
   apps: (g) => `${count(g.used)} of ${count(g.limit)} apps`,
-  requests: (g) => `${count(g.used)} of ${count(g.limit)} request units`,
   bytes: (g) => `${size(g.used)} of ${size(g.limit)} of app data`,
   files: (g) => `${size(g.used)} of ${size(g.limit)} of photos and files`,
   emails: (g) => `${count(g.used)} of ${count(g.limit)} emails`,
   seconds: (g) => `${count(g.used)} of ${count(g.limit)} compute seconds`,
 }
 
-// What only the hourly sweep reads. Before its first reading of the month
-// it is no reading at all, and zero would be a claim (`asOf`). What the space
-// holds is no month's figure, so last month's reading still says it.
-let SWEPT: Ceiling[] = ['requests']
-
 /**
  * Where a space stands this month, in one line: every ceiling it answers to,
- * what models and voice cost here from its budget, and, at
+ * its request units, what models and voice cost here from its budget, and, at
  * four fifths of a ceiling or past it, which ones and where the plan is
  * settled.
  */
@@ -491,8 +484,12 @@ export let gauged = (
     Ceiling,
     Gauge,
   ][]
-  let shown = all.filter(([what]) => read || !SWEPT.includes(what))
-  let close = shown.filter(([, g]) => full(g) >= WARN)
+  // Only the hourly sweep counts these: before its first reading of the month,
+  // zero would be a claim (`asOf`).
+  let units = read
+    ? `${count(requestUnits(m))} request units`
+    : 'request units not read yet'
+  let close = all.filter(([, g]) => full(g) >= WARN)
   let over = close.filter(([, g]) => full(g) >= 1).length
   let state = !over ? 'near' : over == close.length ? 'at' : 'at or near'
   let limit = limitOf(space, now)
@@ -508,8 +505,8 @@ export let gauged = (
       : '',
   ].filter(Boolean).map((s) => `, ${s}`).join('')
   return `This month${read}: ${
-    shown.map(([what, g]) => READ[what](g)).join(', ')
-  }${shown.length < all.length ? ', request units not read yet' : ''}, and ${
+    all.map(([what, g]) => READ[what](g)).join(', ')
+  }, ${units}, and ${
     share(draw.spent, limit)
   } of ${space.slug}'s model and voice budget used${voice}${beside}${
     close.length

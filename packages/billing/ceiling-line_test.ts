@@ -5,7 +5,7 @@ import type { Host } from '@yaks/platform/host'
 import { ceilingLine } from './ceiling-line.ts'
 import { monthOf } from './meter.ts'
 
-let space = (requests: number, told = false) =>
+let space = (emails: number, told = false) =>
   ({
     eid: 's1',
     slug: 'brim',
@@ -22,7 +22,8 @@ let space = (requests: number, told = false) =>
     slugs: [],
     meter: {
       month: monthOf(new Date()),
-      requests,
+      requests: 0,
+      emails,
       rows_read: 0,
       rows_written: 0,
       bytes: 0,
@@ -44,16 +45,16 @@ let line = ceilingLine<Host>({
   budgets: () => dir as never,
   stamp: (_, body) => Promise.resolve(void stamped.push(...body.entities)),
 })
-await line({}, space(40_500))
+await line({}, space(81))
 stamped.length = 0
 
 test('a space near a ceiling is told which, and marked as told', async () => {
-  let said = await line({}, space(40_500))
+  let said = await line({}, space(81))
   for (
     let part of [
       '## ceiling\nbrim: ',
-      '40,500 of 50,000 request units',
-      'near the limit for request units',
+      '81 of 100 emails',
+      'near the limit for emails',
     ]
   ) equal(said.includes(part), true, part)
   equal(stamped, [{ entity: { eid: 's1' }, notified: {} }])
@@ -61,7 +62,7 @@ test('a space near a ceiling is told which, and marked as told', async () => {
 
 test('a space already told, or under every ceiling, hears nothing', async () => {
   stamped.length = 0
-  equal(await line({}, space(40_500, true)), '')
-  equal(await line({}, space(100)), '')
+  equal(await line({}, space(81, true)), '')
+  equal(await line({}, space(10)), '')
   equal(stamped, [])
 })

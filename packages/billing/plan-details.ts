@@ -31,7 +31,6 @@ export type PlanLimits = Record<
   | 'data'
   | 'files'
   | 'more'
-  | 'visits'
   | 'emails'
   | 'ai'
   | 'past'
@@ -64,7 +63,6 @@ export let planLimits = (tier: Tier): PlanLimits => {
     data: size(limits.bytes),
     files: size(limits.files),
     more: STORES_MORE.includes(tier) ? FILE_PRICE_SAID : 'No',
-    visits: count(limits.requests),
     emails: count(LETTERS[tier]),
     ai: tier == 'free' ? 'Included' : amount(BUDGET[tier] * 100),
     past: OVERAGE.includes(tier)

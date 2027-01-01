@@ -570,7 +570,7 @@ export type Dollars = 'models' | 'realtime' | 'texts' | 'stored'
 /** The spends each plan allows a number of. */
 export type Limited = Exclude<Spend, Dollars>
 
-export type Ceiling = 'apps' | 'requests' | 'bytes' | 'files' | Limited
+export type Ceiling = 'apps' | 'bytes' | 'files' | Limited
 
 /** What a space's owners have been told of: each limit it is still at, with
  * when they were told (`limits_told`). */
