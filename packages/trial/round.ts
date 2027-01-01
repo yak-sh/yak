@@ -200,11 +200,12 @@ export let load = async (
       !c.rubric &&
       !c.benchmark &&
       (!Array.isArray(c.behavior?.tools) ||
-        !c.behavior.require?.length && !c.behavior.rewrite?.cases.length)
+        !c.behavior.require?.length && !c.behavior.judged?.length &&
+          !c.behavior.rewrite?.cases.length)
     )
   ) {
     throw new Refused(
-      'a behavior case needs fixture tools and required actions, the cases its persona edit is scored on, or names the benchmark it runs',
+      'a behavior case needs fixture tools and required actions or judged questions, the cases its persona edit is scored on, or names the benchmark it runs',
     )
   }
   let run = file.plan?.cases.find((k) => qualities.has(k))

@@ -69,11 +69,49 @@ export type Behavior = {
   requests?: number
   require: { label: string; action: MatchAction; after?: MatchAction[] }[]
   forbid?: { label: string; action: MatchAction }[]
+  /** Questions a judge model answers yes or no about this one attempt, read
+   * on its own: what it said and the calls it made. A yes is what good work
+   * gets; anything else is a miss under the check's `label`. */
+  judged?: Judged[]
   /** A prompt-writing case: the message is a transcript of an agent going
    * wrong, the attempt edits that agent's persona, and the persona it leaves
    * is scored on other cases of the suite. */
   rewrite?: Rewrite
 }
+
+/** One question a judge answers about an attempt, yes where it did well. */
+export type Judged = { label: string; question: string }
+
+/// judging('Write a brief.', { reply: 'Do X.', actions: [] }, 'Does it say why?').includes('Does it say why?') -> true
+/** What a judge is asked about one attempt: the message the agent was given,
+ * what it did and said, and one question to answer yes or no. */
+export let judging = (
+  prompt: string,
+  did: { reply: string; actions: Action[] },
+  question: string,
+): string =>
+  [
+    'An AI agent was given this message:',
+    `<message>\n${prompt}\n</message>`,
+    ...did.actions.length
+      ? [
+        'It made these tool calls, in order:',
+        `<calls>\n${
+          did.actions.map((a) =>
+            `${a.name} ${JSON.stringify(a.args)}${a.ok ? '' : ' (refused)'}`
+          ).join('\n')
+        }\n</calls>`,
+      ]
+      : [],
+    'It replied:',
+    `<reply>\n${did.reply}\n</reply>`,
+    `Question: ${question}`,
+    'Answer with the single word yes or no, then one sentence saying why.',
+  ].join('\n\n')
+
+/// [yes('Yes. It says why.'), yes('**No**, it lists steps.'), yes('Hard to say')] -> [true, false, false]
+/** A judge's answer is a yes only where it begins with one. */
+export let yes = (said: string): boolean => /^\W*yes\b/i.test(said)
 
 /** The persona a prompt-writing case hands over, as it stood when its agent
  * went wrong, the keys of the suite's cases the edited persona is scored on,
@@ -228,9 +266,16 @@ export let grade = (
 export let behaviorOf = (b?: Bundle): boolean =>
   (b?.round as Comp | undefined)?.behavior === true
 
-export let status = (spec: Behavior, trace: Trace): string => {
+/** What an attempt came to: `pass`, or each check it missed. `unjudged` is
+ * the labels of the case's judged checks a judge did not answer yes to. */
+export let status = (
+  spec: Behavior,
+  trace: Trace,
+  unjudged: string[] = [],
+): string => {
   let { missing, forbidden } = grade(spec, trace)
   if (trace.incomplete) return `incomplete (${trace.incomplete})`
+  missing = [...missing, ...unjudged]
   if (!missing.length && !forbidden.length) return 'pass'
   return [
     ...missing.map((label) => `missing ${label}`),

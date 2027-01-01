@@ -8,6 +8,7 @@ import {
   attempting,
   ended,
   type Held,
+  judgedBy,
   limited,
   questioned,
   rewriting,
@@ -384,4 +385,61 @@ test('the request limiter passes native tool search capability to the harness', 
       deferred: true,
     }],
   })
+})
+
+let written = {
+  reply: 'You are Tess. Say hello first, then ask one question at a time.',
+  trace: { actions: [], requests: 1 },
+  cost: 1,
+}
+let asks: Behavior = {
+  tools: [],
+  require: [],
+  judged: [
+    { label: 'aware', question: 'Does it say what the agent is for?' },
+    { label: 'free', question: 'Does it leave the how to the agent?' },
+  ],
+}
+
+test('a judged check reads one attempt on its own: a yes passes, anything else is a miss under its label', async () => {
+  let heard: string[] = []
+  let judge = (answers: Record<string, string>) => (text: string) => {
+    heard.push(text)
+    let key = Object.keys(answers).find((k) => text.includes(k))!
+    return Promise.resolve({ said: answers[key], cost: 0.5 })
+  }
+  let mixed = await judgedBy(
+    asks,
+    'Write her persona.',
+    written,
+    judge({
+      'what the agent is for': 'Yes. It names her.',
+      'the how': 'No, it scripts the call.',
+    }),
+  )
+  equal(mixed.output, {
+    behavior: 'missing free',
+    judged: { aware: 'Yes. It names her.', free: 'No, it scripts the call.' },
+  })
+  equal(mixed.cost, 2)
+  equal(
+    heard.every((t) =>
+      t.includes('Write her persona.') && t.includes('You are Tess.')
+    ),
+    true,
+  )
+  let good = await judgedBy(
+    asks,
+    'Write her persona.',
+    written,
+    judge({ 'what the agent is for': 'yes', 'the how': 'Yes.' }),
+  )
+  equal((good.output as { behavior: string }).behavior, 'pass')
+})
+
+test('an attempt cut short, or a case with no judged checks, asks no judge', async () => {
+  let no = () => Promise.reject(new Error('asked'))
+  let cut = { ...written, trace: { ...written.trace, incomplete: 'stopped' } }
+  equal(await judgedBy(asks, 'p', cut, no), cut)
+  equal(await judgedBy(spec, 'p', written, no), written)
 })

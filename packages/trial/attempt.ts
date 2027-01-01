@@ -32,11 +32,13 @@ import {
   type Compacts,
   EDIT,
   edited,
+  judging,
   reply,
   rewritten,
   type Scoring,
   status,
   type Trace,
+  yes,
 } from './behavior.ts'
 import { USER } from './recall.ts'
 import { tokens as estimateTokens } from './mod.ts'
@@ -261,6 +263,43 @@ export let ended = (
     cost: sum(paid, 'cost', 'dollars'),
     reported: paid.length > 0 &&
       paid.every((b) => comp(b, 'cost').reported === true),
+  }
+}
+
+/** A judge: one question asked of a model, what it said and what that cost. */
+export type Judge = (text: string) => Promise<{ said: string; cost?: number }>
+
+/** An attempt with its case's judged checks answered: each question asked of
+ * `judge` about this attempt alone, its output the case's status with the
+ * checks no yes was given to, and every answer word for word under
+ * `output.judged`. An attempt with no judged checks, or one cut short, is as
+ * it was. */
+export let judgedBy = async (
+  spec: Behavior,
+  prompt: string,
+  end: Said,
+  judge: Judge,
+): Promise<Said> => {
+  if (!spec.judged?.length || !end.trace || end.trace.incomplete) return end
+  let did = { reply: end.reply, actions: end.trace.actions }
+  let answers = await Promise.all(
+    spec.judged.map(async ({ label, question }) => ({
+      label,
+      ...await judge(judging(prompt, did, question)),
+    })),
+  )
+  let spent = answers.reduce((n, a) => n + (a.cost ?? 0), 0)
+  return {
+    ...end,
+    output: {
+      behavior: status(
+        spec,
+        end.trace,
+        answers.filter((a) => !yes(a.said)).map((a) => a.label),
+      ),
+      judged: Object.fromEntries(answers.map((a) => [a.label, a.said])),
+    },
+    ...end.cost == null && !spent ? {} : { cost: (end.cost ?? 0) + spent },
   }
 }
 

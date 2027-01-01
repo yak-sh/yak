@@ -293,6 +293,19 @@ preview is what a builder is told to do. The cases that need a later response (a
 second message mid-turn, a fix and then its test, a write after a read) keep the
 default.
 
+`behavior.judged` lists questions a judge model answers yes or no about one
+attempt, read on its own: each is a `label` and a `question`, asked with the
+case's message, the attempt's tool calls and its reply. A yes is what good work
+gets; any other answer is a miss under the label, as a required action that
+never happened is. So a case whose result is a text (a persona, a brief, a plan)
+is a pass or a miss like any other, and counts in `yak trial cases` and a
+round's verdict. The judge is the same for every variant (./behavior-run.ts
+`JUDGE`), its answers are kept word for word in `output.judged`, and what it
+spent is in the attempt's cost. The standing suite's `persona-new-door`,
+`persona-after-mistake` and `brief-from-a-point` have an agent write for another
+agent in one response, judged on whether the text says what the agent is for and
+leaves the how to it.
+
 `behavior.require` and `behavior.forbid` list named checks, each with a `label`
 and an `action`. An action names a `tool` and can match selected `args` or check
 `contains` on individual string or array arguments; in an array of objects, such

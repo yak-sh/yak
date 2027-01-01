@@ -13,11 +13,14 @@ import {
   weigh,
 } from '@yaks/model'
 import * as system from '@yaks/process/system'
+import { line } from '@yaks/query'
 import { nameOf, offeredTo, type Signed } from '@yaks/session/accounts'
 import type { Behavior, Scoring } from './behavior.ts'
 import {
   type Attempt,
   attempting,
+  type Judge,
+  judgedBy,
   REQUESTS,
   rewriting,
   TOKENS,
@@ -30,6 +33,10 @@ import { coldReader } from '@yaks/copy'
 /** The cheap model that reads a built app's words cold (@yaks/copy
  * `coldReader`), one call per app, and the host provider it is asked on. */
 export let COLD = { provider: 'claude', model: 'claude-haiku-5-5' }
+
+/** The model that answers a case's judged questions about one attempt, the
+ * same for every variant, and the host provider it is asked on. */
+export let JUDGE = { provider: 'claude', model: 'claude-sonnet-5-6' }
 
 let plugins = [
   '@yaks/kernel',
@@ -219,6 +226,29 @@ export let fixtureAsking = (
         return { stop: `no configured model ${provider}/${name}` }
       }
       let { scoring, ...behavior } = call.behavior
+      // A case's judged questions, each asked once about this attempt alone.
+      let judge: Judge = async (text) => {
+        let asked = await modelOf(JUDGE.provider, JUDGE.model)
+        if (!asked) throw new Error(`no configured provider ${JUDGE.provider}`)
+        let [row] = await host.graph.read(
+          line`.model.name=${JUDGE.model} .limit=1 .fields=price`,
+        )
+        let reply = await asked({
+          model: JUDGE.model,
+          items: [{ kind: 'user', text }],
+          tools: [],
+          tokens: 256,
+          signal: host.stopping,
+        })
+        let price = priceOf(row)
+        return {
+          said: reply.items.flatMap((i) =>
+            i.kind == 'assistant' ? [i.text] : []
+          ).join('\n'),
+          cost: reply.cost ??
+            (price && reply.usage ? weigh(price, reply.usage) : undefined),
+        }
+      }
       // A failure that may pass ends the run and leaves the call owed: the
       // next run asks it again rather than scoring it.
       return await (behavior.spec.rewrite
@@ -234,7 +264,8 @@ export let fixtureAsking = (
           compacts: call.behavior.compacts,
           prompt: call.text,
           signal: host.stopping,
-        }).catch((error) => {
+        }).then((end) => judgedBy(behavior.spec, call.text, end, judge))
+        .catch((error) => {
           if (error instanceof ModelError && error.retry) {
             return { stop: `${provider}/${name}: ${error.message}` }
           }
