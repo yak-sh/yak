@@ -98,6 +98,8 @@ export let workerCode = (
 // refusal says whether the script had `started`, and so whether it is charged.
 export let REPL_BROWSER = 'browser:'
 export let REPL_REFUSED = 'refused:'
+/** The refusal's code for a run whose call was {@link canceled}. */
+export let REPL_CANCELED = 'canceled'
 
 /** A REPL's object, which runs each of its cells, or `once` one script that
  * runs apart from its caller and keeps nothing. */
@@ -142,6 +144,12 @@ export type Hosting<Bill extends ScriptBill = ScriptBill> = {
 export let overran = (error: unknown): error is Error =>
   error instanceof Error &&
   /\bexceeded (its )?(CPU time|memory) limit/i.test(error.message)
+
+/** The runtime canceled the other side of a call, as it does when the object
+ * that lent a script its bridge is reset while the script runs. */
+export let canceled = (error: unknown): error is Error =>
+  error instanceof Error &&
+  /execution context responding to this call was canceled/i.test(error.message)
 
 /** What a run hears when the runtime moved the object it ran in while it
  * ran, as each deploy does to every object: the work is the caller's to run
@@ -219,6 +227,8 @@ async (modules, bridge, signal, running = {}) => {
         text.slice(REPL_REFUSED.length),
       )
       sent = !!started
+      // Its object leaves this to a caller still here, which reports it below.
+      if (code == REPL_CANCELED) throw new Error(message)
       throw new CallError(code, message)
     }
     if (repl && text.startsWith(REPL_BROWSER)) {

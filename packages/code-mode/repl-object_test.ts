@@ -235,6 +235,42 @@ test("a script run apart whose object's time limit fires before its caller's say
   equal(ended, ['stopped'])
 })
 
+test('a script whose call was canceled fails for a caller still there, never for its object', async () => {
+  let words = 'The execution context responding to this call was canceled.'
+  let failure = new Error(words)
+  let loader: Loader = {
+    load: () => ({
+      getDurableObjectClass: () => undefined,
+      getEntrypoint: () => ({
+        run: () =>
+          Object.assign(Promise.reject(failure), { [Symbol.dispose]() {} }),
+      }),
+    }),
+  }
+  let repl = new Repl({} as ReplState, loader, {})
+  // Its caller is gone: the object answers, so its boundary files nothing.
+  equal((await repl.once({}, bridge, {})).startsWith(REPL_REFUSED), true)
+  let reported: string[] = []
+  let evaluate = evaluator(loader, (b) => b, {
+    report: (error) => void reported.push((error as Error).message),
+    repls: () => ({
+      run: () => {
+        throw new Error('a script is no cell')
+      },
+      stop: () => repl.stop(),
+      once: (...args) =>
+        Object.assign(repl.once(...args), { [Symbol.dispose]() {} }),
+    }),
+  })
+  let run = () =>
+    evaluate({}, bridge, new AbortController().signal, { apart: true })
+  await throws(run, words)
+  equal(reported, [words])
+  // Any other failure is still the object's to throw.
+  failure = new Error('boot failed')
+  await throws(() => repl.once({}, bridge, {}), 'boot failed')
+})
+
 test('a restored browser declaration is bound and billed by the REPL exactly once, before its facet starts', async () => {
   let events: string[] = []
   let allowed = true

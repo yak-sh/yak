@@ -12,11 +12,13 @@ import { HOSTED_LIMITS } from './mod.ts'
 import { type Carried, cells } from './repl.ts'
 import { STOPPED, timedOut } from './source.ts'
 import {
+  canceled,
   type Hosting,
   type Lend,
   type Loader,
   overran,
   REPL_BROWSER,
+  REPL_CANCELED,
   REPL_REFUSED,
   type Running,
   type ScriptBill,
@@ -43,6 +45,9 @@ export type ReplState = {
 
 let CELL = 'cell'
 let CARRIED = 'carried'
+
+let refused = (code: string, message: string, started: boolean) =>
+  REPL_REFUSED + JSON.stringify({ code, message, started })
 
 type Browsing<Bill extends ScriptBill> = Pick<Hosting<Bill>, 'browse'> & {
   browser?: () => Promise<string>
@@ -89,6 +94,11 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
     )
     try {
       return await Promise.race([call, this.#stopped.promise])
+    } catch (error) {
+      // Most often the caller was reset and nobody hears this, which is no
+      // failure of the script's object. A caller still there reports it.
+      if (canceled(error)) return refused(REPL_CANCELED, error.message, true)
+      throw error
     } finally {
       cancel()
     }
@@ -102,9 +112,7 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
 
   // Answered as a cell's refusal is, since a thrown error loses its code.
   #end(code: string, message: string) {
-    this.#stopped.resolve(
-      REPL_REFUSED + JSON.stringify({ code, message, started: true }),
-    )
+    this.#stopped.resolve(refused(code, message, true))
   }
 
   /** Run a cell once the cells asked before it have ended. */
@@ -167,9 +175,9 @@ export class Repl<Bill extends ScriptBill = ScriptBill> {
       // An error thrown to the caller loses its code, so a refusal is answered.
       // `started` says whether a facet ran to settle the CPU hold.
       if (error instanceof CallError) {
-        return REPL_REFUSED +
-          JSON.stringify({ code: error.code, message: error.message, started })
+        return refused(error.code, error.message, started)
       }
+      if (canceled(error)) return refused(REPL_CANCELED, error.message, started)
       throw error
     }
   }
