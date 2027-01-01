@@ -1499,7 +1499,11 @@ test('a model request and a Store alarm both use the platform vault', async () =
     model: '@cf/zai-org/glm-5.3-flash',
     input: { messages: [{ role: 'user', content: 'Hello.' }], max_tokens: 32 },
   })
-  assertEquals([answer.status, answer.said.response], [200, 'Welcome.'])
+  assertEquals(
+    [answer.status, answer.said.response],
+    [200, 'Welcome.'],
+    JSON.stringify(answer.said),
+  )
 
   // A turn naming a release takes the price the catalogue holds now.
   await appMeta(v.env).apply([{
