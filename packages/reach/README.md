@@ -273,6 +273,12 @@ place.
   there is no such route.
 - Components the receiving graph does not declare, and properties only a server
   writes, are left out.
+- A row lands only as what the receiver takes: a package's `./carried` facet, or
+  the components the config names in `takes`
+  (`{"from": "<persona>", "takes": ["note"]}`). A row neither takes is refused,
+  so a sender can never make a call, a step or a persona land here.
+- A row makes a new entity, or changes one the same giver carried before. An
+  entity held here on anyone else's word is refused (409) and left as it is.
 - A package that works out part of a row locally exports a `./carried` facet,
   whose `taking(host, options)` answers what to record instead. @yaks/mail's
   finds a letter's recipient, thread and author from its addresses and
