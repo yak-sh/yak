@@ -2,7 +2,7 @@
 import type { Bundle, Comp } from '@yaks/graph'
 import { argsOf } from '@yaks/graph/call'
 import type { Runs } from '@yaks/graph/tools'
-import { KEPT, PATIENCE } from '@yaks/tools/outlast'
+import { HELD, PATIENCE } from '@yaks/tools/outlast'
 import { valued } from '@yaks/tools/value'
 
 export type Reach = {
@@ -12,7 +12,7 @@ export type Reach = {
 
 export let slots: Record<string, string> = {
   patience: String(PATIENCE / 1000),
-  kept: String(KEPT / 60_000),
+  kept: String(HELD / 3_600_000),
 }
 
 export let runs = (_host: unknown, { reach }: { reach: Reach }): Runs => ({

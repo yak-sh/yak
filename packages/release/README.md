@@ -9,11 +9,11 @@ The host supplies storage, compilation and deployment operations.
 `@yaks/release/app-tests` runs an app's `*_test.ts` and `*_test.js` files
 through functions its host supplies: `runSuite(suite, doors)` compiles every
 file once through one generated entry (`testEntry`), runs each in its own Worker
-on its own branch of the app's store, all at once, and counts the SQL statements
-each test ran in the store. `ratcheted(best, each)` holds each test's count to
-its best with @yaks/benchmark's `past`. `onFail` reads an app's `tests` setting:
-`report`, `gate` or `rollback`. yaks.app's `app_test` and `app_deploy` tools run
-the same suite.
+on its own branch of the app's store, a few at a time, and counts the SQL
+statements each test ran in the store. `ratcheted(best, each)` holds each test's
+count to its best with @yaks/benchmark's `past`. `onFail` reads an app's `tests`
+setting: `report`, `gate` or `rollback`. yaks.app's `app_test` and `app_deploy`
+tools run the same suite.
 
 ```ts
 import { ratcheted } from '@yaks/release/app-tests'

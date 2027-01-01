@@ -39,3 +39,40 @@ test('app_files a restart cut off is run again only when it read', async () => {
   equal(await cutOff('app_files', { op: 'history' }), [1, ['run 1']])
   equal(await cutOff('app_files', { path: 'a', content: 'b' }), [0, []])
 })
+
+// How an Operator that restarted asks the object its call ran in for the
+// answer: to say how the run ended, or as the call itself.
+let rejoined = async (idempotent: boolean) => {
+  let asked: unknown
+  let { sugared } = callsOf<Calling>({
+    rejoins: () => true,
+    outlast: (
+      _: unknown,
+      __: unknown,
+      ___: unknown,
+      o: { recover?: boolean },
+    ) => {
+      asked = !!o.recover
+      return Promise.resolve([])
+    },
+  } as unknown as CallingHost<Calling>)
+  let tool = sugared({ env: {}, dir: {}, person: 'ada' } as Calling, {
+    name: 'check',
+    title: 'check',
+    description: 'check',
+    inputSchema: { type: 'object', properties: {} },
+    idempotent,
+    outlasts: { resumable: true },
+    run: () => Promise.resolve({ text: 'ran' }),
+    recover: () => Promise.resolve({ text: 'recovered' }),
+  } as unknown as ConnectorTool<Calling>)
+  await tool.recover?.(
+    { entity: { eid: 'c' }, call: { args: {} } },
+    {} as Graph,
+  )
+  return asked
+}
+
+test('a rejoined call is asked again where repeating it is safe, and only how it ended where it is not', async () => {
+  equal([await rejoined(true), await rejoined(false)], [false, true])
+})

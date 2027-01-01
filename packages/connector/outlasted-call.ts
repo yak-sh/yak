@@ -20,7 +20,7 @@ import { mint } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { evicted, jittered, retried } from '@yaks/durable-object/resets'
 import { type Clock, system } from '@yaks/fp'
-import { type Heard, KEPT, PATIENCE, WAITED } from '@yaks/tools/outlast'
+import { type Heard, HELD, PATIENCE, WAITED } from '@yaks/tools/outlast'
 import { CallError } from '@yaks/tools/errors'
 import type { Caller } from '@yaks/identity/session'
 import type { Outside, Talk } from './person-said.ts'
@@ -371,7 +371,9 @@ export let resultOf = async (
       'Copy the full result_handle from the first JSON block or structuredContent ' +
         'of the pending reply, in this conversation or your client tool history. ' +
         'Use the same sign-in and ' +
-        `space scope. Completed answers are kept for ${KEPT / 60_000} minutes.`,
+        `space scope. Completed answers are kept for ${
+          HELD / 3_600_000
+        } hours.`,
     )
   }
   return outlasted(

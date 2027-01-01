@@ -18,8 +18,13 @@ export let PATIENCE: number = 40_000
  * budget does not count it. */
 export let WAITED: string = 'waited'
 
-/** How long a completed answer stays available by its handle. */
+/** How long an answer nobody heard is handed to the next call asking the same,
+ * in place of running it again. */
 export let KEPT: number = 15 * 60_000
+
+/** How long a handle finds its run and then its answer: an agent that stopped
+ * with a handle may be started again hours later. */
+export let HELD: number = 24 * 60 * 60_000
 
 /** How a call ended: its answer, or the refusal it said. */
 export type Ended =
@@ -305,7 +310,7 @@ export let outlasting = <Replay = never>(
         asked: unread.asked,
         ended: unread.ended,
         out: unread.out,
-      })
+      }, HELD)
     }
     await keep.delete(UNREAD)
     if (record?.out && now() - record.ended < KEPT) {
@@ -317,7 +322,7 @@ export let outlasting = <Replay = never>(
       asked: j.asked,
       ...j.replay === undefined ? {} : { replay: j.replay },
       ...j.changed ? { changed: true } : {},
-    })
+    }, HELD)
   let hold = (j: Job<Replay>) => {
     if (j.id) return
     j.id = mint()
@@ -369,7 +374,8 @@ export let outlasting = <Replay = never>(
           let id = j.id!
           try {
             await persist(
-              () => results.put(id, { asked: j.asked, ended: now(), out }),
+              () =>
+                results.put(id, { asked: j.asked, ended: now(), out }, HELD),
               report,
               { now, after },
             )
@@ -379,7 +385,7 @@ export let outlasting = <Replay = never>(
             out = {
               failed: 'The tool finished, but its answer could not be stored.',
             }
-            await results.put(id, { asked: j.asked, ended: now(), out })
+            await results.put(id, { asked: j.asked, ended: now(), out }, HELD)
           }
         }
         return out
@@ -492,7 +498,7 @@ export let outlasting = <Replay = never>(
     if (active) return active
     let unread = await take(id)
     let record = unread ?? await results.get(id)
-    if (record?.out && now() - record.ended < KEPT) {
+    if (record?.out && now() - record.ended < HELD) {
       return { ...record.out, asked, late: true }
     }
     if (record && !record.out) {
@@ -517,7 +523,7 @@ export let outlasting = <Replay = never>(
       let out = {
         failed: error.message + ' Check what changed before asking again.',
       }
-      await results.put(id, { asked, ended: now(), out })
+      await results.put(id, { asked, ended: now(), out }, HELD)
       return { ...out, asked }
     }
     if (receipt) return

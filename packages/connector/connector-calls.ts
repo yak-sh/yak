@@ -336,11 +336,15 @@ export let callsOf = <C extends Calling>(host: CallingHost<C>): Calls<C> => {
       // object that outlasted the caller answers with the run it kept. A tool
       // that recovers itself does so there too, never here, where its run may
       // still be going in the object (an app_deploy's recovery lifts the
-      // fence of the release it takes for dead).
+      // fence of the release it takes for dead). An idempotent tool is asked as
+      // a new call is, so a run lost with its object starts again there.
       ...rejoins
         ? {
           recover: (call) =>
-            running(ctx, t, !!t.recover)(argsOf(call), call.entity.eid),
+            running(ctx, t, !!t.recover && !t.idempotent)(
+              argsOf(call),
+              call.entity.eid,
+            ),
         }
         : {
           // A tool that can write may still have been asked only to look, and

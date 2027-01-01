@@ -1,5 +1,5 @@
 import { equal, match, test } from '@yaks/testing'
-import { ENTRY, failedSaid, ranSaid, runSuite } from './app-tests.ts'
+import { ENTRY, failedSaid, ranSaid, runSuite, WIDTH } from './app-tests.ts'
 
 test('a failed suite compile reports one cause and keeps all diagnostics for app_test', async () => {
   let files = ['a_test.ts', 'b_test.ts']
@@ -65,4 +65,35 @@ test('a test file that cannot load leaves the others to run and says what stoppe
     ranSaid(run),
     /Fail blocked_test\.ts\nThis file could not load.*\nblocked_test\.ts imports \.\.\/gone\.ts/,
   )
+})
+
+test('a long suite holds a few files and branches at once, and keeps its order', async () => {
+  let files = Array.from({ length: 3 * WIDTH }, (_, i) => `t${i + 10}_test.ts`)
+  let running = 0, held = 0, dropped = 0
+  let most = { running: 0, held: 0 }
+  let run = await runSuite(files, {
+    compile: (entry) => Promise.resolve(entry),
+    fatal: () => false,
+    branch: () => {
+      most.held = Math.max(most.held, ++held)
+      return Promise.resolve({
+        call: () => Promise.reject(Error('unused')),
+        drop: () => {
+          held--
+          dropped++
+          return Promise.resolve()
+        },
+      })
+    },
+    run: async (modules) => {
+      most.running = Math.max(most.running, ++running)
+      await Promise.resolve()
+      running--
+      let path = files.find((f) => modules['script.js'].includes(f))!
+      return JSON.stringify([{ path, name: 'works' }])
+    },
+  })
+  equal(most, { running: WIDTH, held: WIDTH })
+  equal([held, dropped], [0, files.length])
+  equal(run.tests.map((t) => t.path), files)
 })

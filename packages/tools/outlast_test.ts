@@ -1,6 +1,7 @@
 import { clock, equal, test } from '@yaks/testing'
 import {
   type Ended,
+  HELD,
   type Keep,
   KEPT,
   type KeptRun,
@@ -291,4 +292,18 @@ test('a reset before completion leaves an interrupted result behind the handle',
       'The tool execution restarted before recording an answer. Check what changed before asking again.',
   })
   equal(r.begun(), 1)
+})
+
+test('a handle answers hours after its run ended', async () => {
+  let { c, call, reopen } = calls(memory(), 10)
+  let r = runs()
+  let first = call(r.run)
+  await c.advance(10)
+  let { run } = await first as { run: string }
+  let out = body('243 passed')
+  r.end(out)
+  await c.advance(HELD - 1)
+  equal(await reopen().read(zero, 10, run), { ...out, asked: zero, late: true })
+  await c.advance(1)
+  equal('refused' in await reopen().read(zero, 10, run), true)
 })

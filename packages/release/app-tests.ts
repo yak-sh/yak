@@ -9,6 +9,7 @@ import {
   type RefusalText,
   refusalWords,
 } from '@yaks/tools/errors'
+import { lanes } from '@yaks/fp'
 import { past } from '@yaks/benchmark/ratchet'
 import { own } from '@yaks/platform/versions'
 import { GRANT } from '@yaks/platform/routes'
@@ -337,9 +338,15 @@ let split = async (
   return parts.flat()
 }
 
+/** How many files of a suite run at once. Each is sent a copy of the whole
+ * compiled suite, 7 MB for twelve of Mossvale's files, and the object sending
+ * them has 128 MB: every file at once filled it, and the run's answer was lost
+ * (bug 8f50554b). */
+export let WIDTH = 4
+
 /** Every file of `suite` compiled together and run, each in its own Worker on
- * its own branch of the app's store, all at once; the branches are dropped
- * afterward. When a file can't load, the others still run and that file's
+ * its own branch of the app's store, {@link WIDTH} at a time; a file's branch
+ * is dropped once it has run. When a file can't load, the others still run and that file's
  * result says what stopped it. A file's tests run in order, so what each has
  * the store do is the same on every run. Results keep the suite's order. */
 export let runSuite = async (
@@ -348,9 +355,19 @@ export let runSuite = async (
   worker?: Source['worker'],
 ): Promise<Run> => {
   let compiled = doors.compile(testEntry(suite, worker?.main))
-  let branched = suite.map(() => doors.branch())
-  // Branches start alongside compilation and may fail before it finishes.
-  for (let branch of branched) branch.catch(() => {})
+  let branches = new Map<number, ReturnType<Doors['branch']>>()
+  let open = (i: number) => {
+    let branch = branches.get(i) ?? doors.branch()
+    branches.set(i, branch)
+    return branch
+  }
+  let drop = async (i: number) => {
+    let branch = await branches.get(i)?.catch(() => undefined)
+    if (branches.delete(i)) await branch?.drop()
+  }
+  // The first branches start alongside compilation and may fail before it
+  // finishes.
+  for (let i of suite.slice(0, WIDTH).keys()) open(i).catch(() => {})
   let statements = 0, rows = 0
   let each: Record<string, number> = {}
   let summary = (tests: TestResult[]) => {
@@ -397,11 +414,11 @@ export let runSuite = async (
         }])
       }
     }
-    let results = await Promise.all(loaded.map(async (file, i) => {
+    let ran = async (file: Loaded, i: number): Promise<TestResult[]> => {
       let { path } = file
       if ('error' in file) return [{ path, name: path, error: file.error }]
       let { code } = file
-      let store = await branched[i]
+      let store = await open(i)
       doors.doing?.(path)
       try {
         return JSON.parse(
@@ -414,13 +431,15 @@ export let runSuite = async (
         if (doors.fatal(error)) throw error
         return [{ path, name: path, error: message(error) }]
       }
-    }))
+    }
+    let results: TestResult[][] = []
+    await lanes(WIDTH)([...loaded.entries()], async ([i, file]) => {
+      results[i] = await ran(file, i)
+      await drop(i)
+    })
     return summary(results.flat())
   } finally {
-    await Promise.all(branched.map(async (branched) => {
-      let branch = await branched.catch(() => undefined)
-      if (branch) await branch.drop()
-    }))
+    await Promise.all([...branches.keys()].map(drop))
   }
 }
 

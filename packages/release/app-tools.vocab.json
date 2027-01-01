@@ -158,6 +158,7 @@
         "Run the draft’s automated checks against temporary data before we put it live."
       ],
       "destructive": false,
+      "idempotent": true,
       "role": "editor",
       "title": "Run app tests",
       "step": {
@@ -168,6 +169,7 @@
       "description": "Compile and run *_test.ts and *_test.js from the selected draft or live files, each file in its own isolate against its own temporary branch of the store. The tests in one file run in order and share that branch, so a test sees the rows, emails, builders and roles that earlier tests in its file wrote; put tests that need a clean store in separate files. Use test(name, callback) or Deno.test(name, callback). The callback receives store with query and apply; as({role}) for a made-up person in any app role, an owner or a stranger, whose fetch asks the draft's worker.js; mail({from, subject, attachments}) to deliver a made-up email that runs the draft's immediate builders; and role(name, {level, abilities}). None of it reaches the live app or sends anything. The answer includes each test’s name and outcome. Requires a seat that can edit the app. Use app_files with op: 'list' and the same draft selection to find test paths. Pass paths to run specific files. Tests kept only in the source repository run there. If no paths were requested and the selected files contain no tests, it returns an empty result and says no tests ran. Every app_deploy runs the release's tests; app_set tests says what a failure does then. If the connector returns a result_handle, use result_wait. Documentation: https://yaks.app/docs/code#app-tests.",
       "outlasts": {
         "progress": "The app tests are still running.",
+        "resumable": true,
         "recovers": true
       },
       "input": {

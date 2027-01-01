@@ -213,7 +213,7 @@ let failing = (error: unknown) =>
   error instanceof CallError && error.code != 'limit'
 
 /** A suite of `app`'s tests run over `source`: compiled once, each file in
- * its own isolated Worker, all at once, on one branch of its store. `ms` is
+ * its own isolated Worker, a few at a time, on a branch of its store. `ms` is
  * the run's wall time as the kernel saw it, outside every Worker. */
 export let suiteRan = async (
   host: Trial,

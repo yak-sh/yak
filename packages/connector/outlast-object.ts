@@ -18,6 +18,7 @@ import {
   type Calls,
   type Ended,
   type Heard,
+  HELD,
   type Keep,
   KEPT,
   type KeptRun,
@@ -214,9 +215,9 @@ let vocab = loadVocab([
 
 type Replay = { object: string; asked: Asked }
 
-// How long a handle finds its run: past any run, whose answer is kept KEPT
-// from when it ends.
-let ISSUED = 24 * 60 * 60_000
+// How long a handle names its run: past the run's answer, held HELD from when
+// it ends.
+let ISSUED = 2 * HELD
 let handleEid = (handle: string) => derivedEid('outlast-handle:' + handle)
 
 // Preview receipts keep the same key across incarnations.
