@@ -163,6 +163,27 @@ let answering = (b: Bundle): void => {
   }
 }
 
+/**
+ * What a decision is called in a list: the sentence of its `question` that
+ * asks, without what led to it. A question nobody put as one is called by its
+ * first sentence.
+ *
+ * ```ts
+ * import { headline } from '@yaks/task'
+ * import { assertEquals } from '@std/assert'
+ * assertEquals(headline('Which cover?'), 'Which cover?')
+ * assertEquals(
+ *   headline('The printer needs one by Friday. Which cover? Red costs more.'),
+ *   'Which cover?',
+ * )
+ * assertEquals(headline('Pick a cover. Red costs more.'), 'Pick a cover.')
+ * ```
+ */
+export let headline = (question: string): string => {
+  let said = question.trim().split(/(?<=[.?!])\s+|\n+/)
+  return (said.find((s) => s.endsWith('?')) ?? said[0]).trim()
+}
+
 /** Refuses an ask that is not whole, as decision_new and decision_record make
  * one: two to four described choices, one of them recommended. */
 export let check = (b: Bundle): void => {

@@ -20,7 +20,7 @@ import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { argsOf, personOf, TOLD, who } from '@yaks/graph/call'
 import { human } from '@yaks/id'
 import { reduced, withPerson } from '@yaks/graph/read'
-import { answer, check, type Choice, shows } from './decision.ts'
+import { answer, check, type Choice, headline, shows } from './decision.ts'
 import { type Edit, edited, type Runs, type TextEdit } from '@yaks/graph/tools'
 import { Arguments } from '@yaks/graph/errors'
 import { ACCEPTED, accepted, decide } from './proposal.ts'
@@ -411,7 +411,7 @@ let decision = (args: Args, pick: unknown, why?: string): Bundle[] => {
   let made: Bundle = {
     entity: { eid: '$decision' },
     task: {},
-    doc: { title: question, ...(why ? { body: why } : {}) },
+    doc: { title: headline(question), ...(why ? { body: why } : {}) },
     decision: {
       question,
       choices: choices.map(({ label, description }) => ({

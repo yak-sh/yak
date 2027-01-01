@@ -995,7 +995,7 @@
         "question": {
           "type": "string",
           "minLength": 1,
-          "description": "The question, in words the person asked can follow cold."
+          "description": "The question itself first, in one short sentence: it is the title they see in a list. Then what happened and why it needs them, in words they can follow cold, as Markdown paragraphs."
         },
         "choices": {
           "type": "array",

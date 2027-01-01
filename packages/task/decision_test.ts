@@ -61,6 +61,17 @@ let world = async () => {
   return { g, call, row }
 }
 
+test('a decision is titled by what it asks and keeps what led to it', async () => {
+  let { g, call } = await world()
+  let question = 'The bridge is closed.\n\nWhich route? The train is $4 more.'
+  await call('decision_new', { ...ask, question }, agent)
+  let [asked] = await g.read('.decision&*')
+  assertEquals(
+    [asked.doc, asked.decision],
+    [{ title: 'Which route?' }, { ...ask, question }],
+  )
+})
+
 for (let choice of ['Bus', 'Walk together']) {
   test(`asking and answering ${choice} releases requiring work as the answerer`, async () => {
     let { g, call, row } = await world()
