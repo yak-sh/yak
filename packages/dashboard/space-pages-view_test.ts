@@ -129,8 +129,11 @@ test('what a press on a domain came to is said where it was pressed', () => {
       'transfer:ada.test': { words: 'No space oak.', refused: true },
     },
   })
-  let said = [...at.querySelectorAll('[data-domain-message]')]
-    .filter((n) => !n.hasAttribute('hidden'))
-    .map((n) => [n.textContent, n.classList.contains('Notice-negative')])
-  equal(said, [['No space oak.', true], ['Saved.', false]])
+  let said = ['target', 'transfer'].map((form) => {
+    let note = at.querySelector(
+      `[data-domain-${form}] [data-domain-message]:not([hidden])`,
+    )!
+    return [note.textContent, note.classList.contains('Notice-negative')]
+  })
+  equal(said, [['Saved.', false], ['No space oak.', true]])
 })
