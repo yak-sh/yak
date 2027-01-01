@@ -10,7 +10,8 @@ import { edgeDoc, edgeKeywords } from '@yaks/edge'
 import { docDoc } from '../doc/vocab.ts'
 import { provenanceDoc } from '../provenance/vocab.ts'
 import { kernelDoc, kernelKeywords } from '@yaks/kernel'
-import { conversationPage } from './conversation-page.ts'
+import { conversationPage, pageBytes } from './conversation-page.ts'
+import { toldRow } from './told.ts'
 
 let vocab = loadVocab([
   kernelDoc,
@@ -114,4 +115,48 @@ test('fork pages keep ancestor history and only include model snapshots on reque
   assertEquals(next.entries!.map((b) => b.entity.eid), ['a2', 'a1', 'a0'])
   let full = await conversationPage(g, session, { limit: 1, context: true })
   assertEquals(full.entries![0].sending, { instructions: 'Model context' })
+})
+
+test('a page with context holds each text its asks were sent once, and the names of their tools, within its bytes', async () => {
+  let told = toldRow('Be kind. '.repeat(300))
+  let offer = 'f'.repeat(64)
+  let ask = (n: number) => ({
+    entity: { eid: `ask-${n}` },
+    entry: { session: 'asking' },
+    ask: {},
+    sending: { told: told.entity.eid, offer },
+    created: { at: `2026-12-01T00:00:0${n}.000Z` },
+  })
+  await g.apply([
+    { entity: { eid: 'asking' }, session: {} },
+    told,
+    {
+      entity: { eid: offer },
+      offer: { tools: [{ name: 'app_files', description: 'Long' }] },
+    },
+    ask(1),
+    ask(2),
+  ], { trusted: true })
+  let [session] = await g.get(['asking'])
+  let page = await conversationPage(g, session, { context: true })
+  assertEquals(page.entries!.length, 2)
+  assertEquals(page.instructions, {
+    [told.entity.eid]: 'Be kind. '.repeat(300),
+  })
+  assertEquals(page.offers, { [offer]: ['app_files'] })
+  let plain = await conversationPage(g, session)
+  assertEquals([plain.instructions, plain.offers], [undefined, undefined])
+  // Too small for the text: it says the size that holds it, and that does.
+  let small = await conversationPage(g, session, {
+    context: true,
+    maxBytes: 2048,
+  })
+  assertEquals(small.entries, [])
+  let { bytes } = small.oversized!
+  let fits = await conversationPage(g, session, {
+    context: true,
+    maxBytes: bytes,
+  })
+  assert(fits.entries!.length > 0)
+  assert(!!fits.instructions && pageBytes(fits) <= bytes)
 })

@@ -2,6 +2,7 @@
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { Refused } from '@yaks/graph/errors'
 import { type Built, joined, line, sub } from '@yaks/query'
+import { toldOf } from './told.ts'
 import { transcriptSegments, within } from './window.ts'
 
 let part = (b: Bundle | undefined, name: string): Comp =>
@@ -25,6 +26,11 @@ export type ConversationPage = {
   comments?: Bundle[]
   sessions?: Bundle[]
   entries?: Bundle[]
+  /** with `context`, each text the entries name (`sending{told}`), by its sha */
+  instructions?: Record<string, string>
+  /** with `context`, the names of the tools in each offer the entries name
+   * (`sending{offer}`), by its sha */
+  offers?: Record<string, string[]>
   earlier?: Earlier
   commentsEarlier?: Earlier
   sessionsEarlier?: Earlier
@@ -152,6 +158,25 @@ let heading = async (g: Graph, options: PageOptions) => {
   throw new Refused('before must name a row in this page’s section')
 }
 
+type Sent = Pick<ConversationPage, 'instructions' | 'offers'>
+
+// What an ask names of what its model was sent that the page doesn't hold yet.
+// Asks repeat the same texts, so a page holds each once.
+let sentBy = async (g: Graph, row: Bundle, held: Sent): Promise<Sent> => {
+  let { told, offer } = part(row, 'sending')
+  let sent: Sent = {}
+  if (typeof told == 'string' && held.instructions?.[told] == null) {
+    let text = (await toldOf(g, [told])).get(told)
+    if (text != null) sent.instructions = { [told]: text }
+  }
+  if (typeof offer == 'string' && !held.offers?.[offer]) {
+    let [kept] = await g.get([offer], ['offer'])
+    let tools = part(kept, 'offer').tools as { name: string }[] | undefined
+    if (tools) sent.offers = { [offer]: tools.map((t) => t.name) }
+  }
+  return sent
+}
+
 let stub = (row: Bundle, extra = {}) => ({ entity: row.entity, ...extra })
 
 let fill = async (
@@ -186,7 +211,11 @@ let fill = async (
     if (!row) continue
     let { sending: _, ...withoutSending } = row
     let full = section != 'entries' || options.context ? row : withoutSending
-    let extra = pageBytes(full) + Number(accepted.length > 0)
+    let sent = section == 'entries' && options.context
+      ? await sentBy(g, row, answer)
+      : {}
+    let extra = pageBytes(full) + Number(accepted.length > 0) +
+      (Object.keys(sent).length ? pageBytes(sent) : 0)
     // Reserve continuation metadata so a byte-limited page can always advance.
     let cursor = pageBytes({
       earlier: { count: Number.MAX_SAFE_INTEGER, before: position.entity.eid },
@@ -207,6 +236,10 @@ let fill = async (
     }
     size += extra
     accepted.push(full)
+    if (sent.instructions) {
+      answer.instructions = { ...answer.instructions, ...sent.instructions }
+    }
+    if (sent.offers) answer.offers = { ...answer.offers, ...sent.offers }
   }
   let last = accepted.at(-1)
   if (!last) return answer

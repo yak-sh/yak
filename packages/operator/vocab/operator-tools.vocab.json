@@ -427,7 +427,7 @@
         },
         "context": {
           "type": "boolean",
-          "description": "Include the model instruction snapshots beside transcript entries (omitted by default)."
+          "description": "Include what the model was sent (omitted by default): each entry's sending names its instructions (told) and its tools (offer) by hash, and the page's instructions and offers hold the text and the tool names under those hashes, each once."
         },
         "before": {
           "type": "string",
