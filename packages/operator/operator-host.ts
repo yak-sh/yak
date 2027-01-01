@@ -44,7 +44,9 @@ import {
   PROPOSAL_REVIEW,
 } from './operator-arrival.ts'
 import { attachedTo } from '@yaks/blob/attachment'
-import { sessionsOn } from '@yaks/session/intake'
+import { sessionsOn, taskSession } from '@yaks/session/intake'
+import { waitingForCapacity } from './operator-capacity.ts'
+import { WAITS } from '@yaks/session'
 import { CONTENT_CHAT, contentThread } from './operator-panel.ts'
 import { type Built, type Line, line as q, sub } from '@yaks/query'
 import { openedIn, updateCounts, updatesOf } from './operator-updates.ts'
@@ -1419,6 +1421,18 @@ let descendantIds = async (
   return [...seen]
 }
 
+let capacityStanding = (capacity?: string) =>
+  capacity ? `/${sha256(capacity)}` : ''
+
+let capacityFor = async (
+  store: Store,
+  found: Awaited<ReturnType<typeof openedOf>>,
+) => {
+  let session = found.session?.entity.eid ??
+    (found.task && await taskSession(store.g, found.task.entity.eid))
+  return session ? await waitingForCapacity(store.g, session) : undefined
+}
+
 let standingOf = async (
   store: Store,
   sessions: Bundle[],
@@ -1466,11 +1480,13 @@ export let standingAt = async (
   ]
   let below = await descendantIds(store, helpers)
   let drawn = [...sessions.map((b) => b.entity.eid), ...below]
-  let [newest, archived] = await Promise.all([
+  let [newest, archived, capacity] = await Promise.all([
     Promise.all(drawn.map((eid) => newestStanding(store, eid))),
     archivesOf(store, drawn),
+    capacityFor(store, found),
   ])
-  return standing(drawn, newest.flat(), archived)
+  return standing(drawn, newest.flat(), archived) +
+    capacityStanding(capacity?.text)
 }
 
 // Lines `arrived` as the newest of `session`'s entries, numbered after them.
@@ -1759,6 +1775,7 @@ let conversationPicture = async (
         helperPicture(store, { session: eid, entries }, opens),
       ])
       : []
+    let capacity = (await capacityFor(store, found))?.text
     return {
       ...page ? { helper: page } : {},
       task: eid,
@@ -1776,6 +1793,7 @@ let conversationPicture = async (
         entries,
         arriving: arrived.lines,
         waiting,
+        capacity,
         seen,
         beside: (await pictured(store, beside, opens))
           .flatMap((h) => 'picture' in h && h.picture ? [h.picture] : []),
@@ -1790,7 +1808,7 @@ let conversationPicture = async (
       standing: await standingOf(store, [row], entries, [
         ...helped.helpers,
         ...beside,
-      ]),
+      ]) + capacityStanding(capacity),
     }
   }
   if (found.waiting) {
@@ -1852,6 +1870,7 @@ let conversationPicture = async (
     ...naming,
     chat: await personalMarks(store.g, entries),
   })
+  let capacity = (await capacityFor(store, found))?.text
   return {
     task,
     begun: asked[0]?.entity.eid ?? task,
@@ -1860,13 +1879,15 @@ let conversationPicture = async (
       title: String(comp(held, 'doc')?.title ?? 'A request'),
       entries,
       seen,
+      capacity,
       debug: everyone ? await metadataOf(store, entries) : undefined,
       page: { take },
       at: Date.now(),
       ...readingLines(wanted),
     },
     waiting: [],
-    standing: await standingOf(store, sessions, entries, helped.helpers),
+    standing: await standingOf(store, sessions, entries, helped.helpers) +
+      capacityStanding(capacity),
   }
 }
 
@@ -2572,6 +2593,19 @@ export let operatorFrames = (
     name: 'operator-entry-marks',
     hooks: {
       effect: async (bundles) => {
+        for (let b of bundles) {
+          if (!(WAITS in b)) continue
+          let session = b.entity.eid
+          await inOrder(async () => {
+            let watches = await ownersOf(session)
+            if (watches.length) {
+              step(watches, {
+                task: await keyOf(store, session),
+                refresh: true,
+              })
+            }
+          })
+        }
         let slots = bundles.filter((b) => 'build_slot' in b || 'failed' in b)
         if (slots.length && all().length) {
           let rows = await store.g.get(slots.map((b) => b.entity.eid), CAME)
@@ -3242,7 +3276,16 @@ export let operatorRead = async (
       ? 'sessions' as const
       : undefined,
   }
-  if (row) return conversationPage(store.g, row, options)
+  if (row) {
+    let capacity = await capacityFor(store, found)
+    let page = await conversationPage(
+      store.g,
+      row,
+      options,
+      capacity ? pageBytes({ capacity }) - 1 : 0,
+    )
+    return capacity ? { ...page, capacity } : page
+  }
   if (!found.waiting) return null
   let answer = { waiting: found.waiting }
   let bytes = pageBytes(answer)

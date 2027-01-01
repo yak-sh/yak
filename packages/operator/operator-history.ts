@@ -12,6 +12,7 @@ import type {
   PageOptions,
 } from '@yaks/session/conversation-page'
 import type { Bundle } from '@yaks/graph'
+import type { CapacityStatus } from './operator-capacity.ts'
 import { derivedEid } from '@yaks/graph/identity'
 import { and, eq, parse, stringify } from '@yaks/query/core'
 
@@ -25,6 +26,7 @@ export type HistoryAsked = PageOptions & {
 
 /** What it is answered with; `missing` says why there is nothing to read. */
 export type OperatorRead = ConversationPage & {
+  capacity?: CapacityStatus
   tasks?: Bundle[]
   conversations?: Bundle[]
   waiting?: Bundle[]

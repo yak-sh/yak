@@ -15,6 +15,7 @@ import {
 } from '@yaks/session'
 export { ended, settled } from '@yaks/session/conversation-wait'
 import type { Space } from '@yaks/platform/directory-types'
+import { waitingForCapacity } from './operator-capacity.ts'
 import { attachedOf, type File } from './operator-files.ts'
 import { attachmentRows } from '@yaks/blob/attachment'
 type Args = Record<string, unknown>
@@ -218,12 +219,18 @@ export let chat = async (
     ask?.served ?? ask?.to ?? comp(input, 'using')?.model ?? '',
   )
   let [named] = chosen ? await g.get([chosen], ['model']) : []
+  let progress = `Use operator_read with space ${space.slug} and task ${
+    task || session
+  } to read its progress and answer.`
+  let capacity = ENDED.has(status)
+    ? undefined
+    : await waitingForCapacity(g, session)
   return {
     task,
     session,
     text: ENDED.has(status)
       ? replyOf(mine, NAMING).text
-      : `The Operator is still working. Use operator_read with space ${space.slug} and task ${task} to read its progress and answer.`,
+      : `${capacity?.text ?? 'The Operator is still working.'} ${progress}`,
     status,
     cost: mine.reduce(
       (sum, b) => sum + Number(comp(b, 'cost')?.dollars ?? 0),

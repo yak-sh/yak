@@ -37,6 +37,7 @@ export type ConversationPicture = {
   entries: Bundle[]
   arriving?: Bundle[]
   waiting?: Bundle[]
+  capacity?: string
   seen: SeenPicture
   /** the helpers only the aside lists: no drawn line started them */
   beside?: HelperPicture[]
@@ -118,6 +119,7 @@ let pageOf = (
     take: page.all ? Math.max(page.take ?? 0, rows.length) : page.take,
     from: page.from,
     more: page.more,
+    capacity: picture.capacity,
   }
   return {
     title: titleOf(picture.title),
@@ -127,7 +129,8 @@ let pageOf = (
         read: talkRead(about, working, names, seen, { ...window, shown }),
       }
       : { html: talk(about, working, names, seen, window) },
-    now: now(working, workNames(names), true, undefined, OPERATOR),
+    now: picture.capacity ??
+      now(working, workNames(names), true, undefined, OPERATOR),
     aside,
   }
 }

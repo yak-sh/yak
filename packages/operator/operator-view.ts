@@ -489,8 +489,10 @@ export let talk = (
     take,
     more,
     from = firstOf(entries),
+    capacity,
   }: {
     view?: View
+    capacity?: string
     drawn?: Line[]
     take?: number
     more?: boolean
@@ -498,7 +500,7 @@ export let talk = (
   } = {},
 ): string => {
   let turn = turnOf(entries, workNames(names), undefined, OPERATOR)
-  let working = turn?.what ?? ''
+  let working = capacity ?? turn?.what ?? ''
   let eid = task.entity.eid
   return renderToString(h(
     Host.Provider,
@@ -549,7 +551,15 @@ export let talkRead = (
   entries: Bundle[],
   names: Names,
   seen: Seen,
-  { drawn, shown = entries, take = TAKE, more, from = firstOf(entries) }: {
+  {
+    drawn,
+    shown = entries,
+    take = TAKE,
+    more,
+    from = firstOf(entries),
+    capacity,
+  }: {
+    capacity?: string
     drawn: Line[]
     /** the entries the lines are drawn from, words not yet taken in too */
     shown?: Bundle[]
@@ -582,8 +592,8 @@ export let talkRead = (
   return {
     task: task.entity.eid,
     ...from == null ? {} : { from: String(from) },
-    now: turn?.what ?? '',
-    pending: !!turn,
+    now: capacity ?? turn?.what ?? '',
+    pending: !!(capacity || turn),
     ...turn
       ? {
         doing: doingOf(entries),

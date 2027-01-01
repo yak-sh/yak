@@ -196,6 +196,8 @@ let Making = ({ stages }: { stages: string[] }): ReactNode =>
     }),
   )
 
+let capacityWait = (now: string) => now.startsWith('Waiting for capacity')
+
 // What a visitor reads: the words said, and while it works the stages, or
 // why it is held up.
 let made = (
@@ -207,7 +209,7 @@ let made = (
   let said = lines.filter((l) => !l.is || l.is == 'theirs')
   // The work may be a fork's, going on after this turn's own reply.
   let working = pending || lines.some((l) => l.running)
-  let heldUp = now.startsWith(HELD_UP)
+  let heldUp = now.startsWith(HELD_UP) || capacityWait(now)
   return working && !heldUp
     ? {
       lines: [...said, {
@@ -290,9 +292,9 @@ export let Talk = (
     news,
     earlier,
     more,
-    now: now && !(pending && lines.some((l) =>
-        l.running || l.transient && !l.live
-      ))
+    now: now &&
+        (capacityWait(now) ||
+          !(pending && lines.some((l) => l.running || l.transient && !l.live)))
       ? h(
         State,
         pending ? { mod: 'active' } : {},

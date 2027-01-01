@@ -297,7 +297,10 @@ export let runs = (
           host,
           args,
           false,
-          (space, who) => host.read(space, who, asked),
+          async (space, who) => {
+            let read = await host.read(space, who, asked)
+            return read.capacity ? { ...read, text: read.capacity.text } : read
+          },
         ),
       )
     },

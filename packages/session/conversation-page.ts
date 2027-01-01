@@ -160,6 +160,7 @@ let fill = async (
   queries: Built[],
   section: PageSection,
   options: PageOptions,
+  reservedBytes = 0,
 ) => {
   let { limit = 64, maxBytes = 65536 } = options
   let anchor = await heading(g, options)
@@ -190,9 +191,9 @@ let fill = async (
     let cursor = pageBytes({
       earlier: { count: Number.MAX_SAFE_INTEGER, before: position.entity.eid },
     }) - 1
-    if (size + extra + cursor > maxBytes) {
+    if (size + extra + cursor + reservedBytes > maxBytes) {
       if (accepted.length) break
-      let bare = pageBytes({ [section]: [] }) + extra + cursor
+      let bare = pageBytes({ [section]: [] }) + extra + cursor + reservedBytes
       if (bare > maxBytes) {
         answer.oversized = { eid: position.entity.eid, bytes: bare }
         break
@@ -202,7 +203,7 @@ let fill = async (
       for (let key of Object.keys(answer)) {
         if (key != section) delete answer[key as keyof ConversationPage]
       }
-      size = bare - extra - cursor
+      size = bare - extra - cursor - reservedBytes
     }
     size += extra
     accepted.push(full)
@@ -221,6 +222,7 @@ export let conversationPage = async (
   g: Graph,
   row: Bundle,
   options: PageOptions = {},
+  reservedBytes = 0,
 ): Promise<ConversationPage> => {
   let { maxBytes } = pageLimits(options)
   let section = options.section ?? 'entries'
@@ -241,16 +243,17 @@ export let conversationPage = async (
       await transcriptQueries(g, [task], options.since),
       section,
       options,
+      reservedBytes,
     )
   }
   let comments = g.vocab.comp('comment') ? [commentsOf(task)] : []
   if (section == 'comments') {
-    return await fill(g, answer, comments, section, options)
+    return await fill(g, answer, comments, section, options, reservedBytes)
   }
   let sessions: Built[] = []
   for await (let base of linksOf(g, task)) sessions.push(base)
   if (section == 'sessions') {
-    return await fill(g, answer, sessions, section, options)
+    return await fill(g, answer, sessions, section, options, reservedBytes)
   }
   let roots: string[] = []
   for (let base of sessions) {
@@ -284,5 +287,6 @@ export let conversationPage = async (
     await transcriptQueries(g, roots, options.since),
     section,
     options,
+    reservedBytes,
   )
 }
