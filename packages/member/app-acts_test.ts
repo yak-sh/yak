@@ -30,6 +30,7 @@ let ACTING = [
   'refund_request',
   'refund_retry',
   'lease',
+  'price',
 ]
 let words: VocabDoc = {
   $defs: {

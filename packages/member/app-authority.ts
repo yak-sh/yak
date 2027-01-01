@@ -303,6 +303,7 @@ export let FLOORS: Floors = {
  *   refund_request,      a refund, which the platform writes
  *   refund_retry
  *   lease                who holds a duty of the store's
+ *   price                what a model's turn is counted at
  */
 let ACTS = [
   'form',
@@ -319,6 +320,7 @@ let ACTS = [
   'refund_request',
   'refund_retry',
   'lease',
+  'price',
 ]
 
 /**
