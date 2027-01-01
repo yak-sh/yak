@@ -46,7 +46,8 @@ storage or transport; the client does not own either.
   store's writes: its copy, the revision each write commits under, and what the
   copy has confirmed
 - `slow-requests`: `slowRequests(host)`, the report of a request the directory
-  held a second or more, with what it waited on and what ran meanwhile
+  held a second or more, with what it waited on and what ran meanwhile, in the
+  directory and in the other objects of its isolate
 - `eid-door`: `eidDoor(host)`, the directory's `/eids` door, where stores say
   which eids they may hold and a read across apps asks
 - `eid-filter` tells the directory which eids a store may hold (`tell`) and

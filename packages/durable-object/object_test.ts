@@ -8,6 +8,7 @@ import { assertEquals, assertRejects } from '@std/assert'
 import { as, select, val } from '@yaks/sql'
 import { tick } from './alarm.ts'
 import {
+  beside,
   Durable,
   ended,
   type Lag,
@@ -346,6 +347,46 @@ test('what the isolate runs names each object’s entry until it ends', async ()
     { object: 'jeff', name: 'GET /', ms: 0, bytes: 0, ago: 2000 },
   ])
   assertEquals(over(60_000), [])
+})
+
+test("work of the isolate's other objects is told by the window it ran in", async () => {
+  let now = 500_000
+  let one = (name: string) =>
+    new Durable({
+      id: { name, toString: () => name },
+      storage: durable(),
+      acceptWebSocket() {},
+      getWebSockets: () => [],
+    }, {
+      report: () => {},
+      open: () =>
+        Promise.resolve({
+          serve: () => {
+            if (name == 'neighbour') now += 1000
+            return new Response('ok')
+          },
+        }),
+      alarm: { now: () => now },
+      lag: { now: () => now, heard: () => {} },
+    })
+  await get(one('neighbour'))
+  // A busy object's own works don't push the neighbour's out.
+  let busy = one('busy')
+  for (let i = 0; i < 100; i++) await get(busy)
+  let work = {
+    object: 'neighbour',
+    name: 'GET /',
+    at: 500_000,
+    ms: 1000,
+    rows: 0,
+    bytes: 0,
+  }
+  assertEquals(beside('busy', 500_500, 501_500), [work])
+  assertEquals(beside('busy', 501_001, 502_000), [])
+  assertEquals(
+    beside('neighbour', 499_000, 502_000).every((w) => w.object == 'busy'),
+    true,
+  )
 })
 
 test('an instance says it started, and what the one before it left', async () => {

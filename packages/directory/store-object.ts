@@ -218,7 +218,7 @@ import {
 import { restoreSockets } from '@yaks/durable-object/restore-sockets'
 import { storeVisits } from '@yaks/durable-object/store-visits'
 import { earliest } from '@yaks/durable-object/alarm'
-import { Durable, type Spec } from '@yaks/durable-object/object'
+import { beside, Durable, type Spec } from '@yaks/durable-object/object'
 import {
   clockOf,
   type Closable,
@@ -428,6 +428,7 @@ export abstract class StoreObject<E extends StoreBindings> extends Durable {
     fenceWaits: (doing) => this.#fences.waits(doing),
     confirmed: (doing) => this.#confirms.waited(doing),
     syncedIn: (from, to) => this.#confirms.syncedIn(from, to),
+    beside: (from, to) => beside(this.#ctx.id?.name, from, to),
   })
   #leaving = callerLeft({
     directory: () => this.kind == 'directory',

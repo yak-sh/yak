@@ -54,6 +54,7 @@ import {
   lateness,
   type Ran,
 } from '@yaks/durable-object/held'
+import type { beside } from '@yaks/durable-object/object'
 import { SENT } from '@yaks/store/door'
 import type { FenceWaits } from '@yaks/store/fencing'
 import { defect } from '@yaks/workerd/defects'
@@ -64,6 +65,7 @@ import { standing, tagged } from '@yaks/workerd/waits'
 export let SLOW = 1_000
 let SLOW_TOLD = 5_000
 let FREE_WINDOWS = 5
+let BESIDE = 5
 
 /** What the directory's store lends the report of a request it held. */
 export type SlowRequestsHost = {
@@ -82,6 +84,8 @@ export type SlowRequestsHost = {
   confirmed: (doing: Ran) => number | undefined
   /** how long of a window the storage was confirming any write */
   syncedIn: (from: number, to: number) => number
+  /** what the isolate's other objects ran in a window, the heaviest first */
+  beside: (from: number, to: number) => ReturnType<typeof beside>
 }
 
 /** Watches one directory request and reports it, once answered, if this object
@@ -151,6 +155,10 @@ export let slowRequests = (
           rows: host.lately.rows(from, to),
           confirming: host.syncedIn(from, to),
         }))
+      // Another object of the isolate computing holds this one's timers and
+      // requests too, and none of this object's own records say so.
+      let [longest = { from, to: now }] = windows
+      let others = host.beside(longest.from, longest.to)
       defect(
         Error(`The directory held a request ${late + held} ms`),
         {
@@ -172,6 +180,9 @@ export let slowRequests = (
           free_confirming_ms: String(confirming),
           free_rows: String(over(host.lately.rows)),
           free_windows: windows.length ? JSON.stringify(windows) : undefined,
+          beside: others.length
+            ? JSON.stringify(others.slice(0, BESIDE))
+            : 'nothing',
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length
             ? JSON.stringify(blockers)

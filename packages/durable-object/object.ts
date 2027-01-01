@@ -291,10 +291,13 @@ let past: {
   name: string
   ms: number
   bytes: number
+  rows: number
   at: number
 }[] = []
-// How many are kept, and how long after its end one is still told.
-let PAST = 32, RECENT = 30_000
+// How many are kept, how many of them a kill's report tells, and how long
+// after its end one is still told. A busy object ends dozens in a second,
+// which would push its neighbours' out of a shorter record (`beside`).
+let PAST = 256, TOLD = 32, RECENT = 30_000
 
 /** What ended in this isolate in the last half minute, the latest last: each
  * by how long it ran, the estimated `bytes` its statements answered, and how
@@ -310,8 +313,44 @@ export let ended = (
   bytes: number
   ago: number
 }[] =>
-  past.filter(({ at }) => now - at <= RECENT)
-    .map(({ at, ...work }) => ({ ...work, ago: now - at }))
+  past.slice(-TOLD).filter(({ at }) => now - at <= RECENT)
+    .map(({ object, name, ms, bytes, at }) => ({
+      ...object ? { object } : {},
+      name,
+      ms,
+      bytes,
+      ago: now - at,
+    }))
+
+/** What the isolate's objects other than `object` ran between two times, the
+ * most rows first: each by when it began, how long it ran on the clock, and
+ * the rows and estimated `bytes` its statements answered. Objects that share
+ * an isolate share its one thread, so a neighbour's compute holds an object
+ * whose own record shows nothing (bug 73244693, 2027-01-01 06:00 UTC). */
+export let beside = (
+  object: string | undefined,
+  from: number,
+  to: number,
+): {
+  object?: string
+  name: string
+  at: number
+  ms: number
+  rows: number
+  bytes: number
+}[] =>
+  [
+    ...past.map(({ at, ...work }) => ({ ...work, at: at - work.ms })),
+    ...[...isolate].map(({ object, name, at, spent }) => ({
+      ...object ? { object } : {},
+      name,
+      at,
+      ms: Math.max(0, to - at),
+      rows: spent.read,
+      bytes: spent.bytes,
+    })),
+  ].filter((w) => w.object != object && w.at <= to && w.at + w.ms >= from)
+    .sort((a, b) => b.rows - a.rows || b.bytes - a.bytes || b.ms - a.ms)
 
 // How much of a statement a late timer's line shows: one line names several
 // for each work running.
@@ -546,6 +585,7 @@ export class Durable {
         name,
         ms: now - at,
         bytes: spent.bytes,
+        rows: spent.read,
         at: now,
       }]
       this.#ended = [...this.#ended.slice(-(ENDED - 1)), name]

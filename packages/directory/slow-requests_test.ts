@@ -36,6 +36,16 @@ let waited = async (
     fenceWaits: () => waits,
     confirmed: () => 0,
     syncedIn: confirms.syncedIn,
+    beside: (from, to) => [
+      {
+        object: 'app',
+        name: `${from}-${to}`,
+        at: from,
+        ms: 0,
+        rows: 9,
+        bytes: 0,
+      },
+    ],
   })
   await within(
     {
@@ -87,6 +97,7 @@ let waited = async (
       free_confirming_ms,
       free_rows,
       free_windows,
+      beside,
     } = error.tags as Record<string, string>
     return [{
       held_ms,
@@ -95,6 +106,7 @@ let waited = async (
       free_confirming_ms,
       free_rows,
       windows: free_windows && JSON.parse(free_windows),
+      beside: JSON.parse(beside).map((w: { name: string }) => w.name),
     }]
   })
 }
@@ -118,6 +130,7 @@ test('a free turn is the stall where the rows read could fill it', async () => {
         rows: 40_000,
         confirming: 2258,
       }],
+      beside: ['100-2374'],
     },
   ])
 })
@@ -131,6 +144,7 @@ test('a free turn is the stall for as long as nothing was confirming', async () 
       free_confirming_ms: '200',
       free_rows: '500',
       windows: [{ from: 100, to: 2374, ms: 2274, rows: 500, confirming: 200 }],
+      beside: ['100-2374'],
     },
   ])
 })
@@ -142,4 +156,6 @@ test('a stall report separates a busy free turn from a quiet confirmation', asyn
     { from: 1100, to: 2500, ms: 1400, rows: 500, confirming: 0 },
     { from: 100, to: 1000, ms: 900, rows: 0, confirming: 900 },
   ])
+  // The isolate's other objects are asked about the longest stretch.
+  equal(report.beside, ['1100-2500'])
 })
