@@ -7,7 +7,6 @@
 import { type Clock, system } from '@yaks/fp'
 import { prepare } from '@yaks/fts/terms'
 import type { Bundle } from '@yaks/graph'
-import { filter } from '@yaks/match'
 import { hydrate, render } from '@yaks/react/draw'
 import { PAGE, SHOWN, visit } from '@yaks/ui/navigate'
 import {
@@ -17,7 +16,8 @@ import {
   refineOf,
   type RefineView,
 } from './Refine.ts'
-import { asked, type Names, wordsOf } from './refining.ts'
+import { meeting } from './refine-rows.ts'
+import { asked, type Names } from './refining.ts'
 
 let ROOT = '[data-refine]'
 
@@ -103,15 +103,6 @@ let compared = (by: string) => {
 // the page's own order whatever order came before.
 let stood = new WeakMap<Element, number>()
 let seen = 0
-
-/** Which of `rows` meet every condition of `q`; its words are not read. */
-export let meeting = (q: string, rows: Bundle[]): Bundle[] => {
-  let { conditions } = asked(q)
-  if (!conditions.length || !rows.length) return rows
-  let words = wordsOf(rows)
-  let tests = conditions.map((c) => filter(c, words))
-  return rows.filter((r) => tests.every((t) => t(r)))
-}
 
 /** Show and order the rows of a page as `state` asks, and say what the field
  * should: nothing matches, or a condition these rows cannot answer. */

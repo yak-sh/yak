@@ -4,7 +4,8 @@ import { test } from '@yaks/testing'
 import { equal } from '@yaks/testing'
 import { parseHTML } from 'linkedom'
 import { type RefineView } from './Refine.ts'
-import { meeting, narrow, refinedTo, rowOf } from './refine-page.ts'
+import { narrow, refinedTo, rowOf } from './refine-page.ts'
+import { meeting } from './refine-rows.ts'
 import { asked, conditionsOf, offers, searching } from './refining.ts'
 
 let view: RefineView = {

@@ -14,6 +14,7 @@ import search from 'lucide/dist/esm/icons/search.mjs'
 import type { Sheet } from './sheet.ts'
 import type { Specimen } from './theme.ts'
 import { Select } from './Select.ts'
+import { Pills } from './Pills.ts'
 
 let Line = block(Form, 'Search', { Status: 'span' })
 
@@ -108,6 +109,41 @@ export let specimens = (): Specimen[] => [
       }),
     }, h('ul', { id: 'apps-' + q }, h('li', null, 'Notes'))),
   ]),
+  [
+    'Search-refine, conditions held as pills beside an order',
+    h(
+      'div',
+      { className: 'Search_Refine' },
+      h(
+        Search,
+        {
+          mod: 'refine',
+          label: 'Filter apps',
+          field: h(
+            Pills,
+            { mod: 'field' },
+            h(
+              Pills.Item,
+              { as: 'span' },
+              'Access: public',
+              h(Pills.Remove, { label: 'Remove Access: public' }),
+            ),
+            h(Field, {
+              mod: 'bare',
+              'aria-label': 'Filter apps',
+              placeholder: 'Filter or search',
+            }),
+          ),
+        },
+        h(
+          Select,
+          { name: 'sort', 'aria-label': 'Order' },
+          h('option', null, 'Newest'),
+          h('option', null, 'Name'),
+        ),
+      ),
+    ),
+  ],
   [
     'Search with order',
     h(
