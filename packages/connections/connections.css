@@ -30,7 +30,7 @@
   .Connection_Section:first-of-type::before {
     content: none;
   }
-  .Connection_Section ul {
+  :is(.Connection_Access, .Connection_Steps .Body_Unordered) {
     margin: 0;
     padding-inline-start: 1.2em;
   }

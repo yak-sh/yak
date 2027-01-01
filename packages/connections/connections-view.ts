@@ -640,7 +640,11 @@ let wantedFor = (c: Shown, chat?: string) => {
     ),
     c.keyed || !c.access.length ? null : facts([
       'What it can do',
-      h('ul', null, c.access.map((a) => h('li', { key: a }, a))),
+      h(
+        'ul',
+        { className: 'Connection_Access' },
+        c.access.map((a) => h('li', { key: a }, a)),
+      ),
     ]),
   )
 }
