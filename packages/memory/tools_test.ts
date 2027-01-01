@@ -60,6 +60,7 @@ let around: VocabDoc = {
       session: { ...ref, death: 'cascade' },
       seq: { type: 'number' },
     }, true),
+    intake: comp({ item: { type: 'string' } }),
     content: comp({ body: { type: 'string' } }),
     edge: comp({
       from: { ...ref, death: 'cascade' },
@@ -714,6 +715,38 @@ test('around reads an entry as grep -C reads a line', async () => {
     () => ask('memory_around', { id: 's1' }, g),
     Refused,
     'no transcript entry',
+  )
+})
+
+test('around follows a received item to the transcript that took it in', async () => {
+  let g = fresh()
+  await transcript(g)
+  let item = 'received-text'
+  await write(g, [
+    { entity: { eid: item }, doc: { body: 'line 5' } },
+    { entity: { eid: 's1.5' }, intake: { item } },
+  ])
+  await save({ on: item }, g)
+  assertEquals(await conversed(g, { id: item, before: 1, after: 1 }), [
+    'line 4',
+    'line 5',
+    'line 6',
+  ])
+})
+
+test('around does not choose a transcript when more than one took in the item', async () => {
+  let g = fresh()
+  await transcript(g)
+  let item = 'shared-text'
+  await write(g, [
+    { entity: { eid: item }, doc: { body: 'shared text' } },
+    { entity: { eid: 's1.5' }, intake: { item } },
+    { entity: { eid: 's2.5' }, intake: { item } },
+  ])
+  await assertRejects(
+    () => ask('memory_around', { id: item }, g),
+    Refused,
+    'more than one transcript entry',
   )
 })
 

@@ -339,12 +339,12 @@
         "done": "Looked back over the conversation",
         "icon": "read"
       },
-      "description": "The conversation around a transcript entry, in order: who said what, whole, and each tool call, result, thought or notice as one line, each line with its id. before and after count lines, requests to a model left out (what a request used and cost is its own read). Refuses a non-entry id.",
+      "description": "The conversation around a transcript entry or a received item that was taken into one entry, in order: who said what, whole, and each tool call, result, thought or notice as one line, each line with its id. before and after count lines, requests to a model left out (what a request used and cost is its own read).",
       "input": {
         "id": {
           "type": "string",
           "ref": "entity",
-          "description": "The entry to read around: its id or name."
+          "description": "The entry to read around, or the received item it took in: its id or name."
         },
         "before": {
           "type": "number",

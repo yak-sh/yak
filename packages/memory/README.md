@@ -308,15 +308,15 @@ The other four read around a memory, the way `grep -C` reads around a line, for
 a model building beliefs from memories. Each takes any entity and answers
 bundles, each whole:
 
-| Tool             | Answers                                                                                            |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `memory_around`  | the transcript entries around an entry: `before` ahead, the entry, `after` behind (default 3 each) |
-| `memory_target`  | what it is aimed at: the entity each of its components' `target` names (a comment's, a letter's)   |
-| `memory_thread`  | what its comments are about, past every reply, then every comment below that, oldest first         |
-| `memory_session` | the session it was written in, then what that session worked on (`worked` edges) or claims         |
+| Tool             | Answers                                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `memory_around`  | the transcript around an entry or a received item taken into one entry: `before` ahead, the entry, `after` behind (default 3 each) |
+| `memory_target`  | what it is aimed at: the entity each of its components' `target` names (a comment's, a letter's)                                   |
+| `memory_thread`  | what its comments are about, past every reply, then every comment below that, oldest first                                         |
+| `memory_session` | the session it was written in, then what that session worked on (`worked` edges) or claims                                         |
 
-They know other packages' components (`entry`, `comment`, `worked`, `claim`)
-only by the names their queries speak and the rows those answer.
+They know other packages' components (`entry`, `intake`, `comment`, `worked`,
+`claim`) only by the names their queries speak and the rows those answer.
 
 ```ts
 import { loadVocab, type PropSchema } from '@yaks/vocab'

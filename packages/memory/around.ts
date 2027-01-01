@@ -134,11 +134,29 @@ export let around: Runs = {
   // The conversation either side of an entry in its transcript, counted by
   // position: `.entry.seq` orders a transcript and may skip numbers. A request
   // to a model (`ask`) is no line of it: what a request used and cost is its
-  // own read.
+  // own read. A received item can name the entry that took it in.
   memory_around: async (call, graph): Promise<Bundle[]> => {
     let args = argsOf(call)
     let e = await named(graph, call)
     let at = comp(e, 'entry')
+    if (!at?.session && graph.vocab.prop('intake', 'item')) {
+      // The original item and its transcript entry have different ids.
+      // Follow the recorded link through the same graph the caller can read.
+      let entries = await graph.read(
+        line`.intake.item=${e.entity.eid}&.entry&!ask&*&.limit=2`,
+      )
+      if (entries.length > 1) {
+        throw new Refused(
+          `${
+            str(args.id)
+          } was taken into more than one transcript entry: pass the id of one`,
+        )
+      }
+      if (entries.length) {
+        e = entries[0]
+        at = comp(e, 'entry')
+      }
+    }
     if (!at?.session) {
       let next = e.session
         ? 'it is a session, so pass the id of one entry in it'
