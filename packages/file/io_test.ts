@@ -54,6 +54,21 @@ test('descriptor locks contend and closing releases the holder', async () => {
   second.close()
 })
 
+test('an aborted signal ends a wait for a lock and leaves its holder alone', async () => {
+  let path = `${root}/waited`
+  await io.writeTextFile(path, '')
+  using holder = await io.open(path)
+  using waiter = await io.open(path)
+  ok(holder.tryLockSync(true))
+  let stop = new AbortController()
+  let waiting = waiter.lock(true, stop.signal)
+  stop.abort(new Error('leaving'))
+  await throws(() => waiting, 'leaving')
+  equal(waiter.tryLockSync(true), false)
+  await holder.unlock()
+  await waiter.lock(true, stop.signal)
+})
+
 test('filesystem observers receive inputs while subscribed', () => {
   equal(observed, [path])
 })

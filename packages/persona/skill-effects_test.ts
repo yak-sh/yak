@@ -497,6 +497,22 @@ test('skill shutdown waits for an in-flight pass before cleaning its memo', asyn
   assert(!await exists(dirname(path)))
 })
 
+test('skill shutdown ends a pass still waiting for its turn', async () => {
+  let stop = new AbortController()
+  let entered = deferred()
+  let fx = fixture({
+    sync: async (_g, _root, _memory, opts) => {
+      entered.resolve()
+      await stopped(opts!.signal!)
+      return report()
+    },
+  }, stop.signal)
+  let runs = [invoke(fx, 'skill_watch'), invoke(fx)]
+  await entered.promise
+  stop.abort()
+  await Promise.all(runs)
+})
+
 test('skill effects hold separate watcher and per-pass graph leases', async () => {
   let graph = leasedGraph()
   let stop = new AbortController()

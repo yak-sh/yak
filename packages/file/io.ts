@@ -468,7 +468,9 @@ export type FsFile = {
   truncateSync: (size?: number) => void
   sync: () => Promise<void>
   syncSync: () => void
-  lock: (exclusive?: boolean) => Promise<void>
+  /** Wait for the lock. An aborted `signal` ends the wait by throwing its
+   * reason; a lock already free is still taken. */
+  lock: (exclusive?: boolean, signal?: AbortSignal) => Promise<void>
   tryLock: (exclusive?: boolean) => Promise<boolean>
   tryLockSync: (exclusive?: boolean) => boolean
   unlock: () => Promise<void>
@@ -592,8 +594,9 @@ let opened = (fd: number): FsFile => {
     truncateSync: (size = 0) => fs.ftruncateSync(fd, size),
     sync: () => call<void>((done) => fs.fsync(fd, done)),
     syncSync: () => fs.fsyncSync(fd),
-    lock: async (exclusive = false) => {
+    lock: async (exclusive = false, signal) => {
       while (!tryLock(exclusive)) {
+        signal?.throwIfAborted()
         await new Promise((resolve) =>
           setTimeout(resolve, 5 + Math.random() * 10)
         )

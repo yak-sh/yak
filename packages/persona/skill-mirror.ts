@@ -25,7 +25,13 @@ import { agreement, exact, prepareTree } from './skill-mirror-io.ts'
 import { renderFiles, skillScope } from './skills.ts'
 
 export type SkillSync = Report & { landed?: string; worktree?: string }
-export type SkillSyncOpts = { worktree?: string; run?: Run }
+/** An aborted `signal` ends a sync still waiting for its turn or for the
+ * repository's lock, which then reports nothing. One under way finishes. */
+export type SkillSyncOpts = {
+  worktree?: string
+  run?: Run
+  signal?: AbortSignal
+}
 
 let comp = (b: Bundle | undefined, name: string): Comp =>
   (b?.[name] ?? {}) as Comp
@@ -86,6 +92,7 @@ let syncRepository = async (
     conflicts: [],
     failed: [],
   }
+  if (opts.signal?.aborted) return out
   let command = opts.run ?? run
   let git = async (at: string, args: string[]) => {
     let r = await command(args, at)
@@ -136,7 +143,12 @@ let syncRepository = async (
       create: true,
       write: true,
     })
-    await lock.lock(true)
+    try {
+      await lock.lock(true, opts.signal)
+    } catch (e) {
+      if (opts.signal?.aborted) return out
+      throw e
+    }
     let repository = repositoryEid(
       common,
       (await localFilesystem(g)).entity.eid,

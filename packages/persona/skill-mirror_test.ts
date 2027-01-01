@@ -4,6 +4,7 @@ import { assertEquals } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { fileOf } from '@yaks/file'
+import * as io from '@yaks/file/io'
 import { localFilesystem, repositoryEid } from '@yaks/git/host'
 import type { Run } from '@yaks/git/land'
 import { syncSkills } from './skill-mirror.ts'
@@ -39,9 +40,10 @@ let checkout = async (link: string) => {
       references: {},
     },
   ] as Bundle[])
-  let git = { status: '' }
-  let run: Run = (args) =>
-    Promise.resolve({
+  let git = { status: '', asked: () => {} }
+  let run: Run = (args) => {
+    git.asked()
+    return Promise.resolve({
       ok: true,
       code: 0,
       err: '',
@@ -51,9 +53,11 @@ let checkout = async (link: string) => {
         ? git.status
         : `100644 ${'0'.repeat(40)} 0\t${PATH}\0`,
     })
+  }
   let write = (text: string) => Deno.writeTextFile(`${root}/${PATH}`, text)
   await write(renderSkill(parts as never))
-  let sync = () => syncSkills(g, root, memo, { run })
+  let sync = (signal?: AbortSignal) =>
+    syncSkills(g, root, memo, { run, signal })
   assertEquals((await sync()).conflicts, [])
   return { g, sync, write, file, root, git }
 }
@@ -89,4 +93,25 @@ test('a skill file someone is changing waits, and is no failure', async () => {
     worktree: undefined,
   })
   assertEquals(await Deno.readTextFile(`${root}/${PATH}`), text)
+})
+
+test('a stopped sync gives up its wait for another process, and the next one syncs', async () => {
+  let { sync, write, root, git } = await checkout(crypto.randomUUID())
+  await write(`---\nname: held\ndescription: About held\n---\nEdited\n`)
+  let stop = new AbortController()
+  // Stopped once the first sync is past its own check and bound for the lock.
+  git.asked = () => stop.abort()
+  {
+    using lock = await io.open(`${root}/.git/skill-mirror.lock`, {
+      create: true,
+      write: true,
+    })
+    assertEquals(lock.tryLockSync(true), true)
+    let waited = await Promise.all([sync(stop.signal), sync(stop.signal)])
+    assertEquals(
+      waited.map(({ read, conflicts, failed }) => [read, conflicts, failed]),
+      [[[], [], []], [[], [], []]],
+    )
+  }
+  assertEquals((await sync()).read.length, 1)
 })

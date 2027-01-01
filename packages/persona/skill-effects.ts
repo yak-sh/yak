@@ -185,7 +185,11 @@ export let skillEffects = (
           settled.delete(root)
           // Stamped before the sync reads, so a change during it moves it.
           let before = await stamp(root)
-          let result = await sync(host.graph, root, await memory(root))
+          let result = await sync(host.graph, root, await memory(root), {
+            signal,
+          })
+          // It may have stopped waiting for its turn, so nothing is settled.
+          if (signal.aborted) break
           // Conflicts and refusals (a dirty checkout, a diverged main) may
           // clear without touching these files, so they keep being retried.
           if (!result.conflicts.length && !result.failed.length) {
