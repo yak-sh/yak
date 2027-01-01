@@ -108,6 +108,23 @@ for (let [kind, kept] of Object.entries(stores)) {
     })
   }
 
+  let cut = store(['notes'])
+  cut.hire()
+  test(`a run a deploy cut off is not late when taken up again (${kind})`, async () => {
+    let { g, fx, time, errors, hours } = cut
+    let door = fx.door(g), handlers = ['post_note']
+    await g.apply([post])
+    let [first] = await door.claim({ handlers, owner: 'a', version: 'v1' })
+    await time.advance(first.hold + 1)
+    let [again] = await door.claim({ handlers, owner: 'b', version: 'v2' })
+    equal([again.run, again.effect.attempts], [first.run, 1])
+    await door.answer(again.run, again.token, { ran: 50 })
+    equal(errors, [])
+    equal((await hours() as { waited: unknown }[]).map((h) => h.waited), [{
+      '10ms': 1,
+    }])
+  })
+
   let backed = store(['notes'])
   backed.hire()
   test(`a queue that is behind says so once a wait (${kind})`, async () => {

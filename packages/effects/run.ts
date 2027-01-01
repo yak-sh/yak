@@ -59,12 +59,21 @@ export type Verdict =
   | { failed: string }
   | { error: string; next: string }
 
-/** Judge a run nobody holds. Claimed and no `next` means interrupted, not
- * reported, so how far it got is unknown. Started under other code, a deploy
- * cut it off and it goes again as the same attempt. Under this code it
- * crashed, which spends the attempt and, where the host names its version,
- * waits the backoff: taken again at once, a burst of restarts during one long
- * run spends every attempt in seconds (bug b18f146c: eight in forty). */
+/** Whether a run nobody holds was started and cut off: claimed, and with no
+ * `next`, which every attempt that reported leaves. When it was cut off is not
+ * kept, so how long it has waited since is unknown. */
+/// interrupted({ attempts: 1 }) -> true
+/// interrupted({ attempts: 1, next: '2026-01-01T00:00:05Z' }) -> false
+/// interrupted({}) -> false
+export let interrupted = (row: Comp): boolean =>
+  Number(row.attempts ?? 0) > 0 && !row.next
+
+/** Judge a run nobody holds. An interrupted one did not report, so how far it
+ * got is unknown. Started under other code, a deploy cut it off and it goes
+ * again as the same attempt. Under this code it crashed, which spends the
+ * attempt and, where the host names its version, waits the backoff: taken
+ * again at once, a burst of restarts during one long run spends every attempt
+ * in seconds (bug b18f146c: eight in forty). */
 export let judged = (row: Comp, o: {
   limit: number
   safe: boolean
@@ -73,9 +82,9 @@ export let judged = (row: Comp, o: {
   wait: (attempts: number) => number
 }): Verdict => {
   let attempts = Number(row.attempts ?? 0)
-  let interrupted = attempts > 0 && !row.next
-  let cut = interrupted && !!o.version && row.version != o.version
-  if (interrupted && !o.safe) {
+  let halted = interrupted(row)
+  let cut = halted && !!o.version && row.version != o.version
+  if (halted && !o.safe) {
     return { failed: `interrupted, and ${row.handler} is not idempotent` }
   }
   let died = `its process ended under it in attempt ${attempts}`
@@ -84,12 +93,12 @@ export let judged = (row: Comp, o: {
   // the limit has dropped since: giving up is said here.
   if (!cut && attempts >= o.limit) {
     return {
-      failed: interrupted
+      failed: halted
         ? died
         : String(row.error ?? `spent its ${attempts} attempts`),
     }
   }
-  if (interrupted && !cut && o.version) {
+  if (halted && !cut && o.version) {
     return { error: died, next: stamp(o.now + o.wait(attempts)) }
   }
   return { attempts: cut ? attempts : attempts + 1 }

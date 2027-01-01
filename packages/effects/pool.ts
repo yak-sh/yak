@@ -155,6 +155,7 @@ import {
   eventOf,
   final,
   FREED,
+  interrupted,
   judged,
   missed,
   said,
@@ -1198,7 +1199,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
       let begin = ({ eid, row, mine }: Claim) => {
         all.admitting--
         reserved--
-        began(row)
+        if (!interrupted(row)) began(row)
         started.push(start(g, eid, { ...row, ...mine }))
       }
       for (let c of limited) {

@@ -490,7 +490,7 @@ an object of buckets such as `{"10ms": 40, "5s": 2, "over": 1}`. A bucket holds
 the times under its name and no less than the bucket before. `waited` is from
 when an attempt fell due (recorded, or its backoff or deferral up) to its start,
 and `ran` from its start to its end, however it ended. A run cut off by a deploy
-or a crash and taken up again counts its wait from when it was recorded. Rows
+and taken up again had already started, so its second start counts no wait. Rows
 are kept for fourteen days. A drain saves its counts as it ends, a worker that
 stays every fifteen seconds, and the door below with each answer; a process
 killed between saves loses what it had counted.

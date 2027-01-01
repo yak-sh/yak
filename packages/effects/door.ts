@@ -42,6 +42,7 @@ import {
   eventOf,
   final,
   FREED,
+  interrupted,
   judged,
   missed,
   said,
@@ -493,12 +494,16 @@ export let door = (g: Access, opts: Opts): Door => {
           return
         }
         let target = (await targets).get(eid)
-        let waited = late(row, clock()), handler = String(row.handler)
-        spans.count('waited', handler, waited)
-        if (
-          waited > LONG && opts.realtime?.has(handler) &&
-          waited > (slow.get(handler)?.waited ?? 0)
-        ) slow.set(handler, { run, row, waited })
+        // One cut off had started: the time since it was recorded is mostly
+        // its own running, not a wait.
+        if (!interrupted(row)) {
+          let waited = late(row, clock()), handler = String(row.handler)
+          spans.count('waited', handler, waited)
+          if (
+            waited > LONG && opts.realtime?.has(handler) &&
+            waited > (slow.get(handler)?.waited ?? 0)
+          ) slow.set(handler, { run, row, waited })
+        }
         return { run, token, hold, tries: limit(s), effect, target }
       } catch (err) {
         await fail(run, token, effect, [], err)
