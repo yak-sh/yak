@@ -41,7 +41,11 @@ let pathsIn = (space: string, chats: boolean): TaskPaths => ({
   add: talkPath('tasks', space),
   ...chats
     ? {
-      answer: (eid) => `${talkPath('updates', space)}#${updateAnchor(eid)}`,
+      answer: {
+        action: talkPath('updates', space),
+        back: talkPath('tasks', space),
+        card: (eid) => `${talkPath('updates', space)}#${updateAnchor(eid)}`,
+      },
       chat: (request) => chatPath(space, request),
     }
     : {},

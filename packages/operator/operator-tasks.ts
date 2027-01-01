@@ -20,7 +20,7 @@ import {
 } from '@yaks/query'
 import { asksOf, leftOut, taskRows } from '@yaks/task/queries'
 import { runs } from '@yaks/task/tools'
-import { type Asked, handOver, type Offer, ready } from '@yaks/task'
+import { type Asked, handOver, type Offer, ready, showing } from '@yaks/task'
 import { type Level, writes } from '@yaks/member'
 import { ownerOf, seenBy, sight } from './operator-access.ts'
 import { SUMMARIES } from './operator-summary-move.ts'
@@ -84,33 +84,20 @@ let hiddenTasks = async (store: Pick<Graph, 'read'>) => {
   return hidden
 }
 
-let agentNames = async (store: Pick<Graph, 'read'>, shown: Bundle[]) => {
-  // Work an agent has under way names what it changes, so it is listed there.
+// Work an agent has under way names what it changes, so it is listed there.
+let changing = async (store: Pick<Graph, 'read'>, shown: Bundle[]) => {
   let going = shown.filter((b) => (b.task as Comp | undefined)?.status == 'wip')
     .map((b) => b.entity.eid)
   if (!going.length) return shown
   let changes = await store.read(
-    line`.session_change.task=${going}&.fields=session_change.task,session_change.target,session_change.session .order=session_change.at`,
+    line`.session_change.task=${going}&.fields=session_change.task,session_change.target .order=session_change.at`,
   )
-  if (!changes.length) return shown
-  let sessions = await store.read(
-    line`.entity.eid=${
-      changes.map((b) => String((b.session_change as Comp).session))
-    }&.relayed&.fields=relayed.agent`,
-  )
-  let agents = new Map(sessions.map((b) => [b.entity.eid, b.relayed]))
-  let by = new Map(
-    changes.map((b) => [(b.session_change as Comp).task, b.session_change]),
+  let targets = new Map(
+    changes.map((b) => b.session_change as Comp).map((c) => [c.task, c.target]),
   )
   return shown.map((b) => {
-    let change = by.get(b.entity.eid) as Comp | undefined
-    if (!change) return b
-    let relayed = agents.get(String(change.session))
-    return {
-      ...b,
-      session_change: { target: change.target },
-      ...relayed ? { relayed } : {},
-    }
+    let target = targets.get(b.entity.eid)
+    return target ? { ...b, session_change: { target } } : b
   })
 }
 
@@ -157,7 +144,7 @@ export let taskPageRows = async (
   let count = found.flatMap((a) => 'count' in a ? [Number(a.count)] : [])[0] ??
     0
   return {
-    rows: await agentNames(store.g, rows),
+    rows: await changing(store.g, rows),
     more: leftOut(count, rows),
   }
 }
@@ -406,7 +393,7 @@ export let taskPageDetail = async (
   )
   if (!row || !await opensItem(store, who, row)) return null
   if (!row.task) return { row: (await store.readable([row]))[0] }
-  let [[old], [arrived], [carried]] = await Promise.all([
+  let [[old], [arrived], [carried], shown] = await Promise.all([
     graph.read(
       line`.operator_request.task=${item}&.operator_request.person=${who.person}&.fields=entity.eid&.limit=1`,
     ),
@@ -416,6 +403,7 @@ export let taskPageDetail = async (
     graph.read(
       line`.operator_arrival.task=${item}&.operator_item.person=${who.person}&.fields=entity.eid&.limit=1`,
     ),
+    row.decision ? graph.read(showing(item)) : [],
   ])
   let request = old ?? arrived ?? carried
   let [answer] = request && !writes(who.role)
@@ -431,6 +419,7 @@ export let taskPageDetail = async (
       ...agent ? { relayed: { agent } } : {},
     },
     ...work,
+    ...shown.length ? { shows: true } : {},
     conversation: request && {
       request: request.entity.eid,
       answer: (answer?.operator_answer as { text?: string } | undefined)?.text,

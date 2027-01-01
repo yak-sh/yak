@@ -11,6 +11,7 @@ import type { Making } from '@yaks/ui/parts'
 import { createElement as h, type ReactElement, type ReactNode } from 'react'
 import { Button } from '@yaks/ui/Button'
 import { Card } from '@yaks/ui/Card'
+import { Composer } from '@yaks/ui/Composer'
 import { Field } from '@yaks/ui/Field'
 import { Form } from '@yaks/ui/Form'
 import { Quote } from '@yaks/ui/parts'
@@ -39,8 +40,15 @@ export type TaskPaths = {
   entity: (eid: string) => string
   /** Whether that page opens over the one shown (@yaks/ux/entity-popup). */
   popup?: boolean
-  /** Where a question waiting on the person is answered, if not on its page. */
-  answer?: (eid: string) => string
+  /** How a question waiting on the person is answered, for one who may. */
+  answer?: {
+    /** Where its answer is posted: `choose`, the question, and `choice`. */
+    action: string
+    /** The page an answer comes back to. */
+    back: string
+    /** The question's card, which draws what its choices show. */
+    card: (eid: string) => string
+  }
   /** The conversation a request started, for a person who may open it. */
   chat?: (request: string) => string
   /** Where the form that adds a task posts. */
@@ -57,37 +65,36 @@ export type TaskDetail = {
   agents?: { agent: string; did: string; at: string; now: boolean }[]
   /** the message of each release made for it, latest first */
   releases?: string[]
+  /** its choices show something, such as a picture or a draft */
+  shows?: boolean
 }
 
 /** A task being written in the page's form, on the id it will have. */
 export type TaskDraft = { id: string; title: string; error?: string }
 
-/** What can be done with a task, goal or decision on the Tasks page,
- * declared once: its row's link, its menu (a right-click, a long press:
- * @yaks/ux context-menu) and its detail's links are drawn from it. Open it;
- * answer a decision waiting on the person, where the host says where. */
+/** What the menu of a task, goal or decision on the Tasks page offers (a
+ * right-click, a long press, its ⋯: @yaks/ux context-menu). Opening it and
+ * answering it are on its row. */
 export let taskActions = (
   paths: TaskPaths,
   item: TaskItem,
 ): Actions => ({
-  open: { label: 'Open', href: paths.entity(item.eid) },
   copy: { label: 'Copy link', link: paths.entity(item.eid) },
-  answer: item.kind == 'decision' && item.needs && paths.answer
-    ? {
-      label: 'Answer in Updates',
-      href: paths.answer(item.eid),
-    }
-    : undefined,
 })
+
+// How the person answers this item, where it is a question waiting on them.
+let answering = (paths: TaskPaths, item: TaskItem) =>
+  item.kind == 'decision' && item.needs ? paths.answer : undefined
 
 // The id of the menu of the task `eid`.
 let menuId = (eid: string) => `task-menu-${eid}`
 
-// One row: its link opens the task over the page, its menu (a right-click,
-// its ⋯) what else.
+// One row: its link opens the task over the page, as Answer does a question
+// waiting on the person; its menu (a right-click, its ⋯) has what else.
 let row = (paths: TaskPaths, item: TaskItem, group: string) => {
-  let actions = taskActions(paths, item)
   let menu = menuId(item.eid)
+  let href = paths.entity(item.eid)
+  let link = paths.popup ? entityLink(href) : { href }
   return h(
     Rows.Item,
     {
@@ -102,26 +109,27 @@ let row = (paths: TaskPaths, item: TaskItem, group: string) => {
       h(
         Rows.Name,
         null,
-        h(
-          Rows.Open,
-          paths.popup
-            ? entityLink(actions.open!.href!)
-            : { href: actions.open!.href! },
-          item.title,
-        ),
+        h(Rows.Open, link, item.title),
       ),
     ),
     item.state ? h(Rows.Status, null, h(State, null, item.state)) : null,
     h(
       Rows.Actions,
       { mod: 'compact' },
+      answering(paths, item)
+        ? h(
+          Button,
+          { as: 'a', ...link, 'aria-label': `Answer ${item.title}` },
+          'Answer',
+        )
+        : null,
       // A long press on its link is the phone's menu for a link; its ⋯ is
       // the row's own.
       h(MoreMenu, {
         id: menu,
         label: `More for ${item.title}`,
         entity: { eid: item.eid, title: item.title, space: paths.space },
-        actions,
+        actions: taskActions(paths, item),
       }),
     ),
   )
@@ -240,12 +248,64 @@ let listed = (
     )
     : null
 
+// A question's answer: a button for each choice, the one it recommends first
+// and filled, and a box for the person's own.
+let answerForms = (
+  { action, back }: NonNullable<TaskPaths['answer']>,
+  eid: string,
+  choices: Choice[],
+): ReactNode[] => {
+  let form = (key: string, ...inner: ReactNode[]) =>
+    h(
+      Form,
+      { key, action, method: 'post' },
+      h(Form.Hidden, { name: 'choose', value: eid }),
+      h(Form.Hidden, { name: 'back', value: back }),
+      ...inner,
+    )
+  return [
+    choices.length
+      ? form(
+        'choices',
+        h(
+          Form.Actions,
+          null,
+          choices.map(({ label }, i) =>
+            h(Button, {
+              key: label,
+              type: 'submit',
+              name: 'choice',
+              value: label,
+              mod: !i && 'go',
+            }, label)
+          ),
+        ),
+      )
+      : null,
+    form(
+      'own',
+      h(
+        Composer,
+        null,
+        h(Composer.Field, {
+          lines: true,
+          required: true,
+          name: 'choice',
+          placeholder: 'Your own answer…',
+          'aria-label': 'Your own answer',
+        }),
+        h(Composer.Send, { type: 'submit' }, 'Answer'),
+      ),
+    ),
+  ]
+}
+
 /** The same detail appears in a popup and when opened at its own address. */
 export let taskDetail = (
   paths: TaskPaths,
   row: Bundle,
   item: TaskItem,
-  { conversation, requests = [], agents = [], releases = [] }: Omit<
+  { conversation, requests = [], agents = [], releases = [], shows }: Omit<
     TaskDetail,
     'row'
   > = {},
@@ -253,10 +313,13 @@ export let taskDetail = (
   let decision = part(row, 'decision')
   let question = word(decision?.question)
   let body = word(part(row, 'doc')?.body) ?? word(part(row, 'content')?.body)
-  let choices = (decision?.choices ?? []) as Choice[]
+  // The one it recommends first.
+  let choices = [...(decision?.choices ?? []) as Choice[]].sort((a, b) =>
+    +(b.label == decision?.recommended) - +(a.label == decision?.recommended)
+  )
   let chosen = word(part(row, 'decided')?.choice)
   let blocked = word(part(row, 'blocked')?.on)
-  let { answer } = taskActions(paths, item)
+  let answer = answering(paths, item)
   return [
     item.state ? h(State, null, item.state) : null,
     question && question != item.title ? markdown(question) : null,
@@ -292,7 +355,11 @@ export let taskDetail = (
       : null,
     chosen ? h('p', null, `Chosen · ${chosen}`) : null,
     blocked ? markdown(blocked) : null,
-    answer ? h('a', { href: answer.href }, answer.label) : null,
+    ...!answer
+      ? []
+      : shows
+      ? [h('a', { href: answer.card(item.eid) }, 'See the choices and answer')]
+      : answerForms(answer, item.eid, choices),
     conversation && paths.chat
       ? h(
         'a',

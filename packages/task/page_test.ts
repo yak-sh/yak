@@ -4,11 +4,16 @@ import { cloneElement, createElement as h } from 'react'
 import { parseHTML } from 'linkedom'
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { tasksSearch, tasksView } from './page.ts'
+import { taskDetail, tasksSearch, tasksView } from './page.ts'
+import { taskItem } from './rows.ts'
 
 let paths = {
   entity: (eid: string) => `/tasks?item=${eid}`,
-  answer: (eid: string) => `/updates#${eid}`,
+  answer: {
+    action: '/updates',
+    back: '/tasks',
+    card: (eid: string) => `/updates#${eid}`,
+  },
 }
 
 let drawn = (...rows: Bundle[]) =>
@@ -32,7 +37,7 @@ let menuOf = (row: Element) =>
       a.getAttribute('href') ?? a.getAttribute('data-link'),
     ])
 
-test('a task’s row opens its menu, whose Open goes where the row’s link does', () => {
+test('a task’s menu copies the link its row opens', () => {
   let page = drawn({
     entity: { eid: 't1' },
     task: { status: 'open' },
@@ -40,22 +45,63 @@ test('a task’s row opens its menu, whose Open goes where the row’s link does
   })
   let row = page.querySelector('[data-context-menu]')!
   let link = row.querySelector('a')!.getAttribute('href')
-  equal(menuOf(row), [['Open', link], ['Copy link', link]])
+  equal(menuOf(row), [['Copy link', link]])
 })
 
-test('a decision waiting on the person is answered in Updates from its menu', () => {
-  let page = drawn({
-    entity: { eid: 'd1' },
-    decision: { question: 'Which oven?' },
-    filed: { assignee: 'me' },
-    doc: { title: 'Which oven?' },
-  })
-  let row = page.querySelector('[data-context-menu]')!
-  equal(menuOf(row).map(([label]) => label), [
-    'Open',
-    'Copy link',
-    'Answer in Updates',
-  ])
+let asked = {
+  entity: { eid: 'd1' },
+  decision: {
+    question: 'Which oven?',
+    choices: [
+      { label: 'Gas', description: 'Hot at once.' },
+      { label: 'Wood', description: 'Tastes better.' },
+    ],
+    recommended: 'Wood',
+  },
+  filed: { assignee: 'me' },
+}
+
+test('a decision waiting on the person is answered from its row', () => {
+  let answers = (row: Bundle) =>
+    [...drawn(row).querySelectorAll('a.Button')].map((a) => [
+      a.textContent,
+      a.getAttribute('href'),
+    ])
+  equal(answers(asked), [['Answer', '/tasks?item=d1']])
+  equal(answers({ ...asked, filed: { assignee: 'you' } }), [])
+  equal(answers({ ...asked, decided: { choice: 'Gas' } }), [])
+})
+
+test('an open question takes a choice or the person’s own words', () => {
+  let detail = (more = {}) =>
+    parseHTML(`<html><body>${
+      renderToStaticMarkup(h(
+        'main',
+        null,
+        taskDetail(paths, asked, taskItem(asked, 'me')!, more),
+      ))
+    }</body></html>`).document
+  let doc = detail()
+  let forms = [...doc.querySelectorAll('form')]
+  equal(
+    forms.map((form) => [
+      form.getAttribute('action'),
+      ...[...form.querySelectorAll('input')].map((i) =>
+        `${i.name}=${i.getAttribute('value')}`
+      ),
+    ]),
+    Array(2).fill(['/updates', 'choose=d1', 'back=/tasks']),
+  )
+  equal(
+    [...doc.querySelectorAll('button[name=choice]')].map((b) =>
+      b.getAttribute('value')
+    ),
+    ['Wood', 'Gas'],
+  )
+  equal(doc.querySelectorAll('textarea[name=choice]').length, 1)
+  let shown = detail({ shows: true })
+  equal(shown.querySelector('form'), null)
+  equal(shown.querySelector('a')!.getAttribute('href'), '/updates#d1')
 })
 
 test('search narrows tasks by group and title, clearing brings decisions back', () => {

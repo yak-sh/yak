@@ -714,8 +714,9 @@ equal(answerPlace('d1'), 'd1.decision.answer')
 
 `@yaks/task/page` draws a person's Tasks page: what needs them, the goals, the
 open tasks under what they are filed in, a search over those lists, and one
-task's detail. `TaskPaths` says where its links lead. `@yaks/task/rows` reads a
-row as a line of that page.
+task's detail. Unfinished work is listed once it has a title. `TaskPaths` says
+where its links lead and where a question's answer is posted. `@yaks/task/rows`
+reads a row as a line of that page.
 
 `asksOf(has, person)` from `@yaks/task/queries` supplies the graph queries for
 assigned tasks, the open queue and its count, proposals, goals, and projects.

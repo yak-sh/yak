@@ -5,8 +5,9 @@ import { ACCEPTED, isProposal, PROPOSALS } from './proposal.ts'
 /** How many rows each list reads. */
 export let LISTED = 100
 
-// Unfinished work, but for questions already answered.
-let OPEN = '.task.status=open,wip&(!decision|!decided)'
+// Unfinished work someone named, but for questions already answered. What an
+// agent has under way and has not named yet is its session, not a task to list.
+let OPEN = '.task.status=open,wip&(!decision|!decided)&(.doc.title|.decision)'
 
 /** What the page asks of a graph with this vocabulary, for `person`: the
  * lists of a package it does not load are left out. */

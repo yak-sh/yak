@@ -319,11 +319,9 @@ test('a task on the Tasks page shows the request behind it, the agent on it and 
     }, Date.now()) as Promise<{ task: string }>
   let { task } = await change()
   let reader: Asker = { person: id(), space, taskSeat: 'viewer' }
-  let listed =
-    await (await post(reader, '/query', { q: taskPageQuery(reader.person) }))
-      .json() as { rows: Bundle[] }
-  let row = listed.rows.find((b) => b.entity.eid == task)!
-  equal((row.session_change as { target: string }).target, app)
+  let listed = async () =>
+    (await (await post(reader, '/query', { q: taskPageQuery(reader.person) }))
+      .json() as { rows: Bundle[] }).rows.find((b) => b.entity.eid == task)
   let detail = async () =>
     (await (await post(reader, '/query', { q: taskDetailQuery(task) }))
       .json()) as TaskDetail
@@ -331,6 +329,15 @@ test('a task on the Tasks page shows the request behind it, the agent on it and 
   equal(taskItem(going.row, ada)?.title, 'Unnamed work by ChatGPT')
   equal(going.requests, ['Can it have a map?'])
   equal(going.agents!.map((a) => [a.agent, a.now]), [['ChatGPT', true]])
+  // The page lists work once it has a name, under the app it changes.
+  equal(await listed(), undefined)
+  await store.g.apply([{ entity: { eid: task }, doc: { title: 'A map' } }], {
+    trusted: true,
+  })
+  equal(
+    ((await listed())?.session_change as { target: string }).target,
+    app,
+  )
   await change({
     did: 'app_deploy',
     release: { commit: 'b'.repeat(40), message: 'Add a map' },
