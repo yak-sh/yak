@@ -19,6 +19,12 @@ type Store = {
 export let fireNear = (x: number, z: number): Village | null =>
   villagesNear(x, z, REACH)[0] ?? null
 
+const otherFire = (from: Village, to: string) =>
+  from.level != to ? villageOf(to) : null
+
+export const fireChoices = (from: Village, known: ReadonlySet<string>) =>
+  [...known].filter((to) => !!otherFire(from, to))
+
 /** A fire one may travel to from another village fire. */
 export let destination = (
   x: number,
@@ -27,7 +33,7 @@ export let destination = (
   to: string,
 ): Village | null => {
   let from = fireNear(x, z)
-  return from && from.level != to && known.has(to) ? villageOf(to) : null
+  return from && known.has(to) ? otherFire(from, to) : null
 }
 
 let key = (hero: string) => `mossvale.fires.${hero}`

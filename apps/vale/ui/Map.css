@@ -28,6 +28,7 @@
 }
 
 .Map_Ground,
+.Map_Trails,
 .Map_Fog,
 .Map_Marks {
   position: absolute;
@@ -36,6 +37,38 @@
   width: max(100cqw, 100cqh);
   height: max(100cqw, 100cqh);
   transform-origin: top left;
+}
+
+.Map_Trails { pointer-events: none; }
+.Map_Trails[hidden] { display: none; }
+
+.Map_Key,
+.Map_Condition {
+  max-width: 9rem;
+  color: var(--deep);
+  font-size: 0.72rem;
+}
+
+.Map_Key { margin-top: 0.2rem; }
+
+.Map_Return {
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #382518, 0 0 0 3px #f4d79c;
+}
+
+.Map_Shelter {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid #382518;
+  border-radius: 0.25rem;
+  background: #f4d79c;
+  color: #382518;
+  font-weight: 700;
+  pointer-events: auto;
 }
 
 .Map_Where,

@@ -29,13 +29,16 @@ import type { Panel } from './panel.ts'
 import type { Frame } from './play.ts'
 import { clamp } from '@yaks/game'
 import { tint } from './rarity.ts'
-import { originOf, regionOf } from './regions.ts'
+import { originOf } from './regions.ts'
 import { hint } from './tile.ts'
 import { arriveOf, roadsOf } from './ways.ts'
 import type { Seen } from './work.ts'
-import { fireNear } from './fires.ts'
-import { villageOf } from './terrain.ts'
-import { FOG_SIZE } from './mapfog.ts'
+import { fireChoices, fireNear } from './fires.ts'
+import { chartReturnFires, chartTrails, trailWeather } from './map-trails.ts'
+import { nearReeds, REED_GATE, REEDMARSH, reedPath } from './reed-lamps.ts'
+import { chartShelter } from './wayside.ts'
+import { type Vale, villageOf } from './terrain.ts'
+import { chartKnows, FOG_SIZE } from './mapfog.ts'
 
 // How far past a region's cell road exits are marked, in metres.
 let MARGIN = 32
@@ -86,7 +89,7 @@ export let exits = (id: string): { at: Spot; side: Side; to: string }[] => {
 
 /** The map, drawn into its panel (panel.ts): the ground fills it, and where
  * the hero is, the tools and the fires to travel by stand on top. */
-export let map = (panel: Panel, travel: (to: string) => void) => {
+export let map = (panel: Panel, travel: (to: string) => void, willow?: Vale) => {
   panel.body.classList.add('Map_Host')
   // Zoom in or out, back to the hero, or out to the world.
   let tool = (does: string, words: string, label?: string) =>
@@ -109,6 +112,7 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
         'div',
         { class: 'Map' },
         h('canvas', { class: 'Map_Ground' }),
+        willow && h('canvas', { class: 'Map_Trails', 'aria-hidden': 'true', hidden: true }),
         h('canvas', { class: 'Map_Fog' }),
         h('div', { class: 'Map_Marks' }),
       ),
@@ -117,6 +121,8 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
         { class: 'Map_Where' },
         h('b', { class: 'Map_Land' }),
         h('span', { class: 'Map_Scale' }),
+        willow && h('span', { class: 'Map_Condition' }),
+        willow && h('span', { class: 'Map_Key' }, 'Gold: Drowned Bells · ⌂ Shelter · Ringed fire: return'),
       ),
       h(
         'div',
@@ -135,6 +141,19 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
   let scale = panel.body.querySelector<HTMLElement>('.Map_Scale')!
   let canvas = panel.body.querySelector<HTMLCanvasElement>('.Map_Ground')!
   let fog = panel.body.querySelector<HTMLCanvasElement>('.Map_Fog')!
+  let ink = panel.body.querySelector<HTMLCanvasElement>('.Map_Trails')
+  let trailCtx = ink?.getContext('2d')
+  if (ink) ink.width = ink.height = 512
+  let condition = panel.body.querySelector<HTMLElement>('.Map_Condition')
+  let routeKnown: ReadonlySet<string> | undefined, routeVersion = -1
+  let routes: ReturnType<typeof chartTrails> = []
+  let shelters = new Map<string, Spot | undefined>()
+  let roads: ReturnType<typeof exits> = []
+  let fogReady = '', inkWas = ''
+  let clock = -Infinity, weather = '', weatherLand = ''
+  let knownKey = ''
+  let reed: ReturnType<typeof reedPath> = []
+  let reedInk: Spot[] = []
   let marks = panel.body.querySelector<HTMLElement>('.Map_Marks')!
   let choices = panel.body.querySelector<HTMLElement>('.Map_Travel')!
   // Travel by the fire the hero stands beside to one found before.
@@ -156,7 +175,7 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
   let home: Box | null = null
   let drawn = box
   let fogDrawn = box
-  let explored = new Set<string>()
+  let explored: ReadonlySet<string> = new Set()
   let shown = ''
   let version = chartVersion
   let openWas = false
@@ -228,9 +247,11 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
     canvas.style.transform = ''
     ctx.fillStyle = '#22231f'
     ctx.fillRect(0, 0, px, px)
+    const known = explored
     let askedAt = version
-    let wanted = () => panel.open && askedAt == chartVersion && shown == id
-    groundImages(asked, explored, wanted, (charts) => {
+    let wanted = () => panel.open && askedAt == chartVersion && shown == id &&
+      key() == asked.join(',') && explored === known
+    groundImages(asked, known, wanted, (charts) => {
       let scale = px / asked[2]
       for (let { image, box: tile } of charts) {
         ctx.drawImage(
@@ -252,6 +273,7 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
     fogged(asked, visited).then((px) => {
       if (id == fogWas) {
         fogDrawn = asked
+        fogReady = id
         fogCtx.putImageData(
           new ImageData(px, FOG_SIZE, FOG_SIZE),
           0,
@@ -346,6 +368,7 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
       goals: Mark[] = [],
       visited: ReadonlySet<string> = new Set(),
       regions: ReadonlySet<string> = new Set(),
+      reedLit = false,
     ) => {
       if (!panel.open) {
         openWas = false
@@ -353,7 +376,7 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
         shown = ''
         return
       }
-      explored = new Set(regions)
+      explored = regions
       advance()
       hero = [f.body.x, f.body.z]
       if (!openWas) {
@@ -376,12 +399,71 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
       let [x0, z0, side] = seen()
       let inside = (x: number, z: number) =>
         x >= x0 && x <= x0 + side && z >= z0 && z <= z0 + side
-      let visible = (x: number, z: number) =>
-        inside(x, z) && regions.has(regionOf(x, z))
+      let visible = (x: number, z: number) => inside(x, z) && chartKnows(regions, x, z)
+      let reedKnown = !!willow && regions.has(REEDMARSH) && chartKnows(regions, ...REED_GATE)
+      let reedHere = reedKnown && nearReeds(...hero)
+      if (willow && reedHere) {
+        // World.reeds has already used this local, cached walk. A pan never asks for it.
+        let path = reedPath(willow)
+        if (reed !== path) {
+          reed = path
+          reedInk = path.map(([x, , z]): Spot => [x, z])
+          inkWas = ''
+        }
+      }
+      if (ink && trailCtx && condition) {
+        if (routeKnown !== regions || routeVersion != chartVersion) {
+          routeKnown = regions
+          knownKey = [...regions].sort().join(',')
+          routeVersion = chartVersion
+          routes = chartTrails(regions)
+          roads = [...regions].flatMap((id) => exits(id).filter((r) => regions.has(r.to)))
+          shelters.clear()
+          inkWas = ''
+        }
+        if (Math.abs(f.now - clock) >= 5000 || weatherLand != f.level) {
+          clock = f.now
+          weatherLand = f.level
+          weather = trailWeather(f.now, hero)
+        }
+        let words = 'Here: ' + weather + (reedHere ? reedLit ? ' · Reed lamps lit' : ' · Reed lamps out' : '')
+        if (condition.textContent != words) condition.textContent = words
+        // Wait for the veil for this exact view, including after a drag.
+        const id = key() + '/' + knownKey
+        const ready = id == fogReady
+        if (ink.hidden == ready) ink.hidden = !ready
+        const inkId = id + '/' + (reedHere ? reedLit ? 'lit' : 'unlit' : 'away')
+        if (ready && inkWas != inkId) {
+          inkWas = inkId
+          const px = ink.width, factor = px / side
+          trailCtx.clearRect(0, 0, px, px)
+          trailCtx.lineJoin = 'round'
+          trailCtx.lineCap = 'round'
+          const traces = reedKnown && reedInk.length > 1
+            ? [...routes, { parts: [reedInk], branch: true, color: reedHere && reedLit ? '#ffe58b' : '#c2d5d4' }]
+            : routes
+          for (const { parts, branch, color } of traces) {
+            trailCtx.setLineDash(branch ? [4, 4] : [])
+            for (const part of parts) {
+              if (!part.some(([x, z]) => inside(x, z))) continue
+              trailCtx.beginPath()
+              for (const [x, z] of part) {
+                trailCtx.lineTo((x - x0) * factor, (z - z0) * factor)
+              }
+              trailCtx.strokeStyle = '#382518'
+              trailCtx.lineWidth = 5
+              trailCtx.stroke()
+              trailCtx.strokeStyle = color ?? '#f4d79c'
+              trailCtx.lineWidth = 2.5
+              trailCtx.stroke()
+            }
+          }
+        }
+      }
       let here = f.down ? null : fireNear(f.body.x, f.body.z)
       near = !!here
       let destinations = here
-        ? [...visited].filter((id) => id != here.level && !!villageOf(id))
+        ? fireChoices(here, visited)
           .sort((a, b) => levelOf(a)!.name.localeCompare(levelOf(b)!.name))
         : []
       let fires = `${!!here}/${destinations}`
@@ -416,12 +498,13 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
       let pct = (m: number) => `${(m / side * 100).toFixed(2)}%`
       let at = (x: number, z: number) =>
         `left:${pct(x - x0)};top:${pct(z - z0)}`
-      let html = [...new Set([f.level, ...visited])].flatMap((id) => {
+      let returns = willow ? chartReturnFires(visited) : new Set<string>()
+      let html = [...(willow ? visited : new Set([f.level, ...visited]))].flatMap((id) => {
         let fire = villageOf(id)
         return fire && visible(...fire.at)
           ? [
-            `<i class=Map_Fire style="${at(...fire.at)}"${
-              tipped({ name: `${levelOf(id)!.name} fire` })
+            `<i class="Map_Fire${returns.has(id) ? ' Map_Return' : ''}" style="${at(...fire.at)}"${
+              tipped({ name: `${levelOf(id)!.name} ${returns.has(id) ? 'return fire' : 'fire'}` })
             }>${glyph('flame')}</i>`,
           ]
           : []
@@ -450,7 +533,18 @@ export let map = (panel: Panel, travel: (to: string) => void) => {
             tipped({ name: n.name })
           }></i>`
         ).join('') +
-        (box[2] == 320 ? exits(f.level) : []).filter((r) => visible(...r.at))
+        (willow && box[2] <= 900 ? [...regions].flatMap((id) => {
+          if (!shelters.has(id)) {
+            let inView = false
+            const site = chartShelter(willow, id, (p) => inView = visible(...p))
+            if (inView) shelters.set(id, site)
+          }
+          const p = shelters.get(id)
+          return p && visible(...p) ? [`<span class=Map_Shelter style="${at(...p)}"${tipped({ name: 'Covered crossroads' })}>⌂</span>`] : []
+        }).join('') : '') +
+        (reedKnown && box[2] <= 640 && visible(...REED_GATE) ? `<span class=Map_Shelter style="${at(...REED_GATE)}"${tipped({ name: reedHere ? reedLit ? 'Reed lamps lit' : 'Reed lamps out' : 'Reed lamp path' })}>✦</span>` : '') +
+        (willow ? box[2] <= 480 ? roads : [] : box[2] == 320 ? exits(f.level) : [])
+          .filter((r) => regions.has(r.to) && visible(...r.at))
           .map((r) =>
             `<span class="Map_Road Map_Road-${r.side}" style="${at(...r.at)}">${
               esc(levelOf(r.to)?.name ?? r.to)

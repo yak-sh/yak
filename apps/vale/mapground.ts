@@ -5,6 +5,7 @@ import { chartsheet } from '@yaks/voxel/chartsheet'
 import type { Chart } from '@yaks/voxel/chartbook'
 import { SIZE, type Spot } from './levels.ts'
 import type { Box } from './mapview.ts'
+import { chartMayShow } from './mapfog.ts'
 import { CHUNK } from './terrain.ts'
 
 let sheets = () =>
@@ -28,6 +29,7 @@ export let groundImages = async (
   wanted: () => boolean,
   show: (sheets: Chart<HTMLCanvasElement>[]) => void,
 ) => {
+  if (!wanted() || !chartMayShow(box, known)) return
   if (version != chartVersion) {
     version = chartVersion
     compose = sheets()

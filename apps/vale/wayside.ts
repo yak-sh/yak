@@ -237,12 +237,15 @@ let postsOf = (v: Vale, [x, z]: Spot, ways: number[]): number[][] =>
 // A roof over a meeting of roads: ribs from the posts to a crown, and what
 // covers them, high enough over every road to walk and see out beneath.
 let CROWN = 7, EAVE = 4.2
+let roofPosts = (v: Vale, land: string, at: Spot) =>
+  postsOf(v, at, waysOut(land, at))
+
 let roofOver = (v: Vale, id: string, land: string): Mark[] => {
   let at = arriveOf(land), [x, z] = at, y = v.rise(x, z)
   let r = stream(hashOf(id))
   let look = ROOFS[levelOf(land)?.source ?? land] ?? 'root'
   let { rib, cover, hang } = PAINT[look]
-  let posts = postsOf(v, at, waysOut(land, at))
+  let posts = roofPosts(v, land, at)
   if (posts.length < 3) return []
   let tint = (hexes: number[]) => hexes[Math.floor(r() * hexes.length)]
   // Over the ground everywhere, wherever the land rises toward an edge.
@@ -365,6 +368,18 @@ let nearest = (c: Course, [x, z]: Spot) => {
   return best
 }
 
+let crossroadKind = (land: string) => {
+  const kind = STOPS.get(land), lv = kind && levelOf(land)
+  return lv && !isA(lv.places[lv.arrive].kind, 'village') ? kind : undefined
+}
+
+/** The same roof site drawn by the scenery, tested only for a visible point. */
+export const chartShelter = (v: Vale, land: string, show: (at: Spot) => boolean) => {
+  if (crossroadKind(land) != 'roof') return undefined
+  const at = arriveOf(land)
+  return show(at) && roofPosts(v, land, at).length >= 3 ? at : undefined
+}
+
 let sitesOf = (land: string): Site[] => {
   if (land == CUED) {
     return cues.flatMap((cue) => {
@@ -374,8 +389,8 @@ let sitesOf = (land: string): Site[] => {
       return [archSite(cue.id, c, nearest(c, found.at))]
     })
   }
-  let kind = STOPS.get(land), lv = kind && levelOf(land)
-  if (!lv || isA(lv.places[lv.arrive].kind, 'village')) return []
+  let kind = crossroadKind(land)
+  if (!kind) return []
   let id = `${DROWNED_BELLS.id}/${land}`
   if (kind != 'arch') {
     let make = kind == 'roof' ? roofOver : stonesAt

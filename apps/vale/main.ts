@@ -410,7 +410,7 @@ addEventListener('pagehide', (e) => {
   chatTriggers.abort()
   chat?.close()
 })
-let m = map(h.panels.map, (to) => g.travel(to, camp.known()))
+let m = map(h.panels.map, (to) => g.travel(to, camp.known()), fine ? v : undefined)
 let p = pack(h.panels.bag, {
   wear: g.wear,
   take: g.take,
@@ -1456,13 +1456,8 @@ let loop = frameLoop((t, dt, elapsed) => {
         sunAt(net.now() / 1000),
       )
       prints.tick(f.body.x, f.body.z, net.now())
-      w.reeds(
-        f.body.x,
-        f.body.z,
-        f.now,
-        reedVisit === 'clear' || (!reedVisit && !!f.reedLamps),
-        dt,
-      )
+      let reedLit = reedVisit === 'clear' || (!reedVisit && !!f.reedLamps)
+      w.reeds(f.body.x, f.body.z, f.now, reedLit, dt)
       folk.tick(f)
       let found = camp.tick(f)
       explored.tick(f)
@@ -1576,7 +1571,7 @@ let loop = frameLoop((t, dt, elapsed) => {
       }
       h.work(job)
       roster.paint(f)
-      m.show(f, job.nodes, way.marks, camp.known(), explored.known())
+      m.show(f, job.nodes, way.marks, camp.known(), explored.known(), reedLit)
       p.show(f)
       you.show(f.sheet, mine)
       skills.show(f, outcome)
