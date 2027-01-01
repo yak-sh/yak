@@ -31,6 +31,7 @@ import {
   Unanswered,
   type Verification,
 } from '@yaks/phone'
+import { stateName } from './states.ts'
 
 /** Telnyx as data: its API, and the error codes that mean a carrier will not carry a text, in a person's words. */
 export let TELNYX = {
@@ -453,7 +454,7 @@ let form = (f: TollFree) => {
     businessAddr1: b.address.street,
     ...(b.address.street2 ? { businessAddr2: b.address.street2 } : {}),
     businessCity: b.address.city,
-    businessState: b.address.state,
+    businessState: stateName(b.address.state),
     businessZip: b.address.zip,
     entityType: b.entity.toUpperCase(),
     ...(b.registration

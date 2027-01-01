@@ -352,7 +352,7 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     corporateWebsite: 'https://laurelridge.yaks.app',
     businessAddr1: '1 Main St',
     businessCity: 'Sturgis',
-    businessState: 'MI',
+    businessState: 'Michigan',
     businessZip: '49091',
     entityType: 'NON_PROFIT',
     businessRegistrationNumber: '12-3456789',
