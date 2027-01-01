@@ -18,7 +18,8 @@ import { sessionDerived } from './status.ts'
 import { currentStatus, react, reading, transcript } from './react.ts'
 import { sessions } from './plugin.ts'
 import { toolEid } from '@yaks/tools'
-import { settle } from './run.ts'
+import { running, settle } from './run.ts'
+import type { Event } from '@yaks/effects'
 
 let vocab = loadVocab([
   sessionDoc,
@@ -388,6 +389,97 @@ let handed = await (async () => {
 test('a step taken again for newer words lets go of the reading it was handed', () => {
   assertEquals([handed.before, handed.held], [1, 0])
   assert(handed.sent.includes('first') && handed.sent.includes('second'))
+})
+
+// A call run by a host that observes its steps and summarizes, as the Operator
+// does: the prose it read of its transcript, and the inputs it reported.
+let watched = await (async () => {
+  let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
+  let g = graph({ vocab, storage: s, plugins: [sessions()] })
+  let m = identityEid('model', ['fake'])
+  await g.apply([
+    { entity: { eid: m }, model: { name: 'fake' } },
+    { entity: { eid: 'watched' }, session: {} },
+    {
+      entity: { eid: 'older' },
+      entry: { session: 'watched', seq: 1 },
+      content: { body: 'old words' },
+      using: { model: m },
+    },
+    {
+      entity: { eid: 'older-ask' },
+      entry: { session: 'watched', seq: 2 },
+      ask: { to: m, through: 'older' },
+      attempt: {},
+    },
+    {
+      entity: { eid: 'older-reply' },
+      entry: { session: 'watched', seq: 3 },
+      content: { body: 'old reply' },
+      output: { source: 'older-ask' },
+    },
+    {
+      entity: { eid: 'asked' },
+      entry: { session: 'watched', seq: 4 },
+      content: { body: 'look' },
+    },
+    {
+      entity: { eid: 'looking' },
+      entry: { session: 'watched', seq: 5 },
+      ask: { to: m, through: 'asked' },
+      using: { model: m },
+      sending: {},
+      attempt: {},
+    },
+    {
+      entity: { eid: 'look' },
+      entry: { session: 'watched', seq: 6 },
+      call: { to: toolEid('look'), id: 'look', args: {}, source: 'looking' },
+      tool_async: {},
+    },
+  ])
+  let prose = 0, ran = false, inputs: string[] = []
+  for (let door of ['read', 'get'] as const) {
+    let through = g[door].bind(g) as (...a: unknown[]) => Promise<Bundle[]>
+    ;(g as unknown as Record<string, unknown>)[door] = async (
+      ...a: unknown[]
+    ) => {
+      let rows = await through(...a)
+      if (!ran) {
+        prose += rows.filter((b) =>
+          b.content && Object.hasOwn(b.content as object, 'body')
+        ).length
+      }
+      return rows
+    }
+  }
+  let model: Model = () => Promise.reject(new Error('a call asks no model'))
+  await running(g, {
+    holder: 'watched',
+    model,
+    compactModel: { model, name: 'fake' },
+    observe: (work) => {
+      inputs = work.inputs.map((b) => b.entity.eid)
+    },
+    tools: [{
+      name: 'look',
+      description: 'look',
+      parameters: { type: 'object', properties: {} },
+      run: async () => {
+        await new Promise((go) => setTimeout(go))
+        ran = true
+        return 'seen'
+      },
+    }],
+  }).session_tool(
+    { entity: { eid: 'look' } } as Event,
+    undefined as never,
+    undefined as never,
+  )
+  return { prose, ran, inputs }
+})()
+test('an observed call names the words it answers without reading prose', () => {
+  assertEquals(watched, { prose: 0, ran: true, inputs: ['asked'] })
 })
 
 // `n` finished turns of `session`: an input, the ask it opened, its output.

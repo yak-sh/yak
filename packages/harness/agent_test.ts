@@ -1,6 +1,7 @@
 // The runner lent a graph and nothing else: no shell, no checkout, no lock, no
 // instruction files, no file of its own. What a Worker lends the agent is this
 // much (D1 is the same SQL), and a transcript still runs to the end.
+import { census } from '@yaks/fp/census'
 import { test } from '@yaks/testing'
 import { assertEquals, assertRejects } from '@std/assert'
 import { type Comp, identityEid } from '@yaks/graph'
@@ -227,7 +228,9 @@ test('a session keeps what it was offered until a model step settles it', async 
   let called = async () =>
     (await runner.toolSnapshot!('call', session, session, []))[0].binding
   try {
+    let was = census()['tool offers'].offers
     await runner.toolSnapshot!('ask', session, session, [])
+    assertEquals(census()['tool offers'].offers, was + 1)
     at.value = 'second'
     await runner.each!({ did: 'asked', status: 'running', added: [] }, session)
     assertEquals(await called(), 'first')

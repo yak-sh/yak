@@ -789,9 +789,7 @@ export let reading = async (
   whole = false,
 ): Promise<Reading> => {
   let began = deps.observe ? deps.clock?.now() ?? Date.now() : undefined
-  // A host that observes its steps names the words each call answers, which
-  // only the transcript holds.
-  let one = deps.runCall && !whole && !deps.observe
+  let one = deps.runCall && !whole
     ? await callReading(g, deps.runCall)
     : undefined
   if (one) return { ...one, began }
@@ -1652,10 +1650,20 @@ export let react = async (
   // even where an anchor leaves the provider holding its start.
   let sent: { fixed: Part[]; lines: Line[] } | undefined
   let now = () => deps.clock?.now() ?? Date.now()
-  let inputsAt = (through: Bundle | undefined) => {
-    let end = through ? entries.indexOf(through) + 1 : entries.length
-    let inputs = origins(entries, end, new Map())
-    let last = entries.slice(0, end).findLast(given)
+  // The words a call answers, for a host that observes its steps. A step that
+  // read its call alone finds them in the transcript without its prose, and
+  // keeps only them: a tool may run for minutes, and a long transcript held
+  // as long helped fill an isolate's memory (bug 00881102).
+  let inputsOf = async (call: Bundle): Promise<Bundle[]> => {
+    let lines = stood ? await reach(g, session, { call: true }) : entries
+    let ask = lines.find((b) => b.entity.eid == comp(call, CALL)?.source)
+    let through = ask && comp(ask, ASK)?.through
+    return inputsAt(lines.find((b) => b.entity.eid == through), lines)
+  }
+  let inputsAt = (through: Bundle | undefined, lines = entries) => {
+    let end = through ? lines.indexOf(through) + 1 : lines.length
+    let inputs = origins(lines, end, new Map())
+    let last = lines.slice(0, end).findLast(given)
     return inputs?.length ? inputs : last ? [last] : []
   }
   let newest = entries.at(-1)
@@ -2365,6 +2373,12 @@ export let react = async (
           await unless(
             deps.signal,
             patient(call, tool, async () => {
+              // Asked for before the tool's clock starts, so its waits are
+              // not counted as the tool's.
+              let inputs = deps.observe && inputsOf(call).catch((error) => {
+                deps.report?.(error, session, 'observe')
+                return []
+              })
               let at = deps.observe ? now() : 0
               try {
                 return await tool.run(argsOf(call), {
@@ -2376,22 +2390,21 @@ export let react = async (
                     !deps.attempt?.stays,
                 })
               } finally {
-                let ask = deps.observe &&
-                  entries.find((b) => b.entity.eid == comp(call, CALL)?.source)
-                let through = ask
-                  ? entries.find((b) => b.entity.eid == comp(ask, ASK)?.through)
-                  : undefined
-                deps.observe?.({
-                  phase: 'tool',
-                  session,
-                  inputs: inputsAt(through),
-                  at,
-                  ms: now() - at,
-                  call: call.entity.eid,
-                  name: tool.name,
-                  queued: Date.parse(String(comp(call, 'created')?.at ?? '')),
-                  effectAt: deps.toolStartedAt,
-                })
+                let ms = now() - at
+                if (inputs) {
+                  let answers = await inputs
+                  deps.observe?.({
+                    phase: 'tool',
+                    session,
+                    inputs: answers,
+                    at,
+                    ms,
+                    call: call.entity.eid,
+                    name: tool.name,
+                    queued: Date.parse(String(comp(call, 'created')?.at ?? '')),
+                    effectAt: deps.toolStartedAt,
+                  })
+                }
               }
             }),
           ).catch((error) => {

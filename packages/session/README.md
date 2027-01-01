@@ -1169,21 +1169,22 @@ line that ask was sent through and whether the transcript stopped since, all but
 the last by name, and no transcript. A tool that needs the turn it came from
 awaits `ctx.entries()`, which reads it then (`{ call: true }`): the prompts and
 the `using` and `sending` in force, and no window, since the turn sent that, not
-the call. A call whose ask does not record its `using` and `sending`, or whose
-host observes its steps, reads the turn before it starts. A model turn
-(`{ turn: true }`) reads on to its window only where the transcript is pending:
-one running its calls, settled, stopped or failed is sent nothing, and its turn
-reads what a call's does. What it looks for beyond those newest entries (the
-open calls, the newest `using`, `sending` and stop) a graph remembers, and the
-next reading asks only the lines appended since and the ones it found. So it
-does the lines of a window below the newest page: the next reading asks them by
-name, which the store answers from memory, and reads them without an ask's
-`attempt` or a call's `execution`, which nothing decides by there. Where the
-model that answered the newest ask can continue from it (`Model.anchor`), the
-turn is sent only the lines after that ask, and reads no further back
-(`{ anchored }`); it reads the prose of only the lines it sends. A turn that
-finds it cannot continue from that ask after all (another model, an archive
-since, a summary due, a refused anchor) is read again whole. A pending
+the call. A call whose ask does not record its `using` and `sending` reads the
+turn before it starts. Where the host observes its steps, the words the call
+answers are found beside the tool, without prose, and only they are kept while
+it runs. A model turn (`{ turn: true }`) reads on to its window only where the
+transcript is pending: one running its calls, settled, stopped or failed is sent
+nothing, and its turn reads what a call's does. What it looks for beyond those
+newest entries (the open calls, the newest `using`, `sending` and stop) a graph
+remembers, and the next reading asks only the lines appended since and the ones
+it found. So it does the lines of a window below the newest page: the next
+reading asks them by name, which the store answers from memory, and reads them
+without an ask's `attempt` or a call's `execution`, which nothing decides by
+there. Where the model that answered the newest ask can continue from it
+(`Model.anchor`), the turn is sent only the lines after that ask, and reads no
+further back (`{ anchored }`); it reads the prose of only the lines it sends. A
+turn that finds it cannot continue from that ask after all (another model, an
+archive since, a summary due, a refused anchor) is read again whole. A pending
 transcript with no checkpoint, anchor or window is its own context, and its turn
 reads it all. A runner reads a step's transcript once a pass (`reading()`): its
 checks before the step (a stop, a cancelled task, an answered call) judge the

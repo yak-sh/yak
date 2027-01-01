@@ -1,4 +1,5 @@
 import { after } from '@yaks/fp'
+import { counted } from '@yaks/fp/census'
 import { type Built, line, sub } from '@yaks/query'
 import { ACCEPTED } from '@yaks/task'
 import { CallError } from '@yaks/tools/errors'
@@ -366,6 +367,13 @@ let declarations = () => {
     })
 }
 
+// What the offers still standing hold, for a census of the process
+// (@yaks/fp/census): each stands until its session settles.
+let offers = (held: Map<Eid, Tool[]>) => ({
+  offers: held.size,
+  tools: [...held.values()].reduce((n, tools) => n + tools.length, 0),
+})
+
 // A cached declaration can be sent to the model immediately. Its call uses
 // the current handler, and can never be redirected to a different binding
 // or silently promoted from a read to a write.
@@ -555,6 +563,7 @@ export let lend = <H extends Host>(
   // else: the calls an ask issued run on the handlers it was offered.
   const offered = new Map<Eid, Tool[]>()
   const offerSessions = new Map<Eid, Eid>()
+  counted('tool offers', offered, offered, offers)
   // A session a model's step settled has no call open, so nothing will ask for
   // what it was offered: its next ask is offered its tools anew.
   let settle = (session: Eid) => {
