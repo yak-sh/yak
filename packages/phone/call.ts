@@ -31,6 +31,11 @@ export let addressed = (header = ''): string | undefined => {
 export type Caller = {
   /** pick up, streaming the call's audio both ways over `stream`, a wss URL */
   answer: (id: string, stream: string) => Promise<void>
+  /** pick up to say `words` and nothing more. The provider's next webhooks
+   * carry it on (`Heard.greeting`), so nothing waits on the call. */
+  greet: (id: string, words: string) => Promise<void>
+  /** say `words` on a call `greet` picked up */
+  say: (id: string, words: string) => Promise<void>
   /** refuse a call that rang and was not answered */
   reject: (id: string) => Promise<void>
   /** end an answered call */

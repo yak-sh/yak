@@ -148,13 +148,15 @@ equal(said('TN-Validation-Passed-B'), undefined)
 
 ## Numbers
 
-`numbers({ key, profile, api?, fetch? })` is @yaks/phone's `Numbers` over
-Telnyx: `find` searches the numbers on offer with their prices, `buy` orders one
-onto the messaging profile, `ordered` says whether the account holds a number
-yet, `release` gives it back, and `verify` and `verification` file and check a
-toll-free verification. An order Telnyx did not answer may have been placed, so
-`buy` answers it `pending` and never sends it again; `ordered` finds the number
-once it is active.
+`numbers({ key, profile, calls?, api?, fetch? })` is @yaks/phone's `Numbers`
+over Telnyx: `find` searches the numbers on offer with their prices, `buy`
+orders one onto the messaging profile, `ordered` says whether the account holds
+a number yet, `release` gives it back, and `verify` and `verification` file and
+check a toll-free verification. An order Telnyx did not answer may have been
+placed, so `buy` answers it `pending` and never sends it again; `ordered` finds
+the number once it is active. `allow` puts a number with no call route on the
+Call Control application named `calls`, and leaves one routed elsewhere as it
+is.
 
 ```ts
 import { numbers } from '@yaks/telnyx'

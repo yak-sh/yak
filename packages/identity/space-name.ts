@@ -15,6 +15,19 @@ export let listsAny = (apps: Listed[]): boolean =>
     (!!a.version || !!a.publishing?.length) && reads(mode(a.access), null)
   )
 
+/** What a stranger who reaches a space some other way, such as by phone, is
+ * told it is called: its front page's title where anyone may open that, else
+ * what {@link strangerName} says. */
+export let publicName = async (
+  dir: Pick<Directory, 'live'>,
+  space: Space,
+): Promise<string | null> => {
+  let home = (await dir.live(space)).find((a) => a.home)
+  return home?.title && listsAny([home])
+    ? home.title
+    : await strangerName(dir, space)
+}
+
 /** The space's title where its landing page shows it to a stranger: it lists
  * an app to them, or its owner chose to show the name. Else null, so no
  * sign-in page or link preview says what the landing page keeps back. */

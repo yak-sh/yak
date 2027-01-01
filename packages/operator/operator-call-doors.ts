@@ -6,6 +6,7 @@
 // opens the stream with nothing but that ticket, and again after a restart.
 import type { Ring } from '@yaks/phone'
 import type { Space } from '@yaks/platform/directory-types'
+import { publicName } from '@yaks/identity/space-name'
 import { apex } from '@yaks/platform/host'
 import { opened, seal } from '@yaks/platform/seal'
 import { onHere, paused } from '@yaks/serving/speech-account'
@@ -52,11 +53,19 @@ export let reached = async (
   return { person, space, first: name?.trim().split(/\s+/)[0] || undefined }
 }
 
+/** What a caller to a space's own number hears. */
+/// greeting('Laurel Ridge Church') -> "Hello, you have reached Laurel Ridge Church. We can't take calls at this number yet. Goodbye."
+/// greeting(null) -> "Hello. We can't take calls at this number yet. Goodbye."
+export let greeting = (name: string | null): string =>
+  `Hello${name ? `, you have reached ${name}` : ''}. ` +
+  "We can't take calls at this number yet. Goodbye."
+
 /**
  * A call rang on `via`'s webhook. One to the platform's number from someone
  * it reaches is answered with its audio streamed to `/<via>/stream`; one from
- * anybody else is rejected. A call to any other number is not the
- * Operator's, and is left to ring.
+ * anybody else is rejected. One to a number a space holds hears the space's
+ * public name in one plain greeting and is hung up; nothing rings and nothing is
+ * recorded. A call to any other number is left to ring.
  */
 export let rang = async (
   host: CallsHost,
@@ -69,6 +78,11 @@ export let rang = async (
     return await phone?.caller?.().reject(ring.id)
   }
   let phone = await host.phoneAt()
+  if (held && !await host.platformAt(ring.to, phone)) {
+    let own = await host.phoneAt({ via })
+    let name = await publicName(host.directory(), held.space)
+    return await own?.caller?.().greet(ring.id, greeting(name))
+  }
   let options = phone?.transport()
   if (options?.via != via || !phone?.caller) return
   // A number it is retiring still answers, as it does a text.

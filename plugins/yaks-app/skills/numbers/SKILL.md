@@ -49,6 +49,11 @@ check one number, pass its E.164 number from that list, not one on offer from
 `number_find`. With a held `number` and `login: true`, an owner gets the sign-in
 a softphone uses to make and take calls on a local number.
 
+A toll-free number has no softphone sign-in and makes no calls. Someone who
+calls it hears one short greeting, with the name of the space's public front
+page when it has one, and the call ends. Nothing rings and nothing is recorded.
+A new number starts answering within the hour after it is bought.
+
 A person can also connect a number they already have, from their own voip.ms
 account, on the connections page, and their Operator texts from it. yaks.app
 never cancels a number connected that way and charges nothing for its texts: the

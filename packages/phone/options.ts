@@ -21,6 +21,9 @@ export type Transport = {
   tollFree?: boolean
   /** the kinds of number a provider that sells them sells here */
   sells?: ('local' | 'toll_free')[]
+  /** the provider's application whose webhook hears calls here: a number
+   * bought with no route for its calls is put on it */
+  calls?: string
   api?: string
   /** the only API methods a person's own account may be asked, as the
    * integration they connected it through lists them (@yaks/connections

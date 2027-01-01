@@ -78,6 +78,9 @@ type Account = Pick<Telnyx, 'key' | 'api' | 'fetch' | 'observe'>
 export let operationOf = (method: string, path: string): string =>
   `${method} ${path.split(/[/?]/)[1]}`
 
+// A command on a call whose caller already hung up: nothing is left to do.
+let ENDED = '90018'
+
 // Telnyx's API with a key: a POST when there is a body, a GET otherwise,
 // unless `method` says. A GET it does not answer is asked once more, and
 // nothing else is.
@@ -130,7 +133,7 @@ async (
     },
     { observe },
   )
-  if (status < 300) return said
+  if (status < 300 || code == ENDED) return said
   if (TELNYX.blocked[code]) throw new Blocked(TELNYX.blocked[code], code)
   if (status == 401) throw new Denied(words, code)
   throw new Error(words)
@@ -208,6 +211,9 @@ export let telnyx = (
 
 type Payload = {
   id?: string
+  // What a command on the call was sent with, in base64, and how speaking ended.
+  client_state?: string
+  status?: string
   call_control_id?: string
   direction?: string
   type?: string
@@ -228,6 +234,29 @@ type Payload = {
 }
 
 let FAILED = ['sending_failed', 'delivery_failed']
+
+let unbase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
+let base64 = (bytes: Uint8Array) => {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(s)
+}
+
+// A greeted call carries its words as Telnyx's `client_state`, which every
+// later webhook of the call repeats. Other calls carry none, or not this.
+let GREET = 'greet:'
+let greetState = (words: string) =>
+  base64(new TextEncoder().encode(GREET + words))
+let greetWords = (state = ''): string | undefined => {
+  try {
+    let said = new TextDecoder().decode(unbase64(state))
+    return said.startsWith(GREET) ? said.slice(GREET.length) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /**
  * What a Telnyx webhook says, once @yaks/hook finds it signed: a text that
@@ -281,6 +310,16 @@ export let heard = (event: unknown): Heard => {
     }
   }
   if (call && data!.event_type == 'call.hangup') return { ended: { id: call } }
+  let words = call ? greetWords(p!.client_state) : undefined
+  if (call && words != null) {
+    if (data!.event_type == 'call.answered') {
+      return { greeting: { id: call, words } }
+    }
+    // A caller who hung up first left nothing to hang up.
+    return data!.event_type == 'call.speak.ended' && p!.status != 'call_hangup'
+      ? { greeting: { id: call } }
+      : {}
+  }
   if (!p?.id) return {}
   if (data!.event_type == 'message.received') {
     let rcs = p.type == 'RCS'
@@ -350,18 +389,19 @@ export let caller = (
         stream_bidirectional_mode: 'rtp',
         stream_bidirectional_codec: 'PCMU',
       }),
+    greet: (id, words) =>
+      act(id, 'answer', { client_state: greetState(words) }),
+    say: (id, words) =>
+      act(id, 'speak', {
+        payload: words,
+        voice: 'Telnyx.KokoroTTS.af',
+        language: 'en-US',
+        client_state: greetState(words),
+        command_id: `say-${id}`,
+      }),
     reject: (id) => act(id, 'reject', { cause: 'CALL_REJECTED' }),
     hangup: (id) => act(id, 'hangup'),
   }
-}
-
-let unbase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
-let base64 = (bytes: Uint8Array) => {
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(s)
 }
 
 /**
@@ -503,7 +543,10 @@ type Available = {
  * https://developers.telnyx.com/docs/numbers/phone-numbers/number-orders
  */
 export let numbers = (
-  { profile, ...account }: Account & Pick<Telnyx, 'profile'>,
+  { profile, calls, ...account }: Account & Pick<Telnyx, 'profile'> & {
+    /** the Call Control application that brings a number's calls here */
+    calls?: string
+  },
 ): Numbers => {
   let call = requester(account)
   let holding = async (number: string) => {
@@ -514,6 +557,7 @@ export let numbers = (
       id?: string
       phone_number?: string
       status?: string
+      connection_id?: string | null
     }[]).find((n) => n.phone_number == number)
   }
   let held = async (number: string) => {
@@ -584,6 +628,29 @@ export let numbers = (
     },
     // A number still being bought, or whose purchase failed, is listed too.
     ordered: async (number) => (await holding(number))?.status == 'active',
+    // Only a number whose calls go nowhere is given a route: one routed
+    // elsewhere by hand keeps its own. Shutting calls needs nothing here, as
+    // the host refuses a call to a number in the trash when it rings.
+    allow: async (number, voice) => {
+      if (!calls || !voice.in) return
+      let held = await holding(number)
+      if (!held?.id || held.connection_id) return
+      let found = await call(
+        `/call_control_applications?filter[application_name][contains]=${
+          encodeURIComponent(calls)
+        }`,
+      )
+      let app = ((found.data ?? []) as unknown as {
+        id?: string
+        application_name?: string
+      }[]).find((a) => a.application_name == calls)
+      if (!app?.id) throw new Error(`Telnyx has no application "${calls}"`)
+      await call(
+        `/phone_numbers/${held.id}`,
+        { connection_id: String(app.id) },
+        'PATCH',
+      )
+    },
     release: async (number) => {
       await call(`/phone_numbers/${await held(number)}`, undefined, 'DELETE')
     },

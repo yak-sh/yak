@@ -125,6 +125,7 @@ export let phoneConfig: Config = {
       profile: 'yaks.app',
       tollFree: true,
       sells: ['toll_free'],
+      calls: 'yaks.app Operator',
       api: { secret: 'TELNYX_API' },
       door: { key: { secret: 'TELNYX_PUBLIC_KEY' } },
     }),

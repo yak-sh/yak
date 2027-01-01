@@ -447,7 +447,8 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
     via: string,
   ): Promise<Response> => {
     if (req.method != 'POST') return new Response(null, { status: 405 })
-    let said = await (await host.phoneNamed(env, via))?.hear(req)
+    let phone = await host.phoneNamed(env, via)
+    let said = await phone?.hear(req)
     if (!said) {
       return new Response('Operator texts are unavailable.', { status: 404 })
     }
@@ -460,7 +461,13 @@ export let textArrivals = <E>(host: ArrivalsHost<E>): TextArrivals<E> => {
         status: 400,
       })
     }
-    let { arrival, outcome, ring } = said.heard
+    let { arrival, outcome, ring, greeting } = said.heard
+    if (greeting) {
+      let caller = phone?.caller?.()
+      await (greeting.words == null
+        ? caller?.hangup(greeting.id)
+        : caller?.say(greeting.id, greeting.words))
+    }
     if (ring) {
       await host.rang(env, via, ring)
     }

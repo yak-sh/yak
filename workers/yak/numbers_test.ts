@@ -62,6 +62,7 @@ let FREE = '+18335550100'
 let held = new Set<string>()
 let unansweredTelnyx = false
 let calls: string[] = []
+let routed: string[] = []
 let filed: Record<string, unknown>[] = []
 let telnyx = endpoints(globalThis).open(async (req) => {
   let url = new URL(req.url)
@@ -105,6 +106,15 @@ let telnyx = endpoints(globalThis).open(async (req) => {
         status: 'active',
       })),
     })
+  }
+  if (path == '/call_control_applications') {
+    return Response.json({
+      data: [{ id: 'app-1', application_name: 'yaks.app Operator' }],
+    })
+  }
+  if (path == '/phone_numbers/number-1' && req.method == 'PATCH') {
+    routed.push(body.connection_id)
+    return Response.json({ data: {} })
   }
   if (path == '/phone_numbers/number-1') {
     held.delete(FREE)
@@ -320,6 +330,8 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
     })
     assertEquals(back.status, 200, await back.clone().text())
     assertEquals((await k.dir.lines(space))[0], owned)
+    // Its calls are brought to the webhook that answers them.
+    assertEquals(routed.at(-1), 'app-1')
     assertEquals((await k.dir.lined(FREE))?.app.slug, 'members')
     assertStringIncludes(await readTrash(), 'Trash is empty')
     let early = `/space/${slug}/confirm/numbererase/${owned.eid}`
@@ -389,6 +401,10 @@ test('a space finds, buys, verifies, assigns and releases a toll-free number of 
       'GET /messaging_tollfree/verification/requests/tfv-1',
       'GET /messaging_tollfree/verification/requests/tfv-1',
       'POST /calls/retired/actions/reject',
+      // Restored: its calls are routed here again.
+      'GET /phone_numbers',
+      'GET /call_control_applications',
+      'PATCH /phone_numbers/number-1',
       'GET /phone_numbers',
       'DELETE /phone_numbers/number-1',
     ])

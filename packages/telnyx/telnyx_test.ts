@@ -4,6 +4,7 @@ import { Unsent, Unsure } from '@yaks/host/senders'
 import { Blocked, segments, sender as configured } from '@yaks/phone'
 import {
   attests,
+  caller,
   heard,
   numbers,
   provider as telnyxProvider,
@@ -374,6 +375,88 @@ test('telnyx numbers find, buy onto the profile, release and verify', async () =
     additionalInformation: '',
     isvReseller: 'yaks.app',
   })
+})
+
+test('a greeted call is picked up, hears its words and is hung up, each on the webhook before it', async () => {
+  let sent: { path: string; body: Record<string, string> }[] = []
+  let ended = false
+  let calls = caller({
+    key: 'k',
+    fetch: (input, init) => {
+      sent.push({
+        path: new URL(String(input)).pathname.replace(
+          '/v2/calls/c1/actions/',
+          '',
+        ),
+        body: JSON.parse(String(init?.body)),
+      })
+      return Promise.resolve(
+        ended
+          ? Response.json({ errors: [{ code: '90018' }] }, { status: 422 })
+          : Response.json({ data: {} }),
+      )
+    },
+  })
+  let event = (event_type: string, more: object = {}) =>
+    heard({
+      data: {
+        event_type,
+        payload: {
+          call_control_id: 'c1',
+          client_state: sent[0].body.client_state,
+          ...more,
+        },
+      },
+    })
+  let words = 'Hello, you have reached Café Ridge.'
+  await calls.greet('c1', words)
+  assertEquals(event('call.answered'), { greeting: { id: 'c1', words } })
+  await calls.say('c1', words)
+  assertEquals(sent.map((s) => s.path), ['answer', 'speak'])
+  assertEquals(sent[1].body.payload, words)
+  assertEquals(event('call.speak.ended', { status: 'completed' }), {
+    greeting: { id: 'c1' },
+  })
+  assertEquals(event('call.speak.ended', { status: 'call_hangup' }), {})
+  // Another call's answer, such as one streamed to an Operator, is not greeted.
+  assertEquals(event('call.answered', { client_state: undefined }), {})
+  // A caller who hung up first is no failure.
+  ended = true
+  await calls.hangup('c1')
+})
+
+test('a number with no route for its calls is put on the application, and one routed elsewhere is left', async () => {
+  let held: Record<string, unknown> = {}
+  let patched: unknown[] = []
+  let n = numbers({
+    key: 'k',
+    profile: 'yaks.app',
+    calls: 'yaks.app calls',
+    fetch: (input, init) => {
+      let path = new URL(String(input)).pathname
+      if (init?.method == 'PATCH') {
+        patched.push([path, JSON.parse(String(init.body))])
+      }
+      return Promise.resolve(Response.json({
+        data: path.endsWith('/call_control_applications')
+          ? [
+            { id: 'app-2', application_name: 'yaks.app calls (old)' },
+            { id: 'app-1', application_name: 'yaks.app calls' },
+          ]
+          : [{ id: 'number-1', phone_number: FREE, ...held }],
+      }))
+    },
+  })
+  let voice = { in: true, out: true, seats: [], legacy: null }
+  held = { connection_id: 'by-hand' }
+  await n.allow!(FREE, voice)
+  held = {}
+  await n.allow!(FREE, { ...voice, in: false })
+  assertEquals(patched, [])
+  await n.allow!(FREE, voice)
+  assertEquals(patched, [
+    ['/v2/phone_numbers/number-1', { connection_id: 'app-1' }],
+  ])
 })
 
 test('an order Telnyx does not answer is pending until the number is active, and is placed once', async () => {

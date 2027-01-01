@@ -14,6 +14,9 @@ export type Heard = {
   outcome?: Outcome
   ring?: Ring
   ended?: { id: string }
+  /** a call `Caller.greet` picked up: it waits for `words`, or, with none,
+   * has heard them and is to be hung up */
+  greeting?: { id: string; words?: string }
 }
 
 /** A number an account holds, as its provider keeps its texting. */

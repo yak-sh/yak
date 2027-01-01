@@ -514,7 +514,9 @@ the phone texts through. `Numbers` is:
 - `login(number)`, for a provider whose numbers' calls ring a softphone: its SIP
   sign-in, `Login{server, user, password}`.
 - `allow(number, ways)`, for the same provider: lets the number's calls go only
-  `Ways{in, out}`, its sign-in left as it is.
+  `Ways{in, out}`, its sign-in left as it is. A provider whose calls ring a
+  webhook routes a number that has no route to the application the config names
+  in `calls`.
 
 A config entry's `sells` (`local`, `toll_free`) says which numbers a host buys
 through that provider.
@@ -599,6 +601,9 @@ calls too.
 
 - `Caller` is `answer(id, stream)`, which picks up and streams the call's audio
   both ways over the WebSocket at `stream`, `reject(id)` and `hangup(id)`.
+  `greet(id, words)` picks up only to say `words`: the webhook then hears
+  `greeting{id, words}`, which the host answers with `say(id, words)`, and
+  `greeting{id}` once they are said, which it answers with `hangup(id)`.
 - `Line` is the stream's wire format: its `format` (μ-law at 8 kHz), `perMinute`
   for an answered minute, `frame(data)` reading a frame as `start{call}`,
   `audio`, `stop` or `played`, and the frames `play(audio)`, `clear()` and

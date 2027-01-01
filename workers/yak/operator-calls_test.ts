@@ -197,6 +197,41 @@ test('everyone the platform knows by number is answered, streamed to the stream 
   equal(await ring(JEFF, '+18885550100'), [])
 })
 
+test("a call to a space's own number hears its public name alone, whoever calls", async () => {
+  let { p, ring, own } = await fixture()
+  let line = '+18885550122'
+  await stamp(p.env, {
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      phone_line: { number: line, via: 'telnyx', space: own, voice: true },
+    }],
+  })
+  let words = () =>
+    new TextDecoder().decode(
+      Uint8Array.from(atob(acted[0].body.client_state), (c) => c.charCodeAt(0)),
+    )
+  equal(await ring('+12695550199', line), ['answer'])
+  equal(acted[0].body.stream_url, undefined)
+  // Nothing of this space is public, so its name is not said.
+  equal(words().includes('reached'), false)
+  await stamp(p.env, {
+    entities: [{
+      entity: { eid: crypto.randomUUID() },
+      app: {
+        slug: 'site',
+        space: own,
+        store: 'ana/site',
+        access: 'public',
+        version: 1,
+      },
+      home: {},
+      doc: { title: 'Laurel Ridge Church' },
+    }],
+  })
+  equal(await ring(ANA, line), ['answer'])
+  equal(words().includes('you have reached Laurel Ridge Church.'), true)
+})
+
 test('the stream door opens nothing without a ticket sealed here for a call that may still be on', async () => {
   let { p, own, ana } = await fixture()
   let at = (call: string, upgrade = true) =>
