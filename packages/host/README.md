@@ -407,8 +407,9 @@ its recorded placement. It never chooses the graph server's directory.
 `Host.sandboxes.request(id, request?)` records a sandbox intention before
 provisioning; it requires an explicitly configured adapter or default provider.
 Sandbox effects provision that intention. Missing configuration refuses rather
-than creating a local directory. `Host.resolveHome(session)` may prepare a
-configured native fixer's worktree independently of sandbox provisioning.
+than creating a local directory. `Host.resolveHome(session)` may prepare the
+worktree of a native session that holds a task or lands another session's work,
+independently of sandbox provisioning.
 
 A session's `home{workspace, cwd}` is a default target, not a permission grant.
 Changing it, stopping a session or closing a host does not dispose its

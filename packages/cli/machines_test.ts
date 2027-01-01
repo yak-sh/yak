@@ -1,6 +1,6 @@
 // Which sessions the host places in a checkout of their own: a native session
-// holding a task. A fixer (it works in its sandbox), one holding nothing, and
-// one an outside CLI runs are not the host's to place.
+// holding a task, or landing another's work. A fixer (it works in its sandbox),
+// one holding nothing, and one an outside CLI runs are not the host's to place.
 import { equal, test } from '@yaks/testing'
 import { graph } from '@yaks/graph'
 import { ram } from '@yaks/ram'
@@ -11,18 +11,23 @@ import { taskDoc } from '@yaks/task/vocab'
 import { docs as sessionDocs } from '@yaks/session/vocab'
 import { working } from './machines.ts'
 
-// @yaks/heal's mark on a session fixing a bug, declared here so the CLI's
-// tests load no package the CLI does not.
-let fixer = {
+// @yaks/heal's mark on a session fixing a bug and @yaks/harness's on one landing
+// its work, declared here so the CLI's tests load no package the CLI does not.
+let marks = {
   $defs: {
     fixer: {
       component: true,
       type: 'object',
       properties: { bug: { type: 'string' } },
     },
+    lands: {
+      component: true,
+      type: 'object',
+      properties: { from: { type: 'string' } },
+    },
   },
 }
-let vocab = loadVocab([kernelDoc, docDoc, taskDoc, ...sessionDocs, fixer])
+let vocab = loadVocab([kernelDoc, docDoc, taskDoc, ...sessionDocs, marks])
 let g = graph({ storage: ram(vocab), vocab })
 let session = (eid: string, more = {}) => ({
   entity: { eid },
@@ -34,6 +39,7 @@ await g.apply([
   session('started', { native: {} }),
   session('chatting', { native: {} }),
   session('spawned'),
+  session('landing', { native: {}, lands: { from: 'fixing' } }),
   { entity: { eid: 'job' }, task: {}, claim: { session: 'started' } },
   { entity: { eid: 'bug' }, task: {}, claim: { session: 'fixing' } },
   { entity: { eid: 'other' }, task: {}, claim: { session: 'spawned' } },
@@ -47,4 +53,8 @@ let placed = await Promise.all(
 
 test('a native session holding a task gets a checkout; a fixer and others are not placed', () => {
   equal(placed, [false, true, false, false, false])
+})
+
+test('a lander gets a checkout though its task, done before the handoff, left it no claim', async () => {
+  equal(await working(g, 'landing'), true)
 })
