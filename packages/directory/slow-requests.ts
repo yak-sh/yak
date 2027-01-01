@@ -63,6 +63,7 @@ import { standing, tagged } from '@yaks/workerd/waits'
 /** How long a directory request is held before it is a stall worth saying. */
 export let SLOW = 1_000
 let SLOW_TOLD = 5_000
+let FREE_WINDOWS = 5
 
 /** What the directory's store lends the report of a request it held. */
 export type SlowRequestsHost = {
@@ -139,6 +140,17 @@ export let slowRequests = (
       said = now
       saidFence = fence
       let blockers = waits?.longest()
+      // Totals can put a busy stretch and a quiet confirmation side by side,
+      // making them look simultaneous. Absolute times join each long stretch
+      // to the runtime's lag and storage spans without exposing query values.
+      let windows = free.toSorted((a, b) => (b.to - b.from) - (a.to - a.from))
+        .slice(0, FREE_WINDOWS).map(({ from, to }) => ({
+          from,
+          to,
+          ms: to - from,
+          rows: host.lately.rows(from, to),
+          confirming: host.syncedIn(from, to),
+        }))
       defect(
         Error(`The directory held a request ${late + held} ms`),
         {
@@ -159,6 +171,7 @@ export let slowRequests = (
           free_ms: String(over((from, to) => to - from)),
           free_confirming_ms: String(confirming),
           free_rows: String(over(host.lately.rows)),
+          free_windows: windows.length ? JSON.stringify(windows) : undefined,
           waited: tagged(stands().waited.filter((w) => w.ms > 0), 'none'),
           fence_blockers: blockers?.length
             ? JSON.stringify(blockers)

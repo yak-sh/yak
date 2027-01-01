@@ -11,7 +11,12 @@ import { slowRequests } from './slow-requests.ts'
 // stands free for `free` ms, the storage confirming for `sync` of them, while
 // other work of the object reads `rows`.
 let waited = async (
-  { free, sync, rows }: { free: number; sync: number; rows: number },
+  { free, sync, rows, next = 0 }: {
+    free: number
+    sync: number
+    rows: number
+    next?: number
+  },
 ) => {
   let time = clock(), lately = held(), reports: Bundle[] = []
   let confirm = resolvers<void>()
@@ -51,11 +56,20 @@ let waited = async (
       ahead.end()
       let durable = confirms.durable()
       let read = lately.begin('GET /query', time.now())
-      lately.read(read, rows, time.now())
+      if (!next) lately.read(read, rows, time.now())
       await time.advance(sync)
       confirm.resolve()
       await durable
       await time.advance(free - sync)
+      if (next) {
+        let second = fenceActivity('POST /apply', 'apply app', time.now)
+        second.step('write', 2)
+        turn.behind(second)
+        await time.advance(100)
+        second.end()
+        lately.read(read, rows, time.now())
+        await time.advance(next)
+      }
       lately.end(read, time.now())
       turn.end()
       answered?.()
@@ -66,9 +80,22 @@ let waited = async (
   return reports.flatMap((row) => {
     let error = row.error as Comp | undefined
     if (error?.fault != 'directory stall') return []
-    let { held_ms, sync_ms, free_ms, free_confirming_ms, free_rows } = error
-      .tags as Record<string, string>
-    return [{ held_ms, sync_ms, free_ms, free_confirming_ms, free_rows }]
+    let {
+      held_ms,
+      sync_ms,
+      free_ms,
+      free_confirming_ms,
+      free_rows,
+      free_windows,
+    } = error.tags as Record<string, string>
+    return [{
+      held_ms,
+      sync_ms,
+      free_ms,
+      free_confirming_ms,
+      free_rows,
+      windows: free_windows && JSON.parse(free_windows),
+    }]
   })
 }
 
@@ -84,6 +111,13 @@ test('a free turn is the stall where the rows read could fill it', async () => {
       free_ms: '2274',
       free_confirming_ms: '2258',
       free_rows: '40000',
+      windows: [{
+        from: 100,
+        to: 2374,
+        ms: 2274,
+        rows: 40_000,
+        confirming: 2258,
+      }],
     },
   ])
 })
@@ -96,6 +130,16 @@ test('a free turn is the stall for as long as nothing was confirming', async () 
       free_ms: '2274',
       free_confirming_ms: '200',
       free_rows: '500',
+      windows: [{ from: 100, to: 2374, ms: 2274, rows: 500, confirming: 200 }],
     },
+  ])
+})
+
+// Totals alone would put these rows in the same stretch as the confirmation.
+test('a stall report separates a busy free turn from a quiet confirmation', async () => {
+  let [report] = await waited({ free: 900, sync: 900, rows: 500, next: 1400 })
+  equal(report.windows, [
+    { from: 1100, to: 2500, ms: 1400, rows: 500, confirming: 0 },
+    { from: 100, to: 1000, ms: 900, rows: 0, confirming: 900 },
   ])
 })
