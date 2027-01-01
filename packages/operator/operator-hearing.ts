@@ -43,6 +43,7 @@ import { toMention } from './operator-room-tools.ts'
 import { cue } from '@yaks/session/turn'
 import { named } from './operator-room-reads.ts'
 import { line } from '@yaks/query'
+import { arrivedBy } from './operator-role.ts'
 import type { Give } from './operator-given.ts'
 
 type Store = OperatorStore
@@ -200,14 +201,15 @@ export let hear = async (
   try {
     let [about] = request.about ? await g.get([request.about]) : []
     let framed = async () => {
-      let [who, away] = await Promise.all([
+      let [who, away, door] = await Promise.all([
         speakerOf(host, space, request).then((who) =>
           reached('intake_speaker', who)
         ),
         awayFrom(host, space, request),
+        arrivedBy(g, space.eid, request, id),
       ])
       let text = by[channel]
-        ? fromWhom(who, away + by[channel](request, id, about))
+        ? fromWhom(who, away + door + by[channel](request, id, about))
         : await chatFraming(host, g, request, item, who)
       // Someone who does not write in the space is answered knowing what they
       // were sent already.

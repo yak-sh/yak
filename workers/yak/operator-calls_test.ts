@@ -767,6 +767,8 @@ test("a recorded call is the caller's conversation: their words theirs, its voic
       ? [`${i.kind}: ${i.text.replace(/\[Sent [^\]]*\]\s*/, '')}`]
       : []
   )
+  // Each turn was told which of the space's numbers was called.
+  equal(JSON.stringify(asked).includes('They called (866) 314-1594.'), true)
   equal(read.slice(0, 6), [
     'user: From the system:\nThey called you, and your voice on the call answered.',
     "user: From your voice on the call:\nHi, it's Elihu.",

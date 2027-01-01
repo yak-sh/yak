@@ -362,6 +362,13 @@ export let setUp = (
   }`
 }
 
+/** How a space's Operator gives a number or address a role of its own
+ * (./operator-role.ts): a Read, opened on the turns that ask about it. */
+export let doorsUp = (space: Space): string => {
+  let eid = short(personaFor(space.eid))
+  return `A number or address of this space can have a role of its own: how you answer strangers, and members who come that way. It is an ordinary doc your persona reads, in your own graph, titled for its door, such as “Your role on calls to (866) 812-0002”, “Your role on texts to (866) 812-0002” or “Your role on mail to hello@example.com”. Write one when the person asks, with graph_apply, self true: {"bundles":[{"entity":{"eid":"$role"},"doc":{"title":"<title>","body":"<the role>"}}],"links":[{"from":"${eid}","relation":"reads","to":"$role"}]}. Change one by writing its doc{body} by the id your Reads give it. For calls, give the role a line “Greeting: <words>”: those words are said, as written, when the call is answered; without that line you greet as usual. You stay the same Operator there, with the same memories of each person and the same tone, and a role opens nothing their permissions do not.`
+}
+
 /**
  * The space's own persona, worn on the base: what a store whose entities `g`
  * reads still needs written to make it what `space` and its settings say.
@@ -404,6 +411,12 @@ export let spaced = async (
       title:
         'Your name and voice: open when asked what voices, paces or models you can use, or to change your name or how you sound',
       body: setUp(space, choices),
+      reads: true,
+    }, {
+      key: 'doors',
+      title:
+        'Your role on a number or address: open when asked how to answer the calls, texts or mail that come to one',
+      body: doorsUp(space),
       reads: true,
     }], (k) => derivedEid(`operator-persona|${k}|${space.eid}`)),
   ]

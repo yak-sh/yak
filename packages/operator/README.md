@@ -189,6 +189,10 @@ Each name below is an export of `@yaks/operator`.
   instructions and tools), `operator-carried` (calls on a speech provider's own
   line), `operator-voice-rooms` (`voice_join` and `voice_notes`), and
   `operator-calls-host` (what a host lends them).
+- `operator-role`: the role a number or address has, an ordinary doc the space's
+  persona reads, titled for its door, such as “Your role on calls to (866)
+  812-0002”. A turn is told the door it came through, and a call to the number
+  says the role's `Greeting:` line.
 - `operator-voices`: the tools that list, speak in, design and clone ElevenLabs
   voices, over the speech account and files a host lends (`VoicesHost`).
 - Operator tools and turns: `operator-api-page`, `operator-door`,

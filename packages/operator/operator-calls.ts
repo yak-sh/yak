@@ -82,6 +82,7 @@ import { headed } from '@yaks/workerd/upgrade'
 import { ownerOf } from './operator-access.ts'
 import {
   ACKS,
+  ANOTHER,
   APART,
   ASK,
   backed,
@@ -101,6 +102,7 @@ import type { CallsHost } from './operator-calls-host.ts'
 import { NOTES } from './operator-framings.ts'
 import { looks, recentText } from './operator-glance.ts'
 import { requestId } from './operator-letters.ts'
+import { doorOf, roleOf } from './operator-role.ts'
 import { bases, settled } from './operator-persona.ts'
 import { type Holds, holdsIn } from './operator-phoned.ts'
 import { receive } from './operator-receive.ts'
@@ -252,11 +254,25 @@ export let calling = async (
 ): Promise<OnCall> => {
   let { setup } = o
   let proven = vouched(ticket)
+  // A call to a number serves the role that number has; a call goes on without
+  // a role it cannot read.
+  let door = ticket.browser || ticket.room
+    ? undefined
+    : doorOf({ channel: 'voice', reply_to: ticket.to })
   // A voice room's people are told apart as they speak, and a browser's call
   // is opened to those who may talk with the Operator.
-  let holds: Holds = ticket.room || ticket.browser
-    ? 'seat'
-    : await holdsIn(host.directory(), space, ticket.person)
+  let [holds, role] = await Promise.all([
+    ticket.room || ticket.browser
+      ? 'seat' as Holds
+      : holdsIn(host.directory(), space, ticket.person),
+    door &&
+    roleOf(operator.store.g, space.eid, door)
+      .then((found) => found?.body)
+      .catch((e) => {
+        defect(e, { ...CALL, request: 'call role' })
+        return undefined
+      }),
+  ])
   let guest = holds == 'nothing'
   // Whose things the call may tell of, and whether its answers are said on it.
   let known = proven && !guest
@@ -266,6 +282,7 @@ export let calling = async (
     space.operator ?? 'your Operator',
     Date.now(),
     dropped(ticket.call),
+    role,
   )
   let turn = 0
   let key = keyOf(space.eid, ticket.person)
@@ -516,7 +533,14 @@ export let calling = async (
   words = callWords([space.operator ?? '', ...await naming])
   let how: How = {
     instructions: [
-      instructed(name, setup.duplex, roomTitle, !!ticket.browser, sees),
+      instructed(
+        name,
+        setup.duplex,
+        roomTitle,
+        !!ticket.browser,
+        sees,
+        role,
+      ),
       spokenIn(ticket.languages?.[0]),
       FIXED,
       ...told,
@@ -539,7 +563,9 @@ export let calling = async (
           model: setup.backend,
           instructions: `${
             backed(name, new Date(), await glance.zone())
-          } For web research, use the ask tool.\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
+          } For web research, use the ask tool.${
+            door ? `\n\n${ANOTHER}` : ''
+          }\n\n${FIXED}\n\n${safetyStance} Call odd_report with route safety to report it.`,
           webSearch: false,
           tools: [
             ...tools,

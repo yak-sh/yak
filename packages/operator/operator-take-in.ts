@@ -14,6 +14,7 @@ import {
   unverifiedOf,
 } from './operator-trust.ts'
 import { askedOf, PROPOSAL_REVIEW, TEXTED } from './operator-arrival.ts'
+import { arrivedBy } from './operator-role.ts'
 import {
   chatPlatformOf,
   fromWhom,
@@ -250,7 +251,7 @@ export let takingIn = (
         return files
       }
       let framed = async (request: Request) => {
-        let [marked, [subject], away, guest] = await Promise.all([
+        let [marked, [subject], away, guest, door] = await Promise.all([
           request.group?.length ? heeded(host, g, request) : request,
           request.about ? g.get([request.about]) : [],
           awayFrom(host, space, request),
@@ -258,6 +259,7 @@ export let takingIn = (
           // whatever the carriers say of their number (operator-calls.ts).
           request.channel == 'voice' && !role && !chat &&
           holdsIn(dir, space, person).then((held) => held == 'nothing'),
+          arrivedBy(g, space.eid, request, row.entity.eid),
         ])
         let speaker = await speakerOf(
           host,
@@ -272,13 +274,10 @@ export let takingIn = (
             : undefined,
         )
         intake.push(`at_intake_speaker;dur=${Date.now() - began}`)
-        return { marked, subject, speaker, away, guest: !!guest }
+        return { marked, subject, speaker, away, guest: !!guest, door }
       }
-      let [files, { marked, subject, speaker, away, guest }] = await Promise
-        .all([
-          attachments(request),
-          framed(request),
-        ])
+      let [files, { marked, subject, speaker, away, guest, door }] =
+        await Promise.all([attachments(request), framed(request)])
       request = marked
       let framing = (TEXTED.has(request.channel) ||
           LETTERED.has(request.channel)
@@ -293,7 +292,7 @@ export let takingIn = (
         : '') +
         fromWhom(
           speaker,
-          replyContext(row) + away +
+          replyContext(row) + away + door +
             (space?.newcomer && IN_CHAT.has(request.channel) ? UNKEPT : '') +
             (by[request.channel]?.(request, row.entity.eid, subject, guest) ??
               ''),

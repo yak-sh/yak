@@ -47,6 +47,7 @@
     "./operator-remote": "./operator-remote.ts",
     "./operator-worker-door": "./operator-worker-door.ts",
     "./operator-call-doors": "./operator-call-doors.ts",
+    "./operator-role": "./operator-role.ts",
     "./operator-call-words": "./operator-call-words.ts",
     "./operator-calls": "./operator-calls.ts",
     "./operator-calls-host": "./operator-calls-host.ts",
