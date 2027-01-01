@@ -123,6 +123,8 @@ test('a call the platform does not make, or another binding, is never sent', asy
       ['TELNYX_API_KEY', 'POST', `${TELNYX}/porting_orders/1/comments`],
       ['TELNYX_API_KEY', 'POST', `${TELNYX}/porting_orders/1/actions/confirm`],
       ['TELNYX_API_KEY', 'POST', `${TELNYX}/number_orders`],
+      ['TELNYX_API_KEY', 'PATCH', `${TELNYX}/phone_numbers/1/voice`],
+      ['TELNYX_API_KEY', 'DELETE', `${TELNYX}/phone_numbers/1`],
     ]
   ) {
     await assertRejects(

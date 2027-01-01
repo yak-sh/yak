@@ -733,7 +733,8 @@ yak command platform_connection_request --binding APP_STORE_CONNECT \
   --url 'https://api.appstoreconnect.apple.com/v1/apps' --as admin
 ```
 
-`TELNYX_API_KEY` takes only reads of port requests and the check of whether a
+`TELNYX_API_KEY` takes only reads, of port requests, numbers' settings, Call
+Control applications and outbound voice profiles, and the check of whether a
 number can move. A person files a port themselves, in Telnyx's portal.
 
 Order photos use the same `OPENAI_API_KEY` and `OPENAI_MODELS_KEY` as customer

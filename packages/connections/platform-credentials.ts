@@ -194,8 +194,9 @@ export let importCredential = (
 // The calls the platform admin may send through each binding, and no others:
 // what registers an app's identifier, makes its signing files, registers a
 // phone a build may be installed on, and sends a build to TestFlight and its
-// testers; and what reads a number's port request and looks up whether a
-// number can move, never what files, confirms, edits or buys one.
+// testers; and what reads a number's settings, where its calls go and its port
+// request, and looks up whether a number can move, never what files, confirms,
+// edits or buys one.
 let APPLE = 'https://api.appstoreconnect.apple.com/v1'
 let TELNYX = 'https://api.telnyx.com/v2'
 let requests: Record<string, string[]> = {
@@ -230,6 +231,12 @@ let requests: Record<string, string[]> = {
     'GET /porting_orders/{id}/requirements',
     'GET /porting_orders/{id}/comments',
     'POST /portability_checks',
+    'GET /phone_numbers',
+    'GET /phone_numbers/{id}',
+    'GET /phone_numbers/{id}/voice',
+    'GET /phone_numbers/{id}/messaging',
+    'GET /call_control_applications',
+    'GET /outbound_voice_profiles',
   ].map((call) => call.replace(' ', ` ${TELNYX}`)),
 }
 
