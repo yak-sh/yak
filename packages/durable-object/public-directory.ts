@@ -92,7 +92,7 @@ export class PublicDirectoryStore extends Durable {
   revision(): Promise<number> {
     return this.#at('revision', (c) => c.revision)
   }
-  finish(revision: number): Promise<boolean> {
+  finish(revision: number): Promise<boolean | null> {
     return this.#at('finish', (c) => c.finish(revision))
   }
   settle(revision: number, committed: number): Promise<boolean> {

@@ -21,7 +21,9 @@ export type ServingCopyDoor = {
   begin(committed?: number, standing?: Standing): Promise<number>
   /** The newest fence raised, committed or not. */
   revision?(): Promise<number>
-  finish(revision: number): Promise<boolean>
+  /** Lower the fence of a committed revision. Null: a newer fence stands, and
+   * the copy cannot answer from before this revision. */
+  finish(revision: number): Promise<boolean | null>
   /** A failed mutation ends its fence at the directory's committed revision. */
   settle?(revision: number, committed: number): Promise<boolean>
   put(revision: number, key: string, body: string): Promise<boolean>

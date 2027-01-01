@@ -332,9 +332,14 @@ export let directoryFences = (
             background(
               apart(async () => {
                 try {
-                  if (await lower(copy, revision, readCommitted, wait, mend)) {
-                    down(revision, clock)
-                  }
+                  await lower(
+                    copy,
+                    revision,
+                    readCommitted,
+                    wait,
+                    mend,
+                    () => down(revision, clock),
+                  )
                 } finally {
                   let attempt = unlowered.get(revision)
                   attempt?.resolve()
@@ -389,18 +394,21 @@ export let directoryFences = (
     committed: () => number,
     wait: ReturnType<typeof jittered>,
     mend: FenceTurns['mend'],
+    down: () => void,
   ) => {
     try {
-      // A copy at another revision is held by a newer write, or restarted.
-      if (await retried(() => copy.finish(revision), true, moving, wait)) {
-        return true
-      }
+      let done = await retried(() => copy.finish(revision), true, moving, wait)
+      // A copy past this revision (null) is held by a newer write, or
+      // restarted. It cannot answer from before the revision, which confirms
+      // it now: the newer write's own begin can be seconds from answering
+      // (bug d325d47d, 2027-01-01 15:29). Its fence may still be orphaned.
+      if (done !== false) down()
+      if (done) return
     } catch (e) {
       if (!moving(e)) defect(e, { request: 'serving fence finish' })
     }
 
     await mend(copy, committed)
-    return false
   }
 
   return fenceTurns

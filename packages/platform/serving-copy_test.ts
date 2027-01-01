@@ -124,13 +124,13 @@ test('serving copy: overlapping begins only finish the newest revision', () => {
   let f = fixture()
   let first = f.copy.begin(), second = f.copy.begin()
   equal([first, second], [1, 2])
-  equal(f.copy.finish(first), false)
+  equal(f.copy.finish(first), null)
   equal(f.copy.finish(second + 1), false)
   equal(f.copy.put(second, 'app', 'blocked'), false)
   unavailable(f.copy, 'app')
   equal(f.copy.finish(second), true)
   f.copy.put(second, 'app', 'newest')
-  equal(f.copy.finish(first), false)
+  equal(f.copy.finish(first), null)
   equal(f.copy.put(first, 'app', 'older'), false)
   equal(f.copy.get('app'), 'newest')
 })
@@ -152,8 +152,9 @@ test('serving copy: a restart stands fenced above every fence it granted', () =>
       restarted.put(first, 'app', 'old'),
       restarted.publish(first, 'app', 'old'),
     ],
-    [false, false, false, false, false],
+    [false, null, null, false, false],
   )
+  unavailable(restarted, 'app')
   // The directory, holding no fence, settles it at what it has committed.
   let mended = f.restart()
   ok(mended.settle(mended.revision, first))

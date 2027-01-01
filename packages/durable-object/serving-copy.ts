@@ -178,9 +178,20 @@ export class ServingCopy {
     }
   }
 
-  /** Only the latest mutation may unblock; bodies are filled separately. */
-  finish(revision: number): boolean {
-    if (revision !== this.#revision || this.#retired) return false
+  /**
+   * The directory committed this revision. Only the latest mutation may
+   * unblock; bodies are filled separately. Null where the copy is past the
+   * revision already, under a newer fence: that fence stays up, and the
+   * answers set aside from before this revision answer nobody again.
+   */
+  finish(revision: number): boolean | null {
+    if (this.#retired || revision > this.#revision) return false
+    if (revision < this.#revision) {
+      if (this.#standing && this.#standing.revision < revision) {
+        this.#standing = null
+      }
+      return null
+    }
     this.#blocked = false
     this.#standing = null
     return true
@@ -202,7 +213,8 @@ export class ServingCopy {
       this.#clear()
       this.#cover(committed)
       this.#revision = committed
-      return this.finish(committed)
+      this.finish(committed)
+      return true
     }
     // An open copy at another revision than the directory's committed one
     // serves nothing a read can confirm: it moves to the committed revision.
@@ -212,7 +224,10 @@ export class ServingCopy {
       this.#revision = committed
       return true
     }
-    if (committed === revision) return this.finish(revision)
+    if (committed === revision) {
+      this.finish(revision)
+      return true
+    }
     // Rolled back to the revision its answers stood aside at: they stand.
     let standing = this.#standing
     this.#standing = null

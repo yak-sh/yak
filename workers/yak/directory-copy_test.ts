@@ -1,5 +1,5 @@
 import { clock, test } from '@yaks/testing'
-import { assertEquals, assertRejects } from '@std/assert'
+import { assertEquals, assertRejects, assertThrows } from '@std/assert'
 import {
   COPY,
   EPOCH,
@@ -636,6 +636,69 @@ test('a read waits past LOWERED on a fence the directory is raising, which confi
   begun.resolve()
   await asked
   assertEquals([during, answer, await writing], [undefined, true, 'written'])
+})
+
+test('a finish a newer fence overtook confirms its revision while that fence is still being raised', async () => {
+  let time = clock(), turns = fenceTurns(), { state, copy } = fixture()
+  state.put(0, 'page', 'before')
+  let at = 0, begins = 0
+  let stalled = Promise.withResolvers<void>()
+  let finishing = Promise.withResolvers<void>()
+  let door: ServingCopyDoor = {
+    ...copy,
+    // The second fence stands at the copy, and its answer is on the way.
+    begin: async (committed) => {
+      let revision = state.begin(committed)
+      if (++begins == 2) await stalled.promise
+      return revision
+    },
+    finish: (revision) => finishing.promise.then(() => state.finish(revision)),
+  }
+  let write = (revision: number) => at = revision
+  let first = await turns.fenced(
+    door,
+    (revision) => {
+      write(revision)
+      turns.released(revision)
+    },
+    () => at,
+    time,
+  ).then(() => at)
+  let second = turns.fenced(door, write, () => at, time)
+  await flush()
+  let answer: boolean | undefined
+  let asked = Promise.resolve(
+    turns.confirmed(first, () => Promise.resolve(), time),
+  ).then((seen) => answer = seen)
+  await flush()
+  let before = answer
+  finishing.resolve()
+  await flush()
+  await time.advance(5)
+  await flush()
+  assertEquals([begins, before, answer], [2, undefined, true])
+  stalled.resolve()
+  await Promise.all([asked, second])
+})
+
+test('a copy told of a commit under a newer fence drops the answers from before it', async () => {
+  let time = clock()
+  let copy = new ServingCopy({
+    persistence: { read: () => undefined, write: () => {} },
+    clock: time,
+  })
+  copy.put(0, 'page', 'before')
+  let first = copy.begin(), second = copy.begin(0)
+  await time.advance(PAUSED)
+  let stood = copy.read('page').body
+  let told = copy.finish(first)
+  assertThrows(() => copy.read('page'))
+  assertEquals([stood, told, copy.revision, copy.finish(second)], [
+    'before',
+    null,
+    second,
+    true,
+  ])
 })
 
 test('a read gives up at RAISING on a fence that never stands', async () => {
