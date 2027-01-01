@@ -49,7 +49,17 @@ export type Asked = Roster & {
   init?: boolean
   agent?: string
   how?: string
+  /** who is calling, as the person knows them */
+  talk?: Talking
 }
+
+/** One conversation of an agent: the assistant's name, and an opaque
+ * reference to the conversation. */
+export type Talking = { agent: string; conversation: string }
+
+/** What holding a line found: how many of the agent's conversations called
+ * lately and are each owed it, and the names of the agents that did. */
+export type Queued = { live: number; names: string[] }
 
 /** The line one result would carry, and the notices and replies in it, which
  * the result that carried them hands back ({@link Log.said}). */
@@ -64,8 +74,19 @@ export type Heard = {
 /** What a result carried. */
 export type Said = Asked & { notices?: string[]; replies?: string[] }
 
-/** A line held for one agent's next tool result. */
-export type Reply = { agent: string; id: string; line: string }
+/** A line held for one agent's next tool result. A `live` one names the agent
+ * as the person knows it ({@link Talking}) and is owed to each conversation of
+ * it that called lately (`to`), each paying for itself; until one of them has
+ * it (`got`), another conversation of the agent may take it too. With none
+ * live, the next conversation to call takes it. */
+export type Reply = {
+  agent: string
+  id: string
+  line: string
+  live?: boolean
+  to?: string[]
+  got?: boolean
+}
 
 /** The kept notifications, and the idempotency keys they were sent under. */
 export type Kept = {
@@ -80,6 +101,11 @@ let DEEP = 8
 let RECEIPTS = 128
 let SESSIONS = 64
 let OWED = 20
+// How lately a conversation called to be live, and how often a call is noted.
+let LIVE = 24 * 60 * 60 * 1000
+let NOTED = 60 * 60 * 1000
+
+let sameName = (a: string, b?: string) => a.toLowerCase() == b?.toLowerCase()
 
 // How long a stream may sit quiet before a comment keeps it from being
 // dropped as idle.
@@ -160,19 +186,47 @@ export let stale = (
  * ```
  */
 export let owing = (held: Reply[], r: Reply): Reply[] => {
-  let mine = owed(held, r.agent)
+  let mine = held.filter((h) => h.agent == r.agent)
   if (mine.some((h) => h.id == r.id)) return held
   let dropped = new Set(mine.slice(0, Math.max(0, mine.length + 1 - OWED)))
   return [...held.filter((h) => !dropped.has(h)), r]
 }
 
-/** What `agent` is owed. */
-export let owed = (held: Reply[], agent: string): Reply[] =>
-  held.filter((h) => h.agent == agent)
+/**
+ * What a call is owed: its agent's lines, and the live ones for its
+ * conversation.
+ *
+ * ```ts
+ * import { equal } from '@yaks/testing'
+ * import { owed, paid } from '@yaks/mcp/stream'
+ *
+ * let r = { agent: 'Claude', id: 'm1', line: 'blue', live: true, to: ['a', 'b'] }
+ * let a = { agent: 'Claude', conversation: 'a' }
+ * let left = paid([r], '', ['m1'], a)
+ * equal(owed(left, '', a), [])
+ * equal(owed(left, '', { ...a, conversation: 'b' }).length, 1)
+ * ```
+ */
+export let owed = (held: Reply[], agent: string, talk?: Talking): Reply[] =>
+  held.filter((h) =>
+    h.live
+      ? !!talk && sameName(h.agent, talk.agent) &&
+        (!h.got || !!h.to?.includes(talk.conversation))
+      : h.agent == agent
+  )
 
-/** The replies held, less those a result to `agent` carried. */
-export let paid = (held: Reply[], agent: string, ids: string[]): Reply[] =>
-  held.filter((h) => h.agent != agent || !ids.includes(h.id))
+/** The replies held, less what a result carried to this call. */
+export let paid = (
+  held: Reply[],
+  agent: string,
+  ids: string[],
+  talk?: Talking,
+): Reply[] =>
+  held.flatMap((h) => {
+    if (!ids.includes(h.id) || !owed([h], agent, talk).length) return [h]
+    let to = h.to?.filter((c) => c != talk?.conversation)
+    return to?.length ? [{ ...h, to, got: true }] : []
+  })
 
 // A map with `key` as its newest entry, holding the newest SESSIONS.
 let newest = <T>(all: Record<string, T>, key: string, value: T) => {
@@ -224,11 +278,11 @@ export type Log = {
   /** A result carried it: forget what it said. */
   said(said: Said): Promise<void>
   /** Hold a line for one agent's next result. */
-  owe(reply: Reply): Promise<void>
+  owe(reply: Reply): Promise<Queued>
   /** What one agent is owed. */
   owed(agent: string): Promise<Reply[]>
   /** Forget what one agent has received. */
-  pay(agent: string, ids: string[]): Promise<void>
+  pay(agent: string, ids: string[], talk?: Talking): Promise<void>
   /** Answer {@link remote}'s requests, or nothing for a path not the log's. */
   serve(req: Request): Promise<Response | undefined>
   /** End every open stream. */
@@ -250,6 +304,16 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
     await keys.get<Record<string, Listed>>('listed') ?? {}
   let pending = async () => await keys.get<string[]>('pending') ?? []
   let replies = async () => await keys.get<Reply[]>('replies') ?? []
+  let talks = async () =>
+    await keys.get<Record<string, { agent: string; at: number }>>('talks') ?? {}
+  let note = ({ agent, conversation }: Talking) =>
+    lock('talks', async () => {
+      let all = await talks()
+      let was = all[conversation]
+      let at = clock.now()
+      if (was?.agent == agent && at - was.at < NOTED) return
+      await keys.put('talks', newest(all, conversation, { agent, at }))
+    })
 
   let warm = () => {
     cool ??= clock.after(BEAT, () => {
@@ -388,8 +452,9 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
         for (let each of followers) if (each.who == who) each.hear(TOOLS)
       }
       if (init) return {}
+      if (asked.talk) await note(asked.talk)
       let notices = await pending()
-      let mine = owed(await replies(), asked.agent ?? '')
+      let mine = owed(await replies(), asked.agent ?? '', asked.talk)
       // A reply may name a tool shipped since the client listed them.
       let said = [
         ...notices,
@@ -413,7 +478,9 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
       return () => void followers.delete(mine)
     },
 
-    said: async ({ session, version, names, agent, notices, replies }) => {
+    said: async (
+      { session, version, names, agent, notices, replies, talk },
+    ) => {
       if (notices?.length) {
         await lock('pending', async () =>
           await keys.put(
@@ -421,7 +488,7 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
             (await pending()).filter((n) => !notices.includes(n)),
           ))
       }
-      if (replies?.length) await self.pay(agent ?? '', replies)
+      if (replies?.length) await self.pay(agent ?? '', replies, talk)
       await lock('listed', async () => {
         let all = await listed()
         let who = holder({ session, agent })
@@ -431,17 +498,31 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
     },
 
     owe: async (reply) => {
-      await lock(
-        'replies',
-        async () => await keys.put('replies', owing(await replies(), reply)),
-      )
-    },
-    owed: async (agent) => owed(await replies(), agent),
-    pay: async (agent, ids) => {
+      let lately = Object.entries(await talks())
+        .filter(([, t]) => clock.now() - t.at < LIVE)
+      let to = reply.live
+        ? lately.filter(([, t]) => sameName(t.agent, reply.agent))
+          .map(([conversation]) => conversation)
+        : []
       await lock(
         'replies',
         async () =>
-          await keys.put('replies', paid(await replies(), agent, ids)),
+          await keys.put(
+            'replies',
+            owing(await replies(), to.length ? { ...reply, to } : reply),
+          ),
+      )
+      return {
+        live: to.length,
+        names: [...new Set(lately.map(([, t]) => t.agent))],
+      }
+    },
+    owed: async (agent) => owed(await replies(), agent),
+    pay: async (agent, ids, talk) => {
+      await lock(
+        'replies',
+        async () =>
+          await keys.put('replies', paid(await replies(), agent, ids, talk)),
       )
     },
 
@@ -463,8 +544,7 @@ export let log = ({ keys, mark, clock = system }: LogOptions): Log => {
           await self.said(await req.json() as Said)
           return done()
         case '/owe':
-          await self.owe(await req.json() as Reply)
-          return done()
+          return Response.json(await self.owe(await req.json() as Reply))
         case '/knocks': {
           let { agent, ids } = await req.json() as {
             agent: string
@@ -539,7 +619,7 @@ export type Remote = {
   /** {@link Log.said}. */
   said(said: Said): Promise<void>
   /** {@link Log.owe}. It throws when the log did not take it. */
-  owe(reply: Reply): Promise<void>
+  owe(reply: Reply): Promise<Queued>
   /** What `agent` is owed, as `{knocks}`, or with ids, those received. */
   knocks(agent: string, ids?: string[]): Promise<Response>
 }
@@ -583,7 +663,14 @@ export let remote = (send: Send): Remote => {
         : landed(post('tell', news, { key, replayable: true }), 'notification'),
     roster: async (asked) => await (await post('roster', asked)).json(),
     said: (said) => landed(post('said', said)),
-    owe: (reply) => landed(post('owe', reply), 'reply'),
+    owe: async (reply) => {
+      let r = await post('owe', reply)
+      if (r.ok && r.status != 204) return await r.json()
+      await r.body?.cancel()
+      // A log on the release before this one holds it and says nothing.
+      if (r.ok) return { live: 0, names: [] }
+      throw new Error(`the log did not take the reply (${r.status})`)
+    },
     knocks: (agent, ids) =>
       post('knocks', { agent, ids }, { replayable: true }),
   }

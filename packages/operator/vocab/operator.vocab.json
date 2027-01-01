@@ -1041,6 +1041,30 @@
         }
       }
     },
+    "agent_words": {
+      "$id": "urn:uuid:3905675f-4d97-455e-98db-92e45774fbea",
+      "component": true,
+      "type": "object",
+      "description": "A person's words their Operator passed on to an agent they connected (agent_tell); the words are its content. Theirs alone. An agent that connects over MCP gets them with its next call; a subscription that matches the row delivers it to a linked machine.",
+      "properties": {
+        "person": {
+          "$id": "urn:uuid:7632f9aa-2b0c-4704-9766-59fe498bd0d2",
+          "type": "string",
+          "ref": "person",
+          "death": "keep"
+        },
+        "agent": {
+          "$id": "urn:uuid:10bb7543-aa75-4bae-9880-a835aff79f69",
+          "type": "string",
+          "description": "The assistant, by the name its conversations carry"
+        },
+        "app": {
+          "$id": "urn:uuid:6448da1d-1950-4d05-9e9e-8d4b6b462389",
+          "type": "string",
+          "description": "The app the words are about, by slug"
+        }
+      }
+    },
     "relayed": {
       "$id": "urn:uuid:6cd4388b-ac23-41ac-8c93-4351bbbf66c1",
       "component": true,

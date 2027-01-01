@@ -176,6 +176,9 @@ export class Wire extends Durable {
     if (path == '/activity/erase') {
       await this.#out?.erase()
       await this.activity.erase()
+      // Lines held for their agents are their words too.
+      await this.keys.put('replies', [])
+      await this.keys.put('talks', {})
       return new Response(null, { status: 204 })
     }
     if (path == ACTIVITY_WS && req.headers.get('upgrade') == 'websocket') {

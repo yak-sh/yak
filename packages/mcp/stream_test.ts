@@ -269,3 +269,40 @@ test('a stream broken under a client ends cleanly, and says why', async () => {
   let read = await new Response(resumable(body, (e) => told.push(e))).text()
   equal([read, told], ['id: 1\n\n', [why]])
 })
+
+test('each live conversation of an agent gets a passed-on line once', async () => {
+  let { far, own, time } = started()
+  let call = (conversation: string, agent = 'Claude') => ({
+    session: '',
+    version: 'v',
+    names: [],
+    agent: 'claude-ai',
+    talk: { agent, conversation },
+  })
+  let take = async (conversation: string, agent?: string) => {
+    let asked = call(conversation, agent)
+    let { line, replies } = await far.roster(asked)
+    await far.said({ ...asked, replies })
+    return line
+  }
+  await take('a')
+  await take('b')
+  await take('c', 'ChatGPT')
+  let tell = (id: string) =>
+    far.owe({ agent: 'claude', id, line: id, live: true })
+
+  equal(await tell('blue'), { live: 2, names: ['Claude', 'ChatGPT'] })
+  equal(await take('a'), 'blue')
+  equal(await take('a'), undefined)
+  // Somebody has it, so a conversation begun since is not owed it.
+  equal(await take('new'), undefined)
+  equal(await take('b'), 'blue')
+  equal(await take('b'), undefined)
+  equal(await own.owed('claude'), [])
+
+  await time.advance(25 * 60 * 60 * 1000)
+  equal((await tell('green')).live, 0)
+  equal(await take('c', 'ChatGPT'), undefined)
+  equal(await take('next'), 'green')
+  equal(await take('a'), undefined)
+})

@@ -538,6 +538,12 @@ export let connectorDoor = <E extends ConnectorEnv>(
               ...listed,
               how: callNow(names),
               agent: ctx.knockRecipient ?? ctx.who?.agent ?? '',
+              ...ctx.talk && {
+                talk: {
+                  agent: ctx.talk.agent,
+                  conversation: ctx.talk.conversation,
+                },
+              },
               ...observation ? { activity: observation.start(invocation) } : {},
             },
             c,

@@ -297,6 +297,11 @@ Report an error on this page to <hello@yaks.app>.
 
 ## Connected agent conversations
 
+Ask your Operator to tell an agent something, and `agent_tell` keeps the words
+as a private row and passes them on. Each of that agent's conversations that
+called in the last day gets them with its next call; with none, the next one to
+call does. Words about an app are also kept as your memory about that app.
+
 The Operator keeps a private transcript of the words passed to and from a
 connected agent. Each outside conversation has its own transcript, even if
 several conversations use the same agent. The transcript includes platform news

@@ -1,7 +1,13 @@
 // A person's Wire as its callers reach it: the durable MCP stream and connected
 // activity (./wire), addressed only after the request's identity has been
 // verified.
-import { type Heard, remote, type Reply, type Said } from '@yaks/mcp/stream'
+import {
+  type Heard,
+  type Queued,
+  remote,
+  type Reply,
+  type Said,
+} from '@yaks/mcp/stream'
 import type { Target } from '@yaks/feedback/session'
 import type { Namespace } from '@yaks/durable-object/door'
 import { type Clock, pause } from '@yaks/fp'
@@ -89,8 +95,11 @@ export let said = (env: WireEnv, person: string, said: Said): Promise<void> =>
 
 /** A reply one of `person`'s agents is owed, for its next tool result. It
  * throws when the log did not take it, so the caller tries again. */
-export let owe = (env: WireEnv, person: string, reply: Reply): Promise<void> =>
-  logOf(env, person).owe(reply)
+export let owe = (
+  env: WireEnv,
+  person: string,
+  reply: Reply,
+): Promise<Queued> => logOf(env, person).owe(reply)
 
 /** Read or acknowledge the queued notices for a caller's authenticated inbox. */
 export let knocksAt = (

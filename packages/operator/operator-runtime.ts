@@ -26,6 +26,7 @@ import {
 import { reviewInstructions } from './operator-proposal.ts'
 import { steering } from './operator-steering.ts'
 import { handoffsTool } from './operator-handoff-door.ts'
+import { agentTell } from './operator-tell.ts'
 import { offers, reaches, sendReach } from './operator-session-send.ts'
 import { spacesTool } from './operator-staff.ts'
 import { updatesList } from './operator-glance.ts'
@@ -208,6 +209,7 @@ import type {
   Surface,
 } from './operator-runtime-host.ts'
 import type { BrowsersLent } from './operator-browser.ts'
+import type { WireEnv } from '@yaks/connector/person-wire'
 import { admin } from '@yaks/identity/admission'
 
 type Store = OperatorStore
@@ -2584,6 +2586,12 @@ export let runtime = <
           : [],
         ...!heard && (channel == 'chat' || channel == 'voice') ? [goTo] : [],
         platformBug(ctx, space, g),
+        // Words for an agent they connected (./operator-tell). Not TELLING: a
+        // turn that has heard outside words passes none on.
+        agentTell(g, ctx.person!, async (reply) => {
+          let { owe } = await import('@yaks/connector/person-wire')
+          return owe(env as unknown as WireEnv, ctx.person!, reply)
+        }),
         ...channel == 'error' ? [] : [
           textSend(env, messaging, space, store),
           textStatus(store.g, ctx.person),

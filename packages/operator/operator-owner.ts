@@ -55,6 +55,7 @@ export const OWNED: [string, string, string?][] = [
   ['operator_handoff', 'person'],
   // A person's conversations with an assistant outside yaks.app (@yaks/connector/person-said).
   ['relayed', 'person'],
+  ['agent_words', 'person'],
   ['wake', 'for'],
   // Retired, kept on a wake until contraction (./vocab.ts).
   ['operator_ask', 'person'],
