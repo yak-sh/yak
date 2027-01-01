@@ -678,7 +678,9 @@ let make = (who: Me, back: (() => void) | null) => {
 let choose = (who: Me, heroes: Hero[]) => {
   // The hero played last is the likeliest pick: their rows load meanwhile.
   let at = (o: Hero) => o.position?.at ?? 0
-  if (heroes.length) net.prepare(heroes.reduce((a, b) => at(b) > at(a) ? b : a).eid)
+  if (heroes.length) {
+    net.prepare(heroes.reduce((a, b) => at(b) > at(a) ? b : a).eid)
+  }
   card.choose(who, heroes, (o) => {
     begin(o.eid, o.position, `Welcome back, ${o.name}.`)
   }, () => make(who, () => choose(who, heroes)))
