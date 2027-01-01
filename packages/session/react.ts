@@ -21,6 +21,7 @@ import {
   pruning,
   replied,
   summarized,
+  unarchived,
 } from './pruning.ts'
 import { line as query } from '@yaks/query'
 import { entryStatus, reach } from './reach.ts'
@@ -702,9 +703,9 @@ export let currentStatus = (
  * what they name (./reach.ts), a model turn's context and the window it sends,
  * or for a step running one call (`Deps.runCall`) what its tool reads of the
  * turn, never a window it does not send; and whether it was ended from outside
- * (`session.ended`). Prose comes with every entry when the host reads entries
- * of its own (`bodies`), and is loaded for the lines a turn sends alone
- * otherwise. A model turn whose model continues from the newest answered ask
+ * (`session.ended`). Prose comes with every entry a request may send when the
+ * host reads entries of its own (`bodies`), and is loaded for the lines a turn
+ * sends alone otherwise. A model turn whose model continues from the newest answered ask
  * reads from that ask on (`anchored` names it), and is read whole (`whole`)
  * where the turn cannot continue from it after all. The step it is handed to
  * empties it ({@link react}). */
@@ -804,14 +805,16 @@ export let reading = async (
     ]}`,
   )
   session = String(row?.['entity.eid'] ?? session)
-  // A turn's prose is loaded once its reading says what the turn sends: only
-  // the lines after its anchor where it has one, every line otherwise.
-  let turn = !deps.runCall && !whole
+  // A model turn's prose is loaded once its reading says what the turn sends:
+  // only the lines after its anchor where it has one, those a request may send
+  // (`sendable`) otherwise.
+  let later = !deps.runCall
+  let turn = later && !whole
   let anchored: Eid | undefined
   let continues = continuing(g, deps)
   let entries = await reach(g, session, {
     ...deps.runCall ? { call: true } : { turn: true },
-    bodies: prose && !turn,
+    bodies: prose && !later,
     ...turn
       ? {
         anchored: async (ask: Bundle) => {
@@ -826,14 +829,23 @@ export let reading = async (
       }
       : {},
   })
-  if (prose && turn && !anchored) await withProse(g, entries)
+  let inheritedElision = Number(row?.[`${FORK}.elided_before`] ?? 0)
+  if (prose && later && !anchored) {
+    await withProse(
+      g,
+      sendable(
+        entries,
+        Math.max(inheritedElision, elidedBefore(entries, session)),
+      ),
+    )
+  }
   return {
     entries,
     session,
     bodies: prose && !anchored,
     ended: row?.['session.ended'] === true,
     forked: row?.[`${FORK}.from`] != null,
-    inheritedElision: Number(row?.[`${FORK}.elided_before`] ?? 0),
+    inheritedElision,
     began,
     ...anchored ? { anchored } : {},
   }
@@ -908,6 +920,7 @@ let listing = async (
 // The prose of each line among `entries` that holds some, read in place.
 let withProse = async (g: Graph, entries: Bundle[]) => {
   let have = entries.filter((b) => b.content)
+  if (!have.length) return
   let loaded = new Map(
     (await g.get(have.map((b) => b.entity.eid), [CONTENT]))
       .map((b) => [b.entity.eid, b]),
@@ -921,6 +934,22 @@ let withProse = async (g: Graph, entries: Bundle[]) => {
     else delete b.content
   }
 }
+
+// The lines whose prose a reading loads: all but the tool results no request
+// sends again, those archived and those answered before the line requests
+// start eliding at (./pruning.ts `elide`). A long conversation keeps megabytes
+// of them, and a Builder stepping several at once ran out of memory (bug
+// 31922199). A refusal is kept: a host counts those repeated by their words.
+// Whoever needs another's words after all loads them then (`unread`).
+let sendable = (entries: Bundle[], before: number): Bundle[] => {
+  let sent = new Set(elide(unarchived(entries), before))
+  return entries.filter((b) => !b.result || b.refusal || sent.has(b))
+}
+
+// The lines among `entries` whose prose is not loaded: each holds a `content`
+// without its body.
+let unread = (entries: Bundle[]): Bundle[] =>
+  entries.filter((b) => b.content && !('body' in comp(b, CONTENT)!))
 
 // Whether the model that answered an ask can continue from it: the one its
 // own `using` and `ask.to` resolve to, as the turn after it resolves them
@@ -1471,6 +1500,7 @@ let prepareCheckpoint = async (
       !b.prompt && !b.task_context && !b.tool_context &&
       (!readable || readable(b))
     )
+    await withProse(g, unread(said))
     let [tasks, inputs] = await Promise.all([
       tasksOf(g, session),
       deps.inputText?.(entries),
@@ -1610,7 +1640,11 @@ export let react = async (
   let heard = () =>
     turn ??= stood
       ? reading(g, session, deps, true).then((r) => r.entries)
-      : Promise.resolve(entries)
+      : (async () => {
+        // A tool may read back what requests leave out (./summarize.ts).
+        if (bodies) await withProse(g, unread(entries))
+        return entries
+      })()
   let evidence: Comp | undefined
   let nothing: Step = { did: 'nothing', status, added: [] }
   // What the request this step sends carries (./parts.ts): the fixed part
@@ -2958,7 +2992,7 @@ export let react = async (
         ['input', 'result'].includes(kindOf(b) ?? '') && !b.notice)
     )
     : recent(reads, sending?.window)
-  if (!bodies) await withProse(g, window)
+  await withProse(g, bodies ? unread(reads) : window)
   if (checkpoint) {
     let tasks = snapshot(held)
     let changed = changes(admitted(entries, checkpoint, session), tasks)
@@ -3055,7 +3089,7 @@ export let react = async (
     let gone = await leaving(g, session, replied(entries, session), deps.drops)
     let out = new Set(gone)
     let going = entries.filter((b) => out.has(b.entity.eid))
-    if (!bodies) await withProse(g, going)
+    await withProse(g, bodies ? unread(going) : going)
     let freed = 0
     project(entries, going, toolEntities, {
       history: true,
@@ -3799,6 +3833,7 @@ export let react = async (
               !b.prompt && !b.task_context && !b.tool_context &&
               (!readable || readable(b))
             )
+          await withProse(g, unread(cut.said))
         }
         // Without a stated ceiling, cut relative to the refused payload,
         // not an optimistic configured window. Never touch the fixed prefix.

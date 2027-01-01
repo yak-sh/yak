@@ -575,6 +575,109 @@ for (let [bodies, summary] of [[false, false], [true, false], [true, true]]) {
   })
 }
 
+// A conversation keeps every tool answer it was given, megabytes of them, and
+// a Builder stepping several at once ran out of memory (bug 31922199).
+for (let left of ['elided', 'archived']) {
+  let world = async (open = false) => {
+    let s = storage(mem(), vocab, { derived: sessionDerived(vocab) })
+    let g = graph({ vocab, storage: s, plugins: [sessions()] })
+    let m = identityEid('model', ['fake'])
+    let gone = left == 'archived' ? { archived: {} } : {}
+    let at = (seq: number, comps: object): Bundle => ({
+      entity: { eid: 'l' + seq },
+      entry: { session: 's', seq },
+      ...comps,
+    })
+    await g.apply([
+      { entity: { eid: m }, model: { name: 'fake' } },
+      { entity: { eid: toolEid('look') }, tool: { name: 'look' } },
+      { entity: { eid: 's' }, session: {} },
+      at(1, { content: { body: 'look' }, using: { model: m } }),
+      at(2, { ask: { to: m, through: 'l1' }, attempt: {} }),
+      at(3, {
+        call: { id: 'c3', to: toolEid('look'), args: {}, source: 'l2' },
+        ...gone,
+      }),
+      at(4, {
+        result: { call: 'l3' },
+        content: { body: 'what it saw' },
+        ...gone,
+      }),
+      at(5, { ask: { to: m, through: 'l4' }, attempt: {} }),
+      at(6, { output: { source: 'l5' }, content: { body: 'seen' } }),
+      at(7, { content: { body: 'and now?' } }),
+      at(8, {
+        ask: {
+          to: m,
+          through: 'l7',
+          ...left == 'elided' ? { elided_before: 5 } : {},
+        },
+        attempt: {},
+      }),
+      ...open
+        ? [at(9, {
+          call: { id: 'c9', to: toolEid('look'), args: {}, source: 'l8' },
+        })]
+        : [
+          at(9, { output: { source: 'l8' }, content: { body: 'the same' } }),
+          at(10, { content: { body: 'go on' } }),
+        ],
+    ], { trusted: true })
+    return g
+  }
+  let host = { contextItems: () => Promise.resolve(new Map()) }
+
+  test(`a turn loads no prose of a tool result it does not send (${left})`, async () => {
+    let g = await world(), loaded: unknown[] = []
+    let read = g.read.bind(g), get = g.get.bind(g)
+    let keep = (rows: Bundle[]) => {
+      loaded.push(...rows.map((b) => (b.content as { body?: string })?.body))
+      return rows
+    }
+    g.read = async (q, o) => keep(await read(q, o))
+    g.get = async (ids, comps, o) => keep(await get(ids, comps, o))
+    let asked: Request[] = []
+    await react(g, 's', {
+      ...host,
+      tools: [],
+      model: (req) => {
+        asked.push(req)
+        return Promise.resolve({
+          id: 'r',
+          model: 'fake',
+          items: [{ kind: 'assistant', text: 'done' }],
+        })
+      },
+    })
+    let sent = JSON.stringify(asked[0].items)
+    assertEquals(
+      ['seen', 'the same', 'go on'].every((words) => sent.includes(words)),
+      true,
+    )
+    assertEquals(loaded.includes('go on'), true)
+    assertEquals(loaded.includes('what it saw'), false)
+  })
+
+  test(`a tool that reads its transcript is given what requests leave out (${left})`, async () => {
+    let given: Bundle[] = []
+    await react(await world(true), 's', {
+      ...host,
+      model: () => Promise.reject(new Error('no model is asked')),
+      tools: [{
+        name: 'look',
+        description: 'look',
+        parameters: { type: 'object', properties: {} },
+        run: async (_, ctx) => {
+          given = await ctx!.entries()
+          return 'ok'
+        },
+      }],
+    })
+    let result = given.find((b) => b.entity.eid == 'l4')
+    assertEquals(result?.content, { body: 'what it saw' })
+  })
+}
+
 // Rejects when `p` does not settle within `ms`: a read that waits for another
 // read still to start fails here rather than hanging the run.
 let atMost = <T>(ms: number, p: Promise<T>): Promise<T> => {
