@@ -138,6 +138,7 @@ import { ROLES } from './roles.ts'
 export { ROLES } from './roles.ts'
 import { drain } from './drain.ts'
 import { timedPass } from './schema_pass.ts'
+import { timedFirst } from './first_write.ts'
 import { lookup, vaultOf } from './vault.ts'
 import type { Command, Ctx } from './run.ts'
 import { roles as serveRoles, type Thread } from '@yaks/threads'
@@ -1533,7 +1534,14 @@ let composed = async (
     // (@yaks/effects `start`), not here.
     part?.('process')
     if (self && opts.process !== false && !opts.readOnly) {
-      await record([started({ roles: [...roles] })])
+      await timedFirst(
+        () => record([started({ roles: [...roles] })]),
+        (error) =>
+          void report(error, {
+            during: { process: selfEid() },
+            tags: { step: 'process write' },
+          }),
+      )
     }
     let lifecycle = {
       address: sql.address,

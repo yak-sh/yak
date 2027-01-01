@@ -1068,10 +1068,13 @@ seconds (`GRACE`) to be taken up again, as it is when systemd restarts a worker
 in place; one still unserved then reports to the tracker's durable spool, before
 an independent replacement is started. A replacement started sooner would race
 the restarting worker for its service leases and hold them, on the web's code,
-until the web ends. Failed launches are reported and retried; a draining process
-withdraws its duties before its in-flight work ends. Config `duties: false`
-disables this too, for deliberately inert hosts. Readiness names the worker's
-own process.
+until the web ends. A process covers its roles only once its first row is
+committed, and that row is stamped when its write begins: a first write of five
+seconds or more is reported as `SlowFirstWrite`, with how long it waited for the
+write lock and how its thread spent the time. Failed launches are reported and
+retried; a draining process withdraws its duties before its in-flight work ends.
+Config `duties: false` disables this too, for deliberately inert hosts.
+Readiness names the worker's own process.
 
 A process whose pid lives but whose main thread is held for good looks covered
 here and serves nothing: its leases run out and no one takes them. So a process
