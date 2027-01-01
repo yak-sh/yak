@@ -19,7 +19,7 @@ import { CallError } from '@yaks/tools/errors'
 import { caught } from '@yaks/workerd/defects'
 import type { Billing } from './billing-host.ts'
 import { billedTo, planCard, type Reward } from './billing.ts'
-import { budget } from './meter.ts'
+import { budget, starterOf } from './meter.ts'
 import {
   checkout,
   invoice,
@@ -139,9 +139,10 @@ export let allowancesRead = async (
   let month = await readPart(
     async () => {
       let count = await apps()
+      let paying = await dir.withBudget(space)
       return allowancesRow(space.eid, {
         limits: gauges(space, count),
-        budget: budget(await dir.withBudget(space)),
+        budget: { ...budget(paying), credit: starterOf(paying) },
       })
     },
     report(space, 'read billing usage'),

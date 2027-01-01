@@ -29,7 +29,8 @@ import planJson from './vocab/plan.vocab.json' with { type: 'json' }
  * used, and its AI budget, counting what running calls hold. */
 export type Allowances = {
   limits: Partial<Record<Ceiling, Gauge>>
-  budget: Budget
+  /** `credit` is the building credit the limit includes */
+  budget: Budget & { credit: number }
 }
 
 /** What the Billing page draws from each line. */

@@ -579,11 +579,14 @@ let allowances = (view: BillingView, month: Allowances, tier: Tier) => {
         g.used / g.limit,
       )
     })
-  let { spent, limit } = month.budget
+  let { spent, limit, credit } = month.budget
   let part = limit ? spent / limit : 0
-  let whole = paid(tier) && limit >= 1
-    ? amount(Math.round(limit) * 100)
-    : 'allowance'
+  let priced = paid(tier) && limit >= 1
+  let whole = priced ? amount(Math.round(limit) * 100) : 'allowance'
+  // The plan card says the plan's own dollars, so credit past them is named.
+  let hint = priced && credit >= 1
+    ? `Includes ${amount(Math.round(credit) * 100)} of building credit.`
+    : ''
   return h(
     Card,
     {
@@ -599,7 +602,7 @@ let allowances = (view: BillingView, month: Allowances, tier: Tier) => {
       gaugeRow(
         'AI use',
         `${partSaid(part)} of this month’s ${whole}`,
-        '',
+        hint,
         part,
       ),
     ),

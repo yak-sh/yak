@@ -196,9 +196,9 @@ test('billing shows each allowance and whom it bills', () => {
     emails: { used: 12, limit: 100 },
     seconds: { used: 90, limit: 3_600 },
   }
-  let month = (spent = 0.05, limit = 0.2) => ({
+  let month = (spent = 0.05, limit = 0.2, credit = 0) => ({
     limits,
-    budget: { spent, limit },
+    budget: { spent, limit, credit },
   })
   let view = { space: { eid: 'e', slug: 'ada', title: 'Ada’s kitchen' } }
   let one = said(view, {
@@ -236,6 +236,10 @@ test('billing shows each allowance and whom it bills', () => {
       [30, 107.6, 'About a quarter of this month’s $108'],
     ] as const
   ) has(said(view, { plan: paying, allowances: month(spent, limit) }), text)
+  has(
+    said(view, { plan: paying, allowances: month(14, 28, 20) }),
+    'About half of this month’s $28 · Includes $20 of building credit.',
+  )
   has(
     said(view, {
       plan: paying,
