@@ -76,6 +76,8 @@ let {
           email: comp(),
           event: comp({ starts: str, ends: str }),
           gallery: comp(),
+          grant: comp({ access: str }),
+          step: comp({ match: str }),
         },
       },
       // The platform's own controls, whose names it leaves to apps.
@@ -673,6 +675,31 @@ test('a rule joining an entity to a plain value is refused, naming the rule and 
   }
   equal(unmixed(asking(ref)), asking(ref))
 })
+
+let handing: [string, VocabDoc][] = [
+  ['grant', {
+    $defs: {
+      ...says({ note: {} }).$defs,
+      promote: { rule: true, match: '.note, +!grant, +grant.access=owner' },
+    },
+  }],
+  ['grant', {
+    ...says({ note: {} }),
+    kinds: { note: { with: { grant: { access: 'owner' } } } },
+  }],
+  ['step', {
+    $defs: {
+      ...says({ note: {} }).$defs,
+      plant: { rule: true, match: '.note, +!step, +step.match=x' },
+    },
+  }],
+]
+for (let [i, [word, doc]] of handing.entries()) {
+  test(`a rule that writes ${word} is refused (${i + 1})`, () => {
+    let refused = assertThrows(() => unmixed(doc), Error).message
+    assertStringIncludes(refused, `can't write ${word}`)
+  })
+}
 
 test('a rollback that names fewer packages keeps those whose words hold rows', () => {
   let was = appDoc({ packages: [LENDER] })

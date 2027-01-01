@@ -20,7 +20,9 @@ import {
 } from '@yaks/vocab'
 import { ELSEWHERE } from './app-words.ts'
 import { appLending } from '@yaks/platform/config'
-import { match, mixed } from '@yaks/graph/declared'
+import { match, mixed, writes } from '@yaks/graph/declared'
+import { GOVERNED } from '@yaks/member'
+import { FLOORS } from '@yaks/member/app-authority'
 import { mixedBinding } from '@yaks/query'
 import { declaredLenses, lensPaths, retainedLenses } from '@yaks/lens'
 import { vocabsOf } from '@yaks/host/vocabs'
@@ -48,6 +50,15 @@ import {
   wordOf,
   words,
 } from './manifest-words.ts'
+
+// What no rule an app declares may write. Its output joins a write past the
+// guard, and an editor may release one, so it would hand them what only an
+// owner writes; and a `step` it stored would act as whoever's write set it off.
+let WITHHELD = [
+  ...GOVERNED,
+  ...Object.keys(FLOORS).filter((word) => FLOORS[word] == 'owner'),
+  'step',
+]
 
 let appOptions: WordsOpts = { implicit: false, keywords: appKeywords }
 let metaOptions: WordsOpts = { implicit: false, keywords: metaKeywords }
@@ -689,11 +700,30 @@ export let storesOf = ({ stacks, facets }: StoreHost): StoreWords => {
    * A manifest, refused if one of its rules uses a variable as an entity in one
    * place and as a plain value in another (@yaks/graph `mixed`): its store could
    * never run that rule, and every write the rule watches would fail with it.
+   * So is one that writes what only an owner may ({@link WITHHELD}).
    */
   let unmixed = (doc: VocabDoc, file = 'vocab.json'): VocabDoc => {
     let { vocab } = appWords(doc)
+    let withheld = WITHHELD.flatMap((word) => {
+      let own = doc.$defs?.[word]
+      let comp = own && own.extends !== true ? undefined : vocab.comp(word)
+      return comp ? [[word, comp] as const] : []
+    })
     for (let { name, match: source } of rulesIn(doc)) {
-      let held = mixed(match(source), vocab)
+      let plan = match(source)
+      for (let written of writes(plan)) {
+        let comp = vocab.comp(written)
+        let word = comp && withheld.find(([, c]) => c === comp)?.[0]
+        if (word) {
+          throw refuse(
+            'arguments',
+            `Rule ${name} in ${file} writes ${word}. A rule runs on ` +
+              `everyone's writes, so it can't write ${word}: write that row ` +
+              'directly, as someone allowed to.',
+          )
+        }
+      }
+      let held = mixed(plan, vocab)
       if (held) {
         throw refuse(
           'arguments',

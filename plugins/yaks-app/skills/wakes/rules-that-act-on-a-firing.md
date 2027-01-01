@@ -28,3 +28,7 @@ one batch, not two.
 
 A rule can match any write, not only a firing. `.invoice, .paid, +!receipt` has
 the same shape and acts on a different event.
+
+A rule runs on everyone's writes, so it can't write what only an owner may: a
+deploy refuses one that writes a `grant`, a `member`, an `access`, a role, an
+`order` or a `step`. Write those rows directly, as someone allowed to.
