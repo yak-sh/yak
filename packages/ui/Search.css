@@ -72,3 +72,68 @@
 [data-searching] [hidden] {
   display: none !important;
 }
+
+/* A field of conditions with the list's orders beside it (@yaks/ux Refine).
+   It stays open in a title bar, wide enough for a few pills, and has a line
+   of its own where the bar is narrow. */
+.Search_Refine {
+  flex: 1 1 24rem;
+  min-inline-size: 0;
+  max-inline-size: 42rem;
+}
+.Search-refine > .Pills-field {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+.Search-refine > .Select {
+  flex: none;
+}
+/* In a title bar the field is as tall with a pill as without one, so choosing
+   a condition never moves the page. */
+.Toolbar .Search-refine > .Pills-field {
+  padding-block: 0;
+}
+.Toolbar .Search-refine > .Pills-field > .Pills_Item {
+  --tap: 0px;
+  min-height: calc(var(--control-height) - 6px);
+}
+.Toolbar .Search-refine .Pills_Remove.IconButton {
+  height: calc(var(--control-height) - 8px);
+  min-height: 0;
+}
+.Toolbar:has(.Search_Refine) {
+  flex-wrap: wrap;
+  row-gap: var(--half-gap);
+}
+.Toolbar:has(.Search_Refine) > .Toolbar_Text {
+  flex: 1 1 8rem;
+}
+.Toolbar_Actions:has(> .Search_Refine) {
+  flex: 1 1 28rem;
+  overflow: visible;
+}
+.Toolbar_Actions > .Search_Refine {
+  flex: 1 1 auto;
+}
+@container toolbar (width < 36rem) {
+  .Toolbar_Actions:has(> .Search_Refine) {
+    flex-basis: 100%;
+  }
+  .Search_Refine {
+    max-inline-size: none;
+  }
+  .Search-refine > .Pills-field {
+    flex-basis: 9rem;
+  }
+  /* Chosen conditions take the line, and the orders go under them. */
+  .Search-refine:has(.Pills_Item) > .Pills-field {
+    flex-basis: 100%;
+  }
+  .Search-refine > .Pills-field > .Field {
+    flex-basis: 4rem;
+    min-width: 4rem;
+  }
+  .Search-refine > .Select {
+    max-inline-size: 8.5rem;
+  }
+}

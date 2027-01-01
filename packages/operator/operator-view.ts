@@ -638,6 +638,20 @@ export let listed = <W extends Listed>(
     items.map((w) =>
       h(Work, {
         work: { ...w, session: w.open, href: href(w) },
+        // What a filter over the list reads (@yaks/ux Refine).
+        more: {
+          'data-row': JSON.stringify({
+            doc: { title: w.title },
+            created: { at: w.since },
+            updated: { at: w.at },
+            work: {
+              space: w.where,
+              standing: w.standing,
+              model: w.model,
+              kind: w.from ? 'helper' : 'conversation',
+            },
+          }),
+        },
         about: [
           w.where,
           w.from &&

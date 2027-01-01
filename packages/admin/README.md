@@ -63,6 +63,11 @@ what `./admin-host` names: the host's directory, sign-in, Operators, visitor
 counts and support contracts. A look into a store or a person's connections only
 reads, and is recorded before it is answered.
 
+Every list takes a query in `q` and a named order in `sort`
+([@yaks/ux `Refine`](../ux/README.md#refining-a-list)). People, Spaces and Apps
+open newest first, and the directory answers their query, so a search covers
+every page of the list.
+
 ## Publishing completed work on bot.yak.sh
 
 Review the task and write a public title without customer names or contents. Use

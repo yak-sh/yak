@@ -480,7 +480,7 @@
   .Frame_Body:has(> .Desk_Body) {
     container-type: inline-size;
   }
-  .Frame_Bar:has(.Search:not([hidden]) input:not(:placeholder-shown)) ~ .Frame_Body {
+  .Frame_Bar:has(.Search:not([hidden]) input:not([type='hidden'], :placeholder-shown)) ~ .Frame_Body {
     .Desk_Contents {
       visibility: hidden;
     }

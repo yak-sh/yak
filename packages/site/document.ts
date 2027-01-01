@@ -144,6 +144,10 @@ ${
   }${
     dates ? `<script type="module" src="${module('_dates.js')}"></script>` : ''
   }${
+    main.includes('data-refine=')
+      ? `<script type="module" src="${module('_refine.js')}"></script>`
+      : ''
+  }${
     main.includes('data-sort=')
       ? `<script type="module" src="${module('_sort.js')}"></script>`
       : ''

@@ -381,6 +381,26 @@
       "durable": "0s",
       "description": "an event the renderer of a sign-in part emits on it: the person signed in on this page. The part hands it to its host, which opens what it holds again as that person",
       "properties": {}
+    },
+    "Refine": {
+      "$id": "urn:uuid:83b2ef8b-1918-4938-8150-a8855cdc09ad",
+      "component": true,
+      "type": "object",
+      "sync": "none",
+      "durable": "connection",
+      "description": "What a list (@yaks/ux Refine) is narrowed and ordered by, on the page entity named for the list; missing state is every row in the list's first order.",
+      "properties": {
+        "q": {
+          "$id": "urn:uuid:5d0be821-737e-4cfb-9ffe-89c51ead2c54",
+          "type": "string",
+          "description": "the query its rows must match, its conditions and then its words"
+        },
+        "sort": {
+          "$id": "urn:uuid:c1ae1088-6d1e-4ee3-9f38-4e7f51a18894",
+          "type": "string",
+          "description": "the key of the named order it is in"
+        }
+      }
     }
   }
 }

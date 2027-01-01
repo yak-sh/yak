@@ -4,8 +4,15 @@
  * @module
  */
 import { type Reading } from './admin-directory-view.ts'
-import { createElement as h, type ReactNode } from 'react'
+import {
+  cloneElement,
+  createElement as h,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { Head } from '@yaks/ui/parts'
+import type { Refined } from '@yaks/ux/refine-form'
 import { esc } from '@yaks/html/escape'
 import { markup } from '@yaks/html'
 import { shell } from '@yaks/site/document'
@@ -37,6 +44,10 @@ export let desk = (
   let { title, tabs, search } = typeof heading == 'string'
     ? { title: heading }
     : heading
+  // The bar's filter is drawn as the address asks it.
+  if (isValidElement(search)) {
+    search = cloneElement(search as ReactElement<Refined>, d.refined)
+  }
   let nav = adminPages(d.tests).map(({ key, href, icon, title }): Item => ({
     href,
     icon: icons[icon],

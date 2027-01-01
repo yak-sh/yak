@@ -119,6 +119,24 @@ test('the directory keeps the query and test accounts in the title bar search', 
   )
 })
 
+test('a list narrows by conditions and opens newest first', async () => {
+  let has = async (q: string) =>
+    (await html(`/admin/apps?q=${encodeURIComponent(q)}`)).text
+      .includes('ann/notes')
+  assertEquals(await has('.app.access=private'), true)
+  assertEquals(await has('.app.access=private field'), true)
+  assertEquals(await has('.app.access=public'), false)
+  assertEquals(await has('.app.access=public|.app.access=private'), true)
+  let refused = await html('/admin/apps?q=.nothing.here=1')
+  assertEquals(refused.status, 200)
+  assertStringIncludes(refused.text, 'data-refine')
+  let rows = JSON.parse((await html('/admin/apps?rows=1')).text)
+  assertEquals(
+    rows.some((r: { app?: { access: string } }) => r.app?.access == 'private'),
+    true,
+  )
+})
+
 test('a person in the admin directory opens to the spaces they own', async () => {
   let { status, text } = await html('/admin/ann')
   assertEquals(status, 200)
@@ -155,7 +173,7 @@ test('a list draws a page of its rows, most recently active first, and the next 
   // Each person the page draws, by number.
   let paged = (text: string) =>
     [...text.matchAll(/paged-(\d+)@example/g)].map((m) => +m[1])
-  let first = await html('/admin/people?q=paged-')
+  let first = await html('/admin/people?sort=active&q=paged-')
   assertEquals(
     paged(first.text),
     Array.from({ length: PAGE }, (_, i) => PAGE + 1 - i),

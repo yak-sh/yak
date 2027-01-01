@@ -28,7 +28,8 @@ import {
 } from '@yaks/replay'
 import { Button, Group, Rows } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
-import { rowsSearch } from './admin-directory-view.ts'
+import { carries } from '@yaks/ux/refine-form'
+import { NAME, NEWEST, rowsRefine } from './admin-directory-view.ts'
 import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { empty, facts, linkedRow, listCard } from '@yaks/dashboard/page-parts'
 import { campaignSays } from '@yaks/visits/funnel'
@@ -72,7 +73,19 @@ let sessionRows = (sessions: Session[], told = false) =>
       let on = screenOf(s.views[0].width) == 'phone' ? 'Phone' : 'Desktop'
       return h(
         Rows.Item,
-        { as: 'li', key: s.session },
+        {
+          as: 'li',
+          key: s.session,
+          ...carries({
+            created: { at: s.views[0].at },
+            session: {
+              screen: on.toLowerCase(),
+              seconds: Math.round(lasted(s) / 1000),
+              pages: s.views.length,
+              from: s.views.map(broughtSays).find(Boolean) || undefined,
+            },
+          }),
+        },
         h(
           Rows.Main,
           null,
@@ -115,8 +128,15 @@ let campaignRows = (views: View[]) =>
         `${REPLAYS}?${q}`,
         broughtSays(all[0]),
         `${all.length} ${all.length == 1 ? 'view' : 'views'}`,
+        undefined,
+        carries({
+          doc: { title: broughtSays(all[0]) },
+          page: { views: all.length },
+        }),
       )
     )
+
+let LONGEST = { key: 'longest', label: 'Longest', by: '-session.seconds' }
 
 // What an address asks the list for, or null where it asks for every session.
 let askedBy = (asked: URLSearchParams): By | null => {
@@ -143,7 +163,11 @@ export let broughtPage = async (
   return adminView(
     {
       title: 'Replays',
-      search: sessions.length > 0 && rowsSearch('Search sessions'),
+      search: sessions.length > 0 && rowsRefine({
+        list: 'replays-from',
+        label: 'Filter sessions',
+        orders: [NEWEST, LONGEST],
+      }),
     },
     h(
       Fragment,
@@ -182,7 +206,11 @@ export let replaysPage = async (rows: Reads): Promise<AdminView> => {
       listCard(pages.map(([path, n]) =>
         h(
           Rows.Item,
-          { as: 'li', key: path },
+          {
+            as: 'li',
+            key: path,
+            ...carries({ doc: { title: path }, page: { views: n } }),
+          },
           h(
             Rows.Main,
             null,
@@ -207,7 +235,16 @@ export let replaysPage = async (rows: Reads): Promise<AdminView> => {
   return adminView(
     {
       title: 'Replays',
-      search: views.length > 0 && rowsSearch('Search pages and sessions'),
+      search: views.length > 0 && rowsRefine({
+        list: 'replays',
+        label: 'Filter pages and sessions',
+        orders: [
+          NEWEST,
+          NAME,
+          LONGEST,
+          { key: 'viewed', label: 'Most viewed', by: '-page.views' },
+        ],
+      }),
     },
     body,
   )

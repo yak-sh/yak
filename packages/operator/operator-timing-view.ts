@@ -39,6 +39,17 @@ export let operatorTimingView = (
           part.phase == 'first word' ? `First word ${ms(part.ms)}` : part.phase,
           part.space,
         ].filter(Boolean).join(' · '),
+        undefined,
+        {
+          'data-row': JSON.stringify({
+            created: { at: part.at },
+            turn: {
+              space: part.space,
+              phase: part.phase,
+              first_word: part.phase == 'first word' ? part.ms : undefined,
+            },
+          }),
+        },
       )
     ))
   }

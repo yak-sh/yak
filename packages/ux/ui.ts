@@ -27,6 +27,8 @@ import { Fields, type FieldSpec } from './Fields.ts'
 import { put } from './field-values.ts'
 import { Text } from './Text.ts'
 import { Part } from './Part.ts'
+import { Refine, refineAt, type Refined } from './Refine.ts'
+import { meeting } from './refine-page.ts'
 import { Save } from './Save.ts'
 import { SignIn, signInAt, type SignInState } from './SignIn.ts'
 import { Sort, sortAt } from './Sort.ts'
@@ -194,6 +196,43 @@ let SortSample = (): JSX.Element => {
         h(Table.Cell, { mod: 'num' }, n),
       ),
     })),
+  })
+}
+
+// Apps as a list's rows carry them, for the Refine specimens.
+let APPS: Bundle[] = ([
+  ['Recipe box', 'public', true],
+  ['Trip planner', 'private', false],
+  ['Chore chart', 'private', false],
+  ['Field notes', 'public', true],
+  ['Reading log', 'public', false],
+] as const).map(([title, access, published], i) => ({
+  entity: { eid: `app-${i}` },
+  doc: { title },
+  app: { access },
+  created: { at: `2026-12-${20 - i}T12:00:00Z` },
+  ...published ? { published: { at: '2026-12-21T12:00:00Z' } } : {},
+}))
+
+let RefineSample = (
+  { name, start, status }: { name: string; start: Refined; status?: string },
+): JSX.Element => {
+  let [state, setState] = useState<Bundle>({
+    entity: { eid: refineAt(`guide/${name}`) },
+    Refine: start,
+  })
+  let { q = '' } = state.Refine as Refined
+  return h(Refine, {
+    e: state,
+    onChange: setState,
+    id: `guide-refine-${name}`,
+    label: 'Filter apps',
+    orders: [
+      { key: 'newest', label: 'Newest', by: '-created.at' },
+      { key: 'name', label: 'Name', by: 'doc.title' },
+    ],
+    rows: meeting(q, APPS),
+    status,
   })
 }
 
@@ -394,6 +433,26 @@ export let kit: Kit = defineKit({
         'Press a column to sort; press again to reverse',
         h(SortSample, {}),
       ]],
+    },
+    Refine: {
+      Component: Refine,
+      description:
+        'What narrows and orders a list: suggested conditions as pills, words to search for, and named orders',
+      state: ['Refine'],
+      specimens: () =>
+        ([
+          ['Empty; its conditions are offered on focus', 'empty', {}],
+          ['Two conditions and a word', 'chosen', {
+            q: '.app.access=public .published recipe',
+            sort: 'name',
+          }],
+          ['A condition that wraps', 'long', {
+            q: '.doc.title~="a very long title somebody gave an app about everything in the garden" .app.access=private !published',
+          }],
+          ['Nothing matches', 'none', { q: 'zebra' }, 'No matches.'],
+        ] as [string, string, Refined, string?][]).map((
+          [said, name, start, status],
+        ) => [said, h('div', {}, h(RefineSample, { name, start, status }))]),
     },
     Save: {
       Component: Save,

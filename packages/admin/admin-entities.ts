@@ -9,7 +9,8 @@
 import { createElement as h, Fragment, type ReactElement } from 'react'
 import { raw } from '@yaks/html/raw'
 import { possessive } from '@yaks/text'
-import { Form, Group, Search } from '@yaks/ui/parts'
+import { Form, Group } from '@yaks/ui/parts'
+import { type Refined, RefineForm } from '@yaks/ux/refine-form'
 import { NAMES } from '@yaks/ui/navigate'
 import { DAYS } from '@yaks/cloudflare/view-queries'
 import { directoryLists as LISTS, type List } from '@yaks/dashboard/admin-nav'
@@ -42,7 +43,14 @@ import {
   slugOf,
 } from './admin-directory-view.ts'
 import type { AdminEnv, AdminHost } from './admin-host.ts'
-import { PAGE, type Page, seatPerson, seatSpace } from './census.ts'
+import {
+  CALLED,
+  ORDERS,
+  PAGE,
+  type Page,
+  seatPerson,
+  seatSpace,
+} from './census.ts'
 
 /** What a space's page asks of its support contract. */
 export type Contracts<E> = Pick<
@@ -58,14 +66,15 @@ export let tested = (d: Reading): string => d.tests ? '?tests=1' : ''
 export let listing = (
   d: Reading,
   key: List,
-  q: string,
+  { q, sort }: Refined,
   { rows: found, hidden, next }: Page,
 ): ReactElement => {
   let what = LISTS[key].title.toLowerCase()
-  let asked = (more: Record<string, string>) => {
+  let asked = (more: Record<string, string>, tests = d.tests) => {
     let at = new URLSearchParams({
       ...q ? { q } : {},
-      ...d.tests ? { tests: '1' } : {},
+      ...sort ? { sort } : {},
+      ...tests ? { tests: '1' } : {},
       ...more,
     }).toString()
     return `${ADMIN}/${key}${at ? `?${at}` : ''}`
@@ -74,13 +83,13 @@ export let listing = (
     ? h('a', {
       className: 'Directory_Toggle',
       [NAMES]: LISTS[key].title,
-      href: `${ADMIN}/${key}${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+      href: asked({}, false),
     }, 'Leave out test accounts')
     : hidden
     ? h('a', {
       className: 'Directory_Toggle',
       [NAMES]: LISTS[key].title,
-      href: `${ADMIN}/${key}?tests=1${q ? `&q=${encodeURIComponent(q)}` : ''}`,
+      href: asked({}, true),
     }, `Show ${hidden} more from test accounts`)
     : null
   return h(
@@ -89,7 +98,7 @@ export let listing = (
     toggle,
     found.length
       ? card(found.map((r) => d.drawn(r, 'Directory.List.Tile', around(d, r))))
-      : empty(q ? `Nothing here says “${q}”` : `No ${what} yet`),
+      : empty(q ? `No ${what} match` : `No ${what} yet`),
     next &&
       h('a', {
         className: 'Directory_Toggle',
@@ -99,24 +108,35 @@ export let listing = (
   )
 }
 
-export let list = (d: Reading, key: List, q: string, found: Page): Response =>
+/** A list narrowed and ordered as `state` asks, or `refused`: why the
+ * directory would not answer its query. */
+export let list = (
+  d: Reading,
+  key: List,
+  state: Refined,
+  found?: Page,
+  refused = '',
+): Response =>
   desk(
     d,
     {
       title: LISTS[key].title,
-      search: h(
-        Search,
-        {
-          label: `Search ${LISTS[key].title.toLowerCase()}`,
-          defaultValue: q,
+      search: h(RefineForm, {
+        ...state,
+        view: {
+          // Its own filter with test accounts shown, whose rows it suggests from.
+          list: d.tests ? `${key}-tests` : key,
+          label: `Filter ${LISTS[key].title.toLowerCase()}`,
+          orders: ORDERS[key],
+          names: CALLED,
           action: `${ADMIN}/${key}`,
-          'data-search-get': '',
+          from: `${ADMIN}/${key}?${d.tests ? 'tests=1&' : ''}rows=1`,
+          keep: d.tests ? { tests: '1' } : {},
         },
-        d.tests && h(Form.Hidden, { name: 'tests', value: '1' }),
-      ),
+      }),
     },
     key,
-    listing(d, key, q, found),
+    found ? listing(d, key, state, found) : empty(refused),
   )
 
 export let possessions = (d: Reading, r: Row): ReactElement => {

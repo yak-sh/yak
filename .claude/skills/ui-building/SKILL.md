@@ -141,7 +141,8 @@ Both pickers float their lists over the page, so picking never moves what's
 under them. `Choices` paints the rows inside those floating lists, and a few
 choices shown in full on the page are `Pills`.
 
-@yaks/ux is how it behaves, and its behavior lookup lists it. A chat or log that
+@yaks/ux is how it behaves, and its behavior lookup lists it. A list or table a
+person filters and orders takes `Refine` (`RefineForm` on a server-drawn page). A chat or log that
 stays at the newest line is `Conversation`, the box under it that keeps its
 words through a reload is `Conversation.Box`, Enter sending a `Composer`'s
 words is `sends` from `@yaks/ux/composer`, a form kept as a draft until its

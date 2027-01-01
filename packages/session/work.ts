@@ -38,14 +38,17 @@ export let Mark = ({ standing }: { standing: Standing }): ReactNode =>
  * fold, closed unless `open`. The page puts a newer drawing of a helper in
  * place of each by its session (`[data-help]`). */
 export let Work = (
-  { work: x, about = [], now, fold = false, open = false, report }: {
-    work: WorkLine
-    about?: ReactNode[]
-    report?: string
-    now?: number
-    fold?: boolean
-    open?: boolean
-  },
+  { work: x, about = [], now, fold = false, open = false, report, more: attrs }:
+    {
+      work: WorkLine
+      /** attributes the list it stands in gives its row */
+      more?: Record<string, string>
+      about?: ReactNode[]
+      report?: string
+      now?: number
+      fold?: boolean
+      open?: boolean
+    },
 ): ReactNode => {
   let recap = !report && x.recap && !going(x)
     ? h(Rows.Meta, { 'data-recap': '' }, h(MarkdownInline, { source: x.recap }))
@@ -56,6 +59,7 @@ export let Work = (
   return h(
     Rows.Item,
     {
+      ...attrs,
       'data-eid': x.session,
       'data-help': x.session,
       'data-going': going(x) ? '' : undefined,

@@ -146,7 +146,11 @@ let row = <N>(
 ) => {
   let Rows = drawRows(h)
   return Rows.Item(
-    { as: 'li' },
+    {
+      as: 'li',
+      // What a filter over the page's rows reads (@yaks/ux Refine).
+      ...ctx.carries ? { 'data-row': JSON.stringify(ctx.carries) } : {},
+    },
     Rows.Main(
       null,
       Rows.Name(null, Rows.Open({ href: at(ctx, eid), [NAMED]: name }, name)),

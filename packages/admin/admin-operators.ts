@@ -11,7 +11,7 @@
 import { createElement as h, Fragment } from 'react'
 import { raw } from '@yaks/html/raw'
 import { possessive } from '@yaks/text'
-import { Card, Group, Search } from '@yaks/ui/parts'
+import { Card, Group } from '@yaks/ui/parts'
 import { NAMES } from '@yaks/ui/navigate'
 import { detailRow, empty, listCard } from '@yaks/dashboard/page-parts'
 import { type Directory, spaceOf } from '@yaks/directory/directory'
@@ -23,7 +23,12 @@ import { ADMIN } from '@yaks/platform/routes'
 import type { Spending } from '@yaks/spend/ledger'
 import { caught } from '@yaks/workerd/defects'
 import { desk } from './admin-desk.ts'
-import { type Reading, rowsSearch } from './admin-directory-view.ts'
+import {
+  NAME,
+  NEWEST,
+  type Reading,
+  rowsRefine,
+} from './admin-directory-view.ts'
 import { tested } from './admin-entities.ts'
 import type { AdminHost } from './admin-host.ts'
 import { vouch } from './admin-inspect.ts'
@@ -35,6 +40,13 @@ export type Operators<E> = Pick<
   AdminHost<E>,
   'operatorWork' | 'operatorSpending' | 'conversation'
 >
+
+// The orders of a list of conversations: the latest to change opens it.
+let ORDERS = [
+  { key: 'latest', label: 'Latest', by: '-updated.at' },
+  NEWEST,
+  NAME,
+]
 
 // What a space's Operator worked on, or what kept it from being read.
 let worked = <E>(host: Operators<E>, env: E, space: Space, person: string) =>
@@ -91,7 +103,11 @@ export let operatorPage = async <E>(
       {
         title: `${possessive(space.operator)} conversations`,
         search: !(items instanceof Error) && items.length > 0 &&
-          rowsSearch('Search conversations'),
+          rowsRefine({
+            list: 'conversations',
+            label: 'Filter conversations',
+            orders: ORDERS,
+          }),
       },
       'spaces',
       items instanceof Error ? failed(items) : items.length
@@ -166,7 +182,11 @@ export let sessionsPage = async <E>(
     d,
     {
       title: 'Sessions',
-      search: h(Search, { label: 'Search sessions', items: '[data-help]' }),
+      search: rowsRefine({
+        list: 'sessions',
+        label: 'Filter sessions',
+        orders: ORDERS,
+      }),
     },
     'sessions',
     h(

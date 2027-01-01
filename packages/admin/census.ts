@@ -5,7 +5,17 @@
 // whatever answers the directory's queries.
 import { prepare } from '@yaks/fts/terms'
 import type { Bundle } from '@yaks/graph'
-import { type Built, joined, line, sub } from '@yaks/query'
+import {
+  and,
+  type Built,
+  joined,
+  line,
+  parse,
+  stringify,
+  sub,
+} from '@yaks/query'
+import { asked, type Names, type Order } from '@yaks/ux/refine'
+import type { Refined } from '@yaks/ux/refine-form'
 import { type ByDay, series } from '@yaks/ui/chart'
 import { isList, type List } from '@yaks/dashboard/admin-nav'
 import { testIs } from '@yaks/platform/bots'
@@ -363,6 +373,103 @@ let byTerm = (key: List, q: string): Built => {
 }
 let UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/** The orders each list offers, the one it opens in first. */
+export let ORDERS: Record<List, Order[]> = {
+  people: [
+    { key: 'newest', label: 'Newest', by: '-created.at' },
+    { key: 'name', label: 'Name', by: 'doc.title' },
+    { key: 'active', label: 'Recently active', by: '-directory_order.at' },
+  ],
+  spaces: [
+    { key: 'newest', label: 'Newest', by: '-created.at' },
+    { key: 'name', label: 'Name', by: 'space.slug' },
+    { key: 'active', label: 'Recently active', by: '-directory_order.at' },
+    { key: 'apps', label: 'Most apps', by: '-holds.apps' },
+  ],
+  apps: [
+    { key: 'newest', label: 'Newest', by: '-created.at' },
+    { key: 'name', label: 'Name', by: 'doc.title' },
+    { key: 'active', label: 'Recently active', by: '-directory_order.at' },
+    { key: 'used', label: 'Most used', by: '-meter.visits' },
+  ],
+}
+/** What a list's conditions call the components and properties they name. */
+export let CALLED: Names = {
+  'app.access': 'Access',
+  changed: 'Data changed',
+  comp: 'Comped',
+  created: 'Made',
+  directory_order: 'Active',
+  errored: 'Last error',
+  gallery: 'In the gallery',
+  'holds.apps': 'Apps',
+  installed: 'Installed from another app',
+  last_deploy: 'Deployed',
+  meter: '',
+  'meter.visits': 'Visits',
+  newcomer: 'Visitor',
+  'plan.tier': 'Plan',
+  plan_trial: 'On a trial',
+  'signed_in.via': 'Signed in by',
+  started: 'Given the starter',
+  trashed: 'In the trash',
+  visitor_build: 'Built by a visitor',
+}
+// What a list's conditions are suggested from.
+let SUGGESTS: Record<List, string[]> = {
+  people: [
+    'created.at',
+    'directory_order.at',
+    'signed_in.via',
+    'email.address',
+    'phone.number',
+    'started.space',
+    'newcomer.at',
+    'trashed.at',
+  ],
+  spaces: [
+    'plan.tier',
+    'created.at',
+    'directory_order.at',
+    'holds.apps',
+    'comp.tier',
+    'plan_trial.at',
+    'visitor_build.at',
+    'trashed.at',
+  ],
+  apps: [
+    'app.access',
+    'created.at',
+    'directory_order.at',
+    'published.at',
+    'gallery.listed_at',
+    'installed.of',
+    'meter.visits',
+    'last_deploy.at',
+    'changed.at',
+    'errored.at',
+    'trashed.at',
+  ],
+}
+let SUGGESTING = 1000
+let listedAs = (key: List, tests: boolean) => {
+  let kind = { people: 'person', spaces: 'space', apps: 'app' }[key]
+  return tests
+    ? line`.directory_order.kind=${kind}`
+    : line`.directory_order.visible_kind=${kind}`
+}
+/** The rows a list's filter reads its suggestions from: the newest of the
+ * list, each with only what a condition can name. */
+export let suggesting = (
+  dir: Pick<Reads, 'read'>,
+  key: List,
+  tests: boolean,
+): Promise<Bundle[]> =>
+  dir.read(anded(
+    listedAs(key, tests),
+    line`.order=-created.at&.limit=${SUGGESTING}&.fields=${SUGGESTS[key]}`,
+  ))
+
 // Who invited whom, and the spaces the box opened newcomers, the test
 // accounts' left out.
 let INVITED = (tests: boolean) =>
@@ -401,23 +508,25 @@ let pageOf = async (
   dir: Reads,
   key: List,
   tests: boolean,
-  q: string,
+  { q = '', sort }: Refined,
   after: string,
 ): Promise<Page> => {
-  let kind = { people: 'person', spaces: 'space', apps: 'app' }[key]
+  let { conditions, words } = asked(q)
+  let narrowed = [
+    conditions.length > 0 &&
+    stringify(and(...conditions.flatMap((c) => parse(c).clauses))),
+    !!words && searched(key, words),
+  ]
+  let order = ORDERS[key].find((o) => o.key == sort) ?? ORDERS[key][0]
   let [rows, hidden] = await Promise.all([
     dir.read(anded(
-      tests
-        ? line`.directory_order.kind=${kind}`
-        : line`.directory_order.visible_kind=${kind}`,
-      !!q && searched(key, q),
-      line`.order=-directory_order.at`,
+      listedAs(key, tests),
+      ...narrowed,
+      line`.order[last]=${order.by}`,
       !!after && line`.after=${after}`,
       line`.limit=${PAGE + 1}&.fields=${TILES[OF[key]]}`,
     )) as Promise<Row[]>,
-    tests
-      ? 0
-      : dir.count(anded(KIND[key], line`.test`, !!q && searched(key, q))),
+    tests ? 0 : dir.count(anded(KIND[key], line`.test`, ...narrowed)),
   ])
   return {
     rows: rows.slice(0, PAGE),
@@ -568,11 +677,11 @@ export let shownAt = async (
   dir: Reads,
   rest: string,
   tests: boolean,
-  q: string,
+  refined: Refined,
   after: string,
 ): Promise<At> => {
   if (isList(rest)) {
-    let found = await pageOf(dir, rest, tests, q, after)
+    let found = await pageOf(dir, rest, tests, refined, after)
     return { shown: { [OF[rest]]: found.rows }, found }
   }
   let [head, part] = rest.split('/')

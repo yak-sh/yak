@@ -8,9 +8,10 @@
 import { createElement as h, Fragment } from 'react'
 import { line } from '@yaks/query'
 import { dollars } from '@yaks/text/money'
-import { Card, Group, More, Search } from '@yaks/ui/parts'
+import { Card, Group, More } from '@yaks/ui/parts'
 import { day } from '@yaks/ui/relative'
-import { rowsSearch } from './admin-directory-view.ts'
+import { carries } from '@yaks/ux/refine-form'
+import { NAME, NEWEST, rowsRefine } from './admin-directory-view.ts'
 import { type AdminView, adminView } from '@yaks/dashboard/admin-nav'
 import { byEid, keyed } from '@yaks/platform/directory-types'
 import type { Directory } from '@yaks/directory/directory'
@@ -49,7 +50,17 @@ let told = (summary: string, text: unknown) =>
 /** The trials, newest first. */
 export let lettersPage = (trials: Row[]): AdminView =>
   adminView(
-    { title: 'Letters', search: rowsSearch('Search trials') },
+    {
+      title: 'Letters',
+      search: rowsRefine({
+        list: 'trials',
+        label: 'Filter trials',
+        orders: [
+          NEWEST,
+          { key: 'spent', label: 'Most spent', by: '-trial.dollars' },
+        ],
+      }),
+    },
     h(
       Fragment,
       null,
@@ -69,6 +80,18 @@ export let lettersPage = (trials: Row[]): AdminView =>
               firstLine(r.outreach_trial?.changelog)
             }`,
             trialState(r),
+            undefined,
+            carries({
+              created: { at: r.created?.at },
+              trial: {
+                state: r.outreach_written
+                  ? 'written'
+                  : r.outreach_batch
+                  ? 'writing'
+                  : 'waiting',
+                dollars: r.outreach_written?.dollars,
+              },
+            }),
           )
         ))
         : empty('No trial has been run yet'),
@@ -99,7 +122,15 @@ export let trialPage = (
   return adminView(
     {
       title: `Letters of ${date(String(trial.created?.at ?? ''))}`,
-      search: h(Search, { label: 'Search letters', items: 'article.Card' }),
+      search: rowsRefine({
+        list: 'letters',
+        label: 'Filter letters',
+        items: 'article.Card',
+        orders: [
+          NAME,
+          { key: 'spent', label: 'Most spent', by: '-letter.dollars' },
+        ],
+      }),
     },
     h(
       Fragment,
@@ -132,6 +163,13 @@ export let trialPage = (
             Card,
             {
               as: 'article',
+              ...carries({
+                doc: { title: slugOf(r.outreach_letter?.space) },
+                letter: {
+                  stage: r.outreach_letter?.stage,
+                  dollars: r.outreach_letter?.dollars,
+                },
+              }),
               titleAs: 'h3',
               title: slugOf(r.outreach_letter?.space),
               subtitle: `${r.outreach_letter?.stage} · ${

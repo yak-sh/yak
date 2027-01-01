@@ -144,7 +144,8 @@ let List = (
 type Props = FieldProps & {
   id?: string
   options: readonly Suggestion[]
-  onChoose: (value: string, index: number) => void
+  /** answering true keeps the list open, for choosing another */
+  onChoose: (value: string, index: number) => void | true
   onText: (text: string) => void
   elRef?: { current: HTMLInputElement | null }
   /** what the list floats under, flush with its start and as wide: the
@@ -186,9 +187,8 @@ let Input = (
   let pick = Math.min(active ?? index, Math.max(0, shown.length - 1))
   let move = onActive ?? setIndex
   let choose = (value: string, index: number) => {
-    setOpen(false)
     move(0)
-    onChoose(value, index)
+    setOpen(onChoose(value, index) == true)
   }
   return h(
     Fragment,
@@ -221,7 +221,11 @@ let Input = (
         if (step && options.length && !e.altKey && !e.ctrlKey && !e.metaKey) {
           e.preventDefault()
           setOpen(true)
-          if (shown.length) move((pick + step + shown.length) % shown.length)
+          if (shown.length) {
+            // With none picked, up starts at the last.
+            let from = pick < 0 && step < 0 ? 0 : pick
+            move((from + step + shown.length) % shown.length)
+          }
         } else if (
           e.key == 'Enter' && shown[pick] && !e.altKey && !e.ctrlKey &&
           !e.metaKey && !e.shiftKey

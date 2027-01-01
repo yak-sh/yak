@@ -118,7 +118,12 @@ export let column = (head: string, rows: Linked[]): ReactElement | null =>
         rows.map((r) =>
           h(
             Report.Item,
-            null,
+            {
+              'data-row': JSON.stringify({
+                doc: { title: r.name },
+                place: { visits: r.views },
+              }),
+            },
             h(
               Report.Label,
               { 'data-tip': r.href ? undefined : r.name },

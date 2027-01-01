@@ -13,7 +13,7 @@
 import { createElement as h, type ReactNode } from 'react'
 import { Form } from '@yaks/ui/Form'
 import { Report } from '@yaks/ui/Report'
-import { Search } from '@yaks/ui/Search'
+import { RefineForm } from '@yaks/ux/refine-form'
 import {
   chart,
   column,
@@ -33,10 +33,17 @@ let report = (id: string, title: string, total: number, ...body: ReactNode[]) =>
   h(Report, visitHeading(id, title, total), ...body)
 
 export let adminVisitsSearch = (): ReactNode =>
-  h(Search, {
-    label: 'Search spaces and apps',
-    items: '.Report_Item',
-    groups: '.Report_Column',
+  h(RefineForm, {
+    view: {
+      list: 'visits',
+      label: 'Filter spaces and apps',
+      items: '.Report_Item',
+      groups: '.Report_Column',
+      orders: [
+        { key: 'visits', label: 'Most visited', by: '-place.visits' },
+        { key: 'name', label: 'Name', by: 'doc.title' },
+      ],
+    },
   })
 
 /** The admin's Visits page from `v`, each place opening at `base/<space>`,

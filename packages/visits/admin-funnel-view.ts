@@ -26,7 +26,7 @@ import { Rows } from '@yaks/ui/Rows'
 import { Tabs } from '@yaks/ui/Tabs'
 import { count, dollars } from '@yaks/text/money'
 import { type Ad, type AdReport, adTotals } from './ad-report.ts'
-import { Search } from '@yaks/ui/Search'
+import { RefineForm } from '@yaks/ux/refine-form'
 import { Stack } from '@yaks/ui/Stack'
 import { NAMES } from '@yaks/ui/navigate'
 import { day } from '@yaks/ui/relative'
@@ -680,10 +680,13 @@ let page = (f: Funnel, window: number, more: FunnelMore) =>
 
 /** The search over the page's figures. */
 export let funnelSearch = (): ReactNode =>
-  h(Search, {
-    label: 'Search funnel',
-    items: '.Fields_Row, .Table_Body > .Table_Row',
-    groups: 'section.Stack',
+  h(RefineForm, {
+    view: {
+      list: 'funnel',
+      label: 'Filter funnel',
+      items: '.Fields_Row, .Table_Body > .Table_Row',
+      groups: 'section.Stack',
+    },
   })
 
 /** The funnel over `days`: its counts drawn, with what `more` says beside

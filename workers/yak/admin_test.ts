@@ -5,7 +5,7 @@ import { type Row } from '@yaks/platform/directory-row'
 import { type Census, gather, TILES, uses } from '@yaks/admin/census'
 import { ownedBy } from '../../packages/directory/testing.ts'
 import { test } from '@yaks/testing'
-import { searchLists } from '@yaks/ux/search'
+import { narrow } from '@yaks/ux/refine-page'
 import { assertEquals, assertStringIncludes } from '@std/assert'
 import { factsOf, OUTREACH } from './outreach.ts'
 import { parseHTML } from 'linkedom'
@@ -599,12 +599,12 @@ let invites = await page('/admin/invites')
 let jeffs = await page('/admin/jeff')
 
 let filter = (doc: Document, value: string) => {
-  searchLists(doc)
-  let field = doc.querySelector<HTMLInputElement>(
-    '.Frame_Bar input[type=search]',
-  )!
-  field.value = value
-  field.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+  let form = doc.querySelector('.Frame_Bar [data-refine]')!
+  narrow(
+    doc.getElementById('content')!,
+    JSON.parse(form.getAttribute('data-refine')!),
+    { q: value },
+  )
 }
 
 test('title bar search filters invite rows by inviter and restores them when cleared', () => {

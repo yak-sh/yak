@@ -22,7 +22,9 @@ let Line = block(Form, 'Search', { Status: 'span' })
  * @yaks/ux/search through `items` and `groups`. Set `controls` to the id of
  * the container to search when it is outside the form's parent. A host with
  * a search field of its own (one that completes a query) gives it as `field`,
- * a Field of type `search` with a placeholder. */
+ * a Field of type `search` with a placeholder. `status` is said under it.
+ * `mod='refine'` holds a field of conditions (@yaks/ux `Refine`): it stays
+ * open in a title bar, and takes a line of its own on a phone. */
 export let Search: FunctionComponent<
   Props & {
     label: string
@@ -31,9 +33,20 @@ export let Search: FunctionComponent<
     defaultValue?: string
     items?: string
     groups?: string
+    status?: string
   }
 > = (
-  { label, field, controls, defaultValue, items, groups, children, ...form },
+  {
+    label,
+    field,
+    controls,
+    defaultValue,
+    items,
+    groups,
+    status,
+    children,
+    ...form
+  },
 ) =>
   h(
     Line,
@@ -46,7 +59,7 @@ export let Search: FunctionComponent<
       'data-search-groups': groups,
       ...form,
     },
-    h(IconButton, {
+    form.mod == 'refine' ? null : h(IconButton, {
       className: 'Search_Open',
       of: search,
       label,
@@ -69,6 +82,7 @@ export let Search: FunctionComponent<
         hidden: true,
       }, items ? 'No matches.' : null)
       : null,
+    status ? h(Line.Status, { role: 'status' }, status) : null,
   )
 
 /** What the part presents. */

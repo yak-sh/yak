@@ -14,7 +14,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { Card, Rows, Search } from '@yaks/ui/parts'
+import { Card, Rows } from '@yaks/ui/parts'
+import { RefineForm } from '@yaks/ux/refine-form'
 import type { ByDay } from '@yaks/ui/chart'
 import type { Spending } from './ledger.ts'
 import { byWho, daily } from './days-view.ts'
@@ -102,13 +103,16 @@ let unreadable = (asked: Asked[]) =>
     ),
   )
 
-/** The search that narrows the page's rows and facts: the kit's `Search`
- * itself, so the page's frame can say which pane it controls. */
+/** The filter over the page's rows and facts, each table's row read by its
+ * headings, whose own sort orders it. */
 export let spendingSearch = (): ReactNode =>
-  h(Search, {
-    label: 'Search spending',
-    items: '[data-sort-values], .Rows_Item, .Pairs',
-    groups: 'section.Stack',
+  h(RefineForm, {
+    view: {
+      list: 'spending',
+      label: 'Filter spending',
+      items: '[data-sort-values], .Rows_Item, .Pairs',
+      groups: 'section.Stack',
+    },
   })
 
 /** The page: each day, the grants, each person's work, the top spaces and

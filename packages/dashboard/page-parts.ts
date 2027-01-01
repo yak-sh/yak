@@ -113,16 +113,17 @@ export let held = (name: string, value?: string | null): El | null =>
 export let listCard = (rows: Kids): El =>
   h(Card, null, h(Rows, { as: 'ul' }, rows))
 
-/** A row whose whole surface opens its link. */
+/** A row whose whole surface opens its link, `more` its own attributes. */
 export let linkedRow = (
   href: string,
   name: Kids,
   meta: Kids,
   status?: Kids,
+  more: Record<string, string> = {},
 ): El =>
   h(
     Rows.Item,
-    { as: 'li', key: href },
+    { as: 'li', key: href, ...more },
     h(
       Rows.Main,
       null,

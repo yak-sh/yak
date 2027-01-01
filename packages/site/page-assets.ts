@@ -49,6 +49,13 @@ export let pageAssets: Asset[] = [
     ...paged,
   },
   { name: '_search.js', bundle: of('@yaks/ux/search-browser'), named: true },
+  // A list's conditions as pills, and its orders (@yaks/ux Refine).
+  {
+    name: '_refine.js',
+    bundle: of('@yaks/ux/refine-browser'),
+    named: true,
+    ...paged,
+  },
   // A Select opens the kit's list of its choices (@yaks/site/document).
   { name: '_select.js', bundle: of('@yaks/ux/select-browser'), named: true },
   // A form the browser sends shows it is sending (@yaks/site/document).

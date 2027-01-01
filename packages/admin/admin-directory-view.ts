@@ -15,8 +15,9 @@ import { raw } from '@yaks/html/raw'
 import type { Context } from '@yaks/render'
 import { dollars } from '@yaks/text/money'
 import { Group } from '@yaks/ui/Group'
-import { Search } from '@yaks/ui/Search'
 import { Stack } from '@yaks/ui/Stack'
+import { type Refined, RefineForm, type RefineView } from '@yaks/ux/refine-form'
+import type { Order } from '@yaks/ux/refine'
 import { split } from '@yaks/billing/budget'
 import {
   type Census,
@@ -48,6 +49,8 @@ import { personName, type Writers } from '@yaks/dashboard/stamps'
  * points at by, and how many each list holds. */
 export type Reading = {
   skin?: string
+  /** what the page's list is narrowed and ordered by */
+  refined?: Refined
   /** draws a row as `view`, over the host's own words */
   drawn: (row: Row, view: string, ctx?: Context) => string
   env: Host
@@ -149,6 +152,14 @@ export let referrals = (d: Reading, all: Row[]): ReactElement =>
       invitee: personRef(d, idOf(r.referral!.invitee)),
       inviter: personRef(d, idOf(r.referral!.inviter!)),
       space: r.rewarded ? slugOf(d, idOf(r.rewarded.space)) : '',
+      carries: {
+        doc: { title: personRef(d, idOf(r.referral!.invitee)).name },
+        created: { at: r.created?.at },
+        invite: {
+          from: personRef(d, idOf(r.referral!.inviter!)).name,
+          first_app: r.rewarded ? 'yes' : 'no',
+        },
+      },
     })
   ))
 
@@ -173,6 +184,14 @@ let starters = (d: Reading) => {
         at: given(r),
         space: space?.slug ?? '',
         left: space ? starterOf(space) : 0,
+        carries: {
+          doc: { title: personName(r) },
+          created: { at: given(r) || undefined },
+          starter: {
+            left: space ? starterOf(space) : 0,
+            spent: d.uses.get(r.entity.eid)?.spend?.spent ?? 0,
+          },
+        },
       })
     }))
     : empty('Nobody has been given the starter yet')
@@ -202,9 +221,13 @@ let builds = (d: Reading) => {
   }))
 }
 
-/** The search over a page's rows. */
-export let rowsSearch = (label: string, groups?: string): ReactNode =>
-  h(Search, { label, items: '.Rows_Item', groups })
+/** The orders most lists offer, over what their rows say they carry. */
+export let NEWEST: Order = { key: 'newest', label: 'Newest', by: '-created.at' }
+export let NAME: Order = { key: 'name', label: 'Name', by: 'doc.title' }
+
+/** The filter and orders over the rows a page holds. */
+export let rowsRefine = (view: RefineView): ReactNode =>
+  h(RefineForm, { view: { items: '.Rows_Item', ...view } })
 
 /** The visitors' builds: how many the home page's box opened today against the
  * day's cap, how many our own checks opened against theirs, how many were kept
@@ -251,6 +274,15 @@ export let buildsView = (
             address: space ? spaceHost(d.env, space.slug) : '',
             trashed: !!space?.trashed,
             keeper: keeper ? personRef(d, keeper).name : '',
+            carries: {
+              doc: { title: space?.slug ?? '' },
+              created: { at: r.visitor_build!.at },
+              build: {
+                spent: d.uses.get(space?.eid ?? '')?.spend?.spent ?? 0,
+                kept: keeper ? 'yes' : 'no',
+              },
+              ...space?.trashed ? { trashed: {} } : {},
+            },
           })
         ),
       )

@@ -89,14 +89,14 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.Toolbar_Actions > :not(.Search) {
+.Toolbar_Actions > :not(.Search, .Search_Refine) {
   flex: none;
 }
 @container toolbar (width < 36rem) {
   .Toolbar_Actions {
     gap: .5rem;
   }
-  .Toolbar:not(:has(.Tabs-page:not([hidden]))):has(.Search:not([hidden]) .Field:is(:focus, :not(:placeholder-shown))) > .Toolbar_Text {
+  .Toolbar:not(:has(.Tabs-page:not([hidden]))):has(.Search:not([hidden], .Search-refine) .Field:is(:focus, :not(:placeholder-shown))) > .Toolbar_Text {
     position: absolute;
     clip-path: inset(50%);
   }

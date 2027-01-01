@@ -38,8 +38,10 @@ import { type Row } from '@yaks/platform/directory-row'
 import {
   buildsView,
   invitesView,
+  NAME,
+  NEWEST,
   type Reading,
-  rowsSearch,
+  rowsRefine,
 } from './admin-directory-view.ts'
 import { operatorTimingView } from '@yaks/operator/operator-timing-view'
 import { bound as trackerAt } from '@yaks/tracker/remote'
@@ -55,17 +57,20 @@ import { recent, sessionsOf } from '@yaks/replay'
 import { freeBudgetOf } from '@yaks/billing/budget'
 import { opened } from '@yaks/directory/newcomer'
 import type { Who } from '@yaks/platform/caller'
+import { carries, refinedAt } from '@yaks/ux/refine-form'
 import {
+  type At,
   type Counts,
   countsOf,
   type Figures,
   gather,
   shownAt,
+  suggesting,
   uses,
 } from './census.ts'
 import { writers } from '@yaks/dashboard/stamps'
 import { createElement as h } from 'react'
-import { Form, Search } from '@yaks/ui/parts'
+import { Form } from '@yaks/ui/parts'
 import { lost } from '@yaks/site/status-pages'
 import { isList } from '@yaks/dashboard/admin-nav'
 import {
@@ -250,12 +255,24 @@ export let adminDoor = <E extends AdminEnv>(
         lost(env)
     }
     let tests = asked.searchParams.has('tests')
-    let q = asked.searchParams.get('q') ?? ''
+    let refined = refinedAt(asked.searchParams)
+    if (isList(rest) && asked.searchParams.has('rows')) {
+      return Response.json(await suggesting(dir, rest, tests), {
+        headers: { 'cache-control': 'private, no-store' },
+      })
+    }
+    let refused = ''
     let after = asked.searchParams.get('after') ?? ''
     let [counts, at, panes] = await c.time('directory_read', () =>
       Promise.all([
         countsOf(dir, tests),
-        shownAt(dir, rest, tests, q, after),
+        shownAt(dir, rest, tests, refined, after).catch((error): At => {
+          // A condition the directory cannot answer is said on its list.
+          let { status, message } = error as Error & { status?: number }
+          if (!isList(rest) || !status || status >= 500) throw error
+          refused = message.split('\n')[0]
+          return { shown: {} }
+        }),
         dir.panes(who),
       ]))
     let census = await c.time(
@@ -267,15 +284,24 @@ export let adminDoor = <E extends AdminEnv>(
       () => read(env, census, tests, counts),
     )
     d.skin = panes.skin
+    d.refined = refined
     if (isList(rest)) {
-      return c.measure('render', () => list(d, rest, q, at.found!))
+      return c.measure(
+        'render',
+        () => list(d, rest, refined, at.found, refused),
+      )
     }
     if (rest == 'invites') {
       return desk(
         d,
         {
           title: 'Invites',
-          search: rowsSearch('Search invites and starters', 'section.Stack'),
+          search: rowsRefine({
+            list: 'invites',
+            label: 'Filter invites and starters',
+            groups: 'section.Stack',
+            orders: [NEWEST, NAME],
+          }),
         },
         'invites',
         invitesView(d),
@@ -286,7 +312,15 @@ export let adminDoor = <E extends AdminEnv>(
         d,
         {
           title: 'Visitor builds',
-          search: rowsSearch('Search visitor builds'),
+          search: rowsRefine({
+            list: 'builds',
+            label: 'Filter visitor builds',
+            orders: [
+              NEWEST,
+              NAME,
+              { key: 'spent', label: 'Most spent', by: '-build.spent' },
+            ],
+          }),
         },
         'builds',
         buildsView(
@@ -302,7 +336,14 @@ export let adminDoor = <E extends AdminEnv>(
         d,
         {
           title: 'Support contracts',
-          search: rows.length > 0 && rowsSearch('Search support contracts'),
+          search: rows.length > 0 && rowsRefine({
+            list: 'support-contracts',
+            label: 'Filter support contracts',
+            orders: [
+              NAME,
+              { key: 'used', label: 'Most used', by: '-contract.used' },
+            ],
+          }),
         },
         'support-contracts',
         rows.length
@@ -311,6 +352,11 @@ export let adminDoor = <E extends AdminEnv>(
               `${PATH}/${r.contract.space}#support-contract`,
               r.slug,
               supportHours(r),
+              undefined,
+              carries({
+                doc: { title: r.slug },
+                contract: { used: r.used, left: r.left },
+              }),
             )
           ))
           : empty('No support contracts'),
@@ -331,9 +377,15 @@ export let adminDoor = <E extends AdminEnv>(
           d,
           {
             title,
-            search: parts.length > 0 && h(Search, {
-              label: 'Search Operator timings',
-              items: turn ? 'tbody tr' : '.Rows_Item',
+            search: parts.length > 0 && rowsRefine({
+              list: turn ? 'operator-turn' : 'operator-timings',
+              label: 'Filter Operator timings',
+              ...turn ? { items: 'tbody tr' } : {
+                orders: [
+                  NEWEST,
+                  { key: 'slow', label: 'Slowest', by: '-turn.first_word' },
+                ],
+              },
             }),
           },
           rest,

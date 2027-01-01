@@ -5,7 +5,7 @@
 
 import { receive } from '@yaks/operator/operator-receive'
 import { test } from '@yaks/testing'
-import { searchLists } from '@yaks/ux/search'
+import { narrow } from '@yaks/ux/refine-page'
 import { bindSort } from '@yaks/ux/sort'
 import type { Bundle } from '@yaks/graph'
 import { assertEquals, assertStringIncludes } from '@std/assert'
@@ -509,13 +509,11 @@ let costlyFirst = texts(
 unbind()
 test('searching spending narrows the sorted rows and clearing keeps their order', () => {
   let doc = page.document
-  searchLists(doc)
-  let field = doc.querySelector<HTMLInputElement>(
-    '.Frame_Bar input[type=search]',
-  )!
-  let type = (words: string) => {
-    field.value = words
-    field.dispatchEvent(new doc.defaultView!.Event('input', { bubbles: true }))
+  let view = JSON.parse(
+    doc.querySelector('.Frame_Bar [data-refine]')!.getAttribute('data-refine')!,
+  )
+  let type = (q: string) => {
+    narrow(doc.getElementById('content')!, view, { q })
     return texts(
       sourceTable,
       '[data-sort-values]:not([hidden]) .Table_Cell:first-child',

@@ -51,7 +51,11 @@
     "./drop-field-browser": "./drop-field-browser.ts",
     "./token-picker": "./TokenPicker.ts",
     "./face-tagger": "./face/FaceTagger.ts",
-    "./schema-fields": "./schema-fields.ts"
+    "./schema-fields": "./schema-fields.ts",
+    "./refine": "./refining.ts",
+    "./refine-form": "./Refine.ts",
+    "./refine-page": "./refine-page.ts",
+    "./refine-browser": "./refine-browser.ts"
   },
   "runs": {
     "./conversation": [
@@ -191,6 +195,18 @@
     ],
     "./schema-fields": [
       "browser"
+    ],
+    "./refine": [
+      "browser"
+    ],
+    "./refine-form": [
+      "browser"
+    ],
+    "./refine-page": [
+      "browser"
+    ],
+    "./refine-browser": [
+      "browser"
     ]
   },
   "license": "Apache-2.0",
@@ -205,14 +221,15 @@
     "@yaks/graph": "0.2.43",
     "@yaks/id": "0.2.43",
     "@yaks/markdown": "0.2.43",
+    "@yaks/match": "0.2.43",
     "@yaks/model": "0.2.43",
     "@yaks/query": "0.2.43",
+    "@yaks/react": "0.2.43",
     "@yaks/render": "0.2.43",
     "@yaks/ui": "0.2.43",
     "@yaks/vocab": "0.2.43",
     "lucide": "1.31.0",
-    "preact": "10.29.7",
-    "@yaks/react": "0.2.43"
+    "preact": "10.29.7"
   },
   "devDependencies": {
     "@std/assert": "npm:@jsr/std__assert@^1.0.0",

@@ -48,6 +48,7 @@ never into the one screen that needs it first.
 | an outline of the rendered page or its full structure and data        | [Screen descriptions](#screen-descriptions)                                 |
 | a highlight or a link to a control, entity or section                 | [Highlights](#point-to-a-region-entity-or-control)                          |
 | a keyboard search across pages and plugins                            | [Search across pages](#search-across-pages)                                 |
+| a list narrowed by conditions and words, and put in a named order     | [`Refine`](#refining-a-list) (`@yaks/ux/refine-form`)                       |
 | several values picked by typing                                       | `TokenPicker` (`@yaks/ux/token-picker`), `completion` for what is offered   |
 | Enter keeping and Escape cancelling in an editor of no one property   | `editKeys` (`@yaks/ux/edit-keys`)                                           |
 | one choice among several, walked by key and found by typing           | `selecting` (`@yaks/ux/select`) over @yaks/ui `Select`                      |
@@ -1184,6 +1185,27 @@ refusal. A field's draft stays until its write is confirmed. Newer edits remain
 pending and Discard restores the last submitted values. A form with
 `data-save-reset` clears its confirmed edits back to their initial values, for
 fields such as pasted keys.
+
+## Refining a list
+
+`Refine` narrows and orders a list. Its field holds conditions as pills and
+searches the text for any other words; the orders beside it are a short list the
+owner names. It is controlled by `Refine{q, sort}`, where `q` is one query in
+the [@yaks/query](../query/README.md) grammar and `sort` is an order's key. Its
+suggestions come from the `rows` it is given: the components they carry and the
+values those hold. A person who knows the grammar can type a condition instead.
+
+A page drawn on a server uses `RefineForm` from `@yaks/ux/refine-form` and loads
+`@yaks/ux/refine-browser`, which keeps the choice in the page's address as `q`
+and `sort`. Its `view` says where the rows are:
+
+- **The server answers the query** (`action`, `from`): the list is asked again
+  in place at `action`, so a list longer than a page is narrowed whole. `from`
+  answers the rows suggestions are read from, as JSON, once the field is
+  reached.
+- **The page holds every row** (`items`): rows are matched where they are. Each
+  says what it carries with `carries({…})`; a table's rows are read by their
+  headings. Leave out `orders` where the table's own headings sort it.
 
 ## Sorting tables
 

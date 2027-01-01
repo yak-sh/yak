@@ -596,6 +596,9 @@ importers:
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/vertex-ai':
         specifier: 0.2.36
         version: link:../vertex-ai
@@ -10257,6 +10260,9 @@ importers:
       '@yaks/markdown':
         specifier: 0.2.43
         version: link:../markdown
+      '@yaks/match':
+        specifier: 0.2.43
+        version: link:../match
       '@yaks/model':
         specifier: 0.2.43
         version: link:../model
@@ -10388,6 +10394,9 @@ importers:
       '@yaks/ui':
         specifier: 0.2.43
         version: link:../ui
+      '@yaks/ux':
+        specifier: 0.2.43
+        version: link:../ux
       '@yaks/vocab':
         specifier: 0.2.43
         version: link:../vocab
