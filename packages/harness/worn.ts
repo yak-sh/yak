@@ -9,6 +9,7 @@ import { human, short } from '@yaks/id'
 import {
   beside,
   fold,
+  holdings,
   listed,
   offer,
   PART,
@@ -128,16 +129,34 @@ let callsOf = (g: Graph, b: Bundle): string[] =>
     String((b.doc as Comp | undefined)?.title ?? ''),
   ].map((s) => s.trim().toLowerCase().replace(/^#/, '')).filter(Boolean)
 
+// What some topics open into, by topic, read where each topic is kept: the
+// transcript's own graph or its bases'.
+let under = async (g: Graph, topics: Bundle[], { bases }: Wear) => {
+  let stores: Reads[] = bases ? [g.storage, bases] : [g.storage]
+  let found = await Promise.all(
+    stores.map((s) => holdings(s, g.vocab, topics)),
+  )
+  let out = new Map<Eid, Bundle[]>()
+  for (let [id, held] of found.flatMap((m) => [...m])) {
+    out.set(id, [...out.get(id) ?? [], ...held])
+  }
+  return out
+}
+
 /** The Reads a transcript's persona names ({@link openedAs}): the documents
- * it, or a base under it, links by `reads`, and the topics of its glossary,
- * each read where it is kept. */
+ * it, or a base under it, links by `reads`, the topics of its glossary, and
+ * all those topics open into, each once and read where it is kept. */
 export let readsOf = async (
   g: Graph,
   session: Eid,
   how: Wear = {},
 ): Promise<Bundle[]> => {
   let w = await worn(g, await openedAs(g, session), how.bases)
-  return w ? [...w.names, ...listed(w.topics)] : []
+  if (!w) return []
+  let topics = listed(w.topics)
+  let held = topics.length ? await under(g, topics, how) : new Map()
+  let all: Bundle[] = [...w.names, ...topics, ...[...held.values()].flat()]
+  return [...new Map(all.map((b) => [b.entity.eid, b])).values()]
 }
 
 /** The Read among `names` that `asked` names: by its id or title, or,
@@ -159,23 +178,39 @@ export let readAt = (
       : undefined)
 }
 
-/** A Read as one text: its id and title as a heading, then its body. */
-export let readText = (g: Graph, b: Bundle): string => {
+/** A Read as one text: its id and title as a heading, then its body, and for
+ * a topic what it opens into (`held`), a line each by id, title and, for a
+ * topic, the first paragraph of its cover. */
+export let readText = (g: Graph, b: Bundle, held: Bundle[] = []): string => {
   let doc = (b.doc ?? b.content ?? {}) as Comp
   // A topic's cover is its doc and its contents its content: both are said.
   let contents = b.doc && b.topic
     ? String((b.content as Comp | undefined)?.body ?? '').trim()
     : ''
   return `# ${human(g.vocab)(b)} ${doc.title ?? ''}`.trim() + '\n\n' +
-    String(doc.body ?? '') + (contents ? `\n\n${contents}` : '')
+    [String(doc.body ?? ''), contents, below(g, held)].filter(Boolean)
+      .join('\n\n')
 }
+
+let below = (g: Graph, held: Bundle[]): string =>
+  held.length
+    ? '## Below\n\nOpen one by its id.\n\n' + held.map((b) => {
+      let doc = (b.doc ?? {}) as Comp
+      let cover = b.topic
+        ? String(doc.body ?? '').trim().split(/\n\s*\n/)[0]
+          .replace(/\s+/g, ' ')
+        : ''
+      return `- ${human(g.vocab)(b)} ${doc.title ?? ''}`.trimEnd() +
+        (cover ? `: ${cover}` : '')
+    }).join('\n')
+    : ''
 
 /**
  * The tool that opens one of the Reads a transcript's persona names (its
  * `reads` documents, @yaks/persona `voice`'s `## Reads`) in full, by the id
  * the text gives it or its title, read where it is kept: the transcript's own
- * graph or `how.bases`. Only the persona's Reads open, so it reaches nothing
- * else of where the bases are kept.
+ * graph or `how.bases`. Only the persona's Reads, its topics and what those
+ * open into open, so it reaches nothing else of where the bases are kept.
  */
 export let readOpen = (how: Wear = {}): NamedTool => ({
   name: 'read_open',
@@ -211,9 +246,12 @@ export let readOpen = (how: Wear = {}): NamedTool => ({
         }`,
       )
     }
+    let held = found.topic
+      ? (await under(g, [found], how)).get(found.entity.eid)
+      : []
     return [{
       entity: { eid: '$read' },
-      content: { body: readText(g, found) },
+      content: { body: readText(g, found, held) },
       output: { source: call.entity.eid },
     }]
   },

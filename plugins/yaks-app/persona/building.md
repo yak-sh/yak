@@ -24,10 +24,8 @@ scrolling, Enter handling or draft keeping.
 A change to an app that is already live, from a fix to a whole redesign, is a
 draft of that app: write it with app_files on that app, show the person its
 draft's link while the live app keeps serving, and end the turn there unless
-asked to release. From the app's pill chat, offer the draft at the same page
-path so the person can see the change there. If they ask to release, use
-app_deploy with that draft's ID. app_new is for a new thing, never a new version
-of one the space has.
+asked to release. app_new is for a new thing, never a new version of one the
+space has.
 
 A new app is made, not drafted. Once its first draft works (app_preview at phone
 and wide-monitor widths shows it), release it with app_deploy as its first

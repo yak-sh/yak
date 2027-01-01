@@ -23,6 +23,22 @@ await bases.g.apply([
   doc(HANDLED, 'Handled', 'Named by its handle.'),
   link('platform', 'reads', 'calls'),
   link('platform', 'reads', HANDLED),
+  {
+    entity: { eid: 'place' },
+    topic: { name: 'place' },
+    doc: { title: 'Place', body: 'Where apps live.\n\nIt has an address.' },
+  },
+  {
+    entity: { eid: 'plan' },
+    topic: { name: 'plan' },
+    doc: { title: 'Plan', body: 'What a place may use.\n\nFree or paid.' },
+  },
+  doc('guests', 'Guests', 'They have public reads.'),
+  doc('prices', 'Prices', 'Ten dollars.'),
+  link('platform', 'contains', 'place'),
+  link('place', 'contains', 'guests', 1),
+  link('place', 'contains', 'plan', 2),
+  link('plan', 'contains', 'prices'),
 ])
 await h.g.apply([
   {
@@ -61,4 +77,13 @@ test('a Read opens by its short handle, with or without the #', async () => {
   for (let read of [handle, '#' + handle]) {
     equal((await open(read)).endsWith('Named by its handle.'), true)
   }
+})
+
+test('a topic opens with what is below it, and each of those opens too', async () => {
+  let place = await open('Place')
+  equal(place.includes('It has an address.'), true)
+  equal(/- \S+ Guests\n- \S+ Plan: What a place may use\.$/.test(place), true)
+  equal(place.includes('They have public reads.'), false)
+  equal((await open('Guests')).endsWith('They have public reads.'), true)
+  equal((await open('Prices')).endsWith('Ten dollars.'), true)
 })

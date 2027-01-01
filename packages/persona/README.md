@@ -124,7 +124,10 @@ composed vocabulary does not declare contributes nothing rather than throwing.
   topic is drawn once, where it is first met, so a ring of topics ends; one the
   persona contains itself stays at the top. A better cover changes the line in
   every persona listing the topic. `listed(worn.topics)` is every topic of the
-  glossary, and @yaks/harness's `read_open` opens any of them in full.
+  glossary. What a topic `contains` is not said:
+  `holdings(storage, vocab, topics)` reads it, and @yaks/harness's `read_open`
+  opens any of the topics in full, listing what is below it, and then any of
+  those.
 - **A persona running a project carries its goals.** A persona whose home is a
   project, other than the project's common persona, carries the open goals
   ([@yaks/goal](../goal)) of its home, of every project filed under it, and
@@ -257,7 +260,8 @@ bundle and the document under it is the `doc` body. One file carries `persona`
 and lists under `contains` the names of the others, in the order it says them;
 each other file is a document it contains. A name is the file's name without
 `.md`. A file carrying `topic` is a line of the glossary, and may list under
-`requires` the topic files drawn under it, which the persona need not list.
+`requires` the topic files drawn under it, and under `contains` the documents
+and topics it opens into. The persona need not list either.
 
 ```md
 ---

@@ -115,3 +115,23 @@ test('a topic among the files is a line of the glossary, what it requires under 
     after,
   )
 })
+
+test('a topic file holds documents the persona need not list, and drops one it stops holding', async () => {
+  let space = (holds: string) =>
+    file(`topic: {name: space}\ndoc:\n  title: Space\n${holds}`, 'A place.')
+  let files = {
+    'base.md': base(['space']),
+    'space.md': space('contains: [tone, rooms]'),
+    'tone.md': doc('Tone', 'Be brief.'),
+    'rooms.md': doc('Rooms', 'Shared.'),
+  }
+  let { text } = await keep(files)
+  assertEquals(text.includes('- [Space](#hspace): A place.'), true, text)
+  assertEquals(text.includes('Be brief.'), false)
+  let { 'rooms.md': _, ...fewer } = files
+  let { writes } = await keep(files, {
+    ...fewer,
+    'space.md': space('contains: [tone]'),
+  })
+  assertEquals(writes.filter((b) => b.$delete).length, 1)
+})

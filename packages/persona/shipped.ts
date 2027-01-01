@@ -10,9 +10,9 @@
 // full, in the order it says them, and under `reads` those it only names, for
 // an agent to open when its work needs one; each other file is one of those
 // documents. A document that is a topic (`topic`) is a line of the persona's
-// glossary, and may list under `requires` the topics drawn under it, which
-// the persona need not list itself. A name is a
-// file's name without `.md`, and the caller derives each row's eid from it,
+// glossary. It may list under `requires` the topics drawn under it, and under
+// `contains` the documents and topics it opens into, none of which the persona
+// need list itself. A name is a file's name without `.md`, and the caller derives each row's eid from it,
 // so the files name no entity. Reading takes texts, not a directory: a host
 // without a filesystem (a Worker) is handed them at build time.
 
@@ -30,7 +30,8 @@ import { CONTAINS, READS, type Reads, REQUIRES } from './worn.ts'
  * `eid` gives the row a name stands for. A set with no persona, or two, a
  * document the persona neither contains nor reads, or a name it lists that no
  * file holds is refused. A topic's file may list under `requires` the topics
- * drawn under it in the glossary; those need no listing by the persona.
+ * drawn under it in the glossary, and under `contains` the documents and topics
+ * it opens into; those need no listing by the persona.
  *
  * ```ts
  * import { derivedEid } from '@yaks/graph/identity'
@@ -85,10 +86,12 @@ export let shipped = (
     [READS, listed(persona.reads)],
   ]
   let docs = read.filter((f) => f != persona)
-  let needs = docs.flatMap((f) =>
-    listed(f.requires).map((n) => [f.name, n] as const)
+  let under = docs.filter((f) => f.row.topic).flatMap((f) =>
+    ([[CONTAINS, f.contains], [REQUIRES, f.requires]] as const).flatMap((
+      [tag, names],
+    ) => listed(names).map((n, i) => [f.name, tag, n, i + 1] as const))
   )
-  let names = [...lists.flatMap(([, n]) => n), ...needs.map(([, n]) => n)]
+  let names = [...lists.flatMap(([, n]) => n), ...under.map(([, , n]) => n)]
   let by = new Map(docs.map((f) => [f.name, f.row]))
   let missing = names.filter((n) => !by.has(n))
   if (missing.length) {
@@ -101,22 +104,15 @@ export let shipped = (
     )
   }
   let from = persona.row.entity.eid
-  let place = new Map<string, number>()
   return [
     persona.row,
     ...docs.map((f) => f.row),
     ...lists.flatMap(([tag, list]) =>
       list.map((n, i) => link(from, tag, by.get(n)!.entity.eid, i + 1))
     ),
-    ...needs.map(([f, n]) => {
-      place.set(f, (place.get(f) ?? 0) + 1)
-      return link(
-        by.get(f)!.entity.eid,
-        REQUIRES,
-        by.get(n)!.entity.eid,
-        place.get(f),
-      )
-    }),
+    ...under.map(([f, tag, n, ord]) =>
+      link(by.get(f)!.entity.eid, tag, by.get(n)!.entity.eid, ord)
+    ),
   ]
 }
 
@@ -124,23 +120,20 @@ export let shipped = (
  * What a store whose entities `storage` reads still needs written to keep a
  * persona as `rows` ({@link shipped}) say: each row it does not already hold
  * as they say it, and the removal of each `contains` or `reads` edge the
- * persona has there, and each `requires` edge its topics have, that `rows`
- * does not. Nothing, where the store already
- * keeps it.
+ * persona has there, and each `contains` or `requires` edge its topics have,
+ * that `rows` does not. Nothing, where the store already keeps it.
  */
 export let kept = async (storage: Reads, rows: Bundle[]): Promise<Bundle[]> => {
   let persona = rows.find((b) => b[PERSONA])
   if (!persona) return []
-  let edges = (tag: string) =>
-    storage.read(and(eq(`${EDGE}.from`, persona.entity.eid), present(tag)))
+  let edges = (tag: string, from = persona.entity.eid) =>
+    storage.read(and(eq(`${EDGE}.from`, from), present(tag)))
   let topics = rows.filter((b) => b.topic).map((b) => b.entity.eid)
   let [held, contained, read, ...needed] = await Promise.all([
     storage.get(rows.map((b) => b.entity.eid)),
     edges(CONTAINS),
     edges(READS),
-    ...topics.map((t) =>
-      storage.read(and(eq(`${EDGE}.from`, t), present(REQUIRES)))
-    ),
+    ...topics.flatMap((t) => [edges(CONTAINS, t), edges(REQUIRES, t)]),
   ])
   let links = [...contained, ...read, ...needed.flat()]
   let said = new Set(rows.map((b) => b.entity.eid))

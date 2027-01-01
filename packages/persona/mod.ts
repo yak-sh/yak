@@ -45,6 +45,7 @@ export {
   beside,
   CONTAINS,
   fold,
+  holdings,
   listed,
   offer,
   QUERY,

@@ -178,8 +178,27 @@ let prompts = () => {
 let persona = () => {
   let dir = new URL('persona/', PLUGIN)
   return Object.fromEntries(
-    filesIn(dir, '.md').map((n) => [n, io.readTextFileSync(new URL(n, dir))]),
+    filesIn(dir, '.md').map((n) => [
+      n,
+      paged(io.readTextFileSync(new URL(n, dir)), `persona/${n}`),
+    ]),
   )
+}
+
+// A topic's file names under `pages` the guide pages about it: each is a line
+// at its end by slug and brief, opened with the `guide` tool, so the page stays
+// the one copy.
+let paged = (text: string, at: string): string => {
+  let { meta: { pages, ...meta }, body } = front(text, at)
+  if (!Array.isArray(pages)) return text
+  let lines = pages.map((slug) => {
+    let page = GUIDES.find((g) => g.slug == slug)
+    return page
+      ? `- \`${slug}\` ${page.title}: ${page.brief}`
+      : refuse(`${at} lists ${slug}: no guide page`)
+  })
+  return `---\n${stringify(meta)}---\n${body.trimEnd()}\n\n## Guide pages\n\n` +
+    `Open one with \`guide\`.\n\n${lines.join('\n')}\n`
 }
 
 let HEAD =

@@ -175,6 +175,21 @@ test("the base's files say the platform's own numbers", async () => {
   assert(!String(first.instructions).includes('{{'))
 })
 
+test('a topic holds its facts, its guide pages and its Reads, and the prompt only its cover', async () => {
+  let at = (name: string) => derivedEid('operator-persona|' + name)
+  let [domain] = await bases(meta(env)).get([at('domain')])
+  let text = String((domain.doc as { body: string }).body)
+  assertStringIncludes(text, 'domain_attach')
+  assertStringIncludes(text, '- `domains` Custom Domains: ')
+  let told = String(first.instructions)
+  assertStringIncludes(told, '- [Domain](')
+  assert(!told.includes('domain_attach'))
+  let held = await bases(meta(env)).read(
+    line`.contains .edge.from=${at('app')}`,
+  )
+  assert(held.some((b) => (b.edge as { to: string }).to == at('building')))
+})
+
 test('each Operator receives a public share link for its own space owner', async () => {
   let linkIn = (request: Request) =>
     String(request.instructions).match(/https:\/\/[^\s]+\/\?ref=[a-z0-9]+/)?.[0]

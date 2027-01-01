@@ -42,6 +42,10 @@ let vector = (embed: Embedder, text: string) =>
 let titleOf = (b: Bundle) =>
   String((b.doc as { title?: unknown } | undefined)?.title ?? '')
 
+// A topic is in the glossary every turn and opened by its id. Only a document
+// says in its title when it is needed, so only documents are matched.
+let documents = (names: Bundle[]) => names.filter((b) => !b.topic)
+
 let vectors = (names: Bundle[], embed: Embedder) =>
   Promise.all(names.map((read) => vector(embed, titleOf(read))))
 
@@ -51,7 +55,7 @@ export let warmReads = async (
   names: Bundle[],
   embed: Embedder | null,
 ): Promise<void> => {
-  if (embed) await vectors(names, embed)
+  if (embed) await vectors(documents(names), embed)
 }
 
 /** The Reads `words` open: those whose title they match in meaning at the
@@ -62,6 +66,7 @@ export let opened = async (
   embed: Embedder | null,
   floor: number,
 ): Promise<Bundle[]> => {
+  names = documents(names)
   if (!embed || !words.trim() || !names.length) return []
   let [said, titles] = await Promise.all([
     embed.embed(words),

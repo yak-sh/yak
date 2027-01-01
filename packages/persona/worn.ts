@@ -259,6 +259,46 @@ let fresh = (topics: Topic[], seen: Set<Eid>): Topic[] =>
 export let listed = (topics: Topic[] = []): Bundle[] =>
   topics.flatMap((t) => [t.b, ...listed(t.needs)])
 
+/** What some topics open into, by topic: the documents and topics each
+ * `contains`, then the topics it `requires`, in the order they are served, and
+ * the same for every topic below them. Read when one is opened, never to
+ * compose a persona, whose glossary says only covers. */
+export let holdings = async (
+  storage: Reads,
+  vocab: Vocab,
+  topics: Bundle[],
+): Promise<Map<Eid, Bundle[]>> => {
+  let tags = linkable(vocab)
+  let out = new Map<Eid, Bundle[]>()
+  let level = topics.map(eidOf)
+  for (let i = 0; i < DEPTH && level.length; i++) {
+    let found = await Promise.all(
+      [CONTAINS, REQUIRES].map((name) =>
+        tags[name]
+          ? storage.read(
+            and(eq(`${EDGE}.from`, value(level)), present(tags[name])),
+          )
+          : []
+      ),
+    )
+    let edges = found.flatMap((rows) => rows.filter(far).sort(served))
+    let ends = [...new Set(edges.map(far))]
+    let rows = ends.length ? await storage.get(ends) : []
+    let by = new Map(
+      rows.filter((b) => (b[TOPIC] || b[DOC] || b.content) && !undecided(b))
+        .map((b) => [eidOf(b), b]),
+    )
+    for (let id of level) out.set(id, [])
+    for (let e of edges) {
+      let b = by.get(far(e))
+      let held = out.get(str(e, EDGE, 'from'))
+      if (b && held && !held.includes(b)) held.push(b)
+    }
+    level = ends.filter((id) => by.get(id)?.[TOPIC] && !out.has(id))
+  }
+  return out
+}
+
 /**
  * The documents one persona is built from, read out of a storage. Returns
  * `undefined` when the eid does not exist, or is not a persona — what to do
