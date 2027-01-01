@@ -37,9 +37,7 @@ export let reached = async (
   host: CallsHost,
   ring: Pick<Ring, 'from'>,
   provider?: Provider,
-): Promise<
-  { person: string; space: Space; first?: string; talks: boolean } | null
-> => {
+): Promise<{ person: string; space: Space; first?: string } | null> => {
   let env = await host.keyed()
   let dir = host.directory()
   let person = await dir.phoned(ring.from)
@@ -51,17 +49,11 @@ export let reached = async (
   ])
   if (!space) return null
   // The provider its voice speaks through, as its persona says.
-  // A call on a provider's own line is its talking model's, whatever that says.
-  let setup = provider
-    ? { provider, talks: true }
-    : setupOf(onHere(env), await host.settings(space, person))
-  if (await paused(env, setup.provider)) return null
-  return {
-    person,
-    space,
-    first: name?.trim().split(/\s+/)[0] || undefined,
-    talks: setup.talks,
-  }
+  let voiced = provider ??
+    setupOf(onHere(env), await host.settings(space, person))
+      .provider
+  if (await paused(env, voiced)) return null
+  return { person, space, first: name?.trim().split(/\s+/)[0] || undefined }
 }
 
 /** What a caller to a space's own number hears. */
@@ -91,7 +83,7 @@ let spaceRang = async (
     dir.nameAt(person),
     host.settings(space, person),
   ])
-  let { provider, talks } = setupOf(onHere(env), settings)
+  let { provider } = setupOf(onHere(env), settings)
   if (await paused(env, provider)) return await caller.reject(ring.id)
   let ticket: Ticket = {
     space: space.eid,
@@ -106,7 +98,7 @@ let spaceRang = async (
   }
   let sealed = await seal(
     'call',
-    talks ? ticket : await ringing(host, ticket),
+    await ringing(host, ticket),
     secretOf(host),
   )
   await caller.answer(
@@ -165,7 +157,7 @@ export let rang = async (
   }
   let sealed = await seal(
     'call',
-    who.talks ? ticket : await ringing(host, ticket),
+    await ringing(host, ticket),
     secretOf(host),
   )
   await caller.answer(

@@ -45,6 +45,7 @@ import { leaveVoice } from '@yaks/chat/bots'
 import { guestOf, linked } from '@yaks/chat/people'
 import { basicsOf } from '@yaks/chat/reads'
 import { browserLanguages } from '@yaks/copy'
+import { type Clock, system } from '@yaks/fp'
 import { mint } from '@yaks/graph'
 import type { Bundle, Comp } from '@yaks/graph'
 import { PROTOCOL } from '@yaks/identity/socket-bearer'
@@ -76,12 +77,19 @@ import {
   turns,
   written,
 } from '@yaks/speech'
-import { type Around, type Call, dropped } from '@yaks/speech/call'
+import { ahead } from '@yaks/speech/ahead'
+import { type Around, type Call, dropped, RESUMED } from '@yaks/speech/call'
 import { CALL_MODELS, realtimeSetup, setupOf } from '@yaks/speech/choices'
 import { converse, type Conversing } from '@yaks/speech/converse'
 import { type Talking, talking } from '@yaks/speech/talking'
 import { defect } from '@yaks/workerd/defects'
-import { type Open, paired, tied, upgrading } from '@yaks/workerd/socket'
+import {
+  type Open,
+  paired,
+  type Socket,
+  tied,
+  upgrading,
+} from '@yaks/workerd/socket'
 import { headed } from '@yaks/workerd/upgrade'
 import { ownerOf } from './operator-access.ts'
 import {
@@ -100,7 +108,7 @@ import {
   vouched,
 } from './operator-call-words.ts'
 import type { CallsHost } from './operator-calls-host.ts'
-import { callerOf, toldOf } from './operator-call-opening.ts'
+import { callerOf, firstWords, toldOf } from './operator-call-opening.ts'
 import { NOTES } from './operator-framings.ts'
 import { looks } from './operator-glance.ts'
 import { requestId } from './operator-letters.ts'
@@ -736,6 +744,112 @@ let lineOf = async (host: CallsHost, ticket: Ticket) => {
   }
 }
 
+// A call made ready while it rings: `begin` runs it on its line.
+type Ready = {
+  began: Promise<void>
+  begin: (wire: Socket) => void
+  lost: () => Error | undefined
+  cancel: () => void
+}
+
+// Those this object holds, by the provider's name for each.
+let readied = new Map<string, Promise<Ready | undefined>>()
+
+// A talking model's call set up whole, its stream open and its greeting under
+// way. One whose line never opens is let go, and what its model cost charged.
+let readying = async (
+  host: CallsHost,
+  operator: Operator,
+  seen: Space,
+  space: Space,
+  ticket: Ticket,
+  armed: () => Promise<void> | undefined,
+  setup: ReturnType<typeof setupOf>,
+  time: Clock,
+): Promise<Ready | undefined> => {
+  let [speech, held] = await Promise.all([
+    speechOf(await host.keyed(), setup.provider),
+    lineOf(host, ticket),
+  ])
+  if (!speech || !held) return
+  let { line, hangup } = held
+  passed(ticket.at, setup.provider)
+  let c = await calling(host, operator, space, ticket, armed, {
+    setup,
+    perMinute: line.perMinute,
+    hangup,
+    line: ticket.via,
+  })
+  let early = ahead(line.format, (told) =>
+    talk({
+      ...speech,
+      ...c.how,
+      format: line.format,
+      model: setup.model,
+      voice: setup.voice,
+      speed: setup.speed,
+      told,
+      opens: c.around.hello,
+      open: upgraded,
+    }), time)
+  let say = saying(
+    host,
+    seen,
+    operator.store.g,
+    line.format,
+    setup,
+    ticket.person,
+  )
+  return {
+    began: early.began,
+    lost: early.lost,
+    begin: (wire) =>
+      c.begin(c.talks(
+        {
+          stream: { wire: tied(wire, CALL), line },
+          ...setup.duplex ? {} : { say },
+        },
+        early.join,
+      )),
+    cancel: time.after(RESUMED, () => {
+      readied.delete(ticket.call)
+      let { dollars } = early.close()
+      c.around.charge({ seconds: 0, heard: dollars })
+        .catch((e) => defect(e, CALL))
+    }),
+  }
+}
+
+/**
+ * `/operator/ringing` in the space's object: a call made ready while it rings.
+ * A talking model's is answered as its first sound comes, which the line plays
+ * as it opens. Another model's first words are written, and answered.
+ */
+export let ringing = async (
+  host: CallsHost,
+  operator: Operator,
+  seen: Space,
+  ticket: Ticket,
+  armed: () => Promise<void> | undefined,
+  time: Clock = system,
+): Promise<string> => {
+  let env = await host.keyed()
+  let space = await settled(operator.store.g, bases(host.meta()), seen)
+  let setup = setupOf(onHere(env), space, ticket.languages)
+  if (!setup.talks) return await firstWords(host, operator, space, ticket)
+  if (callOf(space.eid, ticket.person)?.id == ticket.call) return ''
+  // A ring sent again waits on the call already being made ready.
+  let ready = readied.get(ticket.call)
+  if (!ready) {
+    ready = readying(host, operator, seen, space, ticket, armed, setup, time)
+    readied.set(ticket.call, ready)
+    let none = () => void readied.delete(ticket.call)
+    ready.then((made) => made || none(), none)
+  }
+  await (await ready)?.began
+  return ''
+}
+
 /**
  * `/operator/call` in the space's object: the provider's stream accepted,
  * and the conversation run on it until the call ends.
@@ -747,6 +861,14 @@ export let answering = async (
   ticket: Ticket,
   armed: () => Promise<void> | undefined,
 ): Promise<Response> => {
+  // Made ready while it rang, or nearly: waited for rather than begun again.
+  let ready = await readied.get(ticket.call)?.catch(() => undefined)
+  if (ready && readied.delete(ticket.call)) {
+    ready.cancel()
+    let lost = ready.lost()
+    if (!lost) return paired(ready.begin)
+    defect(lost, CALL)
+  }
   let seen = space
   let env = await host.keyed()
   space = await settled(operator.store.g, bases(host.meta()), seen)

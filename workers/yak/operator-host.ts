@@ -88,11 +88,11 @@ export let operatorDoors = (
     return answering(host, await work(), space, ticket as Ticket, armed)
   },
   ringing: async (space, ticket) => {
-    let [{ firstWords, wordless }, { host }] = await Promise.all([
+    let [{ wordless }, { ringing, host }] = await Promise.all([
       import('@yaks/operator/operator-call-opening'),
       calls(env),
     ])
-    return firstWords(host, await work(), space, ticket as Ticket)
+    return ringing(host, await work(), space, ticket as Ticket, armed)
       .catch((error) => {
         if (wordless(error)) return ''
         throw error

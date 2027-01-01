@@ -95,7 +95,8 @@ export type Lent = {
   chat: (space: Space, person: string, args: Args) => Promise<Response>
   /** a call's audio, by the ticket the kernel opened */
   call: (space: Space, ticket: Args) => Promise<Response>
-  /** a ringing call's first words, '' where none came */
+  /** a ringing call made ready: its first words, '' where its voice says its
+   * own or none came */
   ringing: (space: Space, ticket: Args) => Promise<string>
   /** a call on a speech provider's own line */
   carried: (space: Space, ticket: Args) => Promise<Response>

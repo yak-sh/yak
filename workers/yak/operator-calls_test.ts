@@ -26,14 +26,16 @@ import {
 } from '@yaks/operator/operator-call-words'
 import { streamDoor } from '@yaks/operator/operator-call-doors'
 import {
+  answering as picked,
   calling as callOn,
   callOf,
+  ringing,
   saying,
   transcriptOf,
   typed,
   voiced,
 } from '@yaks/operator/operator-calls'
-import { type Call, MINUTES } from '@yaks/speech/call'
+import { type Call, MINUTES, RESUMED } from '@yaks/speech/call'
 import { opened, seal } from '@yaks/platform/seal'
 import { directoryOf } from './directory.ts'
 import { hostedOperatorMemory } from './testing.ts'
@@ -970,4 +972,118 @@ test("a call's turns answered together, and the helper they start, are each said
   equal(requests.map((r) => !!r.delivered), [true, true])
   c.frame({ stop: true })
   await c.call.ended
+})
+
+// The far side of a socket a Worker holds: what it was sent, and its events.
+let far = () => {
+  let on: Record<string, ((e: object) => void)[]> = {}
+  let sent: string[] = [], closed = false
+  return {
+    wire: {
+      accept: () => {},
+      send: (data: unknown) => void sent.push(String(data)),
+      close: () => void (closed = true),
+      addEventListener: (type: string, f: (e: object) => void) =>
+        void (on[type] ??= []).push(f),
+    },
+    sent,
+    closed: () => closed,
+    fire: (type: string, event: object = {}) =>
+      on[type]?.forEach((f) => f(event)),
+    tell: (events: object[]) =>
+      events.forEach((e) =>
+        on.message?.forEach((f) => f({ data: JSON.stringify(e) }))
+      ),
+  }
+}
+
+// A call to Ana's Operator, ringing: `models` are the talking model's streams
+// opened for it, and `answer` opens its line, whose far side it gives.
+let rung = async () => {
+  let { p, ana, own } = await fixture()
+  let models: ReturnType<typeof far>[] = []
+  let model = endpoints(globalThis).open(() => {
+    let socket = far()
+    models.push(socket)
+    return Object.assign(new Response(null), { webSocket: socket.wire })
+  })
+  cleanup(() => model.stop())
+  Object.assign(p.env, { OPENAI_VOICE_KEY: 'a-key', SPEECH_API: model.url })
+  let host = callsHost(p.env)
+  let space = (await directoryOf(p.env.STORE).at(own))!
+  let operator = operating(
+    operatorMemory(),
+    p.env,
+    operatorModel(() => Promise.reject(new Error('No turn runs here'))),
+  )
+  let ticket: Ticket = {
+    space: own,
+    person: ana,
+    call: crypto.randomUUID(),
+    from: ANA,
+    to: NUMBER,
+    via: 'telnyx',
+    at: Date.now(),
+    attested: true,
+  }
+  let time = clock()
+  let rings = ringing(host, operator, space, ticket, () => undefined, time)
+  await until(() => !!models[0]?.sent.length)
+  let answer = async () => {
+    let phone = far()
+    let runtime = globalThis as { WebSocketPair?: unknown }
+    runtime.WebSocketPair = function () {
+      return { 0: {}, 1: phone.wire }
+    }
+    try {
+      await picked(host, operator, space, ticket, () => undefined)
+    } finally {
+      delete runtime.WebSocketPair
+    }
+    return phone
+  }
+  let over = async (phone: ReturnType<typeof far>) => {
+    phone.tell([{ event: 'stop' }])
+    await until(() => !callOf(own, ana))
+  }
+  return { models, time, rings, answer, over }
+}
+let played = (phone: ReturnType<typeof far>) =>
+  phone.sent.filter((s) => JSON.parse(s).event == 'media').length
+
+test('a call is made ready while it rings, and its greeting plays as its line opens', async () => {
+  let { models, rings, answer, over } = await rung()
+  models[0].tell(HELLO)
+  equal(await rings, '')
+  let phone = await answer()
+  equal(models.length, 1)
+  equal(played(phone) > 0, true)
+  await over(phone)
+  equal(models[0].closed(), true)
+})
+
+test('a call made ready whose line never opens is let go', async () => {
+  let { models, time, rings } = await rung()
+  models[0].tell(HELLO)
+  await rings
+  equal(models[0].closed(), false)
+  await time.advance(RESUMED)
+  equal(models[0].closed(), true)
+})
+
+test('a call whose voice was lost while it rang opens another, and the loss is reported', async () => {
+  let { models, rings, answer, over } = await rung()
+  models[0].fire('close', { code: 1006 })
+  await rings
+  let reported: string[] = []
+  let phone = await within(
+    {},
+    {},
+    answer,
+    undefined,
+    { report: (error: unknown) => void reported.push(String(error)) } as never,
+  )
+  equal(models.length, 2)
+  equal(reported.length, 1)
+  await over(phone)
 })

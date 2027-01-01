@@ -1,9 +1,10 @@
 // How a call's Operator comes to pick up in its own words. Its voice and the
 // words it opens with are told the same: the role of the number called, what
 // the caller holds in the space, and what was said before, as far as the call
-// proves who they are. A talking model finds its words as its stream opens; a
-// model that writes what is spoken has them thought of here, while the phone
-// rings, so nobody waits in silence for them.
+// proves who they are. Both find their words while the phone rings, so nobody
+// waits in silence for them: a talking model says them into a stream opened
+// then (operator-calls.ts `readied`), and a model that writes what is spoken
+// writes them here (`firstWords`).
 import { BudgetError } from '@yaks/billing/meter'
 import type { Space } from '@yaks/platform/directory-types'
 import { defect } from '@yaks/workerd/defects'
@@ -25,9 +26,9 @@ import { answerOf, kernelAsk } from './operator-seat.ts'
 
 let CALL = { request: 'call opening' }
 
-/** How long a ring waits for the Operator's first words, in milliseconds,
- * before the call is answered with plain ones. */
-export let RINGS = 3000
+/** How long a phone rings at most while its Operator gets ready to speak, in
+ * milliseconds: about one ring. The call is then answered as it is. */
+export let RINGS = 5000
 
 /** What a call tells of its caller. */
 export type Caller = {
@@ -96,8 +97,8 @@ export let toldOf = async (
   vouched(ticket) && recent ? await recentText(glance) : '',
 ]
 
-/** `/operator/ringing` in the space's object: the first words of the call
- * `ticket` is for, in the Operator's own words. */
+/** The first words of the call `ticket` is for, in the Operator's own words,
+ * for a model that writes what is spoken. */
 export let firstWords = async (
   host: CallsHost,
   operator: Operator,
@@ -132,9 +133,10 @@ export let firstWords = async (
   return (reply.items.find((i) => i.kind == 'assistant')?.text ?? '').trim()
 }
 
-/** `ticket` with its first words, asked of the space's object while the phone
- * rings; as it is where they do not come within `wait`, or cannot be paid
- * for. The ring is answered either way. */
+/** The space's object readied for the call while its phone rings, for at most
+ * `wait`: `ticket` with its first words where a model wrote them, and as it is
+ * where a talking model says its own, or none came. The ring is answered
+ * either way. */
 export let ringing = async (
   host: Pick<CallsHost, 'builder'>,
   ticket: Ticket,

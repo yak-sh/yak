@@ -343,6 +343,9 @@ equal(heardAs('ask Rebacca now', 'Rebecca'), true)
   has said them once it spoke and was quiet 0.6 s. A model that begins none in 6
   s hears the caller anyway. A call the provider's own line carries is asked for
   them too, its audio heard throughout.
+- `ahead(format, open)` (`@yaks/speech/ahead`) opens a talking model's stream
+  before its line, as while a phone rings: its first words are kept, and play
+  the moment the line joins (`join`).
 - `first(format)` is that rule for whoever speaks a call's first words
   themselves, as a call around `turns` and `speak` does: `said(audio)` takes the
   words' audio as it is given to the line and `done()` that it all was, and
