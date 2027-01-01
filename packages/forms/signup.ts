@@ -130,7 +130,7 @@ export let signupIn = async (
       let [held] = await at.graph.read(
         line`${
           sub(mine)
-        }&.registration.form=${source.entity.eid}&!cancelled&?completed&.limit=1`,
+        }&.registration.form=${source.entity.eid}&!cancelled&!completed&.limit=1`,
       )
       if (held) {
         return Response.json(await progress(at, held, form, args.person))

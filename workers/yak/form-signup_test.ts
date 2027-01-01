@@ -119,17 +119,19 @@ let duplicate = await start.run('answer', {
   path: ['required'],
   value: 'Ann',
 })
+let resumed = await start.run('start')
 let emergency = await start.run('answer', {
   registration,
   path: ['emergency'],
   value: '+12695550143',
 })
-let resumed = await start.run('start')
 let skipped = await start.run('answer', {
   registration,
   path: ['optional'],
   value: null,
 })
+let another = await start.run('start')
+let kept = (await start.run('mine')).value
 
 test('sign-ups resume from their rows, ask required questions first and persist optional skips', () => {
   equal(begun.value.next.path, ['required'])
@@ -139,9 +141,18 @@ test('sign-ups resume from their rows, ask required questions first and persist 
   equal(duplicate.status, 400)
   equal(emergency.value.completed, true)
   equal(resumed.value.registration, registration)
-  equal(resumed.value.next.path, ['optional'])
+  equal(resumed.value.next.path, ['emergency'])
   equal(skipped.value.next, null)
   equal(skipped.value.answers.optional, null)
+})
+
+test('a finished form can be filled in again, and the first stays as it was', () => {
+  equal(another.value.registration == registration, false)
+  equal(another.value.next.path, ['required'])
+  let first = kept.find((r: { registration: string }) =>
+    r.registration == registration
+  )
+  equal(first.answers, skipped.value.answers)
 })
 
 test('a matched directory person does not confer ownership on another submitter', async () => {

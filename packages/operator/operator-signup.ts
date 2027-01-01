@@ -204,7 +204,7 @@ export let signupTools = (
     ),
     tool(
       'start',
-      'Start or resume your registration for this form. Returns next, the only question to ask now.',
+      'Fill in this form for the person, or go on with one they left unfinished. A finished one stays as it is and this starts another, as the form does on the web. Returns next, the only question to ask now.',
       { app: string, form: string },
       ['app', 'form'],
     ),
