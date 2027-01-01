@@ -16,6 +16,7 @@ import { meta } from './speaks.ts'
 import { COOKIE, cookieValue } from '@yaks/platform/cookie'
 import { verify } from '@yaks/identity/token'
 import * as identity from './identity.ts'
+import * as site from './site.ts'
 import {
   type Named,
   NOT_FINISHED,
@@ -141,7 +142,10 @@ let setup = async (kept = true) => {
     meta(p.env).query(line`.person&.email.address=${email}&?signed_in&?doc`)
   let whoIs = async (r: Response) =>
     (await verify(cookieValue(jar(r), COOKIE) ?? '', SECRET))?.person
-  return { at, signIn, people, whoIs, exchanged }
+  // The card Site draws for a stranger and its cache keeps.
+  let keptCard = async () =>
+    (await site.fetch(new Request(site.at(p.env, '/login')), p.env)).text()
+  return { at, signIn, people, whoIs, exchanged, keptCard }
 }
 
 test('the sign-in card offers Google once its client is kept, and only then', async () => {
@@ -151,6 +155,17 @@ test('the sign-in card offers Google once its client is kept, and only then', as
   assertStringIncludes(offered, 'action="/login/google"')
   assertStringIncludes(offered, 'Continue with Google')
   assert(!not.includes('/login/google'))
+})
+
+test('the card kept for strangers offers each provider whose client is kept', async () => {
+  let [offered, not] = await Promise.all(
+    [true, false].map(async (kept) => (await setup(kept)).keptCard()),
+  )
+  for (let name of Object.keys(CLIENTS)) {
+    assertStringIncludes(offered, `action="/login/${name}"`)
+    assert(!not.includes(`/login/${name}`))
+  }
+  assertStringIncludes(not, 'Send me a code')
 })
 
 test('the button sends the browser to Google for openid, email and profile alone', async () => {
