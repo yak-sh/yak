@@ -3009,6 +3009,17 @@ let COUNT_OPS: Record<string, string> = {
   '>=': '>=',
 }
 
+// Whether a reverse hop's child filter is an equality on a stored, indexed
+// reference of the child itself: the few children that name one entity.
+let equated = (ctx: Ctx, a: Assoc, p: Pred, rest: string[]): boolean => {
+  let [comp, prop] = rest.length == 1 ? [a.comp, rest[0]] : rest
+  return !p.not && !p.where && rest.length > 0 && rest.length < 3 &&
+    comp == a.comp && opOf(p) == '' && !!literals(p.value)?.length &&
+    isRef(ctx.v, comp, prop) && !computed(ctx.v, comp) &&
+    ctx.v.prop(comp, prop)?.computed === false &&
+    !ctx.derived[`${comp}.${prop}`] && !!leading(ctx, comp, prop)
+}
+
 // A reverse hop: the entities that child rows point back at, named by the
 // association @yaks/vocab derives (`.reviews` is the reviews whose `book` is
 // this row). `.reviews` tests presence, `!reviews` absence, `.reviews>=5`
@@ -3096,8 +3107,14 @@ let reverse = (
   // read the whole directory to find the spaces of 22 published apps.
   // Archetypes stay with the outer row: a child's presence tests are its
   // components' own owner sets, which a sparse one drives.
+  // A shape's candidates are every owner of its archetypes, so an equality
+  // the children are sought by still drives instead of them (`indexedRelation`):
+  // tested on each, `.app.space.members_space.member.person=P !trashed` read
+  // every live app on the platform for one person's (bug 9e9b3e3e).
+  let drives = ctx.shapeCandidates && !ctx.candidates?.keyed &&
+    equated(ctx, a, p, rest)
   let semi = !p.not && !ctx.correlated && !ctx.bounded && !ctx.row &&
-    !ctx.candidates && !ctx.few
+    (!ctx.candidates || drives) && !ctx.few
   if (ctx.owner && !semi) throw nested()
   let sub: Ctx = {
     ...ctx,
@@ -3108,7 +3125,13 @@ let reverse = (
     spine: computed(ctx.v, a.comp) ? a.comp : undefined,
     // The presence spine is the outer row's; the child is a row of its own.
     present: undefined,
-    ...semi ? { archetypes: undefined } : {},
+    ...semi
+      ? {
+        archetypes: undefined,
+        candidates: undefined,
+        shapeCandidates: undefined,
+      }
+      : {},
   }
   let filter = p.where ?? { ...p, path: rest, not: undefined }
   let test = clause(sub, filter)
