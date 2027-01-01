@@ -682,6 +682,42 @@ test('a withdrawn streamed request is aborted', async () => {
   assertEquals((last.interrupted as Comp | undefined)?.code, 'withdrawn')
 })
 
+test('looks a store does not answer are told once until one is answered', async () => {
+  let gate = Promise.withResolvers<void>()
+  let told: string[] = []
+  let p = proc(store(), 'w1', fake(gate.promise).model, {
+    look: 5,
+    report: (_error, _session, phase) => void told.push(phase),
+  })
+  let down = false, failed = 0, answered = 0
+  let g = {
+    ...p.g,
+    read: ((...args: Parameters<Graph['read']>) => {
+      if (down) {
+        failed++
+        return Promise.reject(new TypeError('fetch failed'))
+      }
+      answered++
+      return p.g.read(...args)
+    }) as Graph['read'],
+  }
+  await p.g.apply(ask('s1'))
+  let run = settle(g, 's1', p.r)
+  await until(async () =>
+    (await p.g.read('.entry.session=s1&.attempt.state=inflight'))[0]
+  )
+  for (let outage of [1, 2]) {
+    down = true
+    await until(() => failed >= outage * 4)
+    down = false
+    let from = answered
+    await until(() => answered >= from + 4)
+  }
+  gate.resolve()
+  await run
+  assertEquals(told, ['withdrawal', 'withdrawal'])
+})
+
 // A stop written while a step is in flight ends it there: the model request
 // is withdrawn, and so is a tool call, and nothing more is asked.
 let stopped = async (model: Model, tools: Runner['tools'] = []) => {

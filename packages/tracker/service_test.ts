@@ -17,10 +17,10 @@ let memory = () => {
   return {
     held,
     // Rows cross the spool as JSON, as a file's line does.
-    append: (eid: string) =>
+    append: (eid: string, said = 'broken') =>
       held.add({
         rows: JSON.parse(
-          JSON.stringify(capture('broken', { eid, sink: () => {} })),
+          JSON.stringify(capture(said, { eid, sink: () => {} })),
         ),
         admitted: false,
       }),
@@ -284,6 +284,39 @@ let batched = await (async () => {
 })()
 test('a flood leaves in bounded intake batches rather than one connection per occurrence', () => {
   equal(batched, { sizes: [100, 100, 5], left: 0 })
+})
+
+// The tracker takes one batch and then answers 429, as it does past its rows.
+let crowded = await (async () => {
+  let g = fixture(), spool = memory(), sent: string[] = []
+  for (let n = 0; n < 205; n++) spool.append(`flood-${n}`)
+  spool.append('other', 'a different failure')
+  await service({ graph: g }, {
+    source: spool.source,
+    remote,
+    notice: async () => {},
+    log: () => {},
+    fetch: ((_url, init) => {
+      if (init?.method != 'POST') return Promise.resolve(Response.json([]))
+      if (sent.length) {
+        return Promise.resolve(
+          new Response(null, { status: 429, headers: { 'retry-after': '60' } }),
+        )
+      }
+      sent.push(
+        ...JSON.parse(String(init.body)).map((row: Bundle) => row.entity.eid),
+      )
+      return Promise.resolve(new Response(null))
+    }) as typeof fetch,
+  }).catch(() => {})
+  return { first: sent.slice(0, 3), sent: sent.length, left: spool.held.size }
+})()
+test('a failure behind a flood of another is in the first batch the tracker takes', () => {
+  equal(crowded, {
+    first: ['flood-0', 'other', 'flood-1'],
+    sent: 100,
+    left: 106,
+  })
 })
 
 // A rolling restart aborts the standing read, not the remote tracker.

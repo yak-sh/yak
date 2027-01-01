@@ -10,6 +10,7 @@ import { sleep } from '@yaks/effects'
 import { files, type Kept, type Standing, standingIn } from './file.ts'
 import { caught, type Context, spool } from './report.ts'
 import { delivery, type Remote, Unavailable } from './remote.ts'
+import { faultOf } from './fault.ts'
 import { reconcile } from './reconcile.ts'
 import type { Clock } from '@yaks/fp'
 import {
@@ -49,6 +50,28 @@ let errors = (record: Record) =>
   record.rows.filter((row) => row.error || row.request || row.outside)
 // Whether a record is the platform tracker's too.
 let owed = (rows: Bundle[]) => rows.some((row) => row.error || row.outside)
+// What a record's failure is grouped by; outside calls are counted together.
+let faultIn = (rows: Bundle[]) => {
+  let row = rows.find((row) => row.error)
+  return row ? faultOf(row) : ''
+}
+// The records of one fault a walk of the spool holds. The rest wait for the
+// next walk, so a flood is never read into memory whole.
+let TURNS = 1000
+// Records in order, each batch within the signed intake's 100 bundles.
+let batches = (records: Record[]): Record[][] => {
+  let out: Record[][] = [], room = 0
+  for (let record of records) {
+    let size = errors(record).length
+    if (size > room) {
+      out.push([])
+      room = 100
+    }
+    out.at(-1)!.push(record)
+    room -= size
+  }
+  return out
+}
 
 export let service = async (
   host: {
@@ -79,51 +102,56 @@ export let service = async (
   }
   let forward = async (signal: AbortSignal) => {
     if (!send) return
-    let pending: Record[] = [], bundles = 0, unanswered = false
-    let flush = async () => {
-      if (!pending.length) return
-      let batch = pending
-      pending = []
-      bundles = 0
-      // The signed intake admits up to 100 bundles. A spool receipt is not
-      // acknowledged until every bundle in this batch reached that door.
-      await send(batch.flatMap(errors))
-      for (let record of batch) await record.ack()
-    }
     let failures: unknown[] = []
-    let attempt = async () => {
-      try {
-        await flush()
-      } catch (error) {
-        failures.push(error)
-        // The tracker could not answer: the rest waits for the next pass,
-        // which ends a pass within a request's minute while it is down.
-        if (error instanceof Unavailable) unanswered = true
+    let more = true
+    while (more && !failures.length && !signal.aborted) {
+      more = false
+      // The nth record of each fault goes before any fault's next one, so a
+      // flood of one failure holds no other back while the tracker takes few.
+      let turns: Record[][] = []
+      let met = new Map<string, number>()
+      await each(source, signal, async (record) => {
+        let rows = errors(record)
+        if (!owed(rows)) return
+        let fault = faultIn(rows)
+        let turn = met.get(fault) ?? 0
+        if (turn == TURNS) {
+          more = true
+          return
+        }
+        let admitted = record.admitted ?? (record.admit ? false : undefined)
+        if (admitted === undefined) {
+          let known = new Set(
+            (await host.graph.get(record.rows.map((row) => row.entity.eid)))
+              .filter((row) =>
+                Object.keys(row).some((name) => name != 'entity')
+              )
+              .map((row) => row.entity.eid),
+          )
+          admitted = record.rows.every((row) => known.has(row.entity.eid))
+        }
+        if (!admitted) return
+        if (rows.length > 100) {
+          throw Error('Tracker record exceeds remote intake bound')
+        }
+        met.set(fault, turn + 1)
+        ;(turns[turn] ??= []).push(record)
+      }).catch((error) => failures.push(error))
+      // The signed intake admits up to 100 bundles. A spool receipt is not
+      // acknowledged until every bundle in its batch reached that door.
+      for (let batch of batches(turns.flat())) {
+        if (signal.aborted) break
+        try {
+          await send(batch.flatMap(errors))
+          for (let record of batch) await record.ack()
+        } catch (error) {
+          failures.push(error)
+          // The tracker could not answer: the rest waits for the next pass,
+          // which ends a pass within a request's minute while it is down.
+          if (error instanceof Unavailable) break
+        }
       }
     }
-    await each(source, signal, async (record) => {
-      if (unanswered) return
-      let rows = errors(record)
-      if (!owed(rows)) return
-      let admitted = record.admitted ?? (record.admit ? false : undefined)
-      if (admitted === undefined) {
-        let known = new Set(
-          (await host.graph.get(record.rows.map((row) => row.entity.eid)))
-            .filter((row) => Object.keys(row).some((name) => name != 'entity'))
-            .map((row) => row.entity.eid),
-        )
-        admitted = record.rows.every((row) => known.has(row.entity.eid))
-      }
-      if (!admitted) return
-      if (rows.length > 100) {
-        throw Error('Tracker record exceeds remote intake bound')
-      }
-      if (bundles + rows.length > 100) await attempt()
-      pending.push(record)
-      bundles += rows.length
-      if (bundles == 100) await attempt()
-    }).catch((error) => failures.push(error))
-    await attempt()
     if (!failures.length) return
     // Batches the tracker could not answer for now are one outage, not a bug.
     let bug = failures.find((error) => !(error instanceof Unavailable))

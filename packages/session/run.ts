@@ -469,17 +469,27 @@ let watching = (
   stop: AbortController,
   gone: () => Promise<boolean>,
 ): () => void => {
+  // A store that stops answering fails every look, one a second from each step
+  // in flight. That is one failure, told once until a look is answered.
+  let told = false
   let look = () =>
     void gone().then(
-      (yes) =>
-        yes && stop.abort(
+      (yes) => {
+        told = false
+        if (!yes) return
+        stop.abort(
           new Interrupted(
             'Stopped before this tool finished. What it had already started ' +
               'may have completed.',
             'withdrawn',
           ),
-        ),
-      (err) => r.report?.(err, session, 'withdrawal'),
+        )
+      },
+      (err) => {
+        if (told) return
+        told = true
+        r.report?.(err, session, 'withdrawal')
+      },
     )
   let here = looking(g)
   let all = here.get(session)
