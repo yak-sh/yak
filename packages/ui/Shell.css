@@ -411,3 +411,62 @@
 .Shell_Aside:is([data-yak-highlight], :has([data-yak-highlight])) {
   transition: none;
 }
+
+/* Shell-float: at a phone's width the page has no bar of its own paint. The
+   body runs the window's whole height, the bar's controls and title float
+   over it, and what scrolls beneath them blurs away under a veil of the
+   floor that fades out below the bar. The veil shows only while something
+   is under it (the body's `--under`, Surface.css). The body keeps its first
+   line clear of the bar by the bar's height, `--shell-bar`
+   (shell-float.ts), a bar of one line until that is known. A bar holding
+   the page's tabs keeps its paint, which the selected tab joins. A reader
+   who asks for less transparency gets the floor, unblurred. */
+@media (max-width: 700px) {
+  .Shell-float > .Shell_Main {
+    --shell-bar-room: var(--shell-bar, calc(3.75rem + env(safe-area-inset-top,
+      0px)));
+    position: relative;
+  }
+  .Shell-float > .Shell_Main > .Surface_Bar {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+  }
+  .Shell-float > .Shell_Main > .Shell_Body {
+    padding-block-start: var(--shell-bar-room);
+    scroll-padding-block-start: var(--shell-bar-room);
+  }
+  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden]))) {
+    background: none;
+  }
+  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::after {
+    content: none;
+  }
+  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -1rem;
+    z-index: -1;
+    background: linear-gradient(
+      color-mix(in srgb, var(--floor) 90%, transparent),
+      color-mix(in srgb, var(--floor) 68%, transparent) 75%,
+      transparent
+    );
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    mask-image: linear-gradient(#000 70%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    animation: Surface_Under linear both;
+    animation-timeline: --under;
+    animation-range: 0 1rem;
+  }
+}
+@media (max-width: 700px) and (prefers-reduced-transparency: reduce) {
+  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::before {
+    background: linear-gradient(var(--floor) 80%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    mask-image: none;
+  }
+}

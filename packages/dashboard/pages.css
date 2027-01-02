@@ -325,8 +325,6 @@
     --frame-bar-gutter: 1.25rem;
     --control-height: var(--control-small);
     anchor-name: --frame-bar;
-    position: sticky;
-    top: 0;
     z-index: 1;
     padding-block-start: calc(var(--toolbar-padding-block) +
       env(safe-area-inset-top, 0px));

@@ -52,6 +52,7 @@ import {
 } from '@yaks/ui/parts'
 import { ACCOUNT, ADMIN, MANAGE, managePath } from '@yaks/platform/routes'
 import { FRAME, TITLE } from '@yaks/ui/navigate'
+import { floatScript } from '@yaks/ui/shell-float'
 import { OWN, SCROLL } from '@yaks/web/picture'
 import { SearchButton } from './site-header.ts'
 import { icons } from './icons.ts'
@@ -293,7 +294,7 @@ export let frame = (at: {
     h(
       Shell,
       {
-        mod: [at.sheet && 'sheet', at.aside?.shut && 'shut'],
+        mod: [at.sheet && 'sheet', at.aside?.shut && 'shut', 'float'],
         className: ['Frame', at.headed && !at.aside && 'Frame-headed', at.class]
           .filter(Boolean).join(' '),
       },
@@ -337,6 +338,7 @@ export let frame = (at: {
           at.tools,
           at.aside ? asideTools(at.aside) : null,
         ),
+        h('script', { dangerouslySetInnerHTML: { __html: floatScript() } }),
         h(
           Shell.Body,
           {

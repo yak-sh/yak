@@ -263,6 +263,21 @@
 .Composer_Form-inline.Surface_Foot::after {
   content: none;
 }
+/* At a phone's width the form floats: what scrolls under it shows through
+   a veil of the paper, blurred, that fades out above the form. A reader who
+   asks for less transparency keeps the paper. */
+@media (max-width: 700px) and (prefers-reduced-transparency: no-preference) {
+  .Composer_Form:not(.Composer_Form-inline)::before {
+    inset-block-start: -1.5rem;
+    background: color-mix(in srgb, var(--floor, var(--bg)) 70%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    mask-image: linear-gradient(transparent, #000 2rem);
+  }
+  .Composer_Form.Surface_Foot:not(.Composer_Form-inline)::after {
+    content: none;
+  }
+}
 
 @container workspace (min-width:54rem) {
   .Composer_Figure {

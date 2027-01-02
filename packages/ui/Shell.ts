@@ -27,7 +27,12 @@
  * slides the sidebar over the page with a `Shade` behind it that a press on
  * closes. A terminal lays the sidebar beside the page always, by its sheet,
  * and has no menu. `Shell-sheet` lays the page on a sheet rather than the
- * floor; the paper the page lies on is `--floor` either way.
+ * floor; the paper the page lies on is `--floor` either way. `Shell-float`
+ * takes the bar's paint away at a phone's width: the body runs the window's
+ * whole height and the bar's controls float over it, what scrolls beneath
+ * them blurred under a veil of the floor. A host that wears it writes
+ * `floatScript()` (./shell-float.ts) right after the bar, so the body keeps
+ * clear of a bar of any height.
  *
  * @module
  */
@@ -208,6 +213,30 @@ export let specimens = (): Specimen[] => [
         'aria-label': 'Resize what is beside the page',
       }),
       h(Shell.Aside, {}, h('p', padded, 'Beside the page.')),
+    ),
+  ],
+  [
+    "Shell-float, at a phone's width",
+    h(
+      Shell,
+      {
+        ...example('14rem'),
+        mod: 'float',
+        style: { ...example('14rem').style, width: '22rem', contain: 'paint' },
+      },
+      h(
+        Main,
+        {},
+        h(Bar, {}, h(Title, {}, 'Inbox'), h(Button, {}, 'New')),
+        h(
+          Body,
+          padded,
+          ...Array.from(
+            { length: 12 },
+            (_, i) => h('p', {}, `Line ${i + 1} passes under the bar.`),
+          ),
+        ),
+      ),
     ),
   ],
   [

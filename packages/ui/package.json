@@ -85,6 +85,7 @@
     "./ahead": "./ahead.ts",
     "./overlays": "./overlays.ts",
     "./keyboard": "./keyboard.ts",
+    "./shell-float": "./shell-float.ts",
     "./navigable": "./navigable.ts",
     "./menus-browser": "./menus-browser.ts",
     "./panes-browser": "./panes-browser.ts",
