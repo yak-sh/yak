@@ -484,7 +484,9 @@ let Asking = (
         ),
       ),
     ],
-    held: h(
+    // Drawn only while it holds a file: an empty one still pads the box's
+    // foot, which leaves the box taller than its button.
+    held: carried.length == 0 ? null : h(
       Attachments,
       { mod: 'held', 'aria-label': 'Files to send' },
       carried.map((f, i) =>
