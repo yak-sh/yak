@@ -81,17 +81,16 @@ export type Making = {
   ) => Promise<{ asks: Bundle[]; said: string }>
   /** record an app's releases from its Git history, with their messages */
   imported: (app: string) => Promise<unknown>
-  /** the agent's task a release belongs to: what it still lacks, and the
-   * release kept on it (@yaks/operator/app-working) */
+  /** the agent's task a release belongs to: its name, and the release kept on
+   * it, answering what it still lacks (@yaks/operator/app-working) */
   task?: {
-    ready: (
+    title: (
       at: { space: Space; app: App; who: Who },
-      message?: string,
-    ) => Promise<{ lacks?: string; title?: string }>
+    ) => Promise<string | undefined>
     released: (
       at: { space: Space; app: App; who: Who },
       release: { commit?: string; message?: string },
-    ) => Promise<void>
+    ) => Promise<string | undefined>
   }
   /** note the first app a person made */
   first: () => Promise<void>

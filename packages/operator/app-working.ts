@@ -4,8 +4,8 @@
  * adds to the answer. The store's half is @yaks/session/changes, reached by the names
  * in {@link WORK} through the kernel's own call.
  *
- * Following a call never fails it. Only a release asks for something first
- * ({@link Following} `ready`), and one whose store can't be asked goes ahead.
+ * Following a call never fails it or holds it up: what a task lacks is asked
+ * for on the answer, once the task is written.
  *
  * @module
  */
@@ -17,7 +17,6 @@ import { line } from '@yaks/query'
 import {
   type Change,
   changed,
-  lacking,
   reminder,
   type Standing,
   standing,
@@ -163,14 +162,14 @@ export type Following = {
   changing: (at: Place) => void
   /** its tool succeeded: keep what it changed, and say what its task lacks */
   settled: (tool: string) => Promise<string | undefined>
-  /** what a release of this app still needs of its task, and the task's name,
-   * which stands in for a message nobody wrote */
-  ready: (
+  /** the name of the task a change to this app is for, which stands in for a
+   * release message nobody wrote */
+  title: (at: Place) => Promise<string | undefined>
+  /** the app was released: keep it on its task, and say what the task lacks */
+  released: (
     at: Place,
-    message?: string,
-  ) => Promise<{ lacks?: string; title?: string }>
-  /** the app was released */
-  released: (at: Place, release: Change['release']) => Promise<void>
+    release: Change['release'],
+  ) => Promise<string | undefined>
   /** a task tool answered these rows */
   tasked: (
     space: Space,
@@ -227,6 +226,13 @@ export let following = (host: Followed): Following => {
     host.words?.()
       ? { ...at, asks: at.asks.filter((one) => one != 'words') }
       : at
+  // An assistant reaches many spaces, so it is told which holds the task.
+  let asking = (at: Place, stood: Standing) =>
+    reminder(
+      given(stood),
+      named(at),
+      talk && 'agent' in talk && talk.agent != CLI ? at.space.slug : undefined,
+    )
   return {
     changing: (at) => {
       if (!talk || !at.who.person || places.has(at.app.eid)) return
@@ -242,37 +248,32 @@ export let following = (host: Followed): Following => {
       asks.clear()
       let said = await Promise.all(owed.map(async ({ at, asked }) => {
         let was = await asked
-        host.behind(ask(at, 'app_work_changed', {
+        let keeping = ask<Standing>(at, 'app_work_changed', {
           change: { target: at.app.eid, did: tool },
           words: host.words?.(),
-        }))
-        return was && reminder(given(was), named(at))
+        })
+        if (!was || !asking(at, was)) {
+          host.behind(keeping)
+          return
+        }
+        // The line names the task, so it waits for the write that makes it.
+        let kept = await keeping
+        return kept && asking(at, kept)
       }))
       return said.find((line) => line)
     },
-    ready: async (at, message) => {
-      let was = talk && await stands(at)
-      return was
-        ? {
-          lacks: lacking(
-            given(was),
-            message,
-            named(at),
-            talk && 'agent' in talk && talk.agent != CLI
-              ? at.space.slug
-              : undefined,
-          ),
-          title: was.title,
-        }
-        : {}
-    },
+    title: async (at) => talk && (await stands(at))?.title,
     released: async (at, release) => {
       if (!talk) return
       places.delete(at.app.eid)
       asks.delete(at.app.eid)
-      await ask(at, 'app_work_changed', {
+      let kept = await ask<Standing>(at, 'app_work_changed', {
         change: { target: at.app.eid, did: 'app_deploy', release },
         words: host.words?.(),
+      })
+      return kept && asking(at, {
+        ...kept,
+        asks: kept.asks.filter((one) => one != 'moved'),
       })
     },
     tasked: async (space, who, tool, args, rows) => {

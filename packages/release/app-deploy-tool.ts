@@ -341,14 +341,11 @@ export let deploy = async (
     return releasing(app, drafts, who, retry, named, work.making.clock)
   })
   draft.catch(() => {})
-  // A release belongs to a task that says what it is for, as a commit has its
-  // message: the one given, the draft's, or the task's own name.
+  // A release says what it is for: in the message given, the draft's, or the
+  // name of the task it belongs to. One that says nothing is released too.
   let { task } = work.making
-  if (task) {
-    let about = message ?? (await draft)?.message ?? undefined
-    let { lacks, title } = await task.ready({ space, app, who }, about)
-    if (lacks) throw refuse('arguments', lacks)
-    if (!about) message = title
+  if (task && !message && !(await draft)?.message) {
+    message = await task.title({ space, app, who })
   }
   let { version, said, serves, review } = await released(
     host,
@@ -386,7 +383,7 @@ export let deploy = async (
       value: { deployed: false, ...review },
     }
   }
-  await onTask(work, host, { space, app, who }, version, message)
+  let lacks = await onTask(work, host, { space, app, who }, version, message)
   if (version == 1) {
     await part(
       () => work.deploying.first(),
@@ -404,32 +401,33 @@ export let deploy = async (
     app,
     version,
     (await draft)?.eid,
-    said,
+    said + lacks,
     serves,
   )
 }
 
-// The release's commit, kept on the task it was for. The release stands
-// whether or not this lands.
+// The release's commit, kept on the task it was for, and the line that asks for
+// what the task lacks. The release stands whether or not this lands.
 let onTask = async (
   work: AppWork,
   host: Releasing,
   at: { space: Space; app: App; who: Who },
   version: number,
   message?: string,
-) => {
+): Promise<string> => {
   let { task } = work.making
-  if (!task) return
-  await part(
+  if (!task) return ''
+  let kept = await part(
     async () => {
       let made = await host.directory.deployAt(at.app, version)
-      await task.released(at, {
+      return await task.released(at, {
         commit: made?.appCommit ?? undefined,
         message: message ?? made?.message ?? undefined,
       })
     },
     (e) => caught(e, { tool: 'app_deploy', request: 'release task' }),
   )
+  return kept.ok && kept.value ? `\n${kept.value}` : ''
 }
 
 type Receipt = NonNullable<
@@ -551,7 +549,7 @@ export let recovered = async (
       value: { deployed: false, live, interrupted: true },
     }
   }
-  await onTask(work, host, { space, app, who }, release.version)
+  let lacks = await onTask(work, host, { space, app, who }, release.version)
   let at = { space, app, who }
   let kept = release.draft
     ? await rowsRecovered(host, at, release.draft, args.rows as Rows)
@@ -573,6 +571,6 @@ export let recovered = async (
         (args.rows == 'all'
           ? ' The release committed, but this does not confirm the draft rows were merged.'
           : '')) +
-      checked,
+      checked + lacks,
   )
 }

@@ -83,7 +83,9 @@ export let appFollowing = <
   ) => {
     if (to == 'app_work_standing' || to == 'app_work_task') return
     let talk = { agent: 'Operator', conversation: session }
-    return await storeCall(ctx.env, space, who, to, { ...args, talk })
+    let out = await storeCall(ctx.env, space, who, to, { ...args, talk })
+    // Where its task stands is not answered, so nothing is asked of it.
+    return to == 'app_work_changed' ? undefined : out
   }
   return {
     followed: (ctx, work, home) => {

@@ -6,9 +6,9 @@
  * session last did to one thing (an app, a repository), which is how the next
  * agent to open that thing sees who is on it.
  *
- * A change is never held up: what its task lacks is asked for in one line on
- * the change's answer ({@link reminder}). A release needs the task filled in,
- * as it needs a commit message ({@link lacking}), and leaves its commit on it.
+ * A change is never held up, a release included: what its task lacks is asked
+ * for in one line on the change's answer ({@link reminder}), once the task is
+ * written. A release leaves its commit on the task.
  *
  * @module
  */
@@ -252,7 +252,9 @@ export let changed = async (
       }]
       : [],
   ], { trusted: true })
-  return at
+  return title && !at.title
+    ? { ...at, title, asks: at.asks.filter((one) => one != 'name') }
+    : at
 }
 
 /** Take a task for a conversation, so its later changes are under it; one
@@ -409,7 +411,8 @@ export type Named = (tool: string) => string
 let plain: Named = (tool) => tool
 
 /** The line a change's answer ends with while its task lacks something.
- * `named` words each tool as the agent calls it.
+ * `named` words each tool as the agent calls it, and `space` is the one the
+ * task is in, where the agent has to say.
  *
  * ```ts
  * import { equal } from '@yaks/testing'
@@ -425,55 +428,32 @@ let plain: Named = (tool) => tool
  *     ?.includes('yak task_update with task "t1"'),
  *   true,
  * )
+ * equal(
+ *   reminder({ ...at, asks: ['words'] }, undefined, 'ada')
+ *     ?.includes('task_update with space: "ada", task "t1" and request: '),
+ *   true,
+ * )
  * ```
  */
 export let reminder = (
   { task, asks }: Standing,
   named: Named = plain,
+  space?: string,
 ): string | undefined => {
   let words = asks.includes('words')
+  let where = space ? `space: "${space}", ` : ''
   if (asks.includes('name')) {
     return 'Tell the other agents here what you are doing: ' +
-      `${named('task_update')} with task "${task}" and a short title` +
+      `${named('task_update')} with ${where}task "${task}" and a short title` +
       (words ? `, and ${REQUEST}.` : '.')
   }
   if (asks.includes('moved')) {
     return `This went under your task "${task}". If it is other work, start ` +
-      `its own: ${named('task_new')} with status "wip", a title and ${REQUEST}.`
+      `its own: ${named('task_new')} with ${where}status "wip", a title ` +
+      `and ${REQUEST}.`
   }
   return words
     ? `Task "${task}" lacks the request it came from: ` +
-      `${named('task_update')} with ` +
-      `${REQUEST}.`
-    : undefined
-}
-
-/** What a release still needs of its task, or nothing. Its message names a
- * task that has no name, and the space to send the update to when needed.
- *
- * ```ts
- * import { equal } from '@yaks/testing'
- * let at = { task: 't1', made: true, asks: ['name' as const] }
- * equal(lacking(at, 'Add a map'), undefined)
- * equal(lacking({ ...at, asks: ['moved'] }), undefined)
- * equal(lacking(at)?.includes('task "t1" and title: '), true)
- * ```
- */
-export let lacking = (
-  { task, asks }: Standing,
-  message?: string,
-  named: Named = plain,
-  space?: string,
-): string | undefined => {
-  let needs = [
-    ...asks.includes('name') && !titled(message)
-      ? ['title: a few words on what it does']
-      : [],
-    ...asks.includes('words') ? [REQUEST] : [],
-  ]
-  return needs.length
-    ? `A release says what it is for. Call ${named('task_update')} ` +
-      `with ${space ? `space: "${space}", ` : ''}task "${task}" ` +
-      `and ${needs.join(', and ')}. Then deploy again; the draft is kept.`
+      `${named('task_update')} with ${where}task "${task}" and ${REQUEST}.`
     : undefined
 }

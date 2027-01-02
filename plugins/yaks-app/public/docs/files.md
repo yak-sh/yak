@@ -113,9 +113,9 @@ task its conversation holds.
 
 A change made without a task is saved, and a task is made for it. Until that
 task has a title and the person's request, each change's answer ends with one
-line that asks for them and gives the task's id. `app_deploy` requires both: it
-names what is missing, keeps the draft, and releases it when you call it again.
-The first line of `message` becomes the title of a task that has none.
+line that asks for them and gives the task's id. A release is never held back
+for them: `app_deploy` releases the draft, and its answer ends with the same
+line. The first line of `message` becomes the title of a task that has none.
 
 An agent is listed as working until it releases, or until an hour after its last
 change. Finished work is listed for 24 hours. Nothing is locked. A person's own

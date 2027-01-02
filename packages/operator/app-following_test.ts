@@ -12,7 +12,7 @@ test("an Operator's release run elsewhere asks its own store, and only tells ano
     FollowingCtx<Record<PropertyKey, never>>
   >((_env, space, _who, to, args) => {
     calls.push([space.eid, to, args.talk])
-    return Promise.resolve(null)
+    return Promise.resolve({ task: 't1', made: true, asks: ['words'] })
   })
   let release = async (space: string) => {
     let ctx: FollowingCtx<Record<PropertyKey, never>> = {
@@ -26,11 +26,11 @@ test("an Operator's release run elsewhere asks its own store, and only tells ano
       app: { eid: 'site', slug: 'site' } as App,
       who: { person: 'ada', role: 'owner' } as Who,
     }
-    await one.ready(at, 'Release')
-    await one.released(at, { message: 'Release' })
+    await one.title(at)
+    return await one.released(at, { message: 'Release' })
   }
-  await release('home')
-  await release('away')
+  equal((await release('home'))?.includes('task "t1"'), true)
+  equal(await release('away'), undefined)
   let talk = { session: 's1' }
   equal(calls, [
     ['home', 'app_work_standing', talk],

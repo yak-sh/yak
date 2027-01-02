@@ -1,5 +1,5 @@
 // An agent changing an app through the connector: its work is kept as a task,
-// what the task lacks is asked for on the answer, and a release needs it.
+// what the task lacks is asked for on the answer, and a release never waits.
 import { equal, test } from '@yaks/testing'
 import { assertStringIncludes } from '@std/assert'
 import type { Bundle } from '@yaks/graph'
@@ -46,8 +46,9 @@ test('an agent is asked once for its task, seen by the next, and releases under 
   let one = chat('one'), two = chat('two')
   let wrote = await one('app_files', page('Hi'))
   equal(wrote.failed, false)
-  assertStringIncludes(wrote.text, 'task_update with task "')
-  let task = /task_update with task "([^"]+)"/.exec(wrote.text)![1]
+  assertStringIncludes(wrote.text, `task_update with space: "${space}", task "`)
+  let task =
+    /task_update with space: "[^"]+", task "([^"]+)"/.exec(wrote.text)![1]
   let draft = /In draft ([\da-f-]+)/.exec(wrote.text)![1]
 
   let seen = await two('app_files', { app: 'farm', op: 'list' })
@@ -58,14 +59,6 @@ test('an agent is asked once for its task, seen by the next, and releases under 
     'Working on it now:',
   )
 
-  // A release needs the request behind it, and keeps the draft meanwhile.
-  let held = await one('app_deploy', { app: 'farm', draft })
-  equal(held.failed, true)
-  assertStringIncludes(
-    held.text,
-    `task_update with space: "${space}", task "${task}"`,
-  )
-
   let named = await one('task_update', {
     task,
     title: 'Say hello',
@@ -73,12 +66,30 @@ test('an agent is asked once for its task, seen by the next, and releases under 
   })
   equal(named.failed, false)
   let more = await one('app_files', { ...page('Hello'), draft })
-  equal(more.text.includes('task_update with task'), false)
+  equal(more.text.includes('task_update with'), false)
   let out = await one('app_deploy', { app: 'farm', draft })
   assertStringIncludes(out.text, 'deployed')
   let after = await two('app_files', { app: 'farm', op: 'list' })
   assertStringIncludes(after.text, 'Worked on it before:')
   assertStringIncludes(after.text, 'Say hello')
+})
+
+test('a release goes ahead without its request, and asks for it on a task that exists', async () => {
+  let { chat } = await opened()
+  let one = chat('one')
+  let wrote = await one('app_files', page('Hi'))
+  let draft = /In draft ([\da-f-]+)/.exec(wrote.text)![1]
+  let out = await one('app_deploy', { app: 'farm', draft })
+  equal(out.failed, false, out.text)
+  assertStringIncludes(out.text, 'deployed')
+  let task =
+    /task_update with space: "[^"]+", task "([^"]+)"/.exec(out.text)![1]
+  let named = await one('task_update', {
+    task,
+    title: 'Say hello',
+    request: 'Can the farm say hello?',
+  })
+  equal(named.failed, false, named.text)
 })
 
 test('a person at their own browser is never asked', async () => {
@@ -95,7 +106,7 @@ test('an app an agent makes is its work from the start', async () => {
   let { chat } = await opened()
   let made = await chat('one')('app_new', { slug: 'barn', title: 'Barn' })
   equal(made.failed, false)
-  assertStringIncludes(made.text, 'task_update with task "')
+  assertStringIncludes(made.text, 'task_update with space: "')
   let seen = await chat('two')('app_list', { app: 'barn' })
   assertStringIncludes(seen.text, 'app_new')
 })
@@ -104,7 +115,8 @@ test('a client with an older tool list has its words cited, its timing answered'
   let { chat } = await opened()
   let one = chat('one')
   let wrote = await one('app_files', page('Hi'))
-  let task = /task_update with task "([^"]+)"/.exec(wrote.text)![1]
+  let task =
+    /task_update with space: "[^"]+", task "([^"]+)"/.exec(wrote.text)![1]
   let named = await one('task_update', {
     task,
     title: 'Say hello',
