@@ -450,6 +450,19 @@ test('the switch waits for the records to be gone over, which a first call only 
   )
 })
 
+test('a zone made again has its records gone over again', async () => {
+  let { p, zones } = world(dns(...ada))
+  let asked = { name: 'ada.com', space: 'space-a' }
+  await connected(p, asked)
+  equal((await connected(p, { ...asked, confirmed: true })).stands, 'switch')
+  zones.delete('ada.com')
+  // Agreeing in the call that makes it is agreeing to what nobody was shown.
+  let again = await connected(p, { ...asked, confirmed: true })
+  equal([again.stands, again.confirmed], ['confirm', false])
+  equal((await connected(p, asked)).stands, 'confirm')
+  equal((await connected(p, { ...asked, confirmed: true })).stands, 'switch')
+})
+
 test('the switch waits a day after DNSSEC is seen off, and a failed lookup is not off', async () => {
   let ds: 'on' | 'off' | 'failing' = 'on'
   let { p, rows } = world((name, type) =>

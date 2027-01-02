@@ -702,8 +702,17 @@ export let connected = async (
       confirmed: false,
     }
   }
-  // Connected again after a detach, the row comes out of the trash.
-  if (row?.trashed) await p.graph.apply([{ entity: { eid }, trashed: null }])
+  // Connected again after a detach, the row comes out of the trash. Records
+  // agreed to in a zone since gone were not this one's, so they are gone over
+  // again.
+  let stale = !had && !!(row?.domain_zone as Claim | undefined)?.confirmed
+  if (row?.trashed || stale) {
+    await p.graph.apply([{
+      entity: { eid },
+      ...row?.trashed ? { trashed: null } : {},
+      ...stale ? { domain_zone: { confirmed: null } } : {},
+    }])
+  }
   if (!had) await p.zones.scan(zone.id)
   let held = await p.zones.list(zone.id)
   let missing = lacking(survey.records, held, domain)
@@ -725,7 +734,7 @@ export let connected = async (
     records: held,
     active: zone.active,
     dnssec,
-    confirmed: confirmed && !!row && dnssec !== undefined,
+    confirmed: confirmed && !!row && !!had && dnssec !== undefined,
   })
   return {
     stands: stands({
