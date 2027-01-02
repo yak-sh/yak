@@ -1,6 +1,7 @@
 ## When a wake fires
 
-At `at`, the app's own store writes two things on that row, in one transaction:
+When a wake is due and has not ended through `until_done`, the app's store
+writes two things on that row in one transaction:
 
 - **`fired: { at }`**: the instant it fired.
 - **`wake.at`**: moved on to the next occurrence, or cleared when there is no
