@@ -24,6 +24,7 @@ import {
   Alert,
   Image,
   Keyboard,
+  LayoutAnimation,
   Linking,
   Platform,
   Pressable,
@@ -379,10 +380,53 @@ let Written = ({ node }: { node: Node }) => {
     : undefined
   let go = pressOf(send)
   let add = pressOf(attach)
+  // At rest it is one pill: the press that adds files, the words cut to one
+  // line, and Send. With the caret in it the same shape grows into a rounded
+  // box: the words take its whole width over as many lines as they need, and
+  // the presses sit in a row beneath them. The presses stay at its bottom
+  // corners throughout, so nothing is drawn anew and the caret is kept.
+  let [open, setOpen] = useState(false)
+  let [ends, setEnds] = useState(44)
+  let still = useStill()
+  let grow = (to: boolean) => {
+    if (!still.current) {
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'),
+      )
+    }
+    setOpen(to)
+  }
   return (
     <View style={styles.written}>
       {rest(node, [...own, well, tools])}
-      <Glass style={styles.writtenRow}>
+      <Glass style={[styles.writtenRow, open && styles.writtenOpen]}>
+        <View
+          style={[
+            styles.writtenWell,
+            open ? { marginBottom: 48 } : {
+              marginLeft: attach ? 48 : 8,
+              marginRight: ends + 4,
+            },
+          ]}
+        >
+          {field
+            ? (
+              <TextInput
+                style={[styles.writtenField, !open && styles.writtenOne]}
+                value={words}
+                onChangeText={type}
+                onFocus={() => grow(true)}
+                onBlur={() => grow(false)}
+                placeholder={field.placeholder}
+                placeholderTextColor={colors.muted}
+                multiline={field.lines}
+                textAlignVertical='top'
+                onSubmitEditing={field.lines ? undefined : field.submit}
+              />
+            )
+            : null}
+          {rest(well, [field])}
+        </View>
         {attach
           ? attach.offers
             ? (
@@ -404,39 +448,44 @@ let Written = ({ node }: { node: Node }) => {
               </Pressable>
             )
           : null}
-        <View style={styles.writtenWell}>
-          {field
+        <View
+          style={styles.writtenEnds}
+          onLayout={(e) => setEnds(e.nativeEvent.layout.width)}
+        >
+          {rest(tools, [send, stop])}
+          {send
             ? (
-              <TextInput
-                style={styles.writtenField}
-                value={words}
-                onChangeText={type}
-                placeholder={field.placeholder}
-                placeholderTextColor={colors.muted}
-                multiline={field.lines}
-                textAlignVertical='top'
-                onSubmitEditing={field.lines ? undefined : field.submit}
-              />
+              <Pressable
+                onPress={go}
+                accessibilityRole='button'
+                accessibilityLabel={said(send)}
+                style={(s) => [styles.writtenSend, dimmed(s)]}
+              >
+                <Icon of={arrowUp} color={colors.bg} size={20} />
+              </Pressable>
             )
             : null}
-          {rest(well, [field])}
         </View>
-        {rest(tools, [send, stop])}
-        {send
-          ? (
-            <Pressable
-              onPress={go}
-              accessibilityRole='button'
-              accessibilityLabel={said(send)}
-              style={(s) => [styles.writtenSend, dimmed(s)]}
-            >
-              <Icon of={arrowUp} color={colors.bg} size={20} />
-            </Pressable>
-          )
-          : null}
       </Glass>
     </View>
   )
+}
+
+// Whether the person has asked iOS to reduce motion, read as a change is made.
+let useStill = () => {
+  let still = useRef(false)
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(
+      (on) => still.current = on,
+      () => {},
+    )
+    let heard = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      (on) => still.current = on,
+    )
+    return () => heard.remove()
+  }, [])
+  return still
 }
 
 // Whether this phone draws Liquid Glass (iOS 26 and later).
@@ -949,20 +998,27 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
       borderWidth: StyleSheet.hairlineWidth,
     },
     written: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
-    writtenRow: {
+    writtenRow: { padding: 5, borderRadius: 27 },
+    writtenOpen: { borderRadius: 24, paddingTop: 8, paddingHorizontal: 10 },
+    writtenEnds: {
+      position: 'absolute',
+      right: 5,
+      bottom: 5,
       flexDirection: 'row',
-      alignItems: 'flex-end',
+      alignItems: 'center',
       gap: 4,
-      padding: 5,
-      borderRadius: 27,
     },
+    writtenOne: { maxHeight: 44 },
     writtenAdd: {
+      position: 'absolute',
+      left: 5,
+      bottom: 5,
       width: 44,
       height: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    writtenWell: { flex: 1, minHeight: 44, justifyContent: 'center' },
+    writtenWell: { minHeight: 44, justifyContent: 'center' },
     writtenField: {
       maxHeight: 140,
       color: colors.text,
