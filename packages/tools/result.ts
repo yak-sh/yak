@@ -13,7 +13,7 @@ import type {
 import { identityEid } from '@yaks/graph/identity'
 import { namedTool } from '@yaks/graph/call'
 import { asked, emitted, ready } from '@yaks/graph/declared'
-import { token } from '@yaks/graph/sha256'
+import { sha256, token } from '@yaks/graph/sha256'
 import { PROVENANCE } from '@yaks/graph/provenance'
 import { effectsIn, type Vocab } from '@yaks/vocab'
 import { toolsDoc } from './doc.ts'
@@ -524,6 +524,31 @@ export let under = async (
     : {}
 }
 
+/** What an answer showed, as the result records it: each entity it found, with
+ * the components and properties it was read with, and the SHA-256 of each
+ * property's value as JSON, so a reader can tell whether it has changed since.
+ * Words (`$` rows) and components the vocabulary keeps out of the journal are
+ * left out. */
+export let showing = (answer: Bundle[], vocab: Vocab): Comp | undefined => {
+  let rows = answer.flatMap((b) => {
+    if (b.entity.eid.startsWith('$')) return []
+    let read = Object.entries(b).filter(([k, v]) =>
+      k != 'entity' && k != 'hit' && k[0] != '$' && v != null &&
+      typeof v == 'object' && vocab.comp(k)?.journal !== false
+    )
+    let comps = Object.fromEntries(read.map(([c, props]) => [
+      c,
+      Object.fromEntries(
+        Object.entries(props as Comp).map((
+          [p, v],
+        ) => [p, sha256(JSON.stringify(v) ?? 'null')]),
+      ),
+    ]))
+    return Object.keys(comps).length ? [{ eid: b.entity.eid, comps }] : []
+  })
+  return rows.length ? { shown: { rows } } : undefined
+}
+
 /** Plan invocation receipts from the declared rules, including their stable IDs. */
 export let results = (
   vocab: Vocab,
@@ -597,6 +622,7 @@ export let results = (
         times,
       ),
       content: { body: worded(said) },
+      ...showing(said, vocab),
       $was: { entity: { eid: null }, result: { call: null } },
     },
     {

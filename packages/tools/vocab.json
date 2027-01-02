@@ -106,6 +106,22 @@
         }
       }
     },
+    "shown": {
+      "$id": "urn:uuid:097ac84d-367c-4039-b674-e16d14ea0946",
+      "component": true,
+      "fence": "own",
+      "embed": false,
+      "journal": false,
+      "type": "object",
+      "description": "On a result: the entities the tool's answer showed, each with the components and properties it was read with, and the SHA-256 of each property's value as JSON, so a reader can tell what was shown and whether it has changed since.",
+      "properties": {
+        "rows": {
+          "$id": "urn:uuid:a775d64b-8c59-4ff3-9f07-f96126296014",
+          "type": "array",
+          "description": "one row per entity shown: {eid, comps: {<component>: {<property>: SHA-256 of its value as JSON}}}"
+        }
+      }
+    },
     "content": {
       "$id": "urn:uuid:72f04d9e-0a8a-4bf9-a179-e5ca64ab4819",
       "component": true,
