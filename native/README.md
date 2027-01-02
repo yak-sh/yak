@@ -125,10 +125,13 @@ In Expo Go the token is issued for the EAS project under Expo Go's own Apple
 credentials. Expo documents push as removed from Expo Go on Android since SDK 53
 and says nothing either way for iOS, so whether a token comes is the first thing
 to see on a phone: a registration that fails is reported to the tracker. A build
-of the shell's own (TestFlight) needs an APNs key kept on the EAS project, which
-Expo signs each push with. eas-cli makes one only for a person signed in to
-Apple, not with an App Store Connect key, so `bin/testflight.ts` doesn't. The
-`expo-notifications` plugin in `app.json` sets the entitlement.
+of the shell's own (TestFlight) gets its pushes signed with an APNs key kept on
+the EAS project for its bundle id. `app.yaks` has one; another variant's bundle
+id needs the key set for it too. eas-cli 28.5.0 sets one only from its
+interactive `eas credentials` menu, which makes the GraphQL calls
+`createApplePushKey` and `setPushKey`. The key itself is the `apple-push-key`
+connection in yak.sh's vault. The `expo-notifications` plugin in `app.json` sets
+the entitlement.
 
 ## Publish it
 
