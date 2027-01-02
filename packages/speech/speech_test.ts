@@ -1795,6 +1795,9 @@ test('an acknowledgement timeout on a browser-owned line says whether the reques
     c.call.answered('Done.')
     c.frame({ stop: true })
     await c.call.ended
+    // The call's own record says the same of the line it asked for.
+    let [line] = c.done[0].turns[0].filler ?? []
+    equal([line.waitingForQuiet, line.outputAudio], [!quiet, false])
   }
 })
 

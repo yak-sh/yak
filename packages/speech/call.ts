@@ -94,7 +94,20 @@ export type Call = {
 /** How long one of the caller's turns waited, in milliseconds from their
  * last word: for the first sound played back, and for the first of the
  * answer itself (not an acknowledgement). */
-export type Timed = { first?: number; answer?: number; asked?: true }
+export type Timed = {
+  first?: number
+  answer?: number
+  asked?: true
+  /** each line a talking model was asked to fill the wait with */
+  filler?: Filler[]
+}
+
+/** A line a talking model was asked to say while the caller waits: when, in
+ * milliseconds from their last word, and how it stood FILLED later. */
+export type Filler = { at: number } & Record<string, boolean | number>
+
+// How long after a filler line is asked for its outcome is read.
+let FILLED = 3000
 
 /** What every call needs from the world around it. */
 export type Around = {
@@ -155,6 +168,8 @@ export type Carried = {
   ended: Promise<void>
   /** end the call, saying what ended it and the stream it lost, if any */
   finish: (ended?: string, dropped?: Error) => void
+  /** a talking model was asked for a filler line, `status` how it stands */
+  filled: (status: () => Record<string, boolean>) => void
   /** run `f` in `ms` milliseconds, unless the call is over */
   later: (ms: number, f: () => void) => void
   over: () => boolean
@@ -341,6 +356,12 @@ export let carry = (
     stopped: (ago = 0) => {
       turn = { at: time.now() - ago * 1000, timed: {} }
       turns.push(turn.timed)
+    },
+    filled: (status) => {
+      if (!turn) return
+      let line: Filler = { at: time.now() - turn.at }
+      ;(turn.timed.filler ??= []).push(line)
+      later(FILLED, () => void Object.assign(line, status()))
     },
     acked: () => {
       if (!turn) return
