@@ -429,11 +429,16 @@
         "done": "Checked its to-do list",
         "icon": "list"
       },
-      "description": "Return whole tasks matching query, always narrowed by .task. Without a query, selects open tasks, leaving out proposals nobody accepted (.task.status=open&.proposed&!decided lists those). Filters use .component.property=value; `me` is the person the call is for; bare words search text.",
+      "description": "Return whole tasks matching query, always narrowed by .task. Without a query or related_to, selects open tasks, leaving out proposals nobody accepted (.task.status=open&.proposed&!decided lists those). Filters use .component.property=value; `me` is the person the call is for; bare words search text. To recover work on a known subject, give related_to: completed and open tasks are both included unless query filters them.",
       "input": {
         "query": {
           "type": "string",
           "description": "Query narrowed by .task."
+        },
+        "related_to": {
+          "type": "string",
+          "ref": "entity",
+          "description": "Only the named subject (if a task) and tasks linked directly to it by an about edge. Includes completed tasks unless query filters them."
         },
         "limit": {
           "type": "number",
@@ -443,7 +448,12 @@
       },
       "watch": [
         ".task",
-        ["%{query}", ".task.status=open&(!proposed|.decided.verdict=approved)"],
+        [
+          "%{query}",
+          ".entity.eid=%{related_to}|.about[<=1]->%{related_to}",
+          ".task.status=open&(!proposed|.decided.verdict=approved)"
+        ],
+        ".entity.eid=%{related_to}|.about[<=1]->%{related_to}",
         ".limit=%{limit}",
         "*"
       ],

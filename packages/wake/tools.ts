@@ -222,6 +222,7 @@ export let runs = (host: Lending = {}, o: Options = {}): Runs => {
     wake_new: async (call, graph): Promise<Bundle[]> => {
       let args = argsOf(call)
       let every = said(args.every), note = said(args.note)
+      let untilDone = said(args.until_done)
       let name = said(args.tool), brief = said(args.brief)
       if (!note && !name && !brief) {
         throw refuse(
@@ -242,6 +243,7 @@ export let runs = (host: Lending = {}, o: Options = {}): Runs => {
           [WAKE]: {
             ...await aimed(call, graph, said(args.target)),
             ...every ? { every } : {},
+            ...untilDone ? { until_done: untilDone } : {},
             ...first,
             ...note ? { note } : {},
             ...brief ? { brief } : {},

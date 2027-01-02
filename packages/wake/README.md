@@ -56,6 +56,14 @@ equal(swept, ['trash'])
 equal((await g.get(['cleanup']))[0].wake?.at, '2026-01-02T04:00:00.000Z')
 ```
 
+## Checks tied to work
+
+`wake_new` accepts `until_done` for the work being checked and `target` for who
+receives the wake. If the referenced work has a `completed` mark when the
+scheduler handles the wake, it clears that wake's schedule without recording a
+firing. Leave `until_done` unset for separate follow-ups that should still run
+after the work is complete.
+
 ## Install
 
 ```sh

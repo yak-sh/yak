@@ -292,6 +292,11 @@ yak task list '.filed.project=P-1&.filed.priority<3'
 yak task update T-42 done
 ```
 
+For an existing subject, `task_list` with `related_to` reads the subject if it
+is a task and tasks linked directly to it by `about` edges. This read includes
+completed tasks unless `query` filters them out. A list without `related_to` or
+`query` still defaults to open tasks.
+
 | Tool              | Behavior                                                       |
 | ----------------- | -------------------------------------------------------------- |
 | `task_new`        | Creates one task, a plan, or a chain of steps, with its links. |

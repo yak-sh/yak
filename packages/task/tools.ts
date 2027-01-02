@@ -107,9 +107,15 @@ let WINDOWED = new Set(['limit', 'count', 'distinct', 'tally'])
 // The tasks a call lists. One that names no limit is answered its first PAGE,
 // newest first unless it says an order, and told how many more there are.
 let listed = async (call: Bundle, graph: Graph): Promise<Bundle[]> => {
-  let { query, limit } = argsOf(call)
+  let { query, limit, related_to } = argsOf(call)
   let said = String(query ?? '').trim()
-  let asked = said || accepted(graph.vocab, '.task.status=open')
+  let subject = typeof related_to == 'string' && related_to
+    ? line`(.entity.eid=${related_to}|.about[<=1]->${related_to})`
+    : ''
+  let asked = conjoin(
+    subject,
+    said || (subject ? '' : accepted(graph.vocab, '.task.status=open')),
+  )
   let clauses = said ? parse(said).clauses : []
   // `me` is the person the call is for, whose eid differs from graph to graph.
   let person = personOf(call) ?? null

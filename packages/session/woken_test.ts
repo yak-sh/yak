@@ -499,6 +499,60 @@ test('a run its plan limit cut off knocks its operator, not itself, when budget 
   }])
 })
 
+// The compacted transcript is not a status source. Settle one order after
+// its check is scheduled; leave a second order and the contact follow-up owed.
+let shipment = await box(['ship-operator', { operator: true }])
+let shipmentAt = new Date(SAT + HOUR).toISOString()
+await shipment.g.apply([
+  { entity: { eid: 'standup' }, wake: { at: null } },
+  { entity: { eid: 'job-3294195' }, task: {} },
+  { entity: { eid: 'job-3294196' }, task: {} },
+  ...([
+    ['settled-check', 'job-3294195', 'Check job 3294195.'],
+    ['open-check', 'job-3294196', 'Check job 3294196.'],
+    ['contact', null, 'Ask about the delivered book.'],
+    ['refund', null, 'Review the unused refund offer.'],
+  ] as const).map(([eid, until_done, note]) => ({
+    entity: { eid },
+    wake: {
+      at: shipmentAt,
+      target: 'ship-operator',
+      note,
+      ...until_done ? { until_done } : {},
+    },
+  })),
+], { trusted: true })
+await shipment.g.apply([
+  { entity: { eid: 'job-3294195' }, completed: {} },
+  {
+    entity: { eid: 'compacted-status' },
+    entry: { session: 'ship-operator', seq: 1 },
+    content: { body: 'Earlier result from the printer.' },
+    archived: {},
+  },
+  {
+    entity: { eid: 'shipment-checkpoint' },
+    entry: { session: 'ship-operator', seq: 2 },
+    checkpoint: { through: 'compacted-status', seq: 1 },
+    content: { body: 'Shipment discussion summarized without the status.' },
+  },
+], { trusted: true })
+
+test('after a checkpoint only the unsettled shipment check and independent follow-ups knock the recipient', async () => {
+  let { refused } = await tick(shipment.g, Date.parse(shipmentAt))
+  equal(refused, [])
+  await shipment.fx.idle()
+  let knocks = await shipment.g.read('.knock.target=ship-operator&?doc')
+  equal(knocks.map((b) => (b.doc as { body: string }).body).sort(), [
+    'Ask about the delivered book.',
+    'Check job 3294196.',
+    'Review the unused refund offer.',
+  ])
+  let [retired] = await shipment.g.get(['settled-check'])
+  equal(wakeOf(retired)?.at ?? null, null)
+  equal(retired.fired, undefined)
+})
+
 let recurring = await box(['me', {}])
 await back(recurring, 'me')
 await recurring.g.apply([{

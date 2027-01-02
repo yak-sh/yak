@@ -28,6 +28,13 @@
           "death": "cascade",
           "description": "what the wake is about; when absent, the entity carrying it"
         },
+        "until_done": {
+          "$id": "urn:uuid:7eadcb98-9747-439c-848b-c0250ee6068e",
+          "type": "string",
+          "ref": "entity",
+          "death": "cascade",
+          "description": "the work this wake checks, separate from its recipient; when that work is marked completed, the scheduler retires this wake without firing"
+        },
         "note": {
           "$id": "urn:uuid:3eda4b5f-d6d0-43ad-ab47-bce35eec5846",
           "type": "string",
@@ -159,6 +166,11 @@
           "type": "string",
           "ref": "entity",
           "description": "What the wake is about: a session, a persona, a topic, a goal or project id. Left out, the conversation you are in."
+        },
+        "until_done": {
+          "type": "string",
+          "ref": "entity",
+          "description": "The task or other work to check. If it is already marked completed when due, retire this wake without firing. Leave out for independent follow-ups that are still wanted when the work is done. This does not change who receives the wake."
         },
         "every": {
           "type": "string",

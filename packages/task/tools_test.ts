@@ -8,6 +8,11 @@ import { listing, PAGE, runs } from './tools.ts'
 import { line } from '@yaks/query'
 import { TOLD } from '@yaks/graph/call'
 import { human } from '@yaks/id'
+import { edgeKeywords, link } from '@yaks/edge'
+import { kernelDoc } from '@yaks/kernel'
+import { graph } from '@yaks/graph'
+import { ram } from '@yaks/ram'
+import { loadVocab, pick } from '@yaks/vocab'
 
 // The runs, built the way a host builds them: a facet is a factory.
 let tools = runs()
@@ -62,6 +67,47 @@ test('a listing always says .task, and open unless told otherwise', () => {
   )
   assertEquals(listing('.filed.project=P-19'), '.task&.filed.project=P-19&*')
   assertEquals(listing('hobbit', 5), '.task&hobbit&.limit=5&*')
+})
+
+let relatedVocab = loadVocab([...team.docs, pick(kernelDoc, ['about'])], [
+  edgeKeywords,
+])
+let related = graph({ vocab: relatedVocab, storage: ram(relatedVocab) })
+await related.apply([
+  { entity: { eid: 'dns' }, task: {}, doc: { title: 'Host DNS at Bunny' } },
+  {
+    entity: { eid: 'billing' },
+    task: {},
+    completed: {},
+    doc: { title: 'Add a card to Bunny' },
+  },
+  {
+    entity: { eid: 'other' },
+    task: {},
+    completed: {},
+    doc: { title: 'Paste a Bunny DNS key' },
+  },
+  link('billing', 'about', 'dns'),
+])
+
+test('recovering related work reads the completed ask beside the open subject, without changing open-only reads', async () => {
+  let list = async (args: Record<string, unknown>) => {
+    let rows = await tools.task_list!({
+      entity: { eid: 'c1' },
+      call: { args },
+    }, related) as Bundle[]
+    return rows.map((row) => [row.entity.eid, !!row.completed]).sort()
+  }
+  assertEquals(await list({ related_to: 'dns' }), [
+    ['billing', true],
+    ['dns', false],
+  ])
+  assertEquals(await list({ related_to: 'dns', query: '.task.status=open' }), [
+    ['dns', false],
+  ])
+  assertEquals(await list({ query: '.task.status=open&.doc.title~=Bunny' }), [
+    ['dns', false],
+  ])
 })
 
 test('a listing of alternatives lists only tasks', async () => {

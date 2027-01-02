@@ -26,7 +26,10 @@ let made = async (args: Record<string, unknown>) => {
     vocab,
     plugins: [wakes({ now: () => NOW })],
   })
-  await g.apply([{ entity: { eid: 'funnel' }, goal: {} }])
+  await g.apply([
+    { entity: { eid: 'funnel' }, goal: {} },
+    { entity: { eid: 'job' }, goal: {} },
+  ])
   try {
     let call = { entity: { eid: 'c1' }, call: { args } }
     let [b] = await g.apply(
@@ -40,6 +43,15 @@ let made = async (args: Record<string, unknown>) => {
 }
 
 let cases: [string, Record<string, unknown>, unknown][] = [
+  ['work is stored separately from the recipient', {
+    until_done: 'job',
+    at: '10m',
+  }, {
+    target: 'funnel',
+    until_done: 'job',
+    at: '2026-11-07T09:27:00.000Z',
+    note: 'weigh',
+  }],
   ['a cadence starts at its next instant', { every: MORNING, note: 'weigh' }, {
     target: 'funnel',
     every: MORNING,

@@ -73,6 +73,8 @@ export type Wake = {
   while?: { match: string; every: string }[] | null
   /** what the wake is about — the entity carrying it, when absent */
   target?: Eid | null
+  /** work whose completion retires this wake without firing */
+  until_done?: Eid | null
   /** a line for whoever is woken: why the wake was set */
   note?: string | null
   /** the person it was set for, as whom it runs */

@@ -7,7 +7,7 @@
 // again rather than calling the other's write a failure.
 
 import type { Bundle, Graph } from '@yaks/graph'
-import { line, sub, whole } from '@yaks/query'
+import { line, parse, sub, whole } from '@yaks/query'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { statusOf } from '@yaks/tools/errors'
@@ -165,16 +165,42 @@ export let tick = async (
       looked ? looked.changes : undefined,
       !!read && 'refused' in read,
     ) ?? []
-    let applied = await graph.apply([{
-      ...firing,
-      $was: {
-        wake: {
-          at: token(w.at),
-          every: token(w.every),
-          while: token(w.while),
-        },
+    let $was = {
+      wake: {
+        at: token(w.at),
+        every: token(w.every),
+        while: token(w.while),
+        until_done: token(w.until_done),
       },
-    }, ...records], { now: at, trusted: true })
+    }
+    let applied = await graph.apply([{ ...firing, $was }, ...records], {
+      now: at,
+      trusted: true,
+      ...w.until_done
+        ? {
+          below: {
+            query: parse(line`.entity.eid=${w.until_done}&.completed`),
+            count: 1,
+          },
+        }
+        : {},
+    })
+    // Check again inside the retirement write. An unsettled task, or a wake
+    // that another writer moved, must not be retired by a stale read.
+    if (!applied.length && w.until_done) {
+      await graph.apply([{
+        entity: wake.entity,
+        wake: { at: null, every: null, while: null },
+        $was,
+      }], {
+        now: at,
+        trusted: true,
+        below: {
+          query: parse(line`.entity.eid=${w.until_done}&!completed`),
+          count: 1,
+        },
+      })
+    }
     if (looked && !looked.changes) return []
     return applied.filter((b) => b.entity.eid == wake.entity.eid)
   }
