@@ -341,6 +341,8 @@ export type Env = AdSettings & AiBindings & {
   HOSTNAMES_API?: string
   // DNS-over-HTTPS JSON endpoint for hostname ownership TXT lookups.
   DNS_API?: string
+  // The list of registries a switched domain is checked with, IANA's when unset.
+  RDAP_LIST?: string
   // Asks whether a connected domain's site answers over HTTPS
   // (domain-zone.ts `answers`), when a probe stands in for the internet.
   SITE_FETCH?: typeof fetch

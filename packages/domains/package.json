@@ -14,6 +14,7 @@
     "./dns": "./dns.ts",
     "./dns-tool": "./dns-tool.ts",
     "./doh": "./doh.ts",
+    "./rdap": "./rdap.ts",
     "./zone": "./zone.ts",
     "./theirs": "./theirs.ts",
     "./mirror": "./mirror.ts",

@@ -41,6 +41,19 @@ test('a domain is active when DNS names our nameservers, whatever Bunny detected
   equal((await made(switched.zones)).active, true)
 })
 
+test('a domain its registry has switched is active while DNS still answers the old nameservers', async () => {
+  let { a } = account()
+  let at = (nameservers: string[]) =>
+    provider({
+      ...a,
+      registry: () =>
+        Promise.resolve({ nameservers, registrar: 'Porkbun LLC' }),
+    })
+  let waiting = await made(at(['ns1.old.test']))
+  equal([waiting.active, waiting.registrar], [false, 'Porkbun LLC'])
+  equal((await made(at(ours))).active, true)
+})
+
 test('a zone cut off before it had our nameservers is finished by making it again', async () => {
   let { api, zones } = account()
   await made(zones)

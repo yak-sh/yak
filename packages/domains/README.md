@@ -293,6 +293,15 @@ let resolve = doh(() => Promise.resolve(Response.json(answer)))
 equal(hasMx(await resolve('ada.com', 'MX')), true)
 ```
 
+## What a registry says (`./rdap`)
+
+`rdap(fetch, list?, options?)` answers a `Registry`: given a domain, the
+`nameservers` its registry names now and its `registrar`, by RDAP. DNS servers
+can answer the old nameservers for two days after a switch, and the registry
+knows at once. It answers undefined for a domain nobody registered and for an
+ending whose registry has no RDAP, such as `.io`, and throws where the registry
+failed to answer.
+
 ## What a person sets up (`./setup`)
 
 - `toAdd(platform, name, { web, mail, held, coming, bare })`: the records view

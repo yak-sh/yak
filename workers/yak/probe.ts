@@ -334,6 +334,7 @@ export let vars = (secret: string, outside: string) => ({
   BUNNY_API: outside,
   RESEND_FIXTURE_TOKEN: 'a-token',
   DNS_API: `${outside}/dns-query`,
+  RDAP_LIST: `${outside}/rdap.json`,
   STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
   STRIPE_CONNECT_WEBHOOK_SECRET: WEBHOOK_SECRET,
   OPENAI_APPS_CHALLENGE: CHALLENGE,
@@ -1114,6 +1115,7 @@ export let services = (expires?: string) => {
   let { url, stop } = endpoint((req) => {
     let { pathname } = new URL(req.url)
     if (pathname == '/dns-query') return dns.fetch(req)
+    if (pathname == '/rdap.json') return Response.json({ services: [] })
     if (pathname.startsWith('/dnszone')) return zones.handle(req)
     if (pathname.startsWith('/meta/')) return meta.fetch(req)
     if (pathname.startsWith('/apps/')) return calls.fetch(req)

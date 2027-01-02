@@ -14,6 +14,7 @@
 
 import type { Rec } from '@yaks/domains'
 import { plain, quoted, type Resolve, unquoted } from '@yaks/domains/doh'
+import type { Registry } from '@yaks/domains/rdap'
 import { Full, type Held, type Standing, type Zones } from '@yaks/domains/zone'
 import type { Options } from '@yaks/outside'
 import { backoff, http } from '@yaks/outside/http'
@@ -27,6 +28,9 @@ export type Account =
     nameservers: [string, string]
     /** what DNS answers, which says whether a domain names them */
     resolve: Resolve
+    /** what its registry says, asked where DNS does not name them: DNS can answer
+     * the nameservers from before a switch for two days */
+    registry?: Registry
     /** the contact address each zone gives */
     soa?: string
     api?: string
@@ -236,12 +240,17 @@ export let provider = (a: Account): Zones => {
     let reply = await a.resolve(plain(zone.Domain), 'NS')
     let live = (reply.Answer ?? []).filter((r) => r.type == 2)
       .map((r) => plain(r.data))
+    // Bunny's own names lead to the same zone as ours do.
+    let here = (ns: string[]) =>
+      ns.length > 0 &&
+      ns.every((n) => set.includes(n) || NAMESERVERS.includes(n))
+    let seen = here(live)
+    let said = seen ? undefined : await a.registry?.(plain(zone.Domain))
     return {
       id: String(zone.Id),
-      // Bunny's own names lead to the same zone as ours do.
-      active: live.length > 0 &&
-        live.every((n) => set.includes(n) || NAMESERVERS.includes(n)),
+      active: seen || here(said?.nameservers ?? []),
       nameservers,
+      ...said?.registrar ? { registrar: said.registrar } : {},
       made: /Z$/.test(zone.DateCreated)
         ? zone.DateCreated
         : `${zone.DateCreated}Z`,

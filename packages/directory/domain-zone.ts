@@ -44,6 +44,7 @@ import { derivedEid } from '@yaks/graph/identity'
 import type { Rec } from '@yaks/domains'
 import type { Mail } from '@yaks/domains/attach'
 import { published, recOf } from '@yaks/domains/mail'
+import { rdap, type Registry } from '@yaks/domains/rdap'
 import { withPolicy } from '@yaks/mail/domains'
 import type { DomainRecord } from '@yaks/host/senders'
 import { platformSpace } from '@yaks/platform/names'
@@ -101,6 +102,20 @@ let tenantOf = (env: DomainsHost): Tenant | undefined =>
 let listOf = (setting?: string): string[] =>
   (setting ?? '').split(',').map((s) => s.trim()).filter(Boolean)
 
+// What a domain's registry says of it. One that does not answer leaves DNS to
+// say whether the domain has switched.
+let registryAt = (env: DomainsHost): Registry => {
+  let ask = rdap((url, init) => globalThis.fetch(url, init), env.RDAP_LIST, {
+    observe: observer(),
+    clock: env.CLOCK,
+  })
+  return (domain) =>
+    ask(domain).catch((e) => {
+      caught(e, { request: 'ask a registry which nameservers a domain has' })
+      return undefined
+    })
+}
+
 /** The zones at Bunny, whose bare names are sent on by a host of ours, since
  * Cloudflare refuses a hostname another provider flattens. */
 let bunnyZones = async (env: DomainsHost): Promise<Zones> => {
@@ -115,6 +130,7 @@ let bunnyZones = async (env: DomainsHost): Promise<Zones> => {
       key,
       nameservers: [first, second],
       resolve: (name, type) => lookup(env, name, type),
+      registry: registryAt(env),
       soa: env.DNS_CONTACT,
       api: env.BUNNY_API,
       observe: observer(),

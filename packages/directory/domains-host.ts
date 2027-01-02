@@ -15,6 +15,9 @@ import type { Outbox } from './erasure-outbox.ts'
 export type Resolving = {
   /** the DNS-over-HTTPS server asked, a public one when unset */
   DNS_API?: string
+  /** where the list of registries is read (@yaks/domains/rdap), IANA's when
+   * unset */
+  RDAP_LIST?: string
   CLOCK?: Clock
 }
 
