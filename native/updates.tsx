@@ -66,7 +66,8 @@ export let Updates = (
     spaces: Space[]
     /** whether it is on screen */
     shown: boolean
-    /** the update to go to, `n` counting each asking */
+    /** the update to go to, by its id or what it is about, `n` counting each
+     * asking */
     about: { eid: string; n: number }
     open: Open
     /** opens the search, the snoozed and the archive, on the web */
@@ -127,7 +128,7 @@ export let Updates = (
   let rows = now?.rows ?? []
   useEffect(() => {
     if (gone.current == about.n || !about.eid) return
-    let index = rows.findIndex((r) => r.eid == about.eid)
+    let index = rows.findIndex((r) => r.is(about.eid))
     if (index < 0) return
     gone.current = about.n
     list.current?.scrollToIndex({ index, animated: false })

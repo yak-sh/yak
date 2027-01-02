@@ -35,8 +35,9 @@ export let going = (href: string): Going => {
   return { space, url: to.href }
 }
 
-/** The update a notification's page is about on the person's Updates, '' where
- * it names none, or nothing where it opens a conversation. */
+/** What a notification's page names on the person's Updates, an update or what
+ * one is about, '' where it names none, or nothing where it opens a
+ * conversation. */
 export let updateIn = (href: string): string | undefined => {
   let { pathname, hash } = new URL(href)
   return pathname.endsWith('/updates')

@@ -162,3 +162,15 @@ test('reading the list reads each space with something new, which stays marked',
   await settle()
   equal(words(rows()[1].node()!).includes('New'), true)
 })
+
+test('a notification finds its card by the update or by what the update is about', async () => {
+  let { rows, took } = await listed()
+  took(updateRows(ADA, home.eid, [update('notice', '05', { about: 'app-1' })]))
+  await settle()
+  let found = (eid: string) => rows().find((r) => r.is(eid))?.eid
+  equal(['question', 'app-1', 'gone'].map(found), [
+    'question',
+    'notice',
+    undefined,
+  ])
+})

@@ -22,6 +22,9 @@ import { talkPath } from '@yaks/platform/routes'
 export type Row = {
   key: string
   eid: string
+  /** whether a notification naming `eid` is about it: one names the update, or
+   * what the update tells of, such as an app */
+  is: (eid: string) => boolean
   node: () => Node | null
   on: (painted: () => void) => () => void
 }
@@ -72,6 +75,8 @@ export let updating = (
     return {
       key,
       eid: update.eid,
+      is: (eid: string) =>
+        [live.now.update.eid, live.now.update.about].includes(eid),
       on: painted.on,
       node: () => {
         if (!tree) {
