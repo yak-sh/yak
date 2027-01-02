@@ -17,7 +17,7 @@ import { vouched } from '@yaks/platform/caller'
 import { chatPath, managePath, upgrading } from '@yaks/platform/routes'
 import { aboutPath } from '@yaks/dashboard/side-parts'
 import { BROWSER_ZONE, timeZone } from '@yaks/dashboard/local-time'
-import { SLUG } from '@yaks/platform/names'
+import { SLUG, TAB_PERSON } from '@yaks/platform/names'
 import { attachmentKey } from '@yaks/serving/space-file'
 import { capped } from '@yaks/blob/reader'
 import { holding } from '@yaks/blob'
@@ -362,6 +362,11 @@ async (
     })
   }
   if (req.method == 'POST') {
+    // Words kept on a device for one person never go in another's session.
+    let tab = req.headers.get(TAB_PERSON)
+    if (tab && tab != who.person) {
+      return Response.json({ message: 'Sign in again.' }, { status: 401 })
+    }
     let snapshot: Uint8Array | undefined
     let stamp = Date.now(), stages: string[] = []
     let stage = (name: string) => {

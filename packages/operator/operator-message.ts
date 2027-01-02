@@ -12,6 +12,7 @@
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
 import type { Fetch, Pending } from '@yaks/sync'
+import { TAB_PERSON } from '@yaks/platform/names'
 import { unsaid } from '@yaks/session/conversation-data'
 import { inputOf } from '@yaks/session/intake'
 import type { VocabDoc } from '@yaks/vocab'
@@ -183,7 +184,9 @@ export class SignedOut extends Error {
  * sends the post on to the sign-in page, whose answer names no request.
  */
 export let messageFetch = ({ post, otherwise, taken }: {
-  post: (message: Message) => Promise<Response>
+  /** `person` is whose page graph it is, which the chat page checks against
+   * the session it comes in */
+  post: (message: Message, person: string) => Promise<Response>
   otherwise: Fetch
   /** hears each message taken, with the conversation it is in where that is
    * the machine's */
@@ -194,7 +197,7 @@ async (req) => {
     return otherwise(req)
   }
   let message = messageOf(await req.json())!
-  let r = await post(message)
+  let r = await post(message, req.headers.get(TAB_PERSON) ?? '')
   let said = await r.json().catch(() => null) as
     | { request?: string; session?: string; message?: string }
     | null

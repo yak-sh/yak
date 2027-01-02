@@ -4,6 +4,7 @@
 // it is taken the files kept for it go.
 import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
 import { type Message, messageFetch } from '@yaks/operator/operator-message'
+import { TAB_PERSON } from '@yaks/platform/names'
 import * as files from './files.ts'
 import { APEX, MACHINE_MODEL } from './yaks.ts'
 
@@ -21,7 +22,7 @@ export let machineSession = (slug: string) =>
 
 // The first message to the machine begins that conversation, and the rest
 // carry it on.
-let post = (m: Message) => {
+let post = (m: Message, person: string) => {
   let session = machineSession(m.space)
   let form = new FormData()
   let fields = {
@@ -41,6 +42,7 @@ let post = (m: Message) => {
     body: form,
     headers: {
       accept: 'application/json',
+      [TAB_PERSON]: person,
       [BROWSER_ZONE]: Intl.DateTimeFormat().resolvedOptions().timeZone,
     },
   })

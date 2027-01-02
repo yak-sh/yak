@@ -1,5 +1,6 @@
 import { equal, test } from '@yaks/testing'
 import { client } from '@yaks/client'
+import { TAB_PERSON } from '@yaks/platform/names'
 import { loadVocab } from '@yaks/vocab'
 import {
   type Message,
@@ -22,13 +23,15 @@ let rig = (answers: Record<string, (() => Response)[]>) => {
   let graph = client(loadVocab([operatorMessageWords]), [], {
     url: 'https://yaks.example/reach',
     connect: null,
+    headers: { [TAB_PERSON]: 'P' },
     vault: false,
     wireVault: false,
     page: false,
     timer: () => {},
     report: () => {},
     fetch: messageFetch({
-      post: (m) => {
+      post: (m, person) => {
+        equal(person, 'P')
         posted.push(m.request)
         return Promise.resolve().then(answers[m.request].shift()!)
       },
