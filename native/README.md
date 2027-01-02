@@ -151,24 +151,27 @@ the entitlement.
 
 ## Publish it
 
-The shell is the EAS project @justyaks/yaks-app. Expo Go opens its channel
-`main` at
-`exp://u.expo.dev/f87fef9c-5d1c-4fef-9f9c-f62d4872c6d6?channel-name=main&runtime-version=exposdk:58.0.0`,
-with no dev server running. Publish a new shell to it with:
+A landing on main that changes what the shell runs publishes itself, to every
+variant's channel, for its own builds and for Expo Go
+(.github/workflows/native-update.yml runs `bin/native-update.ts`). It bundles
+the shell and publishes where a channel serves another bundle, so a change to a
+package the shell doesn't import publishes nothing. A failed run is reported to
+the tracker. To take an update back, revert the change on main: an older update
+republished by hand lasts only until the next landing in `packages/` or here.
+
+The shell is the EAS project @justyaks/yaks-app, and each variant has its own
+channel in it: yaks.app is `main`, and the checks variant, a test org over the
+checks space, is `checks`. Expo Go opens one, with no dev server running, at
+`exp://u.expo.dev/f87fef9c-5d1c-4fef-9f9c-f62d4872c6d6?channel-name=main&runtime-version=exposdk:58.0.0`.
+
+From the repository's root, on a box signed in to Expo, the same script
+publishes a checkout by hand:
 
 ```sh
-YAKS_EXPO_GO=1 npx eas-cli update --channel main --platform ios --environment preview --message '<what changed>'
+(cd native && npm ci)                # once in a new checkout
+node bin/native-update.ts            # every variant
+node bin/native-update.ts checks     # one of them
 ```
-
-Every variant has its own channel in the same project. The checks variant, a
-test org over the checks space, is channel `checks`:
-
-```sh
-YAKS_EXPO_GO=1 YAKS_VARIANT=checks npx eas-cli update --channel checks --platform ios --environment preview --message '<what changed>'
-```
-
-Expo Go opens it at
-`exp://u.expo.dev/f87fef9c-5d1c-4fef-9f9c-f62d4872c6d6?channel-name=checks&runtime-version=exposdk:58.0.0`.
 
 `YAKS_EXPO_GO=1` marks an update for Expo Go, which takes only those made for
 its SDK. Without it, an update is for the shell's own builds: its runtime
@@ -224,10 +227,10 @@ makes the next run build again.
 
 Add an entry to `VARIANTS` in `variants.ts` (a name, a bundle id, a channel, and
 the space it opens), a build profile of the same name in `eas.json` setting
-`YAKS_VARIANT` and a `-phone` one extending it, and publish to its channel as
-above. An icon is a 1024-pixel PNG beside `app.config.ts`; the Apple team is its
-team id. The space gives the rest: set its title, its Operator's name and its
-logo on yaks.app.
+`YAKS_VARIANT` and a `-phone` one extending it. Landing it publishes to its
+channel. An icon is a 1024-pixel PNG beside `app.config.ts`; the Apple team is
+its team id. The space gives the rest: set its title, its Operator's name and
+its logo on yaks.app.
 
 A kit-built app's view needs no publish: the shell loads it from the deployed
 app (`@yaks/native/remote`).

@@ -20,9 +20,16 @@ let expoGo = process.env.YAKS_EXPO_GO
   ? { runtimeVersion: { policy: 'sdkVersion' as const } }
   : {}
 
+// The bundle an update is published with (bin/native-update.ts), which its
+// manifest says back.
+let bundle = process.env.YAKS_BUNDLE
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...configOf(
-    config as ExpoConfig,
+    {
+      ...config as ExpoConfig,
+      extra: { ...config.extra, ...(bundle ? { bundle } : {}) },
+    },
     variantOf(process.env.YAKS_VARIANT),
     commit,
   ),

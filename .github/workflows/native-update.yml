@@ -1,0 +1,55 @@
+# The iOS shell's JavaScript, published to phones when a landing changed it
+# (bin/native-update.ts, which compares the bundle main makes with the one
+# each channel serves). The paths below only skip landings that can't reach
+# the shell.
+#
+# Beside yaks.app's deploy rather than in it: bundling the shell would hold
+# up each Workers Build. A hosted runner, as macos.yml's: GitHub's standard
+# runners cost nothing for a public repository. bin/ci-monitor reports a
+# failed run to the tracker.
+#
+# EXPO_TOKEN is the token of the robot "yak main update publisher" on the Expo
+# account justyaks, which may view and publish and nothing else.
+name: native-update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - native/**
+      - packages/**
+      - bin/native-update.ts
+      - .github/workflows/native-update.yml
+      - '!**/*_test.*'
+      - '!**/README.md'
+  workflow_dispatch:
+
+# One at a time, and only the newest landing waits.
+concurrency:
+  group: native-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Main as it is now, so a run started again never publishes older code.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: shell dependencies
+        working-directory: native
+        run: npm ci --no-audit --no-fund
+      - name: publish the iOS shell
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: node bin/native-update.ts

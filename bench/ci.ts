@@ -44,7 +44,7 @@ import {
  * time bin/ci-monitor gives it. */
 let SEARCH = 8 * 60_000
 
-export let WORKFLOWS = ['gate', 'publish']
+export let WORKFLOWS = ['gate', 'publish', 'native-update']
 
 /** Keep file-based leads separate from confirmed breaks on the same commit. */
 let attribution = ({ sha, ran }: Broke) =>
