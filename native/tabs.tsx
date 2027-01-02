@@ -25,6 +25,8 @@ let telling = <T extends string>(first: Shown<T>) => {
   let heard = new Set<() => void>()
   return {
     now: first,
+    /** what a press calls: the newest `pick` the shell gave */
+    pick: first.pick,
     tell(next: Shown<T>) {
       this.now = next
       for (let f of heard) f()
@@ -47,7 +49,7 @@ let Row = ({ held }: { held: ReturnType<typeof telling<string>> }) => {
           key: tab,
           type: 'button',
           mod: tab == on && 'on',
-          onClick: () => held.now.pick(tab),
+          onClick: () => held.pick(tab),
         } as never,
         h(Icon as never, { of: icon } as never),
         label,
@@ -66,8 +68,7 @@ export let TabBar = <T extends string>(shown: Shown<T>) => {
     () => held.current!.tell(shown as unknown as Shown<string>),
     [shown.on, words],
   )
-  // The newest `pick` is the one a press calls.
-  held.current.now.pick = shown.pick as (tab: string) => void
+  held.current.pick = shown.pick as (tab: string) => void
   let [node, setNode] = useState<Node | null>(null)
   useEffect(() =>
     mounted.current = mount(
