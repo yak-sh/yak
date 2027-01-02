@@ -1369,6 +1369,18 @@
         "round"
       ]
     },
+    "change_trial": {
+      "effect": true,
+      "changed": [
+        "doc.body",
+        "content.body"
+      ],
+      "target": ".persona|.skill|.edges_to.edge.from.persona",
+      "merge": true,
+      "tries": 2,
+      "option": "changes",
+      "description": "try a change to a text agents read (a persona's words, a document a persona contains, a skill's instructions) against the words it replaced, on the critical and regression cases that bear on it, each on the cheapest model it stands on, and knock whoever made the change with helped, hurt or no difference and what it spent. It runs after the write and refuses nothing; where no plan has room it waits"
+    },
     "round_run": {
       "effect": true,
       "created": [

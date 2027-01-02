@@ -47,26 +47,27 @@ equal(tally([row], [c]), {
 
 ## Exports
 
-| Export                                                | Provides                                                                                            |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `@yaks/trial`                                         | `trial` and `tally`, the context trial's rows; `trialDoc`                                           |
-| `@yaks/trial/vocab`                                   | the components                                                                                      |
-| `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)                   |
-| `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)                  |
-| `./rating`, `./match`, `./pick`                       | [rating sides](#rating), [match rounds](#match-rounds) and [picking](#picking)                      |
-| `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table            |
-| `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                                      |
-| `./contest`                                           | [qualitative cases](#qualitative-cases)                                                             |
-| `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                                  |
-| `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                             |
-| `./count`, `./evidence`, `./cases`                    | [run counting](#counting-runs), every graded attempt, and [why a case is kept](#why-a-case-is-kept) |
-| `./edit`                                              | [edits](#edits) to what an agent reads                                                              |
-| `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                             |
-| `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                                       |
-| `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                                          |
-| `./sides`, `./page`, `./views`                        | the [judging page](#judging-page) and the browsing app's pages                                      |
-| `./tools`, `./effects`, `./routes`, `./cli`, `./main` | what a host composes: tools, the `round_run` effect, `/trial/<round>` and `yak trial`               |
-| `./testing`                                           | `open()`, a graph in memory with the trial vocabulary                                               |
+| Export                                                | Provides                                                                                             |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@yaks/trial`                                         | `trial` and `tally`, the context trial's rows; `trialDoc`                                            |
+| `@yaks/trial/vocab`                                   | the components                                                                                       |
+| `./moment`, `./arrive`                                | [rebuilding the front](#reconstructing-the-front) and [added doors](#added-doors)                    |
+| `./skill`, `./round`, `./run`                         | [round files](#skill-trials), loading them and [running a round](#running-a-round)                   |
+| `./rating`, `./match`, `./pick`                       | [rating sides](#rating), [match rounds](#match-rounds) and [picking](#picking)                       |
+| `./measured`, `./grid`                                | [a round's results](#measured-round-results) and the [Trials page](#trials-page)'s table             |
+| `./verdict`                                           | [the bar](#standing-suite-and-bar) a behavior round is held to                                       |
+| `./contest`                                           | [qualitative cases](#qualitative-cases)                                                              |
+| `./feature`, `./feature-run`                          | [feature recall](#feature-recall) with real agents                                                   |
+| `./ablate`, `./bearing`, `./map`                      | [behavior map and ablation](#behavior-map-and-ablation)                                              |
+| `./count`, `./evidence`, `./cases`                    | [run counting](#counting-runs), every graded attempt, and [why a case is kept](#why-a-case-is-kept)  |
+| `./edit`                                              | [edits](#edits) to what an agent reads                                                               |
+| `./change`, `./running`                               | [changes](#changes) tried against the words they replaced; the `round_run` handler any host composes |
+| `./adopt`, `./adoption`                               | [adoptions](#adoptions)                                                                              |
+| `./recall`, `./recall-run`                            | [recall score](#recall-score)                                                                        |
+| `./uses`, `./voids`                                   | [app scores](#app-scores), [summary voids](#summary-voids)                                           |
+| `./sides`, `./page`, `./views`                        | the [judging page](#judging-page) and the browsing app's pages                                       |
+| `./tools`, `./effects`, `./routes`, `./cli`, `./main` | what a host composes: tools, the `round_run` effect, `/trial/<round>` and `yak trial`                |
+| `./testing`                                           | `open()`, a graph in memory with the trial vocabulary                                                |
 
 ## Context trials
 
@@ -782,6 +783,41 @@ let { handed, variant } = edited(
 equal(handed.tools[0].description, 'Say who may see what')
 equal(variant.from, 'whole')
 equal(variant.edits, [{ part: 'tool:role_set', with: 'Say who may see what' }])
+```
+
+## Changes
+
+A **change** is one write to a text agents read: a persona's own words, a
+document a persona contains, or a skill's instructions. `change_trial`
+(./effects.ts) runs after each such write, where the stack turns it on
+(`{use: '@yaks/trial', with: {changes: true}}`), and `yak trial change <part>`
+runs the same in the foreground (./change.ts).
+
+1. The journal gives the words before and the words now, and who wrote them. A
+   text with no earlier words runs nothing.
+2. The two texts are the persona as worn with the old words and as worn now; for
+   a skill's instructions, the old text and the new. The persona is the one
+   whoever made the change wears, where it says the part, else one containing
+   it. Nothing is tried alone or against no instructions.
+3. The cases asked are the critical and regression cases that bear on the part
+   (`yak trial cases`, `yak trial bearing`): those it was shown to hold up,
+   those that `checks` a behavior it `shapes`, and those run under its skill.
+   Each is asked on the cheapest model it stands on. A part no case bears on
+   runs nothing and says so.
+4. Each round's bar is a probe with the old text as `against`, counted as in
+   [Counting runs](#counting-runs): the new words are worse at a case at their
+   first miss, and no worse only after their passes.
+5. Whoever made the change is knocked with helped, hurt, no difference or can't
+   tell, the cases worse and better with their runs, and the dollars at list
+   price. All of one change's rounds share a cap of $5.
+
+It refuses no write and undoes nothing. Where a plan has no room, the attempts
+stay owed and the run waits 30 minutes without spending a try. Running it again
+for the same change lands on the same rounds and asks only what is owed.
+
+```sh
+yak trial change M-96 --dry   # which cases would run, on which model
+yak trial change M-96 --cap 2
 ```
 
 ## Behavior map and ablation

@@ -594,6 +594,72 @@ export let commands: CliCommand[] = [{
     return 0
   },
 }, {
+  name: 'trial_change',
+  noun: 'trial',
+  verb: 'change',
+  title:
+    'Try the latest change to a text agents read against the words before it',
+  description:
+    "Try the latest change to a text agents read (a persona's own words, a document a persona contains, a skill's instructions) against the words it replaced: the critical and regression cases that bear on the part (`yak trial bearing`, `yak trial cases`), each on the cheapest model it stands on, the text before against the text now. Says helped, hurt or no difference, and what it spent. It changes nothing of the text and refuses nothing; where a plan has no room the attempts stay owed and running it again asks only those. The `change_trial` effect runs the same after each such write, where the stack turns it on, and knocks whoever made the change.",
+  inputSchema: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['part'],
+    properties: {
+      part: {
+        type: 'string',
+        description:
+          "the changed text: a document's or persona's id (M-96, N-1), or a skill's eid",
+      },
+      cap: {
+        type: 'number',
+        minimum: 0,
+        description:
+          'the dollars at list price its rounds may cost together (default 5)',
+      },
+      dry: {
+        type: 'boolean',
+        description:
+          'say which cases would run on which model, and write and ask nothing',
+      },
+      passes,
+      account: {
+        type: 'string',
+        description:
+          'the subscription account it asks on, by its directory name (default: the one with the most room)',
+      },
+    },
+  },
+  positional: ['part'],
+  run: async (args, host, context) => {
+    let { human } = await import('@yaks/id')
+    let { trialed } = await import('./change.ts')
+    let { address } = await import('./round.ts')
+    let { fixtureAsking } = await import('./behavior-run.ts')
+    let word = String(args.part)
+    let asking = fixtureAsking(host, {
+      account: args.account == null ? undefined : String(args.account),
+    })
+    let ran = await trialed(
+      host.graph,
+      await address(host.graph, word) ?? word,
+      {
+        asking,
+        cap: args.cap == null ? 5 : Number(args.cap),
+        passes: passesOf(args),
+        dry: !!args.dry,
+        out: context.out,
+        signal: host.stopping,
+        id: human(host.vocab),
+      },
+    ).finally(() => asking.close())
+    context.out(
+      ran?.said ??
+        `${word} has no earlier words in the journal, or no persona says it`,
+    )
+    return 0
+  },
+}, {
   name: 'trial_bearing',
   noun: 'trial',
   verb: 'bearing',
