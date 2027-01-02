@@ -5,7 +5,14 @@
 // press of the bar's button, or after a finger moving right anywhere on a tab.
 // An app or a web page open over it keeps its own swipes. A link pressed in it is the
 // shell's to open (`go`).
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   AccessibilityInfo,
   Animated,
@@ -45,30 +52,22 @@ import { phoneGraph } from './graph.ts'
 import { report } from './report.ts'
 import { APEX } from './yaks.ts'
 
-/** The rows `line` answers in `person`'s page graph, kept current; what it
- * answered last, kept on the phone, until it answers again. */
+/** The rows `line` answers in `person`'s page graph, kept current: what the
+ * phone kept of them, until the store answers. */
 export let useRows = (
   person: string | null,
   line: string | null,
 ): Bundle[] | undefined => {
-  let key = person && line && `yaks:rows:${person}:${line}`
-  let kept = useMemo((): Bundle[] | undefined => {
-    try {
-      return key
-        ? JSON.parse(localStorage.getItem(key) ?? 'null') ?? undefined
-        : undefined
-    } catch {
-      return undefined
-    }
-  }, [key])
+  let key = person && line && `${person}:${line}`
   let [held, hold] = useState<{ key: string; rows: Bundle[] } | null>(null)
-  useEffect(() => {
+  // Before paint, so rows the graph holds are in the first frame.
+  useLayoutEffect(() => {
     if (!person || !line || !key) return
     let watch = phoneGraph(person).watch(line)
     let hear = () => {
-      if (!watch.ready) return
-      localStorage.setItem(key, JSON.stringify(watch.value))
-      hold({ key, rows: watch.value })
+      if (watch.status == 'live' || watch.status == 'cached') {
+        hold({ key, rows: watch.value })
+      }
     }
     let off = watch.subscribe(hear)
     hear()
@@ -77,7 +76,7 @@ export let useRows = (
       watch.close()
     }
   }, [key])
-  return held && held.key == key ? held.rows : kept
+  return held && held.key == key ? held.rows : undefined
 }
 
 type Drawn = Parameters<typeof Sidebar>[0]

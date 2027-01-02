@@ -113,6 +113,16 @@ jobs:
           done
         env:
           LINK: ${{ secrets.CHECKS_SIGNIN_LINK }}
+      - name: what the phone kept of its page graph
+        if: always()
+        run: |
+          # How many rows hold each component, and nothing they say.
+          find ~/Library/Developer/CoreSimulator/Devices -name 'yaks-page-*.db' -print0 |
+            while IFS= read -r -d '' db; do
+              sqlite3 "$db" "select key, count(*) from wire_rows, json_each(comps) group by key"
+              sqlite3 "$db" "select k, length(v) from wire_meta"
+            done | tee shots/kept.txt
+          test -s shots/kept.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

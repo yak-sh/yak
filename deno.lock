@@ -4038,6 +4038,8 @@
             "npm:@yaks/notify@0.2.43",
             "npm:@yaks/query@0.2.43",
             "npm:@yaks/ram@0.2.43",
+            "npm:@yaks/sql@0.2.43",
+            "npm:@yaks/sqlite@0.2.43",
             "npm:@yaks/sync@0.2.43",
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/vocab@0.2.43",

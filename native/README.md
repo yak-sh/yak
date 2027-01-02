@@ -86,10 +86,11 @@ as their web pages in a web view holding the same session (D-148409).
   space, with the list kept beneath as it was. Search, the snoozed and the
   archive open as web pages.
 - `graph.ts`: the phone's page graph, over the door a yaks.app page's is
-  (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
-  socket says where the person is, as a browser tab does: looking at an Operator
-  while its conversation is on screen with the app in front, so the Operator
-  pushes a reply only when they are not.
+  (`/manage/account/reach`), holding the conversations' rows, the sidebar's and
+  the drafts, and keeping them in SQLite (@yaks/client `wireSql`), so the app
+  opens on what it last had. Its socket says where the person is, as a browser
+  tab does: looking at an Operator while its conversation is on screen with the
+  app in front, so the Operator pushes a reply only when they are not.
 - `live.ts`: one conversation kept current: read through the store's `/query`
   (@yaks/operator/operator-reading), then each step from its row
   (@yaks/operator/operator-talk), read again when a reopened watch says it moved

@@ -1,6 +1,11 @@
 import { equal, test } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
-import { following } from './live.ts'
+import { client } from '@yaks/client'
+import { wireSql } from '@yaks/client/wire-sql'
+import { open } from '@yaks/sqlite/db'
+import { loadVocab } from '@yaks/vocab'
+import { operatorTalkWords } from '@yaks/operator/operator-talk'
+import { following, type Got } from './live.ts'
 
 let settle = () => new Promise((done) => setTimeout(done))
 
@@ -14,7 +19,7 @@ let rig = (standing = 's1') => {
     at: 'https://yaks.app/manage/s/operator',
     space: 'S',
     heard: {
-      read: (r) => got.push(`read ${r.person} ${r.place}`),
+      read: (r) => got.push(`read ${r.place}`),
       step: (s) => lines.push(JSON.stringify(s.lines)),
       typing: (t) => got.push(`typing ${t}`),
       online: (o) => got.push(o ? 'online' : 'offline'),
@@ -32,7 +37,10 @@ let rig = (standing = 's1') => {
           },
         }]))
     ),
-    graph: () => ({
+    graph: {
+      ready: Promise.resolve(),
+      ent: () => undefined,
+      graph: { get: () => [], apply: () => [] } as never,
       watch: (line: string) => {
         asked.push(line)
         return {
@@ -44,7 +52,7 @@ let rig = (standing = 's1') => {
         connected: () => true,
         onConnection: (fn: (open: boolean) => void) => (up = fn, () => {}),
       } as never,
-    }),
+    },
   })
   let row = (told: object) =>
     hear!([{ entity: { eid: 'r' }, operatorTalk: told } as Bundle])
@@ -55,7 +63,7 @@ test('it reads the conversation, then follows its row in the page graph', async 
   let r = rig()
   await settle()
   equal(r.asked, ['.operatorTalk.space=S&.operatorTalk.task=T1&*'])
-  equal(r.got, ['read P operator:B', 'online'])
+  equal(r.got, ['read operator:B', 'online'])
   equal(
     new URL(r.reads[0]).searchParams.get('q'),
     '.operatorReading.space=S',
@@ -118,13 +126,78 @@ test('a failed conversation read reports its status and ray without its contents
         space: 'S',
         open: 'private conversation id',
         heard: { trouble },
-        graph: () => {
-          throw new Error('A failed read must not start a watch')
-        },
+        graph: {
+          ready: Promise.resolve(),
+          ent: () => undefined,
+          watch: () => {
+            throw new Error('A failed read must not start a watch')
+          },
+        } as never,
         read: () => Promise.resolve(response),
       })
     })
     equal(error.message, 'Your conversation could not be read.')
     equal(error.cause, cause)
   }
+})
+
+// A page graph over the phone's database, as a launch of the app opens it, with
+// no server answering its socket.
+let phone = open(':memory:')
+let launch = () =>
+  client(loadVocab([operatorTalkWords]), [], {
+    url: 'https://yaks.app/reach',
+    vault: false,
+    wireVault: wireSql(() => phone),
+    epoch: 'one',
+    page: false,
+    timer: () => {},
+    connect: () =>
+      ({
+        readyState: 0,
+        send: () => {},
+        close: () => {},
+        addEventListener: () => {},
+      }) as never,
+  })
+let opens = (graph: ReturnType<typeof launch>, answer: Promise<Response>) => {
+  let got = Promise.withResolvers<Got>()
+  let f = following({
+    at: 'https://yaks.app/manage/s/operator',
+    space: 'S',
+    heard: { read: got.resolve, trouble: got.reject },
+    graph,
+    read: () => answer,
+  })
+  return { got: got.promise, stop: f.stop }
+}
+
+test('a conversation read once is shown at the next launch before it is read again', async () => {
+  let read = { task: 'T1', lines: [{ id: 'l1' }], entries: [] }
+  let first = launch()
+  let a = opens(
+    first,
+    Promise.resolve(Response.json([{
+      entity: { eid: 'r' },
+      operatorReading: {
+        space: 'S',
+        task: 'T1',
+        person: 'P',
+        begun: 'B',
+        read,
+      },
+    }])),
+  )
+  await a.got
+  await settle()
+  await first.cache.idle()
+  a.stop()
+  first.close()
+
+  let second = launch()
+  let b = opens(second, new Promise(() => {}))
+  let shown = await Promise.race([b.got, second.ready.then(settle)])
+  equal(shown, { place: 'operator:B', read: read as never })
+  b.stop()
+  second.close()
 })

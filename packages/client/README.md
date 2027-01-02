@@ -95,7 +95,7 @@ resume them unasked.
 
 ## Exports
 
-All exports come from `@yaks/client`:
+All exports come from `@yaks/client`, but for `wireSql`:
 
 | Export                           | Purpose                                                                   |
 | -------------------------------- | ------------------------------------------------------------------------- |
@@ -105,6 +105,7 @@ All exports come from `@yaks/client`:
 | `idb`, `stash`                   | IndexedDB and in-memory implementations of `Vault` for local components.  |
 | `keep`, `localComps`             | Connect a `Vault` to a graph, or select the components it stores.         |
 | `wireIdb`, `wireStash`           | IndexedDB and in-memory implementations of `WireVault` for server data.   |
+| `wireSql`                        | A `WireVault` over a SQL database, from `@yaks/client/wire-sql`.          |
 | `wireDrawn`                      | A page's `WireVault` over the rows its server drew it from.               |
 | `retention`                      | Add cache retention to an existing graph, RAM store, and watch registry.  |
 | `RETENTION_ROWS`, `ANSWER_BYTES` | Default cache budgets: 20,000 rows and 1,000,000 bytes of query metadata. |
@@ -643,6 +644,11 @@ nothing kept is drawn over the page as if current, and keeps them in `vault`
 with everything the page goes on to hold, for a page drawn without its server to
 load.
 
+A host with an embedded SQL database and no IndexedDB, such as an app on a
+phone, uses `wireSql(open)` from `@yaks/client/wire-sql`. `open` answers what
+runs one @yaks/sql statement on a database that is this vault's alone. The vault
+calls it at its first use and makes its tables then.
+
 An epoch mismatch clears persisted server rows and query metadata atomically.
 Saves and drops check the epoch in their transaction, preventing a late write
 from a tab on an older epoch. Disk storage keeps the newest written rows up to
@@ -664,9 +670,12 @@ component values (`SavedAnswer`).
 
 ```ts
 import { type SavedAnswer, wireIdb, wireStash } from '@yaks/client'
+import { wireSql } from '@yaks/client/wire-sql'
+import { open } from '@yaks/sqlite/db'
 import { IDBFactory } from 'npm:fake-indexeddb@^6.2.2'
 import { equal } from '@yaks/testing'
 
+const db = open(':memory:')
 const answer: SavedAnswer = {
   key: 'query-key',
   members: [['n', true]],
@@ -679,6 +688,7 @@ for (
       name: 'wire-example',
       indexedDB: new IDBFactory(),
     }),
+    wireSql(() => db),
   ]
 ) {
   equal(await vault.load('boot', 1), [])

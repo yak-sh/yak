@@ -9,6 +9,8 @@ import { box, comp, fakeDb, fakeIdb, pair } from './testing.ts'
 import { wireIdb } from './idb.ts'
 import { type Saved, stash } from './vault.ts'
 import { wireStash, type WireVault } from './wire-vault.ts'
+import { wireSql } from './wire-sql.ts'
+import { open } from '@yaks/sqlite/db'
 
 let write = (eid: string): Bundle => ({
   entity: { eid },
@@ -271,10 +273,15 @@ test('eviction invalidates local watches without sending deletes', () => {
   c.close()
 })
 
-for (let name of ['memory', 'indexedDB']) {
+// Each vault, opened again over what it kept.
+let wireVaults: [string, () => WireVault][] = [
+  ['memory', ((vault) => () => vault)(wireStash())],
+  ['indexedDB', ((indexedDB) => () => wireIdb({ indexedDB }))(fakeDb())],
+  ['sql', ((db) => () => wireSql(() => db))(open(':memory:'))],
+]
+for (let [name, opened] of wireVaults) {
   test('bounded epoch wire vault: ' + name, async () => {
-    let indexedDB = fakeDb()
-    let vault = name === 'memory' ? wireStash() : wireIdb({ indexedDB })
+    let vault = opened()
     assertEquals(await vault.load('one', 3), [])
     await vault.save('one', ['a', 'b', 'c', 'd'].map(saved), 3)
     assertEquals(await vault.peek('two', 'd'), undefined)
@@ -294,7 +301,7 @@ for (let name of ['memory', 'indexedDB']) {
     await vault.drop('one', ['d'])
     assertEquals(await vault.load('two', 2), [])
     await vault.save('two', [saved('new')], 2)
-    let reopened = name === 'memory' ? vault : wireIdb({ indexedDB })
+    let reopened = opened()
     assertEquals((await reopened.load('two', 2)).map((r) => r.eid), ['new'])
     assertEquals(await reopened.load('two', 0), [])
   })

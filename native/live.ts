@@ -7,9 +7,13 @@
 // says the conversation moved or a step was skipped, or take the step. The
 // reply as it is written rides on `typing`. The socket's opening again is the
 // page graph's (@yaks/sync): soon after a drop, and at once when the network or
-// the app comes back. The reads and the graph are given.
+// the app comes back. The row each read of it answers is kept in the page graph,
+// which the phone keeps, and is what it shows until the next read answers. The
+// reads and the graph are given.
 import type { Client } from '@yaks/client'
 import type { Bundle } from '@yaks/graph'
+import { derivedEid } from '@yaks/graph/identity'
+import { snapshot } from '@yaks/sync'
 import type { Stepped, TalkRead } from '@yaks/operator/operator-conversation'
 import {
   operatorReading,
@@ -25,9 +29,9 @@ import {
   type Told,
 } from '@yaks/operator/operator-talk'
 
-/** The conversation read: its lines, whose it is, and where their draft for it
- * is kept. */
-export type Got = { person: string; place: string; read?: TalkRead }
+/** The conversation read: its lines, and where the person's draft for it is
+ * kept. */
+export type Got = { place: string; read?: TalkRead }
 
 /** One step the Operator took, as its row carries it. */
 type Step = Stepped & { refresh?: boolean; at?: string }
@@ -42,7 +46,7 @@ export type Heard = {
   trouble?: (e: Error) => void
 }
 
-type Graph = Pick<Client, 'watch' | 'wire'>
+type Graph = Pick<Client, 'watch' | 'wire' | 'graph' | 'ent' | 'ready'>
 
 export let following = ({
   at,
@@ -60,9 +64,10 @@ export let following = ({
   open?: string
   heard: Heard
   /** the person's page graph */
-  graph: (person: string) => Graph
+  graph: Graph
   read?: (url: string) => Promise<Response>
 }) => {
+  let row = derivedEid(operatorReading({ space, open }))
   let gone = false, task = '', standing: string | undefined
   let stop: (() => void)[] = []
   let ask = async (
@@ -86,19 +91,20 @@ export let following = ({
     }
     return got
   }
+  let tell = ({ begun, read }: Read) =>
+    heard.read?.({ place: 'operator:' + (begun || open), read })
   let reads = rereading(async () => {
     try {
       let got = await ask()
       if (gone) return
       task = got.task || task
       standing = got.standing
-      let { person = '', begun } = got
-      heard.read?.({
-        person,
-        place: 'operator:' + (begun || open),
-        read: got.read,
-      })
-      if (!stop.length && person && task) follow(graph(person))
+      tell(got)
+      if (!stop.length && task) follow()
+      await snapshot(graph.graph, [{
+        entity: { eid: row },
+        operatorReading: { ...got, space },
+      }])
       return got
     } catch (e) {
       if (!gone) heard.trouble?.(e as Error)
@@ -111,9 +117,9 @@ export let following = ({
     reads.heard(s.at)
     heard.step?.(s)
   }
-  let follow = (g: Graph) => {
+  let follow = () => {
     let was: Heeded = { n: 0 }, writing = ''
-    let watch = g.watch(operatorTalk(space, task), { evaluate: 'server' })
+    let watch = graph.watch(operatorTalk(space, task), { evaluate: 'server' })
     let unheard = watch.subscribe((rows) => {
       let told = rows.find((b) => b.operatorTalk)?.operatorTalk as
         | (Told & { typing?: string })
@@ -126,7 +132,7 @@ export let following = ({
       let typing = told.typing ?? ''
       if (typing != writing) heard.typing?.(writing = typing)
     })
-    let wire = g.wire
+    let wire = graph.wire
     heard.online?.(wire?.connected() ?? true)
     let unwired = wire?.onConnection((up) => heard.online?.(up)) ??
       (() => {})
@@ -136,6 +142,12 @@ export let following = ({
       watch.close()
     })
   }
+  // What the phone kept, unless the conversation is read first.
+  graph.ready.then(() => {
+    let kept = graph.ent(row)
+    let was = kept && readingOf([kept])
+    if (was && !task && !gone) tell(was)
+  }, () => {})
   reads.read()
   return {
     /** Read part of it: its earlier lines, or one line whole. */

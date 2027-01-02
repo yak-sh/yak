@@ -1786,6 +1786,9 @@ importers:
       '@yaks/ram':
         specifier: 0.2.43
         version: link:../ram
+      '@yaks/sql':
+        specifier: 0.2.43
+        version: link:../sql
       '@yaks/sync':
         specifier: 0.2.43
         version: link:../sync
@@ -1805,6 +1808,9 @@ importers:
       '@yaks/key':
         specifier: 0.2.43
         version: link:../key
+      '@yaks/sqlite':
+        specifier: 0.2.43
+        version: link:../sqlite
       '@yaks/testing':
         specifier: 0.2.43
         version: link:../testing

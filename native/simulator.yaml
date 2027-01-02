@@ -160,3 +160,11 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 8-packing-list
+# Closed and opened again, the shell starts from the rows it kept (graph.ts).
+- stopApp
+- openLink: exp://127.0.0.1:8081
+- runFlow: open.yaml
+- extendedWaitUntil:
+    visible: Apps
+    timeout: 120000
+- takeScreenshot: 9-reopened

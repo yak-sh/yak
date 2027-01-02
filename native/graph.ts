@@ -5,11 +5,14 @@
 // (@yaks/notify/tab): looking at an Operator while its conversation is on
 // screen with the app in front, and not otherwise, so a reply they watch
 // arrive is not also pushed to them, and one they are not watching is. Rows
-// are kept in memory only (`wireStash`); what the app shows at launch is the
-// conversation it kept (operator.tsx).
+// are kept in a SQLite database on the phone, one for each person, so the app
+// opens on what it last had.
 import { AppState } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
-import { type Client, shared, wireStash } from '@yaks/client'
+import { openDatabaseSync } from 'expo-sqlite'
+import { type Client, shared } from '@yaks/client'
+import { wireSql } from '@yaks/client/wire-sql'
+import { render, type Row, type Stmt } from '@yaks/sql/core'
 import type { Page } from '@yaks/notify/tab'
 import { REACH, TAB_PERSON } from '@yaks/platform/names'
 import { PAGE_EPOCH } from '@yaks/dashboard/page-graph'
@@ -90,6 +93,23 @@ export let looking = () => {
   }
 }
 
+// A person's rows on the phone. Write-ahead logging makes each save one append.
+let kept = (person: string) => () => {
+  let db = openDatabaseSync(`yaks-page-${person}.db`)
+  let query = (s: Stmt) => {
+    let { sql, params } = render(s)
+    return db.getAllSync<Row>(sql, params as (string | number | null)[])
+  }
+  query({ t: 'pragma', name: 'journal_mode', value: 'wal' })
+  return { query }
+}
+
+// What an earlier version of the app kept of these rows beside the graph.
+for (let i = localStorage.length; i-- > 0;) {
+  let key = localStorage.key(i)
+  if (key && /^yaks:(talk|rows):/.test(key)) localStorage.removeItem(key)
+}
+
 /** `person`'s page graph, the one for every space they talk in. */
 export let phoneGraph = (person: string): Client => {
   if (open?.person != person) {
@@ -122,7 +142,7 @@ let opened = (person: string): Client =>
     ],
     {
       vault: false,
-      wireVault: wireStash({ epoch: PAGE_EPOCH, rows: [] }),
+      wireVault: wireSql(kept(person)),
       epoch: PAGE_EPOCH,
       headers: { [TAB_PERSON]: person },
       // The door takes a socket from its own pages, as a browser's says.

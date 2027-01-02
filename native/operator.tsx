@@ -45,7 +45,7 @@ import { Draw, Host, useDrawing } from './kit.tsx'
 import { styled, Text } from './appearance.tsx'
 import { report } from './report.ts'
 import { APEX, type Space } from './yaks.ts'
-import { following, type Got } from './live.ts'
+import { following } from './live.ts'
 import { filling, rowsOf, type Talking, talking } from './talking.ts'
 import { chatOf, machineSession } from './messages.ts'
 import { draftsIn } from './drafts.ts'
@@ -161,32 +161,12 @@ let Talk = (
     () => messagesIn(phoneGraph(person), space.slug),
     [person, space.slug],
   )
-  // The conversation as read last, kept on the phone, drawn at once while
-  // it is read again.
-  let keptAt = `yaks:talk:${at}:${open}`
-  let kept = useMemo((): Got | null => {
-    try {
-      return open == null
-        ? null
-        : JSON.parse(localStorage.getItem(keptAt) ?? 'null')
-    } catch {
-      return null
-    }
-  }, [keptAt])
-  let talk = useMemo(() => {
-    let talk = talking(open || undefined)
-    if (kept?.read) talk.read(kept.read)
-    return talk
-  }, [kept, open])
+  let talk = useMemo(() => talking(open || undefined), [at, open])
   let [rows, setRows] = useState<Node[]>([])
   let [typing, setTyping] = useState('')
   let [trouble, setTrouble] = useState('')
   let [online, setOnline] = useState(true)
-  let [mine, setMine] = useState<Mine | null>(() =>
-    kept?.person && kept.place && space.eid
-      ? { person: kept.person, place: kept.place, space: space.eid }
-      : null
-  )
+  let [mine, setMine] = useState<Mine | null>(null)
   let follower = useRef<ReturnType<typeof following> | null>(null)
   let fail = (e: Error) => {
     report(e)
@@ -252,13 +232,12 @@ let Talk = (
       at,
       space: eid,
       open,
-      graph: phoneGraph,
+      graph: phoneGraph(person),
       heard: {
         read: (got) => {
-          localStorage.setItem(keptAt, JSON.stringify(got))
           setTrouble('')
           if (got.read) talk.read(got.read)
-          let { person, place } = got
+          let { place } = got
           setMine((was) =>
             was && was.person == person && was.place == place
               ? was
@@ -285,7 +264,7 @@ let Talk = (
       f.stop()
       follower.current = null
     }
-  }, [at, open, space.eid, talk])
+  }, [person, at, open, space.eid, talk])
   useEffect(() => {
     let show = () => talk.sent(mail.all().filter((m) => m.to == which), online)
     show()
