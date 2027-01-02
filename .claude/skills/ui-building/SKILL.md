@@ -64,6 +64,10 @@ page from your checkout before landing, on a narrow 390 px phone and at
   look at each changed component in a page that uses it and scroll to its
   variants in the guide. Use light and dark schemes and the affected themes
   and skins. Add a specimen for any changed state the guide needs to show.
+  On yaks.app's guide each specimen has an iPhone column beside it, drawn from
+  the part's `native` entry. It says where a part has no entry, is left out, or
+  is drawn by iOS's own control. Look at it when you change a part, and fix its
+  `native` entry with its CSS.
 - Read the changed terminal view with `lay`. In `yak ui`, `t` cycles the theme,
   `s` the skin, and `j`/`k` walk the guide. Exercise behavior in process with
   linkedom or `lay` ([end-to-end-checks](../end-to-end-checks/SKILL.md)).
