@@ -418,9 +418,9 @@
    floor that fades out below the bar. The veil shows only while something
    is under it (the body's `--under`, Surface.css). The body keeps its first
    line clear of the bar by the bar's height, `--shell-bar`
-   (shell-float.ts), a bar of one line until that is known. A bar holding
-   the page's tabs keeps its paint, which the selected tab joins. A reader
-   who asks for less transparency gets the floor, unblurred. */
+   (shell-float.ts), a bar of one line until that is known. With no bar
+   to join, the selected page tab is a pill of the floor. A reader who asks
+   for less transparency gets the floor, unblurred. */
 @media (max-width: 700px) {
   .Shell-float > .Shell_Main {
     --shell-bar-room: var(--shell-bar, calc(3.75rem + env(safe-area-inset-top,
@@ -436,13 +436,13 @@
     padding-block-start: var(--shell-bar-room);
     scroll-padding-block-start: var(--shell-bar-room);
   }
-  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden]))) {
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar.Surface_Head {
     background: none;
   }
-  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::after {
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar.Surface_Head::after {
     content: none;
   }
-  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::before {
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar.Surface_Head::before {
     content: '';
     position: absolute;
     inset: 0 0 -1rem;
@@ -462,8 +462,23 @@
     animation-range: 0 1rem;
   }
 }
+@media (max-width: 700px) {
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar .Tabs-page > .Tabs_Tab {
+    border-radius: var(--radius);
+  }
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar .Tabs-page > .Tabs_Tab > .Surface_Selection {
+    bottom: 0;
+  }
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar .Tabs-page > .Tabs_Tab > .Surface_Selection::before {
+    content: none;
+  }
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar .Tabs-page > .Tabs_Tab-on::after {
+    bottom: -1px;
+    border-bottom: var(--stroke, 1px) solid var(--graphite, var(--border2));
+  }
+}
 @media (max-width: 700px) and (prefers-reduced-transparency: reduce) {
-  .Shell-float > .Shell_Main > .Surface_Bar:not(:has(.Tabs-page:not([hidden])))::before {
+  .Shell.Shell-float > .Shell_Main > .Surface_Bar.Surface_Head::before {
     background: linear-gradient(var(--floor) 80%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
