@@ -1,6 +1,6 @@
 # The shell once through on an iOS simulator, in Expo Go, as checks
 # (.github/workflows/ios-shell.yml runs it): the sign-in card, the ask to
-# notify, the Operator with a draft typed and scrolled back, the sidebar, its
+# notify, the Operator with a draft typed, scrolled back and a message sent, the sidebar, its
 # list of spaces and one picked from it, the apps list and Packing List's
 # native view, a screenshot of each. It runs as yaks.app, where checks has two
 # spaces to pick from. A check by hand, run when the shell changes, not a test
@@ -98,6 +98,25 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 6-scrolled
+# A message sent leaves the box, is a line of the conversation at once, and is
+# taken: the box is empty again and nothing says it is still going.
+- tapOn: Message.*|A draft typed.*
+- eraseText: 100
+- inputText: Say hello in one word
+- tapOn: Send
+- takeScreenshot: 6s-sending
+- extendedWaitUntil:
+    visible: Message.*
+    timeout: 15000
+- extendedWaitUntil:
+    visible: .*Say hello in one word.*
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible: Sending.*|Waiting for the network.*
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 6t-sent
 # The sidebar, by its button and then by a swipe, and its list of spaces.
 - tapOn: Menu.*
 - extendedWaitUntil:
