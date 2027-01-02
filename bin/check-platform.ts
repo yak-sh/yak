@@ -150,16 +150,31 @@ let packageImports = (root: URL, platform: string): Record<string, string> => {
 
 // The page bundles the asset lists name (`bundle:` in each page-assets.ts and
 // workers/yak/assets.ts) whose modules are not called `-browser`.
-let BUNDLED = new Set([
+let BUNDLED = [
   'packages/operator/operator-mic.ts',
+  'packages/operator/operator-page-image.ts',
   'packages/operator/operator-rows.ts',
+  'packages/serving/edit-mode.ts',
+  'packages/site/home/story.js',
   'packages/site/page-react.ts',
+  'packages/store/_client-blobs.js',
+  'packages/store/_client-error.js',
+  'packages/store/_client-modal.js',
+  'packages/store/_client-replica.js',
+  'packages/store/_client-review.js',
+  'packages/store/_client-schema.js',
+  'packages/store/_client-vault.js',
+  'packages/store/_edit-query.js',
+  'packages/store/_uploads.js',
   'packages/store/client.js',
   'packages/ui/drop-page.ts',
   'packages/web/away.ts',
   'packages/web/navigate.ts',
   'packages/web/ready.ts',
-])
+  'workers/yak/chart.js',
+  'workers/yak/service-worker.ts',
+  'workers/yak/sort.ts',
+]
 
 /** The modules a page loads that no manifest declares: each package's
  * `-browser` modules and the other page bundles. They may take types from a
@@ -168,11 +183,18 @@ let pages = async (root: URL): Promise<string[]> => {
   let found: string[] = []
   for (let dir of await directories(new URL('packages/', root), true)) {
     for await (let file of Deno.readDir(dir)) {
-      let { href } = new URL(file.name, dir)
-      if (
-        /-browser\.tsx?$/.test(file.name) ||
-        BUNDLED.has(href.slice(root.href.length))
-      ) found.push(href)
+      if (/-browser\.tsx?$/.test(file.name)) {
+        found.push(new URL(file.name, dir).href)
+      }
+    }
+  }
+  for (let path of BUNDLED) {
+    let url = new URL(path, root)
+    try {
+      await Deno.stat(url)
+      found.push(url.href)
+    } catch (error) {
+      if (!(error instanceof Deno.errors.NotFound)) throw error
     }
   }
   return found

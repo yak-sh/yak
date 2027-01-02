@@ -1132,12 +1132,12 @@ export let editMode = (
 // function that takes it off again.
 let style = (doc: Document) => {
   let win = doc.defaultView as (Window & typeof globalThis) | null
-  if (win?.CSSStyleSheet && 'adoptedStyleSheets' in doc) {
+  if (win?.CSSStyleSheet && doc.adoptedStyleSheets) {
     let sheet = new win.CSSStyleSheet()
-    sheet.replaceSync(CSS)
+    sheet.replaceSync!(CSS)
     doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet]
     return () => {
-      doc.adoptedStyleSheets = doc.adoptedStyleSheets.filter((s) => s != sheet)
+      doc.adoptedStyleSheets = doc.adoptedStyleSheets?.filter((s) => s != sheet)
     }
   }
   let el = doc.createElement('style')
