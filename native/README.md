@@ -14,9 +14,19 @@ as their web pages in a web view holding the same session (D-148409).
   plugins and apps it carries. `app.config.ts` makes `app.json` into the one
   `YAKS_VARIANT` names (yaks.app where it names none), and `eas.json` has a
   build profile for each.
-- `App.tsx`: sign-in, the three tabs, and what each opens, under the space's
-  brand: its name, its Operator's name and its logo, from the space's web
-  manifest (`yaks.ts` `brandOf`).
+- `App.tsx`: sign-in, the Operator and Apps tabs, and what each opens, over the
+  sidebar. The bar's button opens the sidebar, and the space's name opens the
+  list of spaces. The person's spaces and apps are rows in the phone's page
+  graph, the ones the web's sidebar draws from, and what they last said is kept
+  on the phone for the next launch.
+- `side.tsx`: the web's sidebar (@yaks/dashboard/Sidebar over
+  @yaks/dashboard/side-tree), painted by @yaks/native under the page, which
+  slides aside to show it at a press or a swipe to the right. An app or a web
+  page open over a tab keeps its own swipes.
+- `sheet.tsx`: a list a press floats over the page, such as the sidebar's
+  spaces, as iOS's own sheet, with a search box once it is long.
+- `going.ts`: what a link pressed in the sidebar opens here, and which of its
+  lines a page lights.
 - `appearance.tsx` and `skin.ts` dress the shell, Operator and kit views
   together. Space → Profile opens the web account setting. The shell reads
   `account{skin}` on launch, sign-in, return from Manage, reconnect and
@@ -25,7 +35,8 @@ as their web pages in a web view holding the same session (D-148409).
   System appearance changes work offline. Before the first download, sign-in and
   errors use black and white.
 - `yaks.ts`: the doors it asks yaks.app at, the ones a browser uses: the sign-in
-  card's posts and the connector's tools at `/mcp`.
+  card's posts, who is signed in (their `account` row), and the connector's
+  tools at `/mcp`; and the sidebar's rows read as the shell's spaces and apps.
 - `remote.ts`: the packages the shell carries (`preact`, `preact/hooks`, the
   parts of `@yaks/ui`) for a kit-built app's view, which `@yaks/native/remote`
   loads from the app itself, so a deploy reaches the phone without a new shell.
@@ -165,7 +176,10 @@ or the Expo SDK, and not with each landing. Print it with:
 npx expo-updates runtimeversion:resolve --platform ios
 ```
 
-A new binary is needed only when that value changes.
+A new binary is needed only when that value changes. `variants.ts` is hashed
+whole, since `app.config.ts` imports it: any edit to it, even to a comment,
+moves the fingerprint, and phones then ignore updates until they have a new
+build. `npx eas-cli fingerprint:compare --build-id <id>` says what moved.
 
 ## Send it to TestFlight
 

@@ -2,7 +2,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import { block, el, type Part, type Props } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 type AvatarProps = Props & { person?: string; picture?: string }
 
@@ -64,6 +64,55 @@ export let sheet = (c: Colors): Sheet => ({
   Identity_Name: { bold: true },
   Identity_Note: { fg: c.muted },
 })
+/** The same on a phone: the avatar, then the name over its note. */
+export let native = (c: Colors): Native => ({
+  Identity: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  Identity_Avatar: {
+    display: 'flex',
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: c.accent,
+    color: c.bg,
+    fontWeight: '800',
+    lineHeight: 32,
+    textAlign: 'center',
+  },
+  'Identity_Avatar-small': {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    fontSize: 13,
+    lineHeight: 24,
+  },
+  'Identity_Avatar-plain': { backgroundColor: 'transparent', color: c.text },
+  Identity_Photo: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    borderRadius: 0,
+  },
+  Identity_Text: { display: 'flex', flex: 1, gap: 1 },
+  Identity_Name: {
+    display: 'flex',
+    color: c.text,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  Identity_Note: { display: 'flex', color: c.muted, fontSize: 13 },
+})
+
 /** A complete example. */
 export let specimens = (): Specimen[] => [
   [

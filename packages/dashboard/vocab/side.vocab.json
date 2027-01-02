@@ -37,6 +37,11 @@
         "logo": {
           "$id": "urn:uuid:4bc58083-5777-4727-b1a3-61e07460fac7",
           "type": "string"
+        },
+        "machine": {
+          "$id": "urn:uuid:b05919cd-27d1-471b-84b4-e928580466ae",
+          "type": "boolean",
+          "description": "Whether the person's own machine answers them in this space."
         }
       },
       "required": [

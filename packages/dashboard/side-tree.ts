@@ -24,7 +24,10 @@ import {
 import { countOf, type Counts, type Item, type Section } from './places.ts'
 import { sideParts, type SideView } from './side-parts.ts'
 import type { MarkedApp } from '@yaks/platform/routes'
-import type { Picked } from './side-rows.ts'
+import type { Bundle } from '@yaks/graph'
+import { accountOf } from './account-rows.ts'
+import { appsOf, type Picked, pickedOf } from './side-rows.ts'
+import { waitingCounts } from './update-waiting.ts'
 
 let glyphs = {
   apps: icons['layout-grid'],
@@ -88,6 +91,27 @@ export type SideFacts = {
   waiting?: Counts
 }
 
+/** What a host that holds the side's rows in a page graph knows from them:
+ * the person's spaces, the apps of `space`, their account, the Updates
+ * waiting on them, and the space's trash. What no row has said yet is left
+ * out. */
+export let factsOf = (space: string, rows: {
+  spaces?: Bundle[]
+  apps?: Bundle[]
+  account?: Bundle[]
+  waiting?: Bundle[]
+  binned?: Bundle[]
+}): SideFacts => {
+  let account = rows.account && accountOf(rows.account)
+  return {
+    ...rows.spaces && { spaces: pickedOf(rows.spaces) },
+    ...rows.apps && { apps: appsOf(rows.apps, space) },
+    ...account && { name: account.name, picture: account.picture },
+    ...rows.waiting && { waiting: waitingCounts(rows.waiting) },
+    ...rows.binned && { binned: rows.binned.length },
+  }
+}
+
 /** Where the page is in the side. */
 export type SidePlace = {
   /** The space the side is in, and its eid. */
@@ -115,7 +139,10 @@ export let sideTree = (
 ): {
   view?: SideView
   personal?: Section
-  space: { picker: ReturnType<typeof sideParts>['picker']; sections: Section[] }
+  space: {
+    picker: ReturnType<typeof sideParts>['picker']
+    sections: Section[]
+  }
   footer: Section[]
 } => {
   let { slug, owner } = here

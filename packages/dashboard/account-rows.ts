@@ -65,6 +65,9 @@ export let HELD_MESSAGES = 200
 
 /** The person's account as their pages say it. */
 export type Account = {
+  /** Whose it is, by eid: a host that signed in with no page to say so, as
+   * the phone's shell, opens their page graph by it. */
+  person?: string
   picture?: string
   name: string
   email: string
@@ -165,7 +168,7 @@ export let accountEid = (person: string): string =>
 /** `person`'s account as a row. */
 export let accountRow = (person: string, account: Account): Bundle => ({
   entity: { eid: accountEid(person) },
-  account,
+  account: { ...account, person },
 })
 
 /** `person`'s friends, and those they asked, as rows, `friends` in their

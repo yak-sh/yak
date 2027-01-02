@@ -72,6 +72,8 @@ import {
   SIGNS_IN,
   signsInRows,
 } from '@yaks/dashboard/account-rows'
+import { machine } from '@yaks/directory/app-list-tool'
+import { admin } from '@yaks/identity/admission'
 import { skin } from '@yaks/identity/skins'
 import { addressesIn } from '@yaks/identity/addresses'
 import { passkeysOf } from '@yaks/identity/passkeys'
@@ -236,9 +238,19 @@ export let shared = async (
 export let pickable = async (
   dir: Directory,
   person: string,
-): Promise<(Picked & { eid: string })[]> => picks(await dir.seated(person))
+): Promise<(Picked & { eid: string })[]> => {
+  let seats = await dir.seated(person)
+  // Only an admin's machine answers them, so who is one is asked only where a
+  // space of theirs has a machine.
+  let chief = seats.some((s) => machine(s, true)) &&
+    await admin({ dir, person })
+  return picks(seats, chief)
+}
 
-export let picks = (seats: Seat[]): (Picked & { eid: string })[] => {
+export let picks = (
+  seats: Seat[],
+  chief = false,
+): (Picked & { eid: string })[] => {
   let kept = seats.filter((s) => !s.space.trashed && writes(s.role))
     .sort((a, b) =>
       Number(b.own) - Number(a.own) ||
@@ -252,6 +264,7 @@ export let picks = (seats: Seat[]): (Picked & { eid: string })[] => {
     own: s.own,
     operator: s.space.operator,
     logo: logoPath(s.space),
+    ...machine(s, chief) ? { machine: true } : {},
   }))
 }
 

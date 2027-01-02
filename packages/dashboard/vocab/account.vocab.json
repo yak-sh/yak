@@ -31,6 +31,11 @@
         "first": {
           "$id": "urn:uuid:02171342-8a20-412c-8e55-0f338d529a66",
           "type": "string"
+        },
+        "person": {
+          "$id": "urn:uuid:35654615-6d94-4a0f-8a14-2fe92418762a",
+          "type": "string",
+          "description": "The eid of the person whose account it is."
         }
       }
     },

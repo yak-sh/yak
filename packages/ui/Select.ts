@@ -107,7 +107,15 @@ export let native = (c: Colors, press: Style = buttons(c).Button): Native => ({
   Select: { ...press, paddingHorizontal: 0 },
   Select_Native: { ...bare, paddingHorizontal: press.paddingHorizontal },
   'Select_Caret-native': { display: 'none' },
-  Select_Button: { ...press, paddingVertical: 10 },
+  Select_Button: {
+    ...press,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+  },
+  Select_Value: { display: 'flex', flex: 1 },
+  Select_Caret: { display: 'flex', width: 18, height: 18 },
   'Select-bare': bare,
 })
 

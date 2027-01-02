@@ -18,7 +18,7 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { el, type Part } from './el.ts'
 import { Button } from './Button.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 /** A count of what waits, or, quiet, of what there is. */
 export let Badge: Part = el('span', 'Badge')
@@ -34,6 +34,29 @@ export let sheet = (c: Colors): Sheet => ({
   'Badge-quiet': { fg: c.muted, bold: false },
   'Badge-label': { fg: c.bg, bg: c.accent, bold: false },
   'Badge-call': { fg: c.text, bg: c.caution, bold: true },
+})
+
+/** The same pill on a phone. */
+export let native = (c: Colors): Native => ({
+  Badge: {
+    display: 'flex',
+    minWidth: 20,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    overflow: 'hidden',
+    backgroundColor: c.negative,
+    color: c.bg,
+    fontSize: 13,
+    fontWeight: '800',
+    lineHeight: 20,
+    textAlign: 'center',
+  },
+  'Badge-quiet': {
+    backgroundColor: 'transparent',
+    color: c.muted,
+    fontWeight: '400',
+  },
+  'Badge-label': { backgroundColor: c.accent },
 })
 
 /** A digit is a circle, two digits a pill, and a count past a hundred a

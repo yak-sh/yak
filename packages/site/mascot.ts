@@ -119,6 +119,6 @@ export let Idle = ({ className, base = '', size = 128 }: {
 /** yaks.app's mark and name, as its sidebar heads with them
  * (@yaks/dashboard/Sidebar). */
 export let brand = (base: string): { mark: ReactNode; name: string } => ({
-  mark: h(Idle, { base, size: 36 }),
+  mark: h(Idle, { className: 'Sidebar_Mark', base, size: 36 }),
   name: 'yaks.app',
 })

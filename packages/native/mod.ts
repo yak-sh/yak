@@ -148,8 +148,40 @@ export type Toggle = {
   flip: () => void
 }
 
+/** One thing to pick in a {@link Sheet}: its drawing, whose press picks it
+ * and closes the sheet, its words, to search by, and whether it is the one
+ * chosen now. */
+export type Choice = {
+  key: number
+  words: string
+  chosen: boolean
+  node: Node
+}
+
+/** The list a fold's press floats over the page (a `popover` in a `details`,
+ * as the kit's `Menu.Popover` and `Select.List` are): what it asks, whether
+ * it is open, what it offers while it is, and the act of closing it. */
+export type Sheet = {
+  kind: 'sheet'
+  key: number
+  style: Style
+  label: string
+  open: boolean
+  choices: Choice[]
+  close: () => void
+}
+
 /** What a native host draws. */
-export type Node = Text | Box | Field | Toggle | Pick | Drawing | Picture | Web
+export type Node =
+  | Text
+  | Box
+  | Field
+  | Toggle
+  | Pick
+  | Drawing
+  | Picture
+  | Sheet
+  | Web
 
 // Elements whose words run inline with their neighbours'.
 let INLINE = new Set([
@@ -240,7 +272,12 @@ let pressable = (el: TElement) =>
 // What a closed `details` shows of what it holds: its summary alone.
 let shut = (el: TElement, c: TNode) =>
   el.localName == 'details' && !el.hasAttribute('open') &&
-  (c instanceof TText || (c as TElement).localName != 'summary')
+  (c instanceof TText ||
+    (c as TElement).localName != 'summary' && !floats(c as TElement))
+
+// Whether it is what a fold floats over the page.
+let floats = (el: TElement) =>
+  el.hasAttribute('popover') && el.parentNode?.localName == 'details'
 
 // A press clicks it, which submits a submit button's form and flips a box,
 // as a browser's click does (@yaks/dom).
@@ -425,6 +462,40 @@ let drawing = (el: TElement, look: Look, around: Style): Drawing => ({
 let isBox = (el: TElement, type: string) =>
   el.localName == 'input' && (el.getAttribute('type') ?? 'text') == type
 
+// The outermost things to press under `el`.
+let presses = (el: TElement, look: Look): TElement[] =>
+  elements(el).flatMap((c) =>
+    hidden(c, look) ? [] : pressable(c) ? [c] : presses(c, look)
+  )
+
+let sheet = (el: TElement, look: Look, around: Style): Sheet => {
+  let fold = el.parentNode!
+  let open = fold.hasAttribute('open')
+  let close = () => fold.removeAttribute('open')
+  return {
+    kind: 'sheet',
+    key: keyOf(el),
+    style: styleOf(el, look),
+    label: el.getAttribute('aria-label') ?? '',
+    open,
+    close,
+    choices: !open ? [] : presses(el, look).flatMap((c) => {
+      let node = paint(c, look, around)
+      if (node?.kind != 'box' && node?.kind != 'text') return []
+      let press = pressOf(c) && (() => {
+        close()
+        c.click()
+      })
+      return [{
+        key: node.key,
+        words: words(c),
+        chosen: c.getAttribute('aria-selected') == 'true',
+        node: { ...node, press },
+      }]
+    }),
+  }
+}
+
 /** Paint one element and what it holds as native nodes; a text node beside
  * elements becomes a text of its own, since a native box holds no bare
  * words. */
@@ -433,11 +504,12 @@ export let paint = (
   look: Look,
   around: Style = {},
 ): Node | null => {
-  // A popover is closed until a press opens it, which a paint never is.
-  if (
-    UNSEEN.has(el.localName) || hidden(el, look) ||
-    el.hasAttribute('popover')
-  ) return null
+  if (UNSEEN.has(el.localName) || hidden(el, look)) return null
+  // A popover a fold opens is a sheet. Any other is opened by a browser's
+  // script, which a paint never runs.
+  if (el.hasAttribute('popover')) {
+    return floats(el) ? sheet(el, look, around) : null
+  }
   if (WEB.has(el.localName)) {
     return {
       kind: 'web',

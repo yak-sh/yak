@@ -2,7 +2,16 @@ import { test } from '@yaks/testing'
 import { assertEquals } from '@std/assert'
 import { createElement as h, type ReactNode as ComponentChild } from 'react'
 import { useState } from 'react'
-import { Button, Card, Check, Field, Rows, Stack } from '@yaks/ui/parts'
+import {
+  Button,
+  Card,
+  Check,
+  Field,
+  Menu,
+  Rows,
+  Select,
+  Stack,
+} from '@yaks/ui/parts'
 import { kit } from '@yaks/ui'
 import {
   type Box,
@@ -10,6 +19,7 @@ import {
   mount,
   type Node,
   type Run,
+  type Sheet,
   type Text,
 } from './mod.ts'
 
@@ -407,4 +417,41 @@ test('two trees stand at once, each painted and followed on its own', async () =
   assertEquals(words(kids('side')[0]), '2')
   assertEquals(went, ['page /page', 'side /side'])
   side()
+})
+
+test('a fold opens its floating list as a sheet, and a pick closes it', async () => {
+  let went: string[] = []
+  let last: Node | null = null
+  let free = mount(
+    h(
+      Menu.Fold,
+      {},
+      h(Select.Button, {}, 'Ada'),
+      h(
+        Select.List,
+        { 'aria-label': 'Which space?' },
+        h(Menu.Ask, {}, 'Which space?'),
+        h(Select.Option, { href: '/ada', 'aria-selected': 'true' }, 'Ada'),
+        h(Select.Option, { href: '/club', 'aria-selected': 'false' }, 'Club'),
+      ),
+    ),
+    look,
+    (n) => last = n,
+    { follow: (href) => went.push(href) },
+  )
+  await settle()
+  let fold = () => ((last as unknown as Box).children[0] as Box).children
+  let sheet = () => fold().find((n) => n.kind == 'sheet') as Sheet
+  assertEquals([sheet().open, sheet().choices], [false, []])
+  ;(fold()[0] as Box).press!()
+  await settle()
+  assertEquals(sheet().label, 'Which space?')
+  assertEquals(
+    sheet().choices.map((c) => [c.words, c.chosen]),
+    [['Ada', true], ['Club', false]],
+  )
+  ;(sheet().choices[1].node as Box).press!()
+  await settle()
+  assertEquals([sheet().open, went], [false, ['/club']])
+  free()
 })

@@ -59,6 +59,15 @@ let Palette = createContext({
   refresh: () => {},
 })
 
+/** The linen every page lies on. */
+export let Paper = () => (
+  <Image
+    source={require('../packages/ui/pencil/paper.webp')}
+    resizeMode='repeat'
+    style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+  />
+)
+
 export let Appearance = ({ children }: { children: ReactNode }) => {
   let scheme = useColorScheme()
   let [loaded, error] = useFonts({
@@ -107,11 +116,7 @@ export let Appearance = ({ children }: { children: ReactNode }) => {
   return (
     <Palette.Provider value={value}>
       <View style={{ flex: 1, backgroundColor: value.colors.bg }}>
-        <Image
-          source={require('../packages/ui/pencil/paper.webp')}
-          resizeMode='repeat'
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-        />
+        <Paper />
         {children}
       </View>
     </Palette.Provider>

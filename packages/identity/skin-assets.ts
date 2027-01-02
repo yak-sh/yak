@@ -17,6 +17,7 @@ import {
   type Skin,
   type Theme,
 } from '@yaks/ui'
+import { kits as dashboard } from '@yaks/dashboard/ui'
 import { skin } from './skins.ts'
 
 type Look = { theme: Theme; skin: Skin; light: Colors }
@@ -38,7 +39,11 @@ export let nativeLooks = (
   let { theme, skin, light } = productSkin(name)
   let appearance = (colors: Colors) => ({
     colors,
-    classes: native({ kits, theme: { ...theme, colors }, skin }),
+    classes: native({
+      kits: { ...kits, ...dashboard },
+      theme: { ...theme, colors },
+      skin,
+    }),
   })
   return { light: appearance(light), dark: appearance(theme.colors) }
 }

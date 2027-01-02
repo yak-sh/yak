@@ -28,6 +28,9 @@ export type Picked = {
   operator?: string
   /** Where its logo is drawn from (@yaks/platform/routes `logoPath`), where it has one. */
   logo?: string
+  /** The person's own machine answers them here
+   * (@yaks/directory/app-list-tool `machine`). */
+  machine?: boolean
 }
 
 /** The person's spaces, in the order the selector lists them. */

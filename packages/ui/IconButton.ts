@@ -10,7 +10,7 @@ import { classes, el, type Props } from './el.ts'
 import { tips } from './float.ts'
 import { Icon, type IconProps } from './Icon.ts'
 import { closeIcon, closeLabel } from './modal-head.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 // @ts-types="./lucide.d.ts"
 import plus from 'lucide/dist/esm/icons/plus.mjs'
 // @ts-types="./lucide.d.ts"
@@ -70,6 +70,13 @@ export let Close: FunctionComponent<Props> = (props) =>
 export let description = 'An icon button with a label and tooltip.'
 
 export let sheet = (_c: Colors): Sheet => ({})
+
+/** A phone shows the glyph alone, as a browser does. */
+export let native = (_c: Colors): Native => ({
+  IconButton: { alignItems: 'center', justifyContent: 'center' },
+  IconButton_Label: { display: 'none' },
+  IconButton_Closed: { display: 'none' },
+})
 
 export let specimens = (): Specimen[] => [
   ['IconButton', h(IconButton, { of: plus, label: 'Add item' })],

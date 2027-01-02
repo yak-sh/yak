@@ -1,0 +1,108 @@
+// A list a press opens over the page (@yaks/native's `sheet`, such as the
+// sidebar's space selector), as iOS's own sheet: it slides up, is dragged
+// away, and a long list is searched by typing. The caller draws its rows.
+import { type ReactNode, useRef, useState } from 'react'
+import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native'
+import check from 'lucide/dist/esm/icons/check.mjs'
+import type { Node, Sheet as Listed } from '@yaks/native/paint'
+import { Icon } from './kit.tsx'
+import { styled, Text } from './appearance.tsx'
+
+// How many a list holds before it is worth searching.
+let MANY = 8
+
+// Words as they are searched: no case, no accents.
+let plain = (s: string) =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export let Sheet = (
+  { node, draw }: { node: Listed; draw: (node: Node) => ReactNode },
+) => {
+  let { colors, styles, font } = useStyles()
+  let [sought, seek] = useState('')
+  // What it listed stays drawn while it slides away.
+  let last = useRef(node.choices)
+  if (node.open) last.current = node.choices
+  let all = last.current
+  let parts = plain(sought).split(/\s+/).filter(Boolean)
+  let found = all.filter((c) => {
+    let words = plain(c.words)
+    return parts.every((p) => words.includes(p))
+  })
+  return (
+    <Modal
+      visible={node.open}
+      animationType='slide'
+      presentationStyle='pageSheet'
+      allowSwipeDismissal
+      onRequestClose={node.close}
+      onDismiss={() => seek('')}
+    >
+      <View style={styles.sheet}>
+        <Text style={styles.ask}>{node.label}</Text>
+        {all.length > MANY
+          ? (
+            <TextInput
+              style={[styles.search, { fontFamily: font }]}
+              value={sought}
+              onChangeText={seek}
+              placeholder='Search'
+              placeholderTextColor={colors.muted}
+              autoCorrect={false}
+              autoCapitalize='none'
+              clearButtonMode='while-editing'
+              returnKeyType='search'
+            />
+          )
+          : null}
+        <FlatList
+          data={found}
+          keyExtractor={(c) => String(c.key)}
+          keyboardShouldPersistTaps='handled'
+          keyboardDismissMode='on-drag'
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={styles.list}
+          ItemSeparatorComponent={() => <View style={styles.line} />}
+          renderItem={({ item }) => (
+            <View style={styles.row}>
+              <View style={styles.choice}>{draw(item.node)}</View>
+              {item.chosen
+                ? <Icon of={check} color={colors.accent} size={20} />
+                : null}
+            </View>
+          )}
+          ListEmptyComponent={
+            <Text style={styles.none}>Nothing matches “{sought}”.</Text>
+          }
+        />
+      </View>
+    </Modal>
+  )
+}
+
+let useStyles = styled(({ colors, drawing: { classes } }) =>
+  StyleSheet.create({
+    sheet: { flex: 1, backgroundColor: colors.bg, paddingTop: 20 },
+    ask: {
+      paddingHorizontal: 20,
+      paddingBottom: 12,
+      color: colors.heading,
+      fontSize: 19,
+      fontWeight: '700',
+    },
+    search: {
+      ...classes.Field,
+      marginHorizontal: 16,
+      marginBottom: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderWidth: 1,
+      fontSize: 17,
+    },
+    list: { paddingHorizontal: 20, paddingBottom: 40 },
+    line: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    choice: { flex: 1 },
+    none: { paddingVertical: 20, color: colors.muted, fontSize: 16 },
+  })
+)

@@ -57,6 +57,7 @@ import type { App } from './yaks.ts'
 import { styled, Text, useDrawing } from './appearance.tsx'
 import type { IconNode } from 'lucide'
 import { report } from './report.ts'
+import { Sheet } from './sheet.tsx'
 
 /** What a drawing knows of the page it is on: the address its relative
  * links and pictures are read against, and how to open it on the web. */
@@ -186,6 +187,11 @@ let Drawn = ({ node }: { node: Drawing }) => {
   let [, , w, h] = String(props.viewBox ?? '0 0 24 24').split(/[\s,]+/)
     .map(Number)
   let sized = rest.width != null || rest.height != null
+  // Its look sizes it where that says; an attribute may be in a browser's ems.
+  if (sized) {
+    delete props.width
+    delete props.height
+  }
   return (
     <View
       style={[sized ? null : { width: '100%', aspectRatio: w / h || 1 }, rest]}
@@ -322,6 +328,8 @@ export let Draw = ({ node }: { node: Node }) => {
           resizeMode='cover'
         />
       )
+    case 'sheet':
+      return <Sheet node={node} draw={(n) => <Draw node={n} />} />
     case 'web':
       return <Elsewhere words={node.words} />
     case 'box': {

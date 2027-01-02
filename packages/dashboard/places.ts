@@ -62,6 +62,8 @@ export type Item = Line & {
   avatar?: { person: string; name: string; picture?: string }
   /** The pages listed under it, its `SideNav.Group`. */
   items?: Item[]
+  /** Whether those pages show; unsaid, while one of them is the page. */
+  open?: boolean
   /** How many of the person's Updates wait on them in the space `slug`, or
    * across their spaces where it has none, on the red badge
    * (`acrossBadge`). */
@@ -140,6 +142,7 @@ let mark = (at: Item) =>
  * the pages of its own (`items`). */
 export let link = (at: Item): ReactNode => {
   let within = at.items?.some((i) => i.current)
+  let open = at.open ?? !!within
   let key = `${at.href} ${at.label}`
   let node = h(
     SideNav.Link,
@@ -191,14 +194,14 @@ export let link = (at: Item): ReactNode => {
       h(SideNav.Toggle, {
         type: 'button',
         'aria-label': `${at.label} pages`,
-        'aria-expanded': !!within,
+        'aria-expanded': open,
       }),
       h(
         SideNav.Tree,
         {
           role: 'group',
           'aria-label': at.label,
-          hidden: !within || undefined,
+          hidden: !open || undefined,
         },
         at.items.map(link),
       ),

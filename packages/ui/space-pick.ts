@@ -90,7 +90,7 @@ export let spaceTile = (
   s.logo
     ? h(Identity.Avatar, {
       as: 'img',
-      mod,
+      mod: [mod, 'plain'],
       src: s.logo,
       width: 32,
       height: 32,

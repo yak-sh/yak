@@ -13,6 +13,10 @@ import { type Client, shared, wireStash } from '@yaks/client'
 import type { Page } from '@yaks/notify/tab'
 import { REACH, TAB_PERSON } from '@yaks/platform/names'
 import { PAGE_EPOCH } from '@yaks/dashboard/page-graph'
+import { accountWords } from '@yaks/dashboard/account-rows'
+import { sideWords } from '@yaks/dashboard/side-rows'
+import { spacePagesWords } from '@yaks/dashboard/space-pages'
+import { waitingWords } from '@yaks/dashboard/update-waiting'
 import { operatorTalkWords } from '@yaks/operator/operator-talk'
 import { operatorDraftWords } from '@yaks/operator/operator-drafts'
 import { draftDoc } from '@yaks/draft/vocab'
@@ -72,7 +76,15 @@ export let looking = () => {
 export let phoneGraph = (person: string): Client =>
   shared(
     new URL(REACH, APEX).href,
-    [operatorTalkWords, draftDoc, operatorDraftWords],
+    [
+      operatorTalkWords,
+      draftDoc,
+      operatorDraftWords,
+      sideWords,
+      accountWords,
+      waitingWords,
+      spacePagesWords,
+    ],
     {
       vault: false,
       wireVault: wireStash({ epoch: PAGE_EPOCH, rows: [] }),

@@ -44,7 +44,7 @@ import { toggle } from './DisclosureMark.ts'
 import { navigationTab } from './Surface.ts'
 import { Icon } from './Icon.ts'
 import { Identity } from './Identity.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 /** What a person makes by hand where a list of them stands: a `kind` of the
  * vocabulary, called `name` where a person knows it by another word. A kind
@@ -207,6 +207,53 @@ let picture = {
   color: 'var(--bg)',
   fontWeight: 800,
 }
+
+/** A link on a phone is a row a thumb can hit; the one you are on is raised. */
+export let native = (c: Colors): Native => ({
+  Surface_Selection: { display: 'none' },
+  SideNav: { gap: 2 },
+  SideNav_Link: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    color: c.text,
+    fontSize: 16,
+  },
+  'SideNav_Link-on': { backgroundColor: c.card, fontWeight: '700' },
+  'SideNav_Link-within': { fontWeight: '700' },
+  SideNav_Mark: {
+    display: 'flex',
+    width: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  SideNav_Label: { display: 'flex', flex: 1 },
+  SideNav_Note: { display: 'flex', fontSize: 13, color: c.muted },
+  SideNav_Rule: { height: 1, marginVertical: 4, backgroundColor: c.border },
+  SideNav_Group: { gap: 2 },
+  SideNav_Toggle: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 48,
+    height: 44,
+    paddingVertical: 0,
+    paddingHorizontal: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    color: c.muted,
+    fontSize: 16,
+  },
+  SideNav_Tree: {
+    marginLeft: 21,
+    paddingLeft: 6,
+    borderLeftWidth: 1,
+    borderLeftColor: c.border2,
+  },
+})
 
 /** Two groups, the page you are on in the first, one link under the
  * pointer; links whose marks differ, an app's picture and line glyphs, their

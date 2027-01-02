@@ -3,6 +3,12 @@
 // phone's cookie store (every web view shares it), and the connector's tools at
 // `/mcp`; an app's own store is @yaks/native/remote's.
 import Constants from 'expo-constants'
+import type { Bundle } from '@yaks/graph'
+import { ACCOUNT, accountOf } from '@yaks/dashboard/account-rows'
+import { appsOf, pickedOf } from '@yaks/dashboard/side-rows'
+import { spaceHost } from '@yaks/platform/host'
+import { REACH } from '@yaks/platform/names'
+import type { MarkedApp } from '@yaks/platform/routes'
 import { type Variant, variantOf } from './variants.ts'
 
 export let APEX = 'https://yaks.app'
@@ -11,21 +17,23 @@ export let APEX = 'https://yaks.app'
 export let variant: Variant & { key: string } =
   Constants.expoConfig?.extra?.variant ?? variantOf()
 
-/** One app of a space, as `app_list` answers it. */
-export type App = { slug: string; title: string; url: string; access: string }
+/** One app of a space, and where it opens. */
+export type App = MarkedApp & { url: string }
 
-/** A space and its apps. */
-export type Space = {
-  /** what its Operator's store is asked by; a listing kept on the phone from
-   * before it was said lacks it until the next one arrives */
-  eid?: string
-  slug: string
-  title: string
-  role: string
-  apps: App[]
-  /** the person's own machine answers them here (`app_list`) */
-  machine?: boolean
-}
+/** A space the person works in, as the sidebar's rows say it
+ * (@yaks/dashboard/side-rows). */
+export type Space = ReturnType<typeof pickedOf>[number] & { role: string }
+
+/** The spaces `rows` hold, in the sidebar's order. */
+export let spacesOf = (rows: Bundle[]): Space[] =>
+  pickedOf(rows).map((s) => ({ ...s, role: s.owner ? 'owner' : 'editor' }))
+
+/** The apps of `space` that `rows` hold, each with its address. */
+export let appsIn = (rows: Bundle[], space: Space): App[] =>
+  appsOf(rows, space.eid).map((a) => ({
+    ...a,
+    url: `https://${spaceHost({}, space.slug)}/${a.slug}/`,
+  }))
 
 /** Nobody is signed in on this phone, or the session ran out. */
 export class SignedOut extends Error {}
@@ -49,7 +57,7 @@ export let ask = async (address: string) => {
 /** Spend the code: the answer sets the session cookie. */
 export let spend = async (address: string, code: string) => {
   await fetch(`${APEX}/login/code`, form({ address, code }))
-  await spaces()
+  await whoami()
 }
 
 /** The pass a sign-in link opened in the shell carries (`/login/link?t=`):
@@ -92,28 +100,14 @@ export let tool = async <T>(name: string, args: object = {}): Promise<T> => {
   return said.find((b) => b.output)!.output!.value
 }
 
-/** Every space the person is in, with its apps, but those in the trash,
- * where nothing answers until the space is brought back. */
-export let spaces = async () =>
-  (await tool<{ spaces: (Space & { trashed?: object | null })[] }>(
-    'app_list',
-  )).spaces.filter((s) => !s.trashed)
-
-/** A space's brand: its name, its Operator's, and its icon, as its Operator
- * page installs on a phone (its web manifest). */
-export type Brand = { name: string; operator: string; icon: string | null }
-
-/** The brand of the space at `slug`, or none where it answers none. */
-export let brandOf = async (slug: string): Promise<Brand | null> => {
-  let r = await fetch(`${APEX}/manage/${slug}/manifest.webmanifest`)
-  if (!r.ok) return null
-  let { name, short_name, icons } = await r.json()
-  let src = icons?.[0]?.src
-  return {
-    name,
-    operator: short_name,
-    icon: src ? new URL(src, APEX).href : null,
-  }
+/** Who is signed in, by eid: whose page graph the phone opens (graph.ts). */
+export let whoami = async (): Promise<string> => {
+  let r = await fetch(`${APEX}${REACH}/query?q=${ACCOUNT}`)
+  if (r.status == 401) throw new SignedOut()
+  if (!r.ok) throw new Error(`yaks.app answered ${r.status}`)
+  let person = accountOf(await r.json())?.person
+  if (!person) throw new Error('yaks.app did not say who is signed in')
+  return person
 }
 
 /** The model a conversation on the person's own machine names beside the

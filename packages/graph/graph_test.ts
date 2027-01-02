@@ -270,11 +270,17 @@ await graphTests(async ({ test, store, adapter }) => {
     await answer(one.apply([
       { entity: { eid: 'b1' }, doc: { title: 'Dune' }, audiobook: {} },
       { entity: { eid: 'b2' }, audiobook: {} },
+      // A property a newer server added to a component this one knows.
+      { entity: { eid: 'b3' }, doc: { title: 'Emma', narrator: 'Ada' } },
+      { entity: { eid: 'b4' }, doc: { narrator: 'Ada' } },
     ], { trusted: true, replica: true }))
     let [b1] = await one.get(['b1'])
     assertEquals(comp(b1, 'doc').title, 'Dune')
     assertEquals(b1.audiobook, undefined)
-    assertEquals(await one.get(['b2']), [])
+    let [b3] = await one.get(['b3'])
+    assertEquals(comp(b3, 'doc').title, 'Emma')
+    assertEquals('narrator' in comp(b3, 'doc'), false)
+    assertEquals(await one.get(['b2', 'b4']), [])
   })
 
   let historical = structuredClone(books.docs)

@@ -177,19 +177,35 @@ export let lowered = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
 
 /**
  * A replica's copy of rows another graph already admitted, with the components
- * this vocabulary does not declare left out (@yaks/graph `ApplyOpts.replica`):
- * a copy holds only the words it was loaded with. A bundle left with nothing
- * leaves the batch, unless it is a delete.
+ * and properties this vocabulary does not declare left out (@yaks/graph
+ * `ApplyOpts.replica`): a copy holds only the words it was loaded with, so a
+ * page or a phone on older code keeps hearing rows that have gained a word
+ * since. A bundle left with nothing leaves the batch, unless it is a delete.
  */
 export let known = (bundles: Bundle[], vocab: Vocab): Bundle[] =>
   bundles.flatMap((b) => {
     let sent = comps(b)
-    let alien = sent.filter(([name]) => !vocab.comp(name))
-    if (!alien.length) return [b]
-    if (alien.length == sent.length && !dead(b)) return []
-    let out = { ...b }
-    for (let [name] of alien) delete out[name]
-    return [out]
+    let out: Bundle | undefined
+    let left = sent.length
+    for (let [name, patch] of sent) {
+      let declared = !!vocab.comp(name)
+      let alien = declared && patch
+        ? Object.keys(patch).filter((k) => !vocab.prop(name, k))
+        : []
+      if (declared && !alien.length) continue
+      out ??= { ...b }
+      // A patch of nothing but unknown words says nothing here.
+      if (!declared || alien.length == Object.keys(patch!).length) {
+        delete out[name]
+        left--
+        continue
+      }
+      let kept = { ...patch } as Comp
+      for (let k of alien) delete kept[k]
+      out[name] = kept
+    }
+    if (!out) return [b]
+    return left || dead(b) ? [out] : []
   })
 
 /** How the refusal of an undeclared component ends: said once, or as each

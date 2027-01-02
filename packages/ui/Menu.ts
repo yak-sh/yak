@@ -19,7 +19,7 @@ import type { Sheet } from './sheet.ts'
 import { createElement as h, type HTMLAttributes } from 'react'
 import { Surface } from './Surface.ts'
 import { block, type Part, type Props } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 let Base = block(
   Surface.Raised,
@@ -88,6 +88,23 @@ export let sheet = (c: Colors): Sheet => ({
 })
 
 let { Trigger, Item, Rule } = Menu
+
+/** An item on a phone is a row of the sheet its menu opens as. */
+export let native = (c: Colors): Native => ({
+  Menu_Item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    paddingVertical: 8,
+    paddingHorizontal: 0,
+    backgroundColor: 'transparent',
+    color: c.text,
+    fontSize: 16,
+    fontWeight: '400',
+  },
+  'Menu_Item-danger': { color: c.negative },
+})
 
 /** Two groups, one item under the pointer, and a dangerous one. */
 export let specimens = (): Specimen[] => [
