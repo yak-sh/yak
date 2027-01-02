@@ -149,6 +149,11 @@ let Drawing = ({ held }: { held: ReturnType<typeof telling> }) => {
   )
 }
 
+// What a box holds. The side is drawn without its two outer boxes: the root,
+// which lays the page's own ground, and `Drawing`'s, whose listener would paint
+// it as one press, and VoiceOver would read the whole side as one button.
+let within = (n: Node | null) => n?.kind == 'box' ? n.children[0] ?? null : n
+
 /** The sidebar of the space `here`, on the page at `at`. */
 export let Side = (
   { person, spaces, apps, waiting, here, place, env, go, picker }: {
@@ -200,8 +205,7 @@ export let Side = (
     mounted.current = mount(
       h(Drawing, { held: held.current! }),
       drawing,
-      // What the root holds, without the page's own ground under it.
-      (n) => setNode(n?.kind == 'box' ? n.children[0] ?? null : n),
+      (n) => setNode(within(within(n))),
       { fell: report, follow: (href) => going.current(href) },
     ), [])
   return (
