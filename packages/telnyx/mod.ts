@@ -404,6 +404,10 @@ export let caller = (
       }),
     reject: (id) => act(id, 'reject', { cause: 'CALL_REJECTED' }),
     hangup: (id) => act(id, 'hangup'),
+    // https://developers.telnyx.com/api/call-control/retrieve-call-status
+    held: (id) =>
+      call(`/calls/${encodeURIComponent(id)}`)
+        .then(({ data }) => !!data?.is_alive),
   }
 }
 

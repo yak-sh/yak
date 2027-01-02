@@ -264,6 +264,7 @@ export let calling = async (
     activity?: Talking['activity']
     failed?: Talking['failed']
     hangup: Around['hangup']
+    held?: Around['held']
     /** how its audio travels, for the log */
     line: string
   },
@@ -387,6 +388,7 @@ export let calling = async (
       if (asked) await armed()
     },
     hangup: o.hangup,
+    held: o.held,
   }
   // A talking model's call, line by line, kept in order: where it began,
   // then what was said on it.
@@ -743,6 +745,7 @@ let lineOf = async (host: CallsHost, ticket: Ticket) => {
   return phone?.line && caller && {
     line: phone.line,
     hangup: () => caller().hangup(ticket.call),
+    held: () => caller().held(ticket.call),
   }
 }
 
@@ -780,6 +783,7 @@ let readying = async (
     setup,
     perMinute: line.perMinute,
     hangup,
+    ...'held' in held ? { held: held.held } : {},
     line: ticket.via,
   })
   let early = ahead(line.format, (told) =>
@@ -853,8 +857,8 @@ export let ringing = async (
 }
 
 /**
- * `/operator/call` in the space's object: the provider's stream accepted,
- * and the conversation run on it until the call ends.
+ * `/operator/call` in the space's object: the conversation run on `wire`, the
+ * provider's stream, until the call ends.
  */
 export let answering = async (
   host: CallsHost,
@@ -862,13 +866,14 @@ export let answering = async (
   space: Space,
   ticket: Ticket,
   armed: () => Promise<void> | undefined,
-): Promise<Response> => {
+  wire: Socket,
+): Promise<void> => {
   // Made ready while it rang, or nearly: waited for rather than begun again.
   let ready = await readied.get(ticket.call)?.catch(() => undefined)
   if (ready && readied.delete(ticket.call)) {
     ready.cancel()
     let lost = ready.lost()
-    if (!lost) return paired(ready.begin)
+    if (!lost) return ready.begin(wire)
     defect(lost, CALL)
   }
   let seen = space
@@ -889,14 +894,12 @@ export let answering = async (
       ? 'A voice call is already active.'
       : await refused() ?? await paused(env, setup.provider)
     if (message) {
-      return paired((wire) => {
-        wire.send(JSON.stringify({ error: message }))
-        wire.close(1000)
-      })
+      wire.send(JSON.stringify({ error: message }))
+      return wire.close(1000)
     }
   }
 
-  return await openCall(host, operator, space, ticket, armed, {
+  await openCall(host, operator, space, ticket, armed, wire, {
     seen,
     setup,
     speech,
@@ -910,13 +913,14 @@ let openCall = async (
   space: Space,
   ticket: Ticket,
   armed: () => Promise<void> | undefined,
+  wire: Socket,
   options: {
     seen: Space
     setup?: ReturnType<typeof setupOf>
     speech?: Awaited<ReturnType<typeof speechOf>>
     browser?: () => Promise<string | null>
   },
-) => {
+): Promise<void> => {
   let { setup, speech, seen, browser } = options
   let held = ticket.browser
     ? {
@@ -953,7 +957,7 @@ let openCall = async (
       ),
       CALL,
     )
-    return new Response(null, { status: 404 })
+    return wire.close(1011)
   }
   let { line } = held
   if (!browser) passed(ticket.at, setup.provider)
@@ -962,136 +966,135 @@ let openCall = async (
   let hears = setup.talks
     ? speech
     : await speechOf(await host.keyed(), setup.hears) ?? speech
-  return paired(async (wire) => {
-    let send = (message: object) => wire.send(JSON.stringify(message))
-    // A browser that connects itself sends its offer as its socket opens,
-    // heard from the start, before the call is set up.
-    let offer = ticket.browser?.rtc
-      ? new Promise<string>((resolve) =>
-        wire.addEventListener('message', ({ data }) => {
-          let said = String(data)
-          if (said.startsWith('offer:')) resolve(said.slice(6))
-        })
-      )
-      : undefined
-    let gone = false
-    wire.addEventListener('close', () => void (gone = true))
-    let hangup = 'hangup' in held
-      ? held.hangup
-      : () => Promise.resolve().then(() => wire.close(1000))
-    let c = await calling(host, operator, space, ticket, armed, {
-      setup,
-      perMinute: line.perMinute,
-      hangup,
-      line: ticket.via,
-      ...browser
-        ? {
-          drain: 1800,
-          failed: () => send({ error: 'Voice call interrupted. Try again.' }),
-          activity: (state: VoiceState) => send({ state }),
-          charge: async ({ heard }: Parameters<Around['charge']>[0]) => {
-            if (heard <= 0) return
-            await countedSpend(
-              host.ledger().write,
-              space,
-              heard,
-              0,
-              new Date(),
-              'voice',
-            )
-            let error = await browser()
-            if (!error || !callOf(space.eid, ticket.person)) return
-            if (callOf(space.eid, ticket.person)?.id != ticket.call) return
-            send({ error })
-            wire.close(1000)
-          },
-        }
-        : {},
-    })
-    // The wire's events come from the runtime after the call's request was
-    // answered: each runs, and reports, in the call's invocation.
-    let stream = { wire: tied(wire, CALL), line }
-    let say = saying(
-      host,
-      seen,
-      operator.store.g,
-      line.format,
-      setup,
-      ticket.person,
-    )
-    // Preparation may have yielded to another tab's new call.
-    if (browser && callOf(space.eid, ticket.person)) {
-      send({ error: 'A voice call is already active.' })
-      wire.close(1000)
-      return
-    }
-    // A session the browser connects to itself: the stream attaches beside it.
-    let begin = (session?: { id: string; model: string }) => {
-      c.begin(
-        setup.talks
-          // A duplex model says its own filler lines too, in the voice and
-          // manner it says everything else; synthesized by another model,
-          // they sounded like someone else. A turned model says nothing while
-          // its tool runs, so another model says them in its voice.
-          ? c.talks(
-            { stream, ...setup.duplex ? {} : { say } },
-            (told, opens) =>
-              talk({
-                ...speech,
-                ...c.how,
-                format: line.format,
-                model: session?.model ?? setup.model,
-                voice: setup.voice,
-                speed: setup.speed,
-                interruptible: !!browser,
-                told,
-                opens,
-                ...session ? { session: session.id } : {},
-                open: upgraded,
-              }),
-          )
-          : c.converses({
-            stream,
-            listen: (told) =>
-              turns({
-                ...hears,
-                words: c.how.words,
-                format: line.format,
-                told,
-                open: upgraded,
-              }),
-            say,
-          }),
-      )
-      if (browser) send({ ready: true })
-    }
-    // A model that takes no WebRTC hears the browser over its socket.
-    if (!offer || !c.sees) return begin()
-    // The browser's offer answered, it connects to the model itself.
-    offer.then(async (sdp) => {
-      let made = await connect({
-        ...speech,
-        ...c.how,
-        model: setup.model,
-        voice: setup.voice,
-        speed: setup.speed,
-        interruptible: true,
-        opens: c.around.hello,
-        sdp,
+  let send = (message: object) => wire.send(JSON.stringify(message))
+  // A browser that connects itself sends its offer as its socket opens,
+  // heard from the start, before the call is set up.
+  let offer = ticket.browser?.rtc
+    ? new Promise<string>((resolve) =>
+      wire.addEventListener('message', ({ data }) => {
+        let said = String(data)
+        if (said.startsWith('offer:')) resolve(said.slice(6))
       })
-      if (gone) return
-      if (callOf(space.eid, ticket.person)) {
-        send({ error: 'A voice call is already active.' })
-        return wire.close(1000)
+    )
+    : undefined
+  let gone = false
+  wire.addEventListener('close', () => void (gone = true))
+  let hangup = 'hangup' in held
+    ? held.hangup
+    : () => Promise.resolve().then(() => wire.close(1000))
+  let c = await calling(host, operator, space, ticket, armed, {
+    setup,
+    perMinute: line.perMinute,
+    hangup,
+    ...'held' in held ? { held: held.held } : {},
+    line: ticket.via,
+    ...browser
+      ? {
+        drain: 1800,
+        failed: () => send({ error: 'Voice call interrupted. Try again.' }),
+        activity: (state: VoiceState) => send({ state }),
+        charge: async ({ heard }: Parameters<Around['charge']>[0]) => {
+          if (heard <= 0) return
+          await countedSpend(
+            host.ledger().write,
+            space,
+            heard,
+            0,
+            new Date(),
+            'voice',
+          )
+          let error = await browser()
+          if (!error || !callOf(space.eid, ticket.person)) return
+          if (callOf(space.eid, ticket.person)?.id != ticket.call) return
+          send({ error })
+          wire.close(1000)
+        },
       }
-      send({ answer: made.sdp })
-      begin({ id: made.session, model: made.model })
-    }).catch((error) => {
-      defect(error, CALL)
-      if (gone) return
-      send({ error: 'Voice call interrupted. Try again.' })
-      wire.close(1000)
+      : {},
+  })
+  // The wire's events come from the runtime after the call's request was
+  // answered: each runs, and reports, in the call's invocation.
+  let stream = { wire: tied(wire, CALL), line }
+  let say = saying(
+    host,
+    seen,
+    operator.store.g,
+    line.format,
+    setup,
+    ticket.person,
+  )
+  // Preparation may have yielded to another tab's new call.
+  if (browser && callOf(space.eid, ticket.person)) {
+    send({ error: 'A voice call is already active.' })
+    wire.close(1000)
+    return
+  }
+  // A session the browser connects to itself: the stream attaches beside it.
+  let begin = (session?: { id: string; model: string }) => {
+    c.begin(
+      setup.talks
+        // A duplex model says its own filler lines too, in the voice and
+        // manner it says everything else; synthesized by another model,
+        // they sounded like someone else. A turned model says nothing while
+        // its tool runs, so another model says them in its voice.
+        ? c.talks(
+          { stream, ...setup.duplex ? {} : { say } },
+          (told, opens) =>
+            talk({
+              ...speech,
+              ...c.how,
+              format: line.format,
+              model: session?.model ?? setup.model,
+              voice: setup.voice,
+              speed: setup.speed,
+              interruptible: !!browser,
+              told,
+              opens,
+              ...session ? { session: session.id } : {},
+              open: upgraded,
+            }),
+        )
+        : c.converses({
+          stream,
+          listen: (told) =>
+            turns({
+              ...hears,
+              words: c.how.words,
+              format: line.format,
+              told,
+              open: upgraded,
+            }),
+          say,
+        }),
+    )
+    if (browser) send({ ready: true })
+  }
+  // A model that takes no WebRTC hears the browser over its socket.
+  if (!offer || !c.sees) return begin()
+  // The browser's offer answered, it connects to the model itself.
+  offer.then(async (sdp) => {
+    let made = await connect({
+      ...speech,
+      ...c.how,
+      model: setup.model,
+      voice: setup.voice,
+      speed: setup.speed,
+      interruptible: true,
+      opens: c.around.hello,
+      sdp,
     })
+    if (gone) return
+    if (callOf(space.eid, ticket.person)) {
+      send({ error: 'A voice call is already active.' })
+      return wire.close(1000)
+    }
+    send({ answer: made.sdp })
+    begin({ id: made.session, model: made.model })
+  }).catch((error) => {
+    defect(error, CALL)
+    if (gone) return
+    send({ error: 'Voice call interrupted. Try again.' })
+    wire.close(1000)
   })
 }
 
@@ -1106,7 +1109,7 @@ export let browserCall = async (
 ): Promise<Response> => {
   let asked = new URL(request.url).searchParams
   let app = asked.get('app') ?? ''
-  let answer = await answering(host, operator, space, {
+  let ticket: Ticket = {
     space: space.eid,
     person,
     call: mint(),
@@ -1119,7 +1122,10 @@ export let browserCall = async (
       ...asked.has('rtc') ? { rtc: true } : {},
     },
     languages: browserLanguages(request.headers.get('accept-language') ?? ''),
-  }, armed)
+  }
+  let answer = await paired((wire) =>
+    answering(host, operator, space, ticket, armed, wire)
+  )
   // A frame's socket bears its ticket beside the platform's subprotocol,
   // which the 101 names, as a browser requires (@yaks/identity/socket-door).
   if (answer.status != 101 || !protocolled(request)) return answer

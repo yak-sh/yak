@@ -1031,15 +1031,7 @@ let rung = async () => {
   await until(() => !!models[0]?.sent.length)
   let answer = async () => {
     let phone = far()
-    let runtime = globalThis as { WebSocketPair?: unknown }
-    runtime.WebSocketPair = function () {
-      return { 0: {}, 1: phone.wire }
-    }
-    try {
-      await picked(host, operator, space, ticket, () => undefined)
-    } finally {
-      delete runtime.WebSocketPair
-    }
+    await picked(host, operator, space, ticket, () => undefined, phone.wire)
     return phone
   }
   let over = async (phone: ReturnType<typeof far>) => {

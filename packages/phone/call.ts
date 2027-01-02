@@ -40,6 +40,8 @@ export type Caller = {
   reject: (id: string) => Promise<void>
   /** end an answered call */
   hangup: (id: string) => Promise<void>
+  /** whether a call is still on */
+  held: (id: string) => Promise<boolean>
 }
 
 /** One frame from the call's audio stream, as far as a host need know. */

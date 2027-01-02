@@ -102,7 +102,8 @@ equal([ring?.id, ring?.from], ['call-1', '+12695550142'])
 `caller({ key, api?, fetch? })` is Call Control for a number whose voice
 connection is a Call Control application: `answer` streams the call's audio both
 ways as μ-law (PCMU), the telephone's own, so nothing is transcoded; `reject`
-and `hangup` end it. `line` reads and writes the frames of
+and `hangup` end it, and `held` says whether it is still on. `line` reads and
+writes the frames of
 [media streaming](https://developers.telnyx.com/docs/voice/programmable-voice/media-streaming).
 
 ```ts

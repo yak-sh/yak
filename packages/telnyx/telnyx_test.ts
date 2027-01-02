@@ -496,3 +496,18 @@ test('an order Telnyx does not answer is pending until the number is active, and
   answer = () => Response.json({ data: { id: 'order-1', status: 'failure' } })
   await assertRejects(() => n.buy(FREE), Error, 'could not complete the order')
 })
+
+test('a call is held while Telnyx says it is alive', async () => {
+  for (let alive of [true, false]) {
+    let asked: string[] = []
+    let calls = caller({
+      key: 'k',
+      fetch: (input, init) => {
+        asked.push(`${init?.method} ${new URL(String(input)).pathname}`)
+        return Promise.resolve(Response.json({ data: { is_alive: alive } }))
+      },
+    })
+    assertEquals(await calls.held('c1'), alive)
+    assertEquals(asked, ['GET /v2/calls/c1'])
+  }
+})

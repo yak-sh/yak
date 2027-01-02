@@ -91,6 +91,51 @@ export let upgrading =
     }, tags)
   }
 
+// `socket`, its events held until `free`, then told in the order they came.
+let holding = (socket: Socket): { wire: Socket; free: () => void } => {
+  let on: Record<string, ((event: Fired) => void)[]> = {}
+  let fire = (type: string, event: Fired) => on[type]?.forEach((f) => f(event))
+  let waiting: [string, Fired][] | undefined = []
+  for (let type of ['message', 'close', 'error'] as const) {
+    socket.addEventListener(
+      type,
+      (event) => waiting ? void waiting.push([type, event]) : fire(type, event),
+    )
+  }
+  return {
+    wire: {
+      send: (data) => socket.send(data),
+      close: (code, reason) => socket.close(code, reason),
+      addEventListener: (type, f) => void (on[type] ??= []).push(f),
+    },
+    free: () => {
+      let held = waiting ?? []
+      waiting = undefined
+      for (let [type, event] of held) fire(type, event)
+    },
+  }
+}
+
+/** The 101 that hands a client its half of a new socket pair at once, for a
+ * client that gives up on a slow answer. `start` has the other half, whose
+ * events wait until it is done. One it fails on is closed, the failure
+ * reported with `tags`. */
+export let accepted = (
+  start: (wire: Socket) => void | Promise<void>,
+  tags: Tags,
+): Response => {
+  let { socket, response } = pair()
+  let { wire, free } = holding(socket as unknown as Socket)
+  bound(async () => {
+    await start(wire)
+    free()
+  }, tags)().catch(() => {
+    free()
+    wire.close(1011)
+  })
+  return response
+}
+
 /** The 101 that hands a client its half of a new socket pair, once `start`
  * has the other half, already accepted. One `start` fails on is closed. */
 export let paired = async (

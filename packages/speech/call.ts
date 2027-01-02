@@ -123,6 +123,9 @@ export type Around = {
   ) => Promise<void>
   /** hang the call up; false where its provider no longer held it */
   hangup: () => Promise<boolean | void>
+  /** whether the provider still holds the call, asked as its line drops: one
+   * that ended dropped its line by ending, and is not lost */
+  held?: () => Promise<boolean>
   minutes?: number
   /** Time for the last microphone frames to be transcribed after End. */
   drain?: number
@@ -180,7 +183,8 @@ export type Carried = {
 // stopped when it ends, but not that it says so before it closes the line,
 // so a line closed cleanly ends the call quietly. One that fails, or closes
 // any other way before the call ended, is a stream the call lost, unless the
-// provider opens it again: it does when the object carrying it restarts, as
+// provider says the call was over by then (`held`), its caller having hung up,
+// or opens it again: it does when the object carrying it restarts, as
 // every deploy restarts it, and the call says it is back, ending the line it
 // replaced if this object still carries it. A line that goes quiet is lost
 // the same way: the stream its provider opened again may have been given
@@ -206,13 +210,21 @@ export let carry = (
   away.get(o.call)?.cancel()
   away.delete(o.call)
   if (wire) carried.get(o.call)?.()
-  let lost = (error: Error) =>
+  let lost = (error: Error, held?: Promise<boolean>) =>
     away.set(o.call, {
       at: time.now(),
       cancel: time.after(o.back ?? RESUMED, () => {
         away.delete(o.call)
-        report(error)
+        if (!held) return report(error)
+        held.then((held) => held && report(error))
       }),
+    })
+  // Asked as the line drops: by the time its stream could have opened again,
+  // a caller left in silence has hung up too. One that cannot say is held.
+  let held = () =>
+    o.held?.().catch((error) => {
+      report(error)
+      return true
     })
   let started = time.now(), over = false
   let timers: (() => void)[] = []
@@ -296,12 +308,15 @@ export let carry = (
   })
   wire?.addEventListener('close', ({ code }) => {
     if (!over && !CLEAN.includes(code ?? 1005)) {
-      lost(new Error(`A call's line closed with ${code} before it ended`))
+      lost(
+        new Error(`A call's line closed with ${code} before it ended`),
+        held(),
+      )
     }
     finish(`close ${code ?? 1005}`)
   })
   wire?.addEventListener('error', () => {
-    if (!over) lost(new Error(`A call's line failed before it ended`))
+    if (!over) lost(new Error(`A call's line failed before it ended`), held())
     finish('error')
   })
   // The first sound of a turn's answer, timed from the caller's last word;

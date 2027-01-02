@@ -722,6 +722,8 @@ The host lends the rest (`Around`): the socket, `charge` and `done` for what the
 call used, `hangup`, and `report` for every failure. A line that drops is
 reported lost only when no stream opens again for the same `call` in this
 process within `RESUMED` milliseconds; `dropped(call)` says when it dropped.
+Where the host lends `held`, it is asked as the line drops, and a call that was
+already over is not reported.
 
 ```ts
 import { converse } from '@yaks/speech/converse'

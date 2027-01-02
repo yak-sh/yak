@@ -1,4 +1,6 @@
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, test } from '@yaks/testing'
+import { SPACE } from './operator-seat.ts'
+import { type Lent, routes } from './routes.ts'
 import { operatorMemory } from './testing.ts'
 
 let store = operatorMemory()
@@ -42,4 +44,35 @@ test("the store's routes leave its raw graph doors shut", async () => {
     new Request('https://store/query?q=.doc', { headers: as(ada) }),
   )
   equal(answer.status, 404)
+})
+
+test("a call's line is accepted before its space is read, and then carries the call", async () => {
+  let space = Promise.withResolvers<unknown>()
+  let carried = Promise.withResolvers<unknown[]>()
+  let accepted = 0
+  let wire = {
+    accept: () => void accepted++,
+    send: () => {},
+    close: () => {},
+    addEventListener: () => {},
+  }
+  let lent = {
+    at: () => space.promise,
+    call: (at: unknown, ticket: unknown) =>
+      Promise.resolve(carried.resolve([at, ticket])),
+  } as unknown as Lent
+  let door = routes(undefined, { lent: () => lent })
+    .find((r) => r.path == '/operator/call')!
+  let runtime = globalThis as { WebSocketPair?: unknown }
+  runtime.WebSocketPair = function () {
+    return { 0: {}, 1: wire }
+  }
+  cleanup(() => void delete runtime.WebSocketPair)
+  let request = new Request('http://builder/operator/call', {
+    headers: { [SPACE]: 's1', 'x-yak-call': '{"call":"c1"}' },
+  })
+  let answer = await (door.handle as (r: Request) => Promise<Response>)(request)
+  equal([answer.status, accepted], [101, 1])
+  space.resolve({ eid: 's1' })
+  equal(await carried.promise, [{ eid: 's1' }, { call: 'c1' }])
 })

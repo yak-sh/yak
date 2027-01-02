@@ -16,6 +16,7 @@ import type { Withholds } from '@yaks/model'
 import type { Reads } from '@yaks/persona'
 import type { Happened, Space } from '@yaks/platform/directory-types'
 import type { Bundle } from '@yaks/graph'
+import type { Socket } from '@yaks/workerd/socket'
 import { refuse, rejected } from '@yaks/tools/arguments'
 import type { Handoff } from './operator-handoff.ts'
 import type { Across } from './operator-handoff-door.ts'
@@ -93,8 +94,8 @@ export type Lent = {
     answer: Carried,
   ) => Promise<{ session: string | null }>
   chat: (space: Space, person: string, args: Args) => Promise<Response>
-  /** a call's audio, by the ticket the kernel opened */
-  call: (space: Space, ticket: Args) => Promise<Response>
+  /** a call's audio over `wire`, by the ticket the kernel opened */
+  call: (space: Space, ticket: Args, wire: Socket) => Promise<void>
   /** a ringing call made ready: its first words, '' where its voice says its
    * own or none came */
   ringing: (space: Space, ticket: Args) => Promise<string>
@@ -186,8 +187,16 @@ let kernels: Record<string, Answer> = {
   // An answer to feedback someone here filed.
   support: async ({ request, lent, space }) =>
     armed(lent, await lent.support(space, await bodyOf<Carried>(request))),
-  call: async ({ request, lent, space }) =>
-    lent.call(await standing(lent, space), ticketOf(request)),
+  // Its line is accepted before anything is read: a phone provider gives up on
+  // a stream slow to open, and leaves the caller in silence.
+  call: async ({ request, lent, space }) => {
+    let { accepted } = await import('@yaks/workerd/socket')
+    return accepted(
+      async (wire) =>
+        lent.call(await standing(lent, space), ticketOf(request), wire),
+      { request: 'operator call' },
+    )
+  },
   ringing: async ({ request, lent, space }) => ({
     hello: await lent.ringing(await standing(lent, space), ticketOf(request)),
   }),

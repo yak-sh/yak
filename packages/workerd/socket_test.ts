@@ -3,7 +3,7 @@
 import { clock, equal, test, until } from '@yaks/testing'
 import type { Bundle } from '@yaks/graph'
 import { caught, within } from './defects.ts'
-import { type Fired, type Socket, tied, upgrading } from './socket.ts'
+import { accepted, type Fired, type Socket, tied, upgrading } from './socket.ts'
 
 let wired = () => {
   let on: Record<string, ((e: Fired) => void)[]> = {}
@@ -100,4 +100,68 @@ test("a tied socket's events report in the invocation that opened it, after it a
   let failure = rows.find((row) => row.error)!
   equal((failure.exception as { value: string }).value, 'It was lost')
   equal((failure.error as { tags: unknown }).tags, { request: 'a call' })
+})
+
+// The Workers runtime's socket pair, and its 101, stood in for while `run`
+// answers an upgrade.
+let pairing = <T>(socket: Socket, run: () => T): T => {
+  let runtime = globalThis as { WebSocketPair?: unknown; Response: unknown }
+  let real = runtime.Response
+  runtime.WebSocketPair = function () {
+    return { 0: {}, 1: socket }
+  }
+  runtime.Response = function (_: null, { status }: { status: number }) {
+    return { status }
+  }
+  try {
+    return run()
+  } finally {
+    delete runtime.WebSocketPair
+    runtime.Response = real
+  }
+}
+
+test('an upgrade is answered before its host is ready, which then hears what came meanwhile in order', async () => {
+  let far = wired(), ready = Promise.withResolvers<void>()
+  let heard: unknown[] = []
+  let answer = pairing(far.socket, () =>
+    accepted(async (wire) => {
+      await ready.promise
+      wire.addEventListener('message', ({ data }) => void heard.push(data))
+      wire.addEventListener('close', ({ code }) => void heard.push(code))
+    }, {}))
+  equal([answer.status, far.accepted()], [101, 1])
+  far.fire('message', { data: 'one' })
+  far.fire('message', { data: 'two' })
+  equal(heard, [])
+  ready.resolve()
+  await until(() => heard.length == 2)
+  far.fire('close', { code: 1006 })
+  equal(heard, ['one', 'two', 1006])
+})
+
+test('an accepted socket whose host fails is closed, and the failure reported', async () => {
+  let rows: Bundle[] = []
+  let env = {
+    ERRORS: {
+      send: (sent: Bundle[]) => Promise.resolve(void rows.push(...sent)),
+    },
+  }
+  let far = wired()
+  within(
+    env,
+    {},
+    () =>
+      pairing(
+        far.socket,
+        () =>
+          accepted(() => Promise.reject(new Error('No store')), {
+            request: 'a call',
+          }),
+      ),
+    clock(),
+  )
+  await until(() => far.closed.length == 1)
+  equal(far.closed, [[1011, undefined]])
+  await until(() => rows.some((row) => row.error))
 })

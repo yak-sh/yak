@@ -83,9 +83,9 @@ export let operatorDoors = (
       args as Parameters<typeof chatHeard>[4],
     )
   },
-  call: async (space, ticket) => {
+  call: async (space, ticket, wire) => {
     let { answering, host } = await calls(env)
-    return answering(host, await work(), space, ticket as Ticket, armed)
+    await answering(host, await work(), space, ticket as Ticket, armed, wire)
   },
   ringing: async (space, ticket) => {
     let [{ wordless }, { ringing, host }] = await Promise.all([

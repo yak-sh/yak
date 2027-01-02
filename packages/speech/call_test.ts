@@ -162,3 +162,37 @@ test('a line closed cleanly ends the call quietly, with or without the provider 
   await c.call.ended
   equal(c.done.map((d) => d.ended), ['stop'])
 })
+
+test('a line that drops as its caller hangs up is not lost, and one dropped mid-call is, though the caller has left by the time it is reported', async () => {
+  for (let on of [false, true]) {
+    let lost: unknown[] = []
+    let time = clock()
+    let held = on
+    let c = calling(undefined, {
+      time,
+      back: 10,
+      held: () => Promise.resolve(held),
+      report: (e) => void lost.push(e),
+    })
+    c.hangup(1006)
+    held = false
+    await c.call.ended
+    await time.advance(10)
+    equal(lost.length, on ? 1 : 0)
+  }
+})
+
+test('a dropped line whose provider cannot say whether the call is on is reported lost', async () => {
+  let lost: unknown[] = []
+  let time = clock()
+  let c = calling(undefined, {
+    time,
+    back: 10,
+    held: () => Promise.reject(new Error('unreachable')),
+    report: (e) => void lost.push((e as Error).message),
+  })
+  c.hangup(1006)
+  await c.call.ended
+  await time.advance(10)
+  equal(lost, ['unreachable', "A call's line closed with 1006 before it ended"])
+})
