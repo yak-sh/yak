@@ -1053,6 +1053,40 @@ test('a domain just moved to Porkbun is set up there while DNS still answers its
     })
   ))
 
+test('a domain set up at Porkbun moves to our nameservers in steps its owner agrees to', () =>
+  atBunny(() =>
+    atPorkbun(async (at, join) => {
+      await join()
+      delete env.DOMAIN_DNS
+      let name = `${unique('bun-over')}.com`
+      k.dns.ns(name, 'maceio.ns.porkbun.com.')
+      k.dns.mx(name, '10 mx.b.net.')
+      at.hold(name, [
+        { name, type: 'MX', content: 'mx.b.net', prio: '10' },
+        { name: `door.${name}`, type: 'CNAME', content: 'door.b.net' },
+      ])
+      let ask = (more = {}) =>
+        ours.tool('domain_connect', { space: mine, hostname: name, ...more })
+      await ask()
+      await ask({ confirmed: true })
+
+      // Asked with everything at once, it still only copies and lists.
+      let listed = await ask({ nameservers: true, confirmed: true })
+      ok(listed.includes(`door.${name}`), listed)
+      ok(!listed.includes('ns1.dns.test'), listed)
+      equal(at.domain(name)!.ns, [])
+      let held = k.bunny.zone(name)!.Records.map((r) => `${r.Name} ${r.Value}`)
+      ok(held.includes('door door.b.net'), held.join('\n'))
+      ok(held.includes(' mx.b.net'), held.join('\n'))
+
+      let agreed = await ask({ confirmed: true })
+      ok(agreed.includes('ns1.dns.test'), agreed)
+      equal(at.domain(name)!.ns, [])
+      await ask({ nameservers: true })
+      equal(at.domain(name)!.ns, ['ns1.dns.test', 'ns2.dns.test'])
+    }, ['read', 'dns', 'domains'])
+  ))
+
 test('a domain with Porkbun’s API Access off says where the switch is', () =>
   atPorkbun(async (at, join) => {
     await join()

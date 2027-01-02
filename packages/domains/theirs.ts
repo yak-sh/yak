@@ -17,6 +17,7 @@ import { mint } from '@yaks/graph/mint'
 import { line } from '@yaks/query'
 import { CallError } from '@yaks/tools/errors'
 import { plain } from './doh.ts'
+import { mirrored } from './mirror.ts'
 import type { Rec } from './mod.ts'
 import {
   buyers,
@@ -122,6 +123,52 @@ export let theirs = (zones: Zones, book: Book): Zones => {
     remove: (id) => giveBack(id, () => true),
     leave: (id, name) => giveBack(id, forName(name)),
   }
+}
+
+/** Hand a domain `space` claimed in its owner's account over to `to`, a zone of
+ * the host's: every record the account lists is copied, which finds names DNS
+ * can only be guessed at, and then the claim names `to`'s provider. The owner's
+ * zone is left as it is and still answers, until they agree to the records
+ * copied and the nameservers change (`./zone` `connected`). A copy that fails
+ * leaves the claim where it was. */
+export let handedOver = async (
+  p: Pick<SettlePorts, 'zones' | 'graph'>,
+  to: { provider: string; zones: Zones },
+  { name, space }: { name: string; space: string },
+): Promise<void> => {
+  let domain = plain(name)
+  let [[row], zone] = await Promise.all([
+    p.graph.read(
+      line`.domain_zone.name=${domain}&.domain_zone.space=${space}`,
+    ),
+    p.zones.standing(domain),
+  ])
+  if (!row || !zone?.active) {
+    throw new CallError(
+      'missing',
+      `${domain} is not set up in its owner's account.`,
+    )
+  }
+  let { live } = await mirrored(
+    to.zones,
+    domain,
+    await p.zones.list(zone.id),
+  )
+  if (live) {
+    throw new CallError('conflict', `${domain} already uses our nameservers.`)
+  }
+  await p.graph.apply([{
+    entity: row.entity,
+    domain_zone: {
+      provider: to.provider,
+      connection: null,
+      wrote: null,
+      replaced: null,
+      placed: null,
+      switched: null,
+      confirmed: null,
+    },
+  }])
 }
 
 /** What connecting a domain changes in its owner's zone: the records added,

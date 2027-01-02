@@ -187,8 +187,11 @@ export type Their = {
   problem?: string
   /** its zone, where the DNS is there */
   zones?: Zones
-  /** change the domain's nameservers, where only its registration is there */
+  /** change the domain's nameservers, where it is registered there */
   point?: (nameservers: string[]) => Promise<void>
+  /** where the host would answer its DNS instead, and the name a claim gives
+   * that provider */
+  ours?: { provider: string; zones: () => Promise<Zones> }
 }
 
 /** What one call reaches, opened for the space (and app) it names at the

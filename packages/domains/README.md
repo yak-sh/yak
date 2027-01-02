@@ -417,6 +417,11 @@ What it exports:
   the space's connection to the account.
 - `proposed(ports, { name, space })`: the records to `add` and to `drop`, proofs
   of ownership and mail included, for the owner to go over.
+- `handedOver(ports, { provider, zones }, { name, space })`: the way from here
+  to the host's nameservers. It copies every record the account lists into
+  `zones` and moves the claim there, its agreement cleared. The owner's zone is
+  left as it is and answers until the nameservers change, which `./zone`'s
+  `connected` offers once they agree to the records copied.
 
 `./zone`'s `checked` then makes the changes, and its `stands` answers `agree`
 while the owner has not agreed and `placing` until the site answers.

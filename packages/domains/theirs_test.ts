@@ -5,7 +5,7 @@ import { matcher } from '@yaks/match'
 import { CallError } from '@yaks/tools/errors'
 import { loadVocab } from '@yaks/vocab'
 import type { Rec } from './mod.ts'
-import { claimed, type Ledger, theirs } from './theirs.ts'
+import { claimed, handedOver, type Ledger, theirs } from './theirs.ts'
 import { domainsDoc } from './vocab.ts'
 import type { Zones } from './zone.ts'
 
@@ -80,7 +80,7 @@ let world = ({ active = true }: { active?: boolean } = {}) => {
     await zones.unwrite('ada.com', [old])
     await zones.write('ada.com', [bare, www])
   }
-  return { zones, claim, moved, records: () => records, rows }
+  return { zones, graph, claim, moved, records: () => records, rows }
 }
 
 test('nothing is written until the owner agrees to what they were shown', async () => {
@@ -135,4 +135,52 @@ test('a domain is claimed by one space, and only where its DNS is the account’
   let away = world({ active: false })
   await assertRejects(() => away.claim(), CallError)
   equal(away.rows, [])
+})
+
+// A zone of the host's, which refuses records of the type `refuses`.
+let hosted = (refuses = '') => {
+  let held: Rec[] = []
+  let zone = { id: 'z', active: false, nameservers: ['ns1.x.test'] }
+  let zones: Zones = {
+    standing: () => Promise.resolve(zone),
+    make: () => Promise.resolve(zone),
+    remove: () => Promise.resolve(),
+    scan: () => Promise.resolve(),
+    list: () => Promise.resolve([...held]),
+    write: (_, more) =>
+      more.some((r) => r.type == refuses)
+        ? Promise.reject(new Error('refused'))
+        : Promise.resolve(void held.push(...more)),
+    unwrite: () => Promise.resolve(),
+  }
+  return { zones, held }
+}
+
+test('a domain handed over takes every record along and waits to be agreed to again', async () => {
+  let w = world(), to = hosted()
+  await w.moved()
+  let before = w.records()
+  await handedOver(w, { provider: 'x', zones: to.zones }, {
+    name: 'ada.com',
+    space: 'space-a',
+  })
+  equal(to.held, before)
+  equal(w.records(), before)
+  let { provider, connection, confirmed } = w.rows[0].domain_zone as Record<
+    string,
+    unknown
+  >
+  equal([provider, connection, confirmed], ['x', null, null])
+})
+
+test('a record that cannot be copied leaves the domain where it was', async () => {
+  let w = world(), to = hosted('MX')
+  await w.moved()
+  await assertRejects(() =>
+    handedOver(w, { provider: 'x', zones: to.zones }, {
+      name: 'ada.com',
+      space: 'space-a',
+    })
+  )
+  equal((w.rows[0].domain_zone as { provider: string }).provider, 'porkbun')
 })

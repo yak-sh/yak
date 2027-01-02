@@ -255,11 +255,15 @@ export let theirAccount = async (
           ? { problem: shut('API_ACCESS_DISABLED') }
           : !may(here ? 'dns' : 'domains')
           ? { problem: shut('INSUFFICIENT_SCOPE') }
-          : here
-          ? { zones: theirZones(env, graph, domain, account) }
-          : owned.registered
-          ? { point: (ns: string[]) => account.point(domain, ns) }
-          : {},
+          : {
+            ...here ? { zones: theirZones(env, graph, domain, account) } : {},
+            ...here && listOf(env.DNS_NAMESERVERS).length
+              ? { ours: { provider: 'bunny', zones: () => bunnyZones(env) } }
+              : {},
+            ...owned.registered && may('domains')
+              ? { point: (ns: string[]) => account.point(domain, ns) }
+              : {},
+          },
       }
     } catch (e) {
       if (!(e instanceof CallError)) throw e

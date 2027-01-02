@@ -45,7 +45,7 @@ import {
   toAdd,
   usesOf,
 } from './setup.ts'
-import { claimed, type Proposed, proposed } from './theirs.ts'
+import { claimed, handedOver, type Proposed, proposed } from './theirs.ts'
 import {
   type Checked,
   checked,
@@ -721,7 +721,21 @@ export let runs = <
         ),
       )
     }
-    if (their?.here && (kept || !claim)) {
+    // Its owner asks for our nameservers instead. This call only copies their
+    // records: the answer lists them, and a later one agrees to them.
+    let handing = args.nameservers === true && !!kept && !!their?.zones &&
+      !!their.ours
+    if (handing) {
+      let { provider, zones } = their!.ours!
+      await zones().then((zones) =>
+        handedOver(
+          { graph: p.connecting.graph, zones: their!.zones! },
+          { provider, zones },
+          { name: domain, space: space.eid },
+        )
+      ).catch(unprepared)
+    }
+    if (their?.here && (kept ? !handing : !claim)) {
       if (!their.zones) return saying(unreached(domain, their))
       let ports = { ...p.connecting, zones: their.zones, resolve: p.resolve }
       let of = { name: domain, space: space.eid }
@@ -756,7 +770,7 @@ export let runs = <
       {
         name: domain,
         space: space.eid,
-        confirmed: args.confirmed === true,
+        confirmed: args.confirmed === true && !handing,
       },
     ).catch((e) => {
       failing(p, 'domain_connect')(e)
