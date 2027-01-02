@@ -595,10 +595,11 @@ export type Duplex = {
   /** what a minute costs on each model, in dollars: of audio, of audio
    * while the caller shares video, and on standby, where it bills them */
   rates?: Record<string, { audio: number; video?: number; standby?: number }>
-  /** the model asked to say `text` now; absent where it takes no words
+  /** the model asked to say `text` now, `about` the work it handed over where
+   * some is under way (`delegated`); absent where it takes no words
    * mid-stream, so what it is asked to say or told goes with the next work
    * it is answered (`Talk.wordless`) */
-  say?: (text: string) => string[]
+  say?: (text: string, about?: string) => string[]
   /** the model asked for its first words, as `text` says, once its session started;
    * the session it is set up with (`Setup.opens`) asks the same */
   opens: (text: string) => string[]
@@ -2147,6 +2148,10 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
   // What the model is asked to say while the caller talks, sent once they
   // are `QUIET`: appended over their words, it can go unsaid.
   let talking = false, unsaid: (() => void)[] = []
+  // The work it handed over that is not answered yet, by id: what it is asked
+  // to say meanwhile is about the newest. Sent as about nothing, GPT-Live
+  // left "I'm still working on that" unsaid.
+  let under: string[] = []
   let transcripts = 0, audioFrames = 0
   let cancelHeard: (() => void) | undefined
   let cancelSaid: (() => void) | undefined
@@ -2306,6 +2311,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
         let request = asked.trim()
         asked = ''
         if (!request) continue
+        under.push(id)
         Promise.resolve(
           o.told.delegate?.(
             request,
@@ -2317,6 +2323,7 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
             from: 'the system',
           }))
           .then((output) => {
+            under.splice(under.indexOf(id), 1)
             if (output) {
               t.answer(
                 id,
@@ -2389,12 +2396,11 @@ let duplexed = (o: Talks, t: Talker & Duplex): Talk => {
     ...t.say ? {} : { wordless: true },
     say: (text, from) => {
       if (!t.say) return void later.push(wording(text, from))
-      let m = t.say(wording(text, from))
       let transcript = transcripts, audio = audioFrames
       let waitingForQuiet = talking
       let speak = () => {
         waitingForQuiet = false
-        m.forEach(send)
+        t.say!(wording(text, from), under.at(-1)).forEach(send)
       }
       if (talking) unsaid.push(speak)
       else speak()

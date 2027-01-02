@@ -1798,6 +1798,39 @@ test('an acknowledgement timeout on a browser-owned line says whether the reques
   }
 })
 
+test('what GPT-Live is asked to say while work it handed over is under way is about that work', async () => {
+  let s = socket()
+  let answer!: (text: string) => void
+  let stream = talk({
+    provider: OPENAI,
+    key: 'k1',
+    model: 'gpt-live-1.2',
+    format: MULAW,
+    instructions: 'Be brief.',
+    open: s.open,
+    told: {
+      audio: () => {},
+      call: () => Promise.resolve(''),
+      delegate: () => new Promise<string>((resolve) => answer = resolve),
+    },
+  })
+  let event = (e: object) => s.fire('message', JSON.stringify(e))
+  let about = () =>
+    s.json().filter((m) => m.type == 'session.commentary.append')
+      .map((m) => m.delegation_id)
+  s.fire('open')
+  event({ type: 'session.started' })
+  event({ type: 'session.input_transcript.delta', delta: 'Look it up.' })
+  event({ type: 'session.delegation.created', delegation: { id: 'd1' } })
+  stream.say('Still on it.')
+  equal(about(), ['d1'])
+  answer('Found it.')
+  await until(() => about().length == 2)
+  stream.say('A build finished.')
+  equal(about(), ['d1', 'd1', null])
+  stream.close()
+})
+
 test('GPT-Live is asked to say what comes while the caller talks once they are quiet', () => {
   let s = socket()
   let stream = talk({

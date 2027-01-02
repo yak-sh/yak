@@ -122,7 +122,7 @@ export let talking = (o: Talking): Call => {
   let speak = async (text: string, signal: AbortSignal) => {
     if (c.over()) return
     let stream = o.stream
-    if (!stream || !o.say) return talker?.say(text)
+    if (!stream || !o.say) return talker?.say(text, o.names.answers)
     let mine = generation
     let reader = (await o.say(text, signal)).getReader()
     let noted = false

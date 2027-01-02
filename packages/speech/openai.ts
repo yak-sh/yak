@@ -963,7 +963,7 @@ export let OPENAI: Provider = {
       }),
       JSON.stringify({ type: 'response.create' }),
     ],
-    say: (text) => appended('commentary', text),
+    say: (text, about) => appended('commentary', text, about),
     opens: (text) => appended('commentary', text),
     tell: (text) => appended('thinking', text),
   }],
