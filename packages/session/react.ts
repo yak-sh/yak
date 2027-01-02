@@ -46,6 +46,7 @@ import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldOf, toldRow } from './told.ts'
 import { transient } from '@yaks/graph/read'
+import { keyOf, type Shown, stale, TELLINGS, told } from './read-context.ts'
 // The runner's one step. `react(graph, session)` reads the newest entry of a
 // transcript and does the one next thing it calls for: a pending input or
 // result asks the model; an open tool call is run; a failure the provider may
@@ -1503,7 +1504,7 @@ let prepareCheckpoint = async (
       elide(context(entries), elidedBefore(entries, session)),
       askingOf(entries),
     ).filter((b) =>
-      !b.prompt && !b.task_context && !b.tool_context &&
+      !b.prompt && !b.task_context && !b.tool_context && !b.read_context &&
       (!readable || readable(b))
     )
     await withProse(g, unread(said))
@@ -3036,6 +3037,15 @@ export let react = async (
       }, changed)])
     }
   }
+  let rereads = await readContextOf(g, entries, session)
+  if (rereads) {
+    return append([
+      line(
+        { read_context: { reads: rereads.reads }, notice: {} },
+        rereads.text,
+      ),
+    ])
+  }
   let effort = using?.effort ?? served?.effort
   // Results and inputs are projected from the prose read just above, and
   // neither answers the other, so they are asked together. Inputs must wait
@@ -3231,6 +3241,7 @@ export let react = async (
     projected: (entry, items) => {
       if (
         !entry.prompt && !entry.task_context && !entry.tool_context &&
+        !entry.read_context &&
         !entry.checkpoint
       ) {
         historyWeight += itemsTokens(items)
@@ -3335,7 +3346,9 @@ export let react = async (
     g,
     session,
     entries,
-    said: reads.filter((b) => !b.prompt && !b.task_context && !b.tool_context),
+    said: reads.filter((b) =>
+      !b.prompt && !b.task_context && !b.tool_context && !b.read_context
+    ),
     tools: toolEntities,
     model: modelEid,
     window: ownWindow,
@@ -3864,6 +3877,7 @@ export let react = async (
           )
             .filter((b) =>
               !b.prompt && !b.task_context && !b.tool_context &&
+              !b.read_context &&
               (!readable || readable(b))
             )
           await withProse(g, unread(cut.said))
@@ -4097,4 +4111,48 @@ export let react = async (
     )
   }
   return settled
+}
+
+// The rows the unarchived results in context showed, read as they stand now,
+// and the line that tells the session of those which changed. A row is told
+// at most TELLINGS times since it was read, and a change once in its form.
+let readContextOf = async (
+  g: Graph,
+  entries: Bundle[],
+  session: string,
+): Promise<{ text: string; reads: Record<string, string> } | undefined> => {
+  let shown: Shown[] = []
+  let readAt = new Map<string, number>()
+  let names = new Set<string>(['updated'])
+  for (let b of entries) {
+    let result = comp(b, 'shown') as Shown | undefined
+    if (!result || b.archived) continue
+    shown.push(result)
+    for (let row of result.rows) {
+      readAt.set(row.eid, Math.max(readAt.get(row.eid) ?? 0, seqOf(b)))
+      for (let c of Object.keys(row.comps)) names.add(c)
+    }
+  }
+  if (!readAt.size) return undefined
+  let now = await g.get([...readAt.keys()], [...names])
+  let changes = stale(shown, now, session)
+  let sent = new Set<string>()
+  let count = new Map<string, number>()
+  for (let b of entries) {
+    let rc = comp(b, 'read_context') as { reads?: Record<string, string> }
+    if (!rc?.reads) continue
+    for (let [eid, key] of Object.entries(rc.reads)) {
+      if (seqOf(b) <= (readAt.get(eid) ?? 0)) continue
+      sent.add(key)
+      count.set(eid, (count.get(eid) ?? 0) + 1)
+    }
+  }
+  let telling = changes.filter((c) =>
+    (count.get(c.eid) ?? 0) < TELLINGS && !sent.has(keyOf(c))
+  )
+  if (!telling.length) return undefined
+  return {
+    text: told(telling),
+    reads: Object.fromEntries(telling.map((c) => [c.eid, keyOf(c)])),
+  }
 }

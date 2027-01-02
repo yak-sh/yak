@@ -519,6 +519,21 @@
         }
       }
     },
+    "read_context": {
+      "$id": "urn:uuid:a8016c65-738f-4bf8-9ba0-725dcf13c495",
+      "component": true,
+      "journal": false,
+      "type": "object",
+      "description": "a line telling a session that rows it was shown have changed since; content carries the rows told and the revision each was told at",
+      "properties": {
+        "reads": {
+          "$id": "urn:uuid:56a00eaa-1b0a-4928-8e64-826eb0cdbd0b",
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "the rows told, by eid, each with the keyOf its change was told in: its row and the values it now reads"
+        }
+      }
+    },
     "by_name": {
       "$id": "urn:uuid:d692d91e-4557-47dd-b835-fb6fdd6a3551",
       "component": true,
@@ -2538,7 +2553,8 @@
         "result",
         "checkpoint",
         "task_context",
-        "tool_context"
+        "tool_context",
+        "read_context"
       ],
       "changed": [
         "dispatch.state"

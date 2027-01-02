@@ -28,7 +28,10 @@ export let source = (
       : 'the system'
   }
   if (comp(entry, 'notice').own) return 'your voice on the call'
-  if (entry.notice || entry.task_context || entry.tool_context) {
+  if (
+    entry.notice || entry.task_context || entry.tool_context ||
+    entry.read_context
+  ) {
     return 'the system'
   }
   if (entry.result || entry.output || entry.call) return undefined

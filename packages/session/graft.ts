@@ -26,7 +26,7 @@ let KEPT = [
 
 // Lines the session wrote for itself rather than said: its prompts, a
 // child's notice, the task it was given.
-let OWN = ['prompt', 'notice', 'task_context', 'tool_context']
+let OWN = ['prompt', 'notice', 'task_context', 'tool_context', 'read_context']
 
 /**
  * The rows that begin `session` with `lines`, another transcript's entries:

@@ -27,7 +27,7 @@ let mine = (b: Bundle, session: Eid) => comp(b, 'entry')?.session == session
 // A line the model reads, of this session, not instructions it was given.
 let line = (b: Bundle, session: Eid) =>
   mine(b, session) && LINES.includes(kindOf(b) ?? '') && !b.prompt &&
-  !b.checkpoint && !b.task_context && !b.tool_context
+  !b.checkpoint && !b.task_context && !b.tool_context && !b.read_context
 
 // The line an id names: a call by the id it carries, else the line itself.
 let named = (entries: Bundle[], session: Eid, id: string) =>

@@ -33,7 +33,8 @@ export let conversation = async (
   )
   let turns = entries.flatMap<Record<string, unknown>>((b) => {
     if (
-      b.entity.eid == current || b.prompt || b.task_context || b.tool_context
+      b.entity.eid == current || b.prompt || b.task_context || b.tool_context ||
+      b.read_context
     ) return []
     if (b.notice && !b.checkpoint) return []
     let kind = b.checkpoint ? 'Checkpoint' : kindOf(b)

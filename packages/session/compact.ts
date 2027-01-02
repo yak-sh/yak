@@ -44,7 +44,9 @@ export let retained = (entries: Bundle[]): Bundle[] =>
   entries.filter((b) => b.prompt && !b.archived && !turnNote(b))
 
 export let history = (entries: Bundle[]): Bundle[] =>
-  entries.filter((b) => !b.prompt && !b.task_context && !b.tool_context)
+  entries.filter((b) =>
+    !b.prompt && !b.task_context && !b.tool_context && !b.read_context
+  )
 
 export let context = (entries: Bundle[]): Bundle[] => {
   let mark = checkpointOf(entries)

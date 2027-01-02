@@ -14,6 +14,7 @@ export let NOT_INPUT = [
   'notice',
   'task_context',
   'tool_context',
+  'read_context',
   'failed',
   'stop',
   'interrupted',

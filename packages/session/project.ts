@@ -265,7 +265,8 @@ export let project = (
   if (recaps.length) {
     logical = logical.filter((b) => !recaps.includes(b))
     let at = logical.findIndex((b) =>
-      !b.prompt && !b.checkpoint && !b.task_context && !b.tool_context
+      !b.prompt && !b.checkpoint && !b.task_context && !b.tool_context &&
+      !b.read_context
     )
     logical.splice(at < 0 ? logical.length : at, 0, ...recaps)
   }
@@ -313,7 +314,10 @@ export let project = (
     taken.add(b)
     let kind = kindOf(b)
     let c = comp(b, CALL)
-    if (b.prompt || b.checkpoint || b.task_context || b.tool_context) {
+    if (
+      b.prompt || b.checkpoint || b.task_context || b.tool_context ||
+      b.read_context
+    ) {
       if (b.checkpoint && !opts.history) {
         out.push(
           ...taskItems(
