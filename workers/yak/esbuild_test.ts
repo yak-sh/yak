@@ -2530,8 +2530,9 @@ test("a hashed release serves each script's module at its own address, never an 
   ) {
     let entry = await s.served(path)
     assertEquals(entry.type, 'text/javascript; charset=utf-8')
-    let at = /^export \* from "\.\/(.+)"\n$/.exec(entry.body)
+    let at = /^export \* from "\.\/(.+)"\n/.exec(entry.body)
     assert(at, entry.body)
+    assertStringIncludes(entry.body, 'export default own.default')
     assertEquals(await (await s.response(at[1])).text(), code)
     // A browser loading it there moves to the module, as a page's map does.
     let loaded = await s.response(path, {

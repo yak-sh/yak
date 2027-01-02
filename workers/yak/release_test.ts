@@ -370,7 +370,9 @@ test('a release of modules writes nothing per script, and serves each at its own
   )
   let served = releaseFiles(files)
   let at = `${root}two/${BUILT}lib/`
-  let own = `export * from "./0.js?v=${sha('d')}&in=${sha('b')}"\n`
+  let href = `"./0.js?v=${sha('d')}&in=${sha('b')}"`
+  let own = `export * from ${href}\nimport * as own from ${href}\n` +
+    'export default own.default\n'
   assertEquals(text(await served.read(at + '0.ts')), own)
   assertEquals(
     text(await served.read(at + '1.ts')),

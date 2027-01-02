@@ -1046,7 +1046,9 @@ export let hashedAssets = (hashed: Hashed, folder = ''): Assets => {
  * }
  * assertEquals(
  *   ownAddress('main.ts', a, held),
- *   `export * from "./main.js?v=${a}&in=${c}"\n`,
+ *   `export * from "./main.js?v=${a}&in=${c}"\n` +
+ *     `import * as own from "./main.js?v=${a}&in=${c}"\n` +
+ *     `export default own.default\n`,
  * )
  * assertEquals(
  *   ownAddress('w/grow.ts', b, held),
@@ -1061,14 +1063,15 @@ export let ownAddress = (
 ): string => {
   let beside = `./${path.split('/').pop()}`
   let workers = linking?.workers ?? {}
+  let href = JSON.stringify(moduleHref(beside, heldIn(batches, module)))
+  // `export *` leaves out a default export. It is read off the namespace, where
+  // a module without one has `undefined`; `export { default }` would not load.
   // As linked modules name each other (@yaks/esbuild/link).
   return Object.hasOwn(workers, path)
     ? `import ${
       JSON.stringify(beside + moduleQuery({ name: workers[path] }))
     }\n`
-    : `export * from ${
-      JSON.stringify(moduleHref(beside, heldIn(batches, module)))
-    }\n`
+    : `export * from ${href}\nimport * as own from ${href}\nexport default own.default\n`
 }
 
 /** A stage of work as a host's clock times it: its name, the work, and
