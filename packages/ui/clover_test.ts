@@ -32,6 +32,7 @@ for (
         assertEquals(phone[part].backgroundColor, phone.Button.backgroundColor)
         assertEquals(phone[part].borderRadius, phone.Button.borderRadius)
         assertEquals(phone[part].boxShadow, phone.Button.boxShadow)
+        assertEquals(phone[part].textAlign, 'left')
       }
       assertEquals(phone.Select_Native.backgroundColor, 'transparent')
     }

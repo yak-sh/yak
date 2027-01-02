@@ -104,11 +104,13 @@ export let sheet = (c: Colors): Sheet => ({
 /** The box wears the skin's button face. Its native picker gets the
  * padding so the whole face opens the list. The picker draws its own caret. */
 export let native = (c: Colors, press: Style = buttons(c).Button): Native => ({
-  Select: { ...press, paddingHorizontal: 0 },
+  // A button centres its label; what is chosen reads from the left.
+  Select: { ...press, paddingHorizontal: 0, textAlign: 'left' },
   Select_Native: { ...bare, paddingHorizontal: press.paddingHorizontal },
   'Select_Caret-native': { display: 'none' },
   Select_Button: {
     ...press,
+    textAlign: 'left',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
