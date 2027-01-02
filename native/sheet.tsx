@@ -1,7 +1,7 @@
 // A list a press opens over the page (@yaks/native's `sheet`, such as the
 // sidebar's space selector), as iOS's own sheet: it slides up, is dragged
 // away, and a long list is searched by typing. The caller draws its rows.
-import { type ReactNode, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native'
 import check from 'lucide/dist/esm/icons/check.mjs'
 import type { Node, Sheet as Listed } from '@yaks/native/paint'
@@ -15,11 +15,23 @@ let MANY = 8
 let plain = (s: string) =>
   s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
+// How many sheets are up.
+let up = 0
+
+/** Whether a sheet is over the page. React hands a touch in one to what holds
+ * it in the tree too, so a gesture of the page's asks before taking it. */
+export let covered = () => up > 0
+
 export let Sheet = (
   { node, draw }: { node: Listed; draw: (node: Node) => ReactNode },
 ) => {
   let { colors, styles, font } = useStyles()
   let [sought, seek] = useState('')
+  useEffect(() => {
+    if (!node.open) return
+    up++
+    return () => void up--
+  }, [node.open])
   // What it listed stays drawn while it slides away.
   let last = useRef(node.choices)
   if (node.open) last.current = node.choices

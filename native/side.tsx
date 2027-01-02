@@ -38,6 +38,7 @@ import { homePath } from '@yaks/platform/routes'
 import { brand } from '@yaks/site/mascot'
 import { axis, placed, settles } from '@yaks/ux/swipe'
 import { Draw, Host } from './kit.tsx'
+import { covered } from './sheet.tsx'
 import { Paper, styled, useDrawing } from './appearance.tsx'
 import { phoneGraph } from './graph.ts'
 import { report } from './report.ts'
@@ -236,7 +237,7 @@ export let Drawer = (
   let drag = useRef(PanResponder.create({
     // A field being typed in keeps its touches, to place the caret.
     onMoveShouldSetPanResponderCapture: (e, { dx, dy }) =>
-      axis(dx, dy) == 'x' && dx < 0 == now.current.open &&
+      !covered() && axis(dx, dy) == 'x' && dx < 0 == now.current.open &&
       (now.current.open || now.current.swipes) &&
       (e.target as unknown) !== TextInput.State.currentlyFocusedInput(),
     onPanResponderTerminationRequest: () => false,
