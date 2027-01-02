@@ -583,7 +583,8 @@ also read the records with `.gift`.
 Each gift sends the donor a receipt from the app's address: the holder's name,
 the amount, the date, and the statement. A monthly gift's receipt carries a link
 to Stripe's customer portal on the space's account, where the donor can cancel
-that subscription. The link stays good for as long as the gift does.
+that subscription. The link stays good for as long as the gift does, and
+afterwards says the gift has ended.
 
 Year-end statements go out when the seller asks for them, from a page an editor
 uses (`pay('statements', { year: 2026 })`) or the app's worker through

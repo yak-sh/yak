@@ -1675,7 +1675,8 @@ export let giving = async (
       cardOnly: true,
       ...(bankDebit ? { bankDebit } : {}),
       ...(priced.asked.monthly ? { per: 'month' as const } : {}),
-      bps: await platformFee(env, at.space),
+      // yaks.app takes no fee on a gift, whatever the space's rate on sales.
+      bps: 0,
       ...(email ? { email } : {}),
       descriptor: at.space.title || at.space.slug,
       ...(description ? { description, statementSuffix: designation } : {}),
@@ -2056,13 +2057,16 @@ type GiftRow = {
  * The portal on the space's account where a monthly gift's donor changes or
  * cancels it: the receipt's link, its ticket sealed for this gift in this app,
  * answered with a redirect to the provider's page, which hands them back to
- * the app. A ticket for another gift, or none, finds nothing.
+ * the app. A ticket for another gift, or none, finds nothing. The provider
+ * opens no portal for a gift that already ended, so a donor who returns to the
+ * link after cancelling is answered with `ended`.
  */
 export let giftPortal = async (
   env: Selling,
   at: { space: Space; app: App },
   gift: string,
   ticket: string,
+  ended: () => Response,
 ): Promise<Response> => {
   let sealed = env.SESSION_SECRET
     ? await opened<{ app: string; gift: string }>(
@@ -2081,8 +2085,9 @@ export let giftPortal = async (
   if (!payer || !account || !subscription) {
     return json(404, 'not_found', 'that gift does not repeat')
   }
+  let lent: Shops | undefined
   try {
-    let lent = await shops(env)
+    lent = await shops(env)
     if (test && lent.mode() != 'test') {
       lent = (await env.sandboxPayments()).shops
     }
@@ -2103,6 +2108,9 @@ export let giftPortal = async (
       303,
     )
   } catch (e) {
+    let term = await lent?.term(account, subscription).catch(() => null)
+    let now = env.CLOCK?.now() ?? Date.now()
+    if (term?.ending && Date.parse(term.ending) <= now) return ended()
     defect(e, { request: `GET /${at.app.slug}/api/pay/gifts` })
     return json(
       502,

@@ -1203,10 +1203,9 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
       key: headers.get('authorization'),
       body: decodeURIComponent(String(init?.body ?? '')),
     })
+    let answer = answers.shift() ?? { url: 'https://checkout.stripe.com/c' }
     return Promise.resolve(
-      Response.json(
-        answers.shift() ?? { url: 'https://checkout.stripe.com/c' },
-      ),
+      answer instanceof Response ? answer : Response.json(answer),
     )
   })
   let space = { ...(await k.dir.space('ada'))!, tier: 'plus' as const }
@@ -1502,11 +1501,15 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   let ticket = link.searchParams.get('ticket')!
   let at = { space, app: k.app }
   let other = gifts.find((g) => g.entity.eid != id)!.entity.eid
-  assertEquals((await sell.giftPortal(env, at, other, ticket)).status, 404)
+  let ended = () => new Response('ended')
+  assertEquals(
+    (await sell.giftPortal(env, at, other, ticket, ended)).status,
+    404,
+  )
   answers.push({ data: [] }, { id: 'bpc_1' }, {
     url: 'https://billing.stripe.com/p/session/1',
   })
-  let portal = await sell.giftPortal(env, at, id, ticket)
+  let portal = await sell.giftPortal(env, at, id, ticket, ended)
   assertEquals(portal.status, 303)
   assertEquals(
     portal.headers.get('location'),
@@ -1518,6 +1521,24 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   assertStringIncludes(session.body, 'configuration=bpc_1')
   assertEquals(session.on, 'acct_sandbox')
   assertEquals(session.key, 'Bearer rk_test_probe')
+
+  // Opened again once the gift was cancelled, the link says it has ended.
+  answers.push(
+    { data: [{ id: 'bpc_1', metadata: { yaks: 'yaks.app monthly gifts' } }] },
+    Response.json({
+      error: { message: 'This PortalSession cannot cancel subscription' },
+    }, { status: 400 }),
+    {
+      id: 'sub_1',
+      status: 'canceled',
+      ended_at: 1771156800,
+      latest_invoice: { status: 'paid' },
+    },
+    { data: [] },
+  )
+  let again = await sell.giftPortal(env, at, id, ticket, ended)
+  assertEquals(await again.text(), 'ended')
+  answers.length = 0
 
   // One statement per donor and year, sent once.
   let onlySandbox = { ...env, STRIPE_KEY: 'rk_test_probe' }
@@ -1975,7 +1996,7 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
   assertEquals(once.account, account)
   assertEquals(
     once.form.get('payment_intent_data[application_fee_amount]'),
-    '25',
+    null,
   )
   assertEquals(
     once.form.get('line_items[0][price_data][product_data][name]'),
@@ -2015,14 +2036,6 @@ test('an owner lends a donation account and withdrawals preserve issued gifts', 
 
   assertEquals(
     recurring.form.get('subscription_data[application_fee_percent]'),
-    '1',
-  )
-  assertEquals((await feeAt(env, setting(cookie, '0'), 'ada')).status, 200)
-  assertEquals((await checkout(fund, true)).status, 200)
-  let waived = requests.at(-1)!
-  assertEquals(waived.account, account)
-  assertEquals(
-    waived.form.get('subscription_data[application_fee_percent]'),
     null,
   )
   let trial = await checkout(testFund, false, true)

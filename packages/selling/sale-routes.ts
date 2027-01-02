@@ -4,7 +4,7 @@ import type { Bundle, Comp } from '@yaks/graph'
 import { line, sub } from '@yaks/query'
 import { Untaken } from '@yaks/blob/upload'
 import { appReads } from '@yaks/member/app-authority'
-import { donations, type GivingHost } from './giving-routes.ts'
+import { donations, giftEnded, type GivingHost } from './giving-routes.ts'
 import {
   type ArtifactHost,
   artifactLinks,
@@ -157,6 +157,7 @@ export let saleDoor = async (at: Asked): Promise<Response | null> => {
       { space: at.space, app: at.app },
       gift[1],
       new URL(at.req.url).searchParams.get('ticket') ?? '',
+      () => giftEnded(at),
     )
   }
   if (at.path == '/pay/statements') {

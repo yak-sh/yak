@@ -100,6 +100,26 @@ let givingFrame = (env: GivingHost) =>
       : '',
   }, ...parts)
 
+/** What a monthly gift's cancel link answers once the gift has ended. */
+export let giftEnded = (
+  { env, space, app }: Pick<GivingAt, 'env' | 'space' | 'app'>,
+): Response =>
+  givingFrame(env)(
+    {
+      title: 'Your monthly gift has ended',
+      lead: 'You won’t be charged for it again.',
+    },
+    h(
+      'p',
+      null,
+      h(
+        'a',
+        { href: env.appUrl(space, app) },
+        `Back to ${app.title || app.slug}`,
+      ),
+    ),
+  )
+
 export let showGiving = async (
   at: SaleAsked<GivingHost>,
   shown: URL,
