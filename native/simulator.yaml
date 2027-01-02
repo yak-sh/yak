@@ -143,12 +143,12 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: Apps
-# A row is read as one element: its title, then its access.
+# A row is read as one element: its icon's letter, then its title.
 - extendedWaitUntil:
-    visible: Packing List.*
+    visible: .*Packing List.*
     timeout: 30000
 - takeScreenshot: 7-apps
-- tapOn: Packing List.*
+- tapOn: .*Packing List.*
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 8-packing-list
