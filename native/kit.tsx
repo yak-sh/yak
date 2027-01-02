@@ -19,6 +19,7 @@ import {
   useState,
 } from 'react'
 import {
+  AccessibilityInfo,
   ActionSheetIOS,
   Alert,
   Image,
@@ -34,6 +35,7 @@ import {
   View,
 } from 'react-native'
 import * as Haptics from 'expo-haptics'
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import Svg, {
   Circle,
   Ellipse,
@@ -364,11 +366,102 @@ let Written = ({ node }: { node: Node }) => {
   )
 }
 
+// Whether this phone draws Liquid Glass (iOS 26 and later).
+let GLASS = (() => {
+  try {
+    return isLiquidGlassAvailable()
+  } catch {
+    return false
+  }
+})()
+
+/** Whether a part is drawn in Liquid Glass: where the phone has it, and the
+ * person has not asked iOS to reduce transparency. */
+export let useGlass = () => {
+  let [clear, setClear] = useState(GLASS)
+  useEffect(() => {
+    if (!GLASS) return
+    AccessibilityInfo.isReduceTransparencyEnabled().then(
+      (reduced) => setClear(!reduced),
+      () => {},
+    )
+    let heard = AccessibilityInfo.addEventListener(
+      'reduceTransparencyChanged',
+      (reduced) => setClear(!reduced),
+    )
+    return () => heard.remove()
+  }, [])
+  return clear
+}
+
+// The kit's Tabs as iOS's tab bar: each tab its icon over its word, the one
+// that is on in the accent. In Liquid Glass the bar floats as one capsule of
+// glass that answers the finger; without it, a plain bar under a hairline.
+let Tabbed = ({ node }: { node: Node }) => {
+  let { colors, styles } = useStyles()
+  let glass = useGlass()
+  let tabs = node.kind == 'box' ? node.children : []
+  let row = tabs.map((tab) => {
+    let on = !!tab.parts?.includes('Tabs_Tab-on')
+    let ink = on ? colors.accent : glass ? colors.text : colors.muted
+    let mark = tab.kind == 'box'
+      ? tab.children.find((c): c is Drawing => c.kind == 'drawing')
+      : undefined
+    let press = pressOf(tab)
+    return (
+      <Pressable
+        key={tab.key}
+        accessibilityRole='tab'
+        accessibilityState={{ selected: on }}
+        onPress={press && (() => {
+          if (!on) tick()
+          press!()
+        })}
+        style={(s) => [
+          styles.tab,
+          glass
+            ? on && styles.tabLit
+            : [split(tab.style).box, on && styles.tabRaised],
+          dimmed(s),
+        ]}
+      >
+        {mark
+          ? (
+            <Drawn
+              node={{
+                ...mark,
+                style: { ...mark.style, color: ink, width: 22, height: 22 },
+              }}
+            />
+          )
+          : null}
+        <Text numberOfLines={1} style={[styles.tabText, { color: ink }]}>
+          {said(tab)}
+        </Text>
+      </Pressable>
+    )
+  })
+  return glass
+    ? (
+      <View style={styles.tabsFloat}>
+        <GlassView
+          glassEffectStyle='regular'
+          isInteractive
+          style={styles.tabsGlass}
+        >
+          {row}
+        </GlassView>
+      </View>
+    )
+    : <View style={styles.tabs}>{row}</View>
+}
+
 // The kit parts iOS has a control of its own for, by the part's name, each
 // drawn from the node painted for it (@yaks/native/ios `claims` lists them).
 // A part with none is drawn as painted.
 let OWN: Record<Claim, ComponentType<{ node: Node }>> = {
   Composer: Written,
+  Tabs: Tabbed,
 }
 
 /** The look a tree is mounted in, claiming the parts drawn here. A skin or
@@ -593,6 +686,38 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
     },
     writtenSendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
     content: { paddingBottom: 48 },
+    tabs: {
+      flexDirection: 'row',
+      gap: 10,
+      paddingTop: 7,
+      paddingHorizontal: 5,
+      borderTopColor: colors.border,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    tabsFloat: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 },
+    tabsGlass: {
+      flexDirection: 'row',
+      gap: 4,
+      padding: 4,
+      borderRadius: 32,
+      overflow: 'hidden',
+    },
+    tab: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 48,
+      paddingVertical: 6,
+      gap: 2,
+    },
+    tabLit: { borderRadius: 28, backgroundColor: colors.accent + '24' },
+    tabRaised: {
+      shadowColor: colors.text,
+      shadowOpacity: .1,
+      shadowRadius: 3,
+      shadowOffset: { width: 0, height: 1 },
+    },
+    tabText: { fontSize: 13, fontWeight: '600' },
     pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     elsewhere: {
       borderColor: colors.border2,

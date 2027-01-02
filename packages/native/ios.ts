@@ -7,7 +7,7 @@
  */
 
 /** The kit parts the iOS shell claims in its look (`Look` `claims`). */
-export let claims = ['Composer'] as const
+export let claims = ['Composer', 'Tabs'] as const
 
 /** The name of a part the iOS shell claims. */
 export type Claim = typeof claims[number]

@@ -34,6 +34,7 @@ import { ACCOUNT_VIEWS, chatPath, SPACE_VIEWS } from '@yaks/platform/routes'
 import { going, placed } from './going.ts'
 import { Drawer, Side, useRows } from './side.tsx'
 import { Operator } from './operator.tsx'
+import { TabBar } from './tabs.tsx'
 import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
 import { carried } from './remote.ts'
 import { look, spaceAt, usePush } from './push.ts'
@@ -417,28 +418,14 @@ let Shell = (
           <View style={styles.ends} />
         </View>
         <View style={styles.page}>{body}</View>
-        <View style={styles.tabs}>
-          {tabs(space).map(([t, label, icon]) => (
-            <Pressable
-              key={t}
-              accessibilityRole='tab'
-              accessibilityState={{ selected: t == tab }}
-              style={[styles.tab, t == tab && styles.tabOn]}
-              onPress={() => {
-                setTab(t)
-                setOpen(null)
-              }}
-            >
-              <Icon of={icon} color={t == tab ? colors.accent : colors.muted} />
-              <Text
-                numberOfLines={1}
-                style={[styles.tabText, t == tab && styles.tabTextOn]}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
+        <TabBar
+          tabs={tabs(space)}
+          on={tab}
+          pick={(t) => {
+            setTab(t)
+            setOpen(null)
+          }}
+        />
       </SafeAreaView>
     </Drawer>
   )
@@ -606,29 +593,5 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
     },
     markText: { fontWeight: '700', fontSize: 19, color: colors.accent },
     rowTitle: { color: colors.heading, fontSize: 17, fontWeight: '700' },
-    tabs: {
-      flexDirection: 'row',
-      gap: 10,
-      paddingTop: 7,
-      paddingHorizontal: 5,
-      borderTopColor: colors.border,
-      borderTopWidth: StyleSheet.hairlineWidth,
-    },
-    tab: {
-      ...classes.Tabs_Tab,
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: 6,
-      gap: 2,
-    },
-    tabOn: {
-      ...classes['Tabs_Tab-on'],
-      shadowColor: colors.text,
-      shadowOpacity: .1,
-      shadowRadius: 3,
-      shadowOffset: { width: 0, height: 1 },
-    },
-    tabText: { color: colors.muted, fontSize: 13, fontWeight: '600' },
-    tabTextOn: { color: colors.accent },
   })
 )

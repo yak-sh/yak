@@ -7,11 +7,14 @@ import {
   Card,
   Check,
   Composer,
+  discord,
   Field,
+  Icon,
   Menu,
   Rows,
   Select,
   Stack,
+  Tabs,
 } from '@yaks/ui/parts'
 import { kit } from '@yaks/ui'
 import {
@@ -505,4 +508,43 @@ test('a claimed part names its elements, and its entry may keep it painted or le
 
   let out = await drawn({ Composer: { display: 'none' } })
   assertEquals(partIn(out, 'Composer'), undefined)
+})
+
+test('a claimed row of tabs paints each tab as its icon and word, the lit one saying so', async () => {
+  let picked: string[] = []
+  let last: Node | null = null
+  let free = mount(
+    h(
+      Tabs,
+      { mod: 'row' },
+      ...['Hazel', 'Apps'].map((t, i) =>
+        h(
+          Tabs.Tab,
+          {
+            key: t,
+            type: 'button',
+            mod: !i && 'on',
+            onClick: () => picked.push(t),
+          },
+          h(Icon, { of: discord }),
+          t,
+        )
+      ),
+    ),
+    { ...look, claims: ['Tabs'] },
+    (n) => last = n,
+  )
+  await settle()
+  let row = partIn(last, 'Tabs') as Box & Node
+  assertEquals(row.as, 'Tabs')
+  assertEquals(
+    row.children.map((t) => [
+      !!t.parts?.includes('Tabs_Tab-on'),
+      (t as Box).children.map((c) => c.kind),
+    ]),
+    [[true, ['drawing', 'text']], [false, ['drawing', 'text']]],
+  )
+  ;(row.children[1] as Box).press!()
+  assertEquals(picked, ['Apps'])
+  free()
 })

@@ -19,6 +19,11 @@ as their web pages in a web view holding the same session (D-148409).
   list of spaces. The person's spaces and apps are rows in the phone's page
   graph, the ones the web's sidebar draws from, and what they last said is kept
   on the phone for the next launch.
+- `tabs.tsx`: the tabs under the page, the kit's `Tabs` on a tree of their own.
+  The shell claims `Tabs` (@yaks/native/ios `claims`), so `kit.tsx` draws the
+  row as iOS's tab bar: one capsule of Liquid Glass (`expo-glass-effect`) on iOS
+  26 and later, and a plain bar before it or where the person has turned on
+  Reduce Transparency.
 - `side.tsx`: the web's sidebar (@yaks/dashboard/Sidebar over
   @yaks/dashboard/side-tree), painted by @yaks/native under the page, which
   slides aside to show it at a press or a swipe to the right. An app or a web
