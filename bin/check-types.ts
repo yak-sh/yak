@@ -59,7 +59,7 @@ import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
 import { compiler, GO } from './check-compiler.ts'
 import { check as compiled, format, pooled } from './check-source.ts'
-import { diagnostic, unavailable } from './check-imports.ts'
+import { diagnostic, running, unavailable } from './check-imports.ts'
 import { backgroundCheck, onRunner } from './check-work.ts'
 import { appRun } from './app-only.ts'
 import { preactImports, usesPreact } from './app-renderer.ts'
@@ -529,16 +529,21 @@ export let decides = (p: string) =>
  * checks them too, under its globals: a native program reports only its
  * roots, and `--all` reports every file its entries load, so a scoped run
  * that checked the entries alone passed what main's then failed. Resources a
- * module names with new URL are data, not imports checked under its globals. */
+ * module names with new URL are data, not imports checked under its globals.
+ * A page's module may take its types from a server's, which no page runs, so
+ * the browser's are those its entries run. */
 export let hostRoots = async (
   s: Survey,
   entries: string[],
   roots: string[],
+  platform?: string,
 ) => {
   if (!entries.length) return []
   let info = await s.info(entries)
   if (!info) throw new Error('Cannot resolve host source imports')
-  let modules = new Set(info.modules.map((m) => m.specifier))
+  let modules = platform == 'browser'
+    ? running(info, entries.map((e) => new URL(e, `file://${CHECKOUT}/`).href))
+    : new Set(info.modules.map((m) => m.specifier))
   return roots.filter((r) => {
     let url = new URL(r, `file://${CHECKOUT}/`).href
     return !entries.includes(r) && modules.has(info.redirects[url] ?? url)
@@ -560,6 +565,7 @@ export let hostOwn = async (
     s,
     hostEntries(s, entries, changed, platform),
     roots.filter((r) => changed.includes(r)),
+    platform,
   ),
 ]
 
@@ -610,7 +616,7 @@ let alone = async (
     s = await resolve()
   }
   let among = async (name: string, entries: string[]) => {
-    let loaded = await loads(entries, doors(CHECKOUT, name))
+    let loaded = await loads(entries, doors(CHECKOUT, name, name == 'browser'))
     return roots.filter((r) => loaded.has(r))
   }
   // An entry among them may be one Deno's program leaves out, as a
@@ -721,7 +727,10 @@ let reached = async (
     let entries = hostEntries(s, h.entries, changed, h.platform.name)
     return {
       ...h,
-      entries: [...entries, ...await hostRoots(s, entries, roots)],
+      entries: [
+        ...entries,
+        ...await hostRoots(s, entries, roots, h.platform.name),
+      ],
     }
   }))
   // Shared source a Preact app loads is checked under Preact too, as a host's
@@ -1243,7 +1252,13 @@ let program = async (
         ...[...unproven, ...docs.filter((d) => unproven.includes(paged(d)))]
           .map((r) => `${CHECKOUT}/${r}`),
       ], until)
-    let errors = reported(tsc.out)
+    // `--all` reports every file in the program; a page runs only some.
+    let ran = on.name == 'browser' &&
+      running(graphed, roots.map((r) => new URL(r, `file://${CHECKOUT}/`).href))
+    let errors = reported(tsc.out).filter((d) => {
+      let file = ran && failed([d])?.[0]
+      return !file || ran && ran.has(new URL(file, `file://${CHECKOUT}/`).href)
+    })
     if (errors.length) console.error(`${on.name} types\n${errors.join('\n')}`)
     let late = until != undefined && Date.now() >= until
     let unchecked = new Set(

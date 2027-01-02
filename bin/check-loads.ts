@@ -4,6 +4,7 @@
 // them, still says its imports as it did (@yaks/testing/deps `said`), which a
 // file's status answers for every one left alone.
 import { GRAPH, graph, graphSeed, remembered, said } from '@yaks/testing/deps'
+import { running } from './check-imports.ts'
 import { load, stores, write } from '@yaks/testing/kept'
 
 // A file's modified time and size, and what it said of its imports.
@@ -72,8 +73,13 @@ export let loads = async (
   return new Set(files.map(([path]) => path))
 }
 
-/** The doors of the checkout at `checkout`, keeping by `name`. */
-export let doors = (checkout: string, name: string): Doors => {
+/** The doors of the checkout at `checkout`, keeping by `name`: every module
+ * the entries reach, or with `ran` those they run (./check-imports.ts). */
+export let doors = (
+  checkout: string,
+  name: string,
+  ran = false,
+): Doors => {
   let store = `${stores(checkout)}/loads-${name}.json`
   let base = `file://${checkout}/`
   return {
@@ -89,8 +95,11 @@ export let doors = (checkout: string, name: string): Doors => {
     reach: async (entries) => {
       let info = await remembered(graph, GRAPH, graphSeed())(entries)
       if (!info) throw new Error(`Cannot say what ${name} entries load`)
+      let run = ran &&
+        running(info, entries.map((e) => new URL(e, base).href))
       return info.modules.flatMap(({ specifier }) =>
-        specifier.startsWith(base)
+        (!run || run.has(specifier)) &&
+          specifier.startsWith(base)
           ? [decodeURIComponent(specifier.slice(base.length))]
           : []
       )

@@ -148,6 +148,36 @@ let packageImports = (root: URL, platform: string): Record<string, string> => {
   return imports
 }
 
+// The page bundles the asset lists name (`bundle:` in each page-assets.ts and
+// workers/yak/assets.ts) whose modules are not called `-browser`.
+let BUNDLED = new Set([
+  'packages/operator/operator-mic.ts',
+  'packages/operator/operator-rows.ts',
+  'packages/site/page-react.ts',
+  'packages/store/client.js',
+  'packages/ui/drop-page.ts',
+  'packages/web/away.ts',
+  'packages/web/navigate.ts',
+  'packages/web/ready.ts',
+])
+
+/** The modules a page loads that no manifest declares: each package's
+ * `-browser` modules and the other page bundles. They may take types from a
+ * server's modules, so their imports are no boundary. */
+let pages = async (root: URL): Promise<string[]> => {
+  let found: string[] = []
+  for (let dir of await directories(new URL('packages/', root), true)) {
+    for await (let file of Deno.readDir(dir)) {
+      let { href } = new URL(file.name, dir)
+      if (
+        /-browser\.tsx?$/.test(file.name) ||
+        BUNDLED.has(href.slice(root.href.length))
+      ) found.push(href)
+    }
+  }
+  return found
+}
+
 export async function platformConfig(root: URL, platform: string) {
   if (platform != 'browser' && platform != 'workers') {
     throw new Error('Expected browser or workers')
@@ -200,6 +230,7 @@ export async function platformConfig(root: URL, platform: string) {
   configs.sort((a, b) => a.url.href.localeCompare(b.url.href))
   let config = mergeConfigs(configs, platform)
   config.imports = { ...packageImports(root, platform), ...config.imports }
+  if (platform == 'browser') entries.push(...await pages(root))
   boundaries.sort((a, b) =>
     a.entries.join('\n').localeCompare(b.entries.join('\n'))
   )

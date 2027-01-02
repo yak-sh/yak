@@ -15,7 +15,7 @@ export let OLDEST: Record<string, number> = {
 
 /** What only a server calls: modules a page shares with its server answer
  * requests with these, and a page answers none. */
-let SERVED = new Set(['Response.json_static'])
+let SERVED = new Set(['Response.json_static', 'Headers.getSetCookie'])
 
 type Support = {
   version_added: string | false | null

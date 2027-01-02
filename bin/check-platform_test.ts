@@ -114,6 +114,8 @@ let files: Record<string, unknown> = {
     ...config({}, ['esnext']),
     nodeModules: ['node:async_hooks'],
   },
+  // A page's module, declared by its name alone.
+  'packages/b/menu-browser.ts': {},
   'workers/edge/workers.json': {
     ...config({}, ['esnext']),
     entries: ['conform.ts', 'index.ts'],
@@ -163,6 +165,7 @@ test('platform entrypoints follow declared exports and nested Workers keep separ
       'packages/a/shared.ts',
       'packages/a/views.ts',
       'packages/a/vocab.ts',
+      'packages/b/menu-browser.ts',
       'packages/b/mod.ts',
     ].map((p) => new URL(p, root).href),
   )

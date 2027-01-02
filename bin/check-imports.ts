@@ -8,6 +8,15 @@ export type Unavailable = {
   chain: string[]
 }
 
+/** What `running` reads of a module graph, whoever resolved it. */
+export type Imports = {
+  redirects: Record<string, string>
+  modules: {
+    specifier: string
+    dependencies?: { code?: { specifier?: string } }[]
+  }[]
+}
+
 // A graph's modules by name, made once: each of a host's boundaries asks of
 // the same graph.
 let indexed = new WeakMap<Info, Map<string, Info['modules'][number]>>()
@@ -18,6 +27,27 @@ let index = (info: Info) => {
     indexed.set(info, modules)
   }
   return modules
+}
+
+/// let info = { redirects: {}, npmPackages: {}, modules: [
+///   { specifier: 'file:///a.ts', dependencies: [
+///     { specifier: './b.ts', code: { specifier: 'file:///b.ts' } },
+///     { specifier: './c.ts', type: { specifier: 'file:///c.ts' } },
+///   ] },
+///   { specifier: 'file:///b.ts' }, { specifier: 'file:///c.ts' },
+/// ] }
+/// [...running(info, ['file:///a.ts'])] -> ['file:///a.ts', 'file:///b.ts']
+/** The modules `roots` run: what they import, but for its types alone. */
+export let running = (info: Imports, roots: string[]): Set<string> => {
+  let at = (s: string) => info.redirects[s] ?? s
+  let modules = new Map(info.modules.map((m) => [m.specifier, m]))
+  let found = new Set(roots.map(at))
+  for (let s of found) {
+    for (let d of modules.get(s)?.dependencies ?? []) {
+      if (d.code?.specifier) found.add(at(d.code.specifier))
+    }
+  }
+  return found
 }
 
 /** Imports the host cannot load, with one shortest entry-to-import chain.
