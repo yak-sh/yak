@@ -229,7 +229,7 @@ export type Node =
      * `popovertarget`), for a host whose own menu grows out of the press:
      * what the menu is of and what it offers. A host without one presses it,
      * and the menu paints once open. */
-    offers?: Pick<Menu, 'label' | 'items'>
+    offers?: { label: Menu['label']; items: Menu['items'] }
   }
 
 // Elements whose words run inline with their neighbours'.
