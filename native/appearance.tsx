@@ -50,11 +50,24 @@ let plain = (bg: string, text: string) => ({
     Field: { color: text, borderColor: text },
   },
 })
+// The kit parts iOS has a control of its own for, which kit.tsx draws that
+// way in every tree (@yaks/native `claims`): the message box and its presses.
+let CLAIMS = [
+  'Composer',
+  'Composer_Attach',
+  'Composer_Send',
+  'Composer_Stop',
+  'Composer_Well',
+]
+let worn = (...given: Parameters<typeof drawing>) => ({
+  ...drawing(...given),
+  claims: CLAIMS,
+})
 let light = plain('white', 'black')
 let dark = plain('black', 'white')
 let Palette = createContext({
   colors: light.colors,
-  drawing: drawing(light.colors, light.classes),
+  drawing: worn(light.colors, light.classes),
   font: undefined as string | undefined,
   refresh: () => {},
 })
@@ -108,7 +121,7 @@ export let Appearance = ({ children }: { children: ReactNode }) => {
       : skin?.light ?? light
     return {
       colors,
-      drawing: drawing(colors, classes),
+      drawing: worn(colors, classes),
       font: loaded ? 'Nunito' : undefined,
       refresh,
     }

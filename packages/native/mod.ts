@@ -27,6 +27,11 @@ export type Style = Record<string, string | number>
 export type Look = {
   classes: Record<string, Style>
   tags: Record<string, Style>
+  /** The classes of the kit parts the host draws as its own, where its
+   * platform has a control for one (a message box, a tab bar). A node
+   * wearing one says so (`part`), and the host draws it its own way from
+   * what the node holds; the rest are drawn as painted. */
+  claims?: string[]
 }
 
 /** One run of text inside a text node: words, or a styled inline element. */
@@ -173,15 +178,21 @@ export type Sheet = {
 
 /** What a native host draws. */
 export type Node =
-  | Text
-  | Box
-  | Field
-  | Toggle
-  | Pick
-  | Drawing
-  | Picture
-  | Sheet
-  | Web
+  & (
+    | Text
+    | Box
+    | Field
+    | Toggle
+    | Pick
+    | Drawing
+    | Picture
+    | Sheet
+    | Web
+  )
+  & {
+    /** the claimed class its element wears ({@link Look} `claims`) */
+    part?: string
+  }
 
 // Elements whose words run inline with their neighbours'.
 let INLINE = new Set([
@@ -503,6 +514,32 @@ export let paint = (
   el: TElement,
   look: Look,
   around: Style = {},
+): Node | null => {
+  let node = painted(el, look, around)
+  let part = node && look.claims?.length
+    ? el.className.split(' ').find((c) => look.claims!.includes(c))
+    : undefined
+  return node && part ? { ...node, part } : node
+}
+
+/** The first node in `node`, itself or within its boxes, that wears the
+ * claimed class `part`. */
+export let partIn = (node: Node | null, part: string): Node | undefined =>
+  !node
+    ? undefined
+    : node.part == part
+    ? node
+    : node.kind == 'box'
+    ? node.children.reduce<Node | undefined>(
+      (found, c) => found ?? partIn(c, part),
+      undefined,
+    )
+    : undefined
+
+let painted = (
+  el: TElement,
+  look: Look,
+  around: Style,
 ): Node | null => {
   if (UNSEEN.has(el.localName) || hidden(el, look)) return null
   // A popover a fold opens is a sheet. Any other is opened by a browser's

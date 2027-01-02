@@ -18,6 +18,7 @@ import {
   type Look,
   mount,
   type Node,
+  partIn,
   type Run,
   type Sheet,
   type Text,
@@ -453,5 +454,20 @@ test('a fold opens its floating list as a sheet, and a pick closes it', async ()
   ;(sheet().choices[1].node as Box).press!()
   await settle()
   assertEquals([sheet().open, went], [false, ['/club']])
+  free()
+})
+
+test('a part the host claims says so on its node, found wherever it is painted', async () => {
+  let last: Node | null = null
+  let free = mount(
+    h(Card, {}, h(Button, { type: 'button', mod: 'go' }, 'Send')),
+    { ...look, claims: ['Button-go', 'Rows'] },
+    (n) => last = n,
+  )
+  await settle()
+  let send = partIn(last, 'Button-go')
+  assertEquals(send?.kind == 'text' && send.runs, ['Send'])
+  assertEquals(partIn(last, 'Rows'), undefined)
+  assertEquals(((last as unknown as Box).children[0] as Node).part, undefined)
   free()
 })

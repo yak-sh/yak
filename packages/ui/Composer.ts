@@ -31,7 +31,7 @@ import { Form } from './Form.ts'
 import type { Sheet } from './sheet.ts'
 import { createElement as h, type FunctionComponent } from 'react'
 import { block, el, type Part } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { Drop } from './Drop.ts'
 import { Field, type FieldProps } from './Field.ts'
@@ -61,8 +61,10 @@ let sending = (F: FunctionComponent<FieldProps>) => (p: FieldProps) =>
   h(F, { enterKeyHint: 'send', ...p })
 let Reply: Part = ({ children, elRef, ...p }) =>
   h('div', { ...p, ref: elRef }, h(Icon, { of: reply }), children)
-let Attach: Part = ({ children, elRef, ...p }) =>
-  h('label', { ...p, ref: elRef }, h(Icon, { of: paperclip }), children)
+// A label around its file input in a browser; a host with a picker of its own
+// draws it `as` a button and hears the press.
+let Attach: Part = ({ children, elRef, as = 'label', ...p }) =>
+  h(as, { ...p, ref: elRef }, h(Icon, { of: paperclip }), children)
 
 // The form is a sill, its edge visible while messages scroll under it.
 let footed: Part = (p) => h(Form, { ...p, class: 'Surface_Foot Surface_Bar' })
@@ -132,6 +134,15 @@ export let sheet = (c: Colors): Sheet => ({
   Composer_Figure: { hidden: true },
   Composer_Status: { fg: c.muted },
   Composer_To: { fg: c.muted },
+})
+
+/** On a phone: the same row, for a host with no message box of its own. One
+ * that has claims `Composer` and draws it its way (@yaks/native `claims`). */
+export let native = (_c: Colors): Native => ({
+  Composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  Composer_Well: { flex: 1 },
+  Composer_Tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  Composer_Name: { display: 'none' },
 })
 
 let attach = (n = 'Add files') =>

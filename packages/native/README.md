@@ -91,6 +91,13 @@ class styles as data imports `mount` and `drawing` from `@yaks/native/paint`
 instead, and builds its look with `drawing(colors, classes)`, keeping the
 registry of themes and skins out of its bundle.
 
+A host that has a control of its own for a kit part claims the part's class in
+its look (`claims`). The node painted for an element wearing that class carries
+it as `part`, and the host draws that node its own way from what it holds: its
+field, its presses, its words. `partIn(node, part)` finds one in a painting.
+Every other node is drawn as painted, so a host claims only what it draws
+better, and a part nobody claims still shows.
+
 ```ts
 import { look } from '@yaks/native'
 import { drawing } from '@yaks/native/paint'

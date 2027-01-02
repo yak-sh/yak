@@ -14,6 +14,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 import {
@@ -46,8 +47,10 @@ import Svg, {
 import { h } from 'preact'
 import {
   type Drawing,
+  type Field,
   mount,
   type Node,
+  partIn,
   type Pick,
   type Run,
   type Shape,
@@ -56,6 +59,7 @@ import { type NativeView, store } from '@yaks/native/remote'
 import type { App } from './yaks.ts'
 import { styled, Text, useDrawing } from './appearance.tsx'
 import type { IconNode } from 'lucide'
+import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 import { report } from './report.ts'
 import { Sheet } from './sheet.tsx'
 
@@ -251,10 +255,118 @@ let Elsewhere = ({ words }: { words: string }) => {
   )
 }
 
-/** A painted node as React Native views. */
+// What a claimed part is made of, found in what it holds.
+let fieldIn = (n: Node): Field | undefined =>
+  n.kind == 'field'
+    ? n
+    : n.kind == 'box'
+    ? n.children.reduce<Field | undefined>((f, c) => f ?? fieldIn(c), undefined)
+    : undefined
+let holds = (n: Node, inner?: Node): boolean =>
+  !!inner &&
+  (n == inner || n.kind == 'box' && n.children.some((c) => holds(c, inner)))
+let pressOf = (n?: Node) => n && 'press' in n ? n.press : undefined
+let said = (n?: Node): string =>
+  n?.kind == 'text'
+    ? n.runs.map((r) => typeof r == 'string' ? r : said(r)).join('')
+    : n?.kind == 'box'
+    ? n.children.map(said).join(' ').trim()
+    : ''
+
+// The kit's Composer as iOS's own message box: the press that adds files, a
+// text view that grows with its lines, what it holds under them, and Send.
+// What is typed is held here as it is typed and told to the part's field, so
+// a keystroke waits on no repaint; words that come from elsewhere (a draft
+// typed in a browser, the box emptied by a send) are taken up as they are
+// painted. The phone's box has no Stop.
+let Written = ({ node }: { node: Node }) => {
+  let { colors, styles } = useStyles()
+  let field = fieldIn(node)
+  let attach = partIn(node, 'Composer_Attach')
+  let send = partIn(node, 'Composer_Send')
+  let stop = partIn(node, 'Composer_Stop')
+  let well = partIn(node, 'Composer_Well')
+  let value = field?.value ?? ''
+  let [words, setWords] = useState(value)
+  // What was typed here and is not yet painted back: a paint of one of these
+  // is this box's own echo, never a reason to move the caret.
+  let typed = useRef<string[]>([])
+  useEffect(() => {
+    let at = typed.current.indexOf(value)
+    typed.current = typed.current.slice(at + 1)
+    if (at >= 0) return
+    typed.current = []
+    setWords(value)
+  }, [value])
+  let type = (text: string) => {
+    typed.current.push(text)
+    setWords(text)
+    field?.type(text)
+  }
+  let own = [field, attach, send, stop]
+  let rest = (of: Node | undefined, but: (Node | undefined)[]) =>
+    (of?.kind == 'box' ? of.children : []).filter((c) =>
+      !but.some((b) => holds(c, b))
+    ).map((c) => <Draw key={c.key} node={c} />)
+  let tools = node.kind == 'box'
+    ? node.children.find((c) => c != send && holds(c, send))
+    : undefined
+  let go = pressOf(send)
+  let add = pressOf(attach)
+  return (
+    <View style={styles.written}>
+      {rest(node, [...own, well, tools])}
+      <View style={styles.writtenRow}>
+        {attach
+          ? (
+            <Pressable
+              onPress={add}
+              accessibilityLabel={said(attach)}
+              style={styles.writtenAdd}
+            >
+              <Icon of={paperclip} color={colors.accent} size={24} />
+            </Pressable>
+          )
+          : null}
+        <View style={styles.writtenWell}>
+          {field
+            ? (
+              <TextInput
+                style={styles.writtenField}
+                value={words}
+                onChangeText={type}
+                placeholder={field.placeholder}
+                placeholderTextColor={colors.muted}
+                multiline={field.lines}
+                textAlignVertical='top'
+                onSubmitEditing={field.lines ? undefined : field.submit}
+              />
+            )
+            : null}
+          {rest(well, [field])}
+        </View>
+        {rest(tools, [send, stop])}
+        {send
+          ? (
+            <Pressable
+              onPress={go}
+              style={(s) => [styles.writtenSend, dimmed(s)]}
+            >
+              <Text style={styles.writtenSendText}>{said(send)}</Text>
+            </Pressable>
+          )
+          : null}
+      </View>
+    </View>
+  )
+}
+
+/** A painted node as React Native views; one wearing a part this host
+ * claims (appearance.tsx `CLAIMS`), as iOS's own. */
 export let Draw = ({ node }: { node: Node }) => {
   let { base } = useContext(Host)
   let { colors, styles, font } = useStyles()
+  if (node.part == 'Composer') return <Written node={node} />
   switch (node.kind) {
     case 'text': {
       if (!node.press) {
@@ -424,9 +536,41 @@ export let Kit = (
   )
 }
 
-let useStyles = styled(({ colors }) =>
+let useStyles = styled(({ colors, drawing: { classes }, font }) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.bg },
+    written: { paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
+    writtenRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+    writtenAdd: {
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    writtenWell: {
+      flex: 1,
+      ...classes.Field,
+      minHeight: 44,
+      borderWidth: 1,
+    },
+    writtenField: {
+      maxHeight: 140,
+      color: colors.text,
+      fontFamily: font,
+      fontSize: 16,
+      paddingHorizontal: 14,
+      paddingTop: 9,
+      paddingBottom: 9,
+    },
+    writtenSend: {
+      ...classes.Button,
+      ...classes['Button-go'],
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+    },
+    writtenSendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
     content: { paddingBottom: 48 },
     pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     elsewhere: {

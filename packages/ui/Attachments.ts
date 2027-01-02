@@ -204,6 +204,17 @@ export let wordsPage = (text: string): string =>
 
 /** The same interface on a native host. */
 export let native = (c: Colors): Native => ({
-  Attachments: { flexDirection: 'row', gap: 8 },
-  Attachments_File: { color: c.link },
+  Attachments: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  'Attachments-held': { paddingHorizontal: 10, paddingBottom: 8 },
+  Attachments_File: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    color: c.link,
+  },
+  Attachments_Picture: { flexDirection: 'row', alignItems: 'flex-start' },
+  Attachments_Kind: { fontSize: 12, fontWeight: '700', color: c.muted },
+  Attachments_Name: { fontSize: 14, color: c.text },
+  Attachments_Size: { fontSize: 12, color: c.muted },
+  Attachments_Note: { fontSize: 12, color: c.muted },
 })

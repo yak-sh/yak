@@ -3,10 +3,11 @@
 // owner. Each conversation is read from its space's Operator store and followed
 // in the page graph (live.ts), held as the web page holds it (talking.ts), drawn
 // by the page's own `Talk` and painted by @yaks/native in the person's skin, one
-// row of a list at a time, so only the rows on screen are views. The box to write in is iOS's own text view, apart from the
-// drawing, so a keystroke redraws nothing else; what is typed is the person's
-// draft in the Operator's store (drafts.ts), the one the web page's box
-// types. A message sent is kept on the phone until the Operator takes it
+// row of a list at a time, so only the rows on screen are views. The box to
+// write in is the web page's own too (@yaks/ux `Conversation.Box`), on a tree
+// of its own and drawn as iOS's text view, so a keystroke redraws nothing of
+// the conversation; what is typed is the person's draft in the Operator's
+// store (drafts.ts), the one the web page's box types. A message sent is kept on the phone until the Operator takes it
 // (outbox.ts), with the files chosen for it (files.ts), and goes when the
 // network lets it, however long that is.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -18,14 +19,20 @@ import {
   Linking,
   Pressable,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
 import { h } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
-import { mount, type Node } from '@yaks/native/paint'
-import { disclosed, isOpen } from '@yaks/ux/conversation'
+import { mount, type Node, partIn } from '@yaks/native/paint'
+import {
+  type BoxProps,
+  Conversation as Ux,
+  disclosed,
+  isOpen,
+} from '@yaks/ux/conversation'
+import { Attachments, Composer } from '@yaks/ui/parts'
+import { Filed } from '@yaks/session/conversation'
 import {
   drawnFrom,
   type Kept,
@@ -34,9 +41,8 @@ import {
 import { CHAT_SESSION } from '@yaks/operator/operator-draw'
 import { operatorRetry } from '@yaks/operator/operator-retry'
 import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
-import { Draw, Host, Icon } from './kit.tsx'
+import { Draw, Host } from './kit.tsx'
 import { styled, Text, useDrawing } from './appearance.tsx'
-import plus from 'lucide/dist/esm/icons/plus.mjs'
 import { report } from './report.ts'
 import { APEX, MACHINE_MODEL, type Space } from './yaks.ts'
 import { following, type Got } from './live.ts'
@@ -509,9 +515,123 @@ let Waiting = (
 
 // --- The box ---------------------------------------------------------------
 
-// The box to write in: iOS's own text view, its words the person's draft for
-// this conversation, kept in the Operator's store once the conversation says
-// whose it is and where (`mine`), and on the phone alone before then.
+type Drafts = NonNullable<BoxProps['drafts']>
+
+// Words typed before the conversation says whose draft they are, kept on the
+// phone alone.
+let keptOn = (key: string): Drafts => {
+  let heard = new Set<() => void>()
+  let type = (_place: string, text: string) => {
+    if (text) localStorage.setItem(key, text)
+    else localStorage.removeItem(key)
+    for (let f of [...heard]) f()
+  }
+  return {
+    text: () => localStorage.getItem(key) ?? '',
+    type,
+    spend: (place) => type(place, ''),
+    follow: (f) => {
+      heard.add(f)
+      f()
+      return () => void heard.delete(f)
+    },
+  }
+}
+
+// What the box holds for its next message: the id it goes under, which its
+// files are kept by, and those files.
+type Next = { request: string; carried: Carried[] }
+let holding = () => {
+  let at: Next = { request: crypto.randomUUID(), carried: [] }
+  let heard = new Set<() => void>()
+  return {
+    get: () => at,
+    set: (next: Partial<Next>) => {
+      at = { ...at, ...next }
+      for (let f of [...heard]) f()
+    },
+    on: (f: () => void) => (heard.add(f), () => void heard.delete(f)),
+  }
+}
+
+// The files iOS offers to add, kept for the next message.
+let attach = (next: ReturnType<typeof holding>) =>
+  ActionSheetIOS.showActionSheetWithOptions(
+    {
+      options: ['Photo Library', 'Take Photo', 'Choose File', 'Cancel'],
+      cancelButtonIndex: 3,
+    },
+    async (i) => {
+      let pick = [files.photos, files.camera, files.documents][i]
+      if (!pick) return
+      try {
+        let got = await pick(next.get().request)
+        next.set({ carried: [...next.get().carried, ...got] })
+      } catch (e) {
+        report(e as Error)
+      }
+    },
+  )
+
+// The web page's box (@yaks/ux `Conversation.Box`), with what is the phone's
+// handed to it: iOS's pickers behind the press that adds files, and the files
+// held to send, each drawn as a sent one is.
+let Asking = (
+  { next, drafts, place, placeholder, send }: {
+    next: ReturnType<typeof holding>
+    drafts: Drafts
+    place: string
+    placeholder: string
+    send: (say: string, files: Carried[], request: string) => void
+  },
+) => {
+  let [, again] = useHeld(0)
+  useSoon(() => next.on(() => again((n) => n + 1)), [])
+  let { request, carried } = next.get()
+  return h(Ux.Box as never, {
+    place,
+    drafts,
+    placeholder,
+    attached: carried.length > 0,
+    words: (body: string) => ({ entity: { eid: request }, content: { body } }),
+    onSend: ({ content }: { content: { body: string } }) => {
+      send(content.body.trim(), carried, request)
+      next.set({ request: crypto.randomUUID(), carried: [] })
+      drafts.type(place, '')
+    },
+    onStop: () => {},
+    before: h(
+      Composer.Attach,
+      { as: 'button', type: 'button', onClick: () => attach(next) },
+      h(Composer.Name, null, 'Attach a file'),
+    ),
+    held: h(
+      Attachments,
+      { mod: 'held', 'aria-label': 'Files to send' },
+      carried.map((f, i) =>
+        h(Filed, {
+          key: f.uri,
+          name: f.name,
+          mime: f.type,
+          size: f.size,
+          src: f.uri,
+          remove: {
+            onClick: () =>
+              next.set({
+                carried: next.get().carried.filter((_, j) => j != i),
+              }),
+          },
+        })
+      ),
+    ),
+  } as never)
+}
+
+// The box to write in: the web page's own, on a tree of its own, so typing
+// repaints nothing of the conversation, and drawn as iOS's text view
+// (kit.tsx draws the kit's `Composer` so). Its words are the person's draft
+// for this conversation, kept in the Operator's store once the conversation
+// says whose it is and where (`mine`), and on the phone alone before then.
 let Box = (
   { mine, keep, placeholder, send }: {
     mine: Mine | null
@@ -520,8 +640,8 @@ let Box = (
     send: (say: string, files: Carried[], request: string) => void
   },
 ) => {
-  let { colors, styles } = useStyles()
-  let drafts = useMemo(
+  let { drawing, mounted } = useDrawing()
+  let stored = useMemo(
     () =>
       mine
         ? draftsIn(phoneGraph(mine.person), mine.space, mine.person, report)
@@ -529,108 +649,35 @@ let Box = (
     [mine?.space, mine?.person],
   )
   let place = mine?.place ?? ''
-  let [words, setWords] = useState(() =>
-    drafts ? drafts.text(place) : localStorage.getItem(keep) ?? ''
-  )
-  // A request id for the next message, which the files chosen for it are
-  // kept under.
-  let [request, setRequest] = useState(() => crypto.randomUUID())
-  let [carried, setCarried] = useState<Carried[]>([])
   useEffect(() => {
-    if (!drafts) return
+    if (!stored) return
     // Words typed on this phone before its draft was known join it.
     let here = localStorage.getItem(keep)
     if (here) {
-      drafts.restore(place, here)
+      stored.restore(place, here)
       localStorage.removeItem(keep)
     }
-    // What is typed elsewhere comes in as the page graph hears it.
-    let off = drafts.follow(() => {
-      let text = drafts.text(place)
-      setWords((was) => was == text ? was : text)
-    })
-    return () => {
-      off()
-      drafts.close()
-    }
-  }, [drafts])
-  let type = (text: string) => {
-    setWords(text)
-    if (drafts) drafts.type(place, text)
-    else if (text) localStorage.setItem(keep, text)
-    else localStorage.removeItem(keep)
-  }
-  let go = () => {
-    let say = words.trim()
-    if (!say && !carried.length) return
-    send(say, carried, request)
-    setCarried([])
-    setRequest(crypto.randomUUID())
-    type('')
-  }
-  let attach = () =>
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options: ['Photo Library', 'Take Photo', 'Choose File', 'Cancel'],
-        cancelButtonIndex: 3,
-      },
-      async (i) => {
-        let pick = [files.photos, files.camera, files.documents][i]
-        if (!pick) return
-        try {
-          let got = await pick(request)
-          setCarried((was) => [...was, ...got])
-        } catch (e) {
-          report(e as Error)
-        }
-      },
-    )
-  return (
-    <View style={styles.box}>
-      {carried.length
-        ? (
-          <View style={styles.chips}>
-            {carried.map((f, i) => (
-              <Pressable
-                key={f.uri}
-                onPress={() =>
-                  setCarried((was) => was.filter((_, j) => j != i))}
-                style={styles.chip}
-              >
-                <Text style={styles.chipText} numberOfLines={1}>
-                  {f.name} ✕
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )
-        : null}
-      <View style={styles.row}>
-        <Pressable
-          onPress={attach}
-          accessibilityLabel='Attach a file'
-          style={styles.plus}
-        >
-          <Icon of={plus} color={colors.accent} size={24} />
-        </Pressable>
-        <TextInput
-          style={styles.field}
-          value={words}
-          onChangeText={type}
-          placeholder={placeholder}
-          placeholderTextColor={colors.muted}
-          multiline
-          textAlignVertical='top'
-        />
-        <Pressable
-          onPress={go}
-          style={({ pressed }) => [styles.send, { opacity: pressed ? 0.6 : 1 }]}
-        >
-          <Text style={styles.sendText}>Send</Text>
-        </Pressable>
-      </View>
-    </View>
-  )
+    return () => stored.close()
+  }, [stored])
+  let drafts = useMemo(() => stored ?? keptOn(keep), [stored, keep])
+  let next = useMemo(holding, [])
+  let sent = useRef(send)
+  sent.current = send
+  let [node, setNode] = useState<Node | null>(null)
+  useEffect(() =>
+    mounted.current = mount(
+      h(Asking, {
+        next,
+        drafts,
+        place,
+        placeholder,
+        send: (...message) => sent.current(...message),
+      }),
+      drawing,
+      (painted) => setNode(partIn(painted, 'Composer') ?? null),
+      { fell: report },
+    ), [drafts, place, placeholder])
+  return node ? <Draw node={node} /> : null
 }
 
 // --- The tab ---------------------------------------------------------------
@@ -716,7 +763,7 @@ export let Operator = (
   )
 }
 
-let useStyles = styled(({ colors, drawing: { classes }, font }) =>
+let useStyles = styled(({ colors, drawing: { classes } }) =>
   StyleSheet.create({
     page: { flex: 1 },
     content: { paddingVertical: 12, paddingHorizontal: 16, gap: 14 },
@@ -732,48 +779,6 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
     mineNote: { color: colors.muted, fontSize: 13 },
     acts: { flexDirection: 'row', gap: 16 },
     act: { color: colors.accent, fontSize: 15, fontWeight: '600' },
-    box: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      gap: 6,
-    },
-    row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
-    field: {
-      flex: 1,
-      maxHeight: 140,
-      ...classes.Field,
-      minHeight: 44,
-      fontFamily: font,
-      fontSize: 16,
-      borderWidth: 1,
-      paddingHorizontal: 14,
-      paddingTop: 9,
-      paddingBottom: 9,
-    },
-    plus: {
-      width: 44,
-      height: 44,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    send: {
-      ...classes.Button,
-      ...classes['Button-go'],
-      minHeight: 44,
-      justifyContent: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-    },
-    sendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    chip: {
-      backgroundColor: colors.card,
-      borderRadius: 12,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      maxWidth: 220,
-    },
-    chipText: { color: colors.text, fontSize: 13 },
     switch: {
       flexDirection: 'row',
       margin: 8,
