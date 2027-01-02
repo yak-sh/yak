@@ -475,12 +475,13 @@ export class TElement extends TNode {
     touch(this)
     return c
   }
-  /** Remove a child. */
-  removeChild(c: TNode) {
+  /** Remove a child and answer it, as React reads back a `script` it makes. */
+  removeChild<N extends TNode>(c: N): N {
     let i = this.childNodes.indexOf(c)
     if (i >= 0) this.childNodes.splice(i, 1)
     c.parentNode = null
     touch(this)
+    return c
   }
   /** Set an attribute; its name lowercased and its value stringified, as an
    * HTML document does (Preact writes `tabIndex`, a selector reads

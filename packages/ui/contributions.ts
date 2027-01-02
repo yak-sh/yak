@@ -4,9 +4,15 @@ import type { Contributions } from './theme.ts'
 /** Gather installed facets. Duplicate contribution names are an error rather
  * than an order-dependent choice of someone else's kit. */
 export let gather = (facets: Contributions[]): Contributions => {
-  let out: Contributions = { kits: {}, ux: {}, themes: {}, skins: {} }
+  let out: Contributions = {
+    kits: {},
+    ux: {},
+    themes: {},
+    skins: {},
+    beside: {},
+  }
   for (let facet of facets) {
-    for (let kind of ['kits', 'ux', 'themes', 'skins'] as const) {
+    for (let kind of ['kits', 'ux', 'themes', 'skins', 'beside'] as const) {
       for (let [name, value] of Object.entries(facet[kind] ?? {})) {
         if (Object.hasOwn(out[kind]!, name)) {
           throw new Error(`duplicate UI ${kind}: ${name}`)
@@ -18,4 +24,4 @@ export let gather = (facets: Contributions[]): Contributions => {
   return out
 }
 
-export type { Contributions } from './theme.ts'
+export type { Beside, Contributions } from './theme.ts'

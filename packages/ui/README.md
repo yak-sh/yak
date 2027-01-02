@@ -750,6 +750,11 @@ equal(
 The selected page's specimen carries its skin coverage in `data-skin` and
 metadata. Its `Gallery` holds the examples; the caller supplies contents links.
 
+A plugin's `beside` contribution draws the specimens as another platform does
+(`Beside`), and the guide sets each one beside the browser's, with what the
+platform says of the part. [@yaks/native](../native/README.md#in-a-browser)
+contributes the iPhone's.
+
 `routes(host?)` serves `/ui` as static HTML with inline CSS, contents and theme,
 skin and scheme links, and `/ui/file` the files its CSS points at (pencil's line
 and grain), only those. A host supplies gathered contributions as `host.ui`; the

@@ -622,6 +622,12 @@ test('a visitor signed out reads both style guides', async () => {
       '/_guide.theme.clover.css',
       '/_guide.skin.clover.css',
     ])
+    // Each part is shown as the iPhone draws it too, beside the browser's.
+    let button = guide.getElementById('Button')!
+    let phones = [...button.querySelectorAll('.Gallery-beside')]
+      .map((g) => g.querySelectorAll('.Gallery_Stage')[1])
+    assert(phones.length && phones.every((s) => s.innerHTML.trim()))
+
     // Each theme and skin a tab offers dresses the page in its own sheets,
     // and every one answers.
     let dressed = parseHTML(

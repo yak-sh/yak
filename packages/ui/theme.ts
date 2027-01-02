@@ -155,7 +155,19 @@ export type Contributions = {
   ux?: Behaviours
   themes?: Record<string, Theme>
   skins?: Record<string, Skin>
+  /** other platforms' drawings of the specimens, by the platform's name */
+  beside?: Record<
+    string,
+    (c: Composition, skin: string) => Beside | Promise<Beside>
+  >
 }
+
+/** How another platform draws each guide entry, by the entry's id: what there
+ * is to say of the part there, and each specimen's drawing, in order. */
+export type Beside = Record<string, {
+  says: string
+  specimens: { says: string; html: string }[]
+}>
 
 /** The same value dresses a page and its guide in both renderers. */
 export type Composition = {

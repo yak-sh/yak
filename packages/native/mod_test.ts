@@ -548,3 +548,30 @@ test('a claimed row of tabs paints each tab as its icon and word, the lit one sa
   assertEquals(picked, ['Apps'])
   free()
 })
+
+test('an input that is a button paints as a press of its words, and a hidden one not at all', async () => {
+  let sent = 0
+  let { now, free } = await painted(
+    h(
+      'form',
+      { onSubmit: () => sent++ },
+      h('input', { type: 'hidden', name: 'id', defaultValue: '7' }),
+      h('input', { type: 'submit', value: 'Save changes' }),
+    ),
+  )
+  let form = now() as Box
+  assertEquals(form.children.length, 1)
+  let save = form.children[0] as Text
+  assertEquals([save.kind, save.runs], ['text', ['Save changes']])
+  save.press!()
+  assertEquals(sent, 1)
+  free()
+})
+
+test('a page is no press itself, though React hears clicks at its root', async () => {
+  let last: Node | null = null
+  let free = mount(h('p', {}, 'Trips'), look, (n) => last = n)
+  await settle()
+  free()
+  assertEquals((last as unknown as Box).press, undefined)
+})

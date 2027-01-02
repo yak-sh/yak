@@ -53,6 +53,7 @@ export {
   kits,
   native,
   parts,
+  rendering,
   sheet,
   sheets,
   skins,
@@ -62,6 +63,7 @@ export {
 export { Guide, Specimens, Worn } from './guide.ts'
 export type {
   Behaviours,
+  Beside,
   Colors,
   Composition,
   Contributions,

@@ -256,10 +256,10 @@ let hidden = (el: TElement, look: Look) =>
 
 let classesOf = (el: TElement) => el.className.split(' ').filter(Boolean)
 
-let styleOf = (el: TElement, look: Look): Style => {
+let styleOf = (el: TElement, look: Look, tag = el.localName): Style => {
   let style: Style = Object.assign(
     {},
-    look.tags[el.localName],
+    look.tags[tag],
     ...classesOf(el).map((c) => look.classes[c]),
   )
   delete style.drawn
@@ -300,8 +300,10 @@ let worn = (style: Style): Style =>
 
 // Whether an element takes a press: a button, a link, a summary (which opens
 // its details), or anything the app listens to clicks on.
-let pressable = (el: TElement) =>
-  el.localName == 'button' || el.localName == 'summary' ||
+// React hears every click at the root, which is not itself a press.
+let pressable = (el: TElement) => el.localName != 'root' && listens(el)
+let listens = (el: TElement) =>
+  el.localName == 'button' || buttoned(el) || el.localName == 'summary' ||
   el.hasAttribute('href') || el.hasAttribute('data-href') ||
   el.handlers.has('click')
 
@@ -495,6 +497,11 @@ let drawing = (el: TElement, look: Look, around: Style): Drawing => ({
   shapes: elements(el).map((c) => shape(c, look)),
 })
 
+// An input that is a button, its words its value.
+let buttoned = (el: TElement) =>
+  el.localName == 'input' &&
+  ['submit', 'button', 'reset'].includes(el.getAttribute('type') ?? '')
+
 let isBox = (el: TElement, type: string) =>
   el.localName == 'input' && (el.getAttribute('type') ?? 'text') == type
 
@@ -591,6 +598,20 @@ let painted = (
   }
   if (el.localName == 'select') return pick(el, look)
   if (isBox(el, 'checkbox') || isBox(el, 'radio')) return toggle(el, [], look)
+  if (isBox(el, 'hidden')) return null
+  if (buttoned(el)) {
+    let type = el.getAttribute('type')
+    return {
+      kind: 'text',
+      key: keyOf(el),
+      style: { ...around, ...styleOf(el, look, 'button') },
+      runs: [
+        el.getAttribute('value') ??
+          (type == 'submit' ? 'Submit' : type == 'reset' ? 'Reset' : ''),
+      ],
+      ...pressOf(el) && { press: pressOf(el) },
+    }
+  }
   if (el.localName == 'input' || el.localName == 'textarea') {
     return field(el, look)
   }

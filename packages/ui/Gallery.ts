@@ -7,6 +7,8 @@
  * shows asks and growing to fill the line; `even` gives each figure a like
  * share of the line, at least 16rem, whatever it shows. A terminal stacks
  * them, each caption over its stage, the stage indented under it.
+ * `beside` sets another platform's drawing of the first figure, at a phone's
+ * width, to its right.
  * A gallery with no figures can show `empty` content.
  *
  * @module
@@ -59,6 +61,16 @@ export let specimens = (): Specimen[] => [
           h(Stage, {}, h(Chip, {}, title.toLowerCase())),
           h(Button, { type: 'button' }, title),
         )
+      ),
+    ),
+  ],
+  [
+    'Gallery-beside',
+    h(
+      Gallery,
+      { mod: 'beside' },
+      ['Web', 'iPhone'].map((title) =>
+        h(Figure, { key: title }, h(Caption, {}, title), h(Stage, {}, title))
       ),
     ),
   ],

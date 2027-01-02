@@ -6052,6 +6052,9 @@ importers:
       react:
         specifier: 19.3.0
         version: 19.3.0
+      react-dom:
+        specifier: 19.3.0
+        version: 19.3.0(react@19.3.0)
 
   packages/node:
     dependencies:
@@ -8550,6 +8553,9 @@ importers:
       '@yaks/member':
         specifier: 0.2.43
         version: link:../member
+      '@yaks/native':
+        specifier: 0.2.43
+        version: link:../native
       '@yaks/platform':
         specifier: 0.2.43
         version: link:../platform

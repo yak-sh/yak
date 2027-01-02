@@ -69,6 +69,7 @@ node_modules
 /workers/yak/public/_ui.css
 /workers/yak/public/_skin-*.json
 /workers/yak/public/_guide.*.css
+/workers/yak/public/_guide.*.json
 /workers/yak/public/_ui/
 /workers/yak/public/_*.css
 

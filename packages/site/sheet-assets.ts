@@ -16,6 +16,7 @@ import { kits as dashboard } from '@yaks/dashboard/ui'
 import { kits as friends } from '@yaks/friends/ui'
 import { kits as member } from '@yaks/member/ui'
 import { kits as release } from '@yaks/release/ui'
+import { phone } from '@yaks/native/ui'
 import { dressed } from '@yaks/ui/routes'
 import {
   APP_CONTROLS_CSS,
@@ -25,6 +26,7 @@ import {
   appSpecimens,
 } from '@yaks/release/app-starter'
 import {
+  phoneSheet,
   SKINS,
   skinSheet,
   THEMES,
@@ -228,6 +230,11 @@ export let kit = async (): Promise<Asset[]> => {
       file: new URL(import.meta.resolve('@yaks/ui/Surface.css')),
     },
     ...guides,
+    // Painted here, so the Worker that answers the guide loads no painter.
+    ...SKINS.map((skin) => ({
+      name: phoneSheet(skin),
+      body: () => JSON.stringify(phone(dressed(undefined, skin, GUIDE).c)),
+    })),
     ...[...pointed].map(([name, file]) => ({ name, file })),
   ]
 }

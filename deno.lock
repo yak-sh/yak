@@ -5799,6 +5799,7 @@
             "npm:@yaks/testing@0.2.43",
             "npm:@yaks/ui@0.2.43",
             "npm:preact@10.29.7",
+            "npm:react-dom@19.3.0",
             "npm:react@19.3.0",
             "npm:sucrase@3.35.1"
           ]
@@ -6823,6 +6824,7 @@
             "npm:@yaks/identity@0.2.43",
             "npm:@yaks/markdown@0.2.43",
             "npm:@yaks/member@0.2.43",
+            "npm:@yaks/native@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/release@0.2.43",
             "npm:@yaks/replay@0.2.0",

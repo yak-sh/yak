@@ -120,6 +120,35 @@ let own = drawing(colors, { Card: { padding: 16 } })
 equal(own.classes.Card.padding, 16)
 ```
 
+## In a browser
+
+`Draw` from `@yaks/native/browser` draws a painted node as plain elements, laid
+out as React Native lays out its views, so a look is seen with no phone.
+Presses, fields and picks act as they do on one. A claimed part is drawn from
+its painted boxes, since the phone's own control is only on a phone.
+
+```ts
+import { createElement as h } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Draw } from '@yaks/native/browser'
+import { equal } from '@yaks/testing'
+
+let node = {
+  kind: 'text' as const,
+  key: 1,
+  style: { fontSize: 20 },
+  runs: ['Trips'],
+}
+let html = renderToStaticMarkup(h(Draw, { node }))
+equal(html.includes('font-size:20px') && html.includes('Trips'), true)
+```
+
+The `./ui` facet uses it to put an iPhone column beside each specimen in
+@yaks/ui's [style guide](../ui/README.md#style-guide), in the chosen skin's
+native look. A part with no native entry, one left out on a phone, one the phone
+draws as its own control (`@yaks/native/ios` `claims`) and one only a browser
+draws each say so there.
+
 ## Loading an app
 
 `@yaks/native/remote` is what a host outside a browser needs of the app itself,

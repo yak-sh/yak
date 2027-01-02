@@ -10,8 +10,9 @@ import type { Props } from './el.ts'
 import { Gallery } from './Gallery.ts'
 import { Head } from './Head.ts'
 import { Index } from './Index.ts'
+import { Stack } from './Stack.ts'
 import { composition, groups, kit, rendering } from './kit.ts'
-import type { Composition, Piece } from './theme.ts'
+import type { Beside, Composition, Piece } from './theme.ts'
 
 export let title = '@yaks/ui'
 type Entry = Pick<Piece, 'description' | 'specimens'> & {
@@ -75,7 +76,11 @@ let groupTitle = (name: string): string =>
     ? `UX ${name.slice(3)}`
     : name
 
-type Dressed = { composition?: Composition }
+type Dressed = {
+  composition?: Composition
+  /** each platform's drawings beside the browser's */
+  beside?: Record<string, Beside>
+}
 let { Figure, Caption, Stage } = Gallery
 
 /** Draw examples declared beside a component, in the kit or in an app. */
@@ -93,12 +98,13 @@ export let SpecimenGallery = (
   )
 
 let Example = (
-  { name, title, entry, skin = 'kit', showSkin }: {
+  { name, title, entry, skin = 'kit', showSkin, beside = {} }: {
     name: string
     title: string
     entry: Entry
     skin?: 'skin' | 'kit'
     showSkin?: boolean
+    beside?: Record<string, Beside>
   },
 ): ReactElement =>
   h(
@@ -107,18 +113,44 @@ let Example = (
     h(Catalog.Title, {}, title),
     h(Catalog.Sub, {}, entry.description),
     showSkin && h(Catalog.Sub, {}, `${skin} rendering`),
-    h(
-      Gallery,
-      {},
-      entry.specimens().map(([label, node]) =>
-        h(Figure, { key: label }, h(Caption, {}, label), h(Stage, {}, node))
-      ),
+    Object.entries(beside).map(([platform, drawn]) =>
+      drawn[name]?.says &&
+      h(Catalog.Sub, { key: platform }, `${platform}: ${drawn[name].says}`)
     ),
+    Object.keys(beside).length
+      ? h(
+        Stack,
+        {},
+        entry.specimens().map(([label, node], i) =>
+          h(
+            Gallery,
+            { key: label, mod: 'beside' },
+            h(Figure, {}, h(Caption, {}, label), h(Stage, {}, node)),
+            Object.entries(beside).map(([platform, drawn]) => {
+              let { says, html } = drawn[name]?.specimens[i] ??
+                { says: 'not drawn', html: '' }
+              return h(
+                Figure,
+                { key: platform },
+                h(Caption, {}, says ? `${platform}: ${says}` : platform),
+                h(Stage, { dangerouslySetInnerHTML: { __html: html } }),
+              )
+            }),
+          )
+        ),
+      )
+      : h(
+        Gallery,
+        {},
+        entry.specimens().map(([label, node]) =>
+          h(Figure, { key: label }, h(Caption, {}, label), h(Stage, {}, node))
+        ),
+      ),
   )
 
 /** One entry, including whether the skin names this part. */
 export let Specimens = (
-  { name, composition: c = composition }: Dressed & { name: string },
+  { name, composition: c = composition, beside }: Dressed & { name: string },
 ): ReactElement => {
   let part = entries(c)[name]
   if (!part) throw new Error(`unknown guide entry: ${name}`)
@@ -130,10 +162,11 @@ export let Specimens = (
     entry: part,
     skin: skinned ? 'skin' : 'kit',
     showSkin: !!c.skin && !!uiName,
+    beside,
   })
 }
 let Group = (
-  { name, composition: c = composition, only }: Dressed & {
+  { name, composition: c = composition, only, beside }: Dressed & {
     name: string
     only?: string[]
   },
@@ -145,7 +178,9 @@ let Group = (
     Object.entries(sections(c)[name]).filter(([id, entry]) =>
       worn(id, entry, only)
     )
-      .map(([id]) => h(Specimens, { key: id, name: id, composition: c })),
+      .map(([id]) =>
+        h(Specimens, { key: id, name: id, composition: c, beside })
+      ),
   )
 
 // An entry is of a part the host wears, by the part's name.
@@ -171,7 +206,7 @@ export let Worn = (
 
 /** The same composition as the page being checked. */
 export let Guide: FunctionComponent<Dressed> = (
-  { composition: c = composition }: Dressed = {},
+  { composition: c = composition, beside }: Dressed = {},
 ): ReactElement =>
   h(
     Catalog,
@@ -187,7 +222,7 @@ export let Guide: FunctionComponent<Dressed> = (
       ),
     ),
     Object.keys(sections(c)).map((name) =>
-      h(Group, { key: name, name, composition: c })
+      h(Group, { key: name, name, composition: c, beside })
     ),
   )
 export let Page = (

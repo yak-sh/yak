@@ -96,6 +96,13 @@ export let page = async (
   dress: Dress = inline,
 ): Promise<string> => {
   let { c, t, k, allThemes, allSkins } = dressed(theme, skin, contributed)
+  let beside = Object.fromEntries(
+    await Promise.all(
+      Object.entries(contributed.beside ?? {}).map(async ([platform, draw]) =>
+        [platform, await draw(c, k)] as const
+      ),
+    ),
+  )
   let s = schemes.includes(scheme) ? scheme : 'system'
   let at = (theme: string, scheme: string, skin: string) =>
     `?${new URLSearchParams({
@@ -140,7 +147,7 @@ export let page = async (
     h(
       Panes.Pane,
       { mod: 'main' },
-      h(Panes.Body, {}, h(Guide, { composition: c })),
+      h(Panes.Body, {}, h(Guide, { composition: c, beside })),
     ),
   )
   let forced = s == 'system' ? '' : ` style="color-scheme: ${s}"`

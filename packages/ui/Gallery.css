@@ -40,6 +40,19 @@
   contain: layout;
 }
 
+/* Beside: a part as the page draws it, then as another platform does, its
+   screen's whole width with no room round it; a narrow window stacks them. */
+.Gallery-beside > .Gallery_Figure {
+  flex: 1 1 18rem;
+}
+.Gallery-beside > .Gallery_Figure + .Gallery_Figure {
+  flex: 0 1 390px;
+}
+.Gallery-beside > .Gallery_Figure + .Gallery_Figure > .Gallery_Stage {
+  padding: 0;
+  background: var(--bg);
+}
+
 /* Even: figures share the line alike, as many as fit at 16rem or more, so
    two to four choices sit side by side and a phone stacks them. */
 .Gallery-even > .Gallery_Figure {
