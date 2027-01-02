@@ -101,7 +101,10 @@ export type Theme = {
 export type Style = Record<string, string | number>
 
 /** A part's native entries: the style of each class it renders, beside its
- * terminal `sheet`, which a native host draws its views with (@yaks/native). */
+ * terminal `sheet`, which a native host draws its views with (@yaks/native).
+ * `display: 'none'` leaves one out there. A host draws some parts as its
+ * platform's own control; `drawn: 'painted'` keeps one to the style given
+ * here. */
 export type Native = Record<string, Style>
 
 /** One sample in the style guide: what it shows, and the tree. */

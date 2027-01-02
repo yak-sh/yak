@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react'
 import {
@@ -22,7 +21,7 @@ import { useFonts } from 'expo-font'
 import { Nunito_400Regular } from '@expo-google-fonts/nunito/400Regular'
 import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold'
 import NetInfo from '@react-native-community/netinfo'
-import { drawing, type Mounted } from '@yaks/native/paint'
+import { drawing } from '@yaks/native/paint'
 import { keptSkin, skinReader } from './skin.ts'
 import { APEX } from './yaks.ts'
 import { report } from './report.ts'
@@ -50,24 +49,11 @@ let plain = (bg: string, text: string) => ({
     Field: { color: text, borderColor: text },
   },
 })
-// The kit parts iOS has a control of its own for, which kit.tsx draws that
-// way in every tree (@yaks/native `claims`): the message box and its presses.
-let CLAIMS = [
-  'Composer',
-  'Composer_Attach',
-  'Composer_Send',
-  'Composer_Stop',
-  'Composer_Well',
-]
-let worn = (...given: Parameters<typeof drawing>) => ({
-  ...drawing(...given),
-  claims: CLAIMS,
-})
 let light = plain('white', 'black')
 let dark = plain('black', 'white')
 let Palette = createContext({
   colors: light.colors,
-  drawing: worn(light.colors, light.classes),
+  drawing: drawing(light.colors, light.classes),
   font: undefined as string | undefined,
   refresh: () => {},
 })
@@ -121,7 +107,7 @@ export let Appearance = ({ children }: { children: ReactNode }) => {
       : skin?.light ?? light
     return {
       colors,
-      drawing: worn(colors, classes),
+      drawing: drawing(colors, classes),
       font: loaded ? 'Nunito' : undefined,
       refresh,
     }
@@ -158,12 +144,4 @@ export let Text = ({ style, ...props }: TextProps) => {
   let bold = weight === 'bold' || Number(weight) >= 600
   let fontFamily = font && (bold ? 'NunitoBold' : font)
   return <Label {...props} style={[{ fontFamily }, style]} />
-}
-
-// A skin or system change repaints the mounted tree without losing its state.
-export let useDrawing = () => {
-  let { drawing } = usePaint()
-  let mounted = useRef<Mounted | null>(null)
-  useEffect(() => mounted.current?.wear(drawing), [drawing])
-  return { drawing, mounted }
 }

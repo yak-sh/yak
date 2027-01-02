@@ -14,6 +14,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -49,15 +50,17 @@ import {
   type Drawing,
   type Field,
   mount,
+  type Mounted,
   type Node,
   partIn,
   type Pick,
   type Run,
   type Shape,
 } from '@yaks/native/paint'
+import { type Claim, claims } from '@yaks/native/ios'
 import { type NativeView, store } from '@yaks/native/remote'
 import type { App } from './yaks.ts'
-import { styled, Text, useDrawing } from './appearance.tsx'
+import { styled, Text, usePaint } from './appearance.tsx'
 import type { IconNode } from 'lucide'
 import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 import { report } from './report.ts'
@@ -361,12 +364,30 @@ let Written = ({ node }: { node: Node }) => {
   )
 }
 
-/** A painted node as React Native views; one wearing a part this host
- * claims (appearance.tsx `CLAIMS`), as iOS's own. */
+// The kit parts iOS has a control of its own for, by the part's name, each
+// drawn from the node painted for it (@yaks/native/ios `claims` lists them).
+// A part with none is drawn as painted.
+let OWN: Record<Claim, ComponentType<{ node: Node }>> = {
+  Composer: Written,
+}
+
+/** The look a tree is mounted in, claiming the parts drawn here. A skin or
+ * system change repaints the mounted tree without losing its state. */
+export let useDrawing = () => {
+  let { drawing: worn } = usePaint()
+  let drawing = useMemo(() => ({ ...worn, claims }), [worn])
+  let mounted = useRef<Mounted | null>(null)
+  useEffect(() => mounted.current?.wear(drawing), [drawing])
+  return { drawing, mounted }
+}
+
+/** A painted node as React Native views; a part claimed in `OWN`, as iOS's
+ * own. */
 export let Draw = ({ node }: { node: Node }) => {
   let { base } = useContext(Host)
   let { colors, styles, font } = useStyles()
-  if (node.part == 'Composer') return <Written node={node} />
+  let Own = node.as && OWN[node.as as Claim]
+  if (Own) return <Own node={node} />
   switch (node.kind) {
     case 'text': {
       if (!node.press) {

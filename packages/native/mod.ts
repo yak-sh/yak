@@ -27,11 +27,12 @@ export type Style = Record<string, string | number>
 export type Look = {
   classes: Record<string, Style>
   tags: Record<string, Style>
-  /** The classes of the kit parts the host draws as its own, where its
-   * platform has a control for one (a message box, a tab bar). A node
-   * wearing one says so (`part`), and the host draws it its own way from
-   * what the node holds; the rest are drawn as painted. */
-  claims?: string[]
+  /** The kit parts the host has a control of its own for (`Composer`,
+   * `Tabs`). A node that is one says so (`as`), and the host draws it its own
+   * way from what the node holds, its elements named by their classes
+   * (`parts`); the rest are drawn as painted. A claimed part whose style here
+   * says `drawn: 'painted'` is drawn as painted too. */
+  claims?: readonly string[]
 }
 
 /** One run of text inside a text node: words, or a styled inline element. */
@@ -190,8 +191,11 @@ export type Node =
     | Web
   )
   & {
-    /** the claimed class its element wears ({@link Look} `claims`) */
-    part?: string
+    /** the claimed part the host draws it as ({@link Look} `claims`) */
+    as?: string
+    /** the classes it wears of any claimed part: the part's own, its
+     * variants' (`Button-go`) and its elements' (`Composer_Send`) */
+    parts?: string[]
   }
 
 // Elements whose words run inline with their neighbours'.
@@ -250,12 +254,33 @@ let hidden = (el: TElement, look: Look) =>
   el.hasAttribute('hidden') || contentsHidden(el) ||
   styleOf(el, look).display == 'none'
 
-let styleOf = (el: TElement, look: Look): Style =>
-  Object.assign(
+let classesOf = (el: TElement) => el.className.split(' ').filter(Boolean)
+
+let styleOf = (el: TElement, look: Look): Style => {
+  let style: Style = Object.assign(
     {},
     look.tags[el.localName],
-    ...el.className.split(' ').filter(Boolean).map((c) => look.classes[c]),
+    ...classesOf(el).map((c) => look.classes[c]),
   )
+  delete style.drawn
+  return style
+}
+
+// What an element is to a host that claims parts. A part drawn as another
+// wears both classes, its own last (`Button Composer_Send`), so the last one
+// the host may draw is the one it is.
+let claimed = (
+  el: TElement,
+  { claims = [], classes }: Look,
+): { as?: string; parts?: string[] } => {
+  let parts = claims.length
+    ? classesOf(el).filter((c) => claims.includes(c.split(/[_-]/)[0]))
+    : []
+  let as = parts.findLast((c) =>
+    claims.includes(c) && classes[c]?.drawn != 'painted'
+  )
+  return { ...parts.length && { parts }, ...as && { as } }
+}
 
 // The style words take from the boxes around them, as a browser's text
 // inherits its ink and size; a native box passes none on by itself.
@@ -516,18 +541,15 @@ export let paint = (
   around: Style = {},
 ): Node | null => {
   let node = painted(el, look, around)
-  let part = node && look.claims?.length
-    ? el.className.split(' ').find((c) => look.claims!.includes(c))
-    : undefined
-  return node && part ? { ...node, part } : node
+  return node && { ...node, ...claimed(el, look) }
 }
 
-/** The first node in `node`, itself or within its boxes, that wears the
- * claimed class `part`. */
+/** The first node in `node`, itself or within its boxes, that wears `part`, a
+ * class of a claimed part. */
 export let partIn = (node: Node | null, part: string): Node | undefined =>
   !node
     ? undefined
-    : node.part == part
+    : node.parts?.includes(part)
     ? node
     : node.kind == 'box'
     ? node.children.reduce<Node | undefined>(

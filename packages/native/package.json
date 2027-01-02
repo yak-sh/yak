@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./index.ts",
+    "./ios": "./ios.ts",
     "./paint": "./mod.ts",
     "./remote": "./remote.ts",
     "./app-runner": "./app-runner.ts"

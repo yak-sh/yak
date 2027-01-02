@@ -124,10 +124,11 @@ A **piece** carries a part's `Component`, stylesheet, terminal `sheet` function,
 optional `native` function, `description` and `specimens` function (`Piece`).
 `native(colors)` gives the React Native style of each class the part renders
 (`Native`), which a native host such as the iOS shell draws its views with
-([@yaks/native](../native/README.md)). A **kit** names pieces (`Kit`); `kit`
-contains the base pieces, `groups` arranges them for the guide, and `kits`
-registers that kit as `base`. A **specimen** is a label and a React element
-showing a part or variant (`Specimen`).
+([@yaks/native](../native/README.md#looks)), leaves out, or draws as its
+platform's own control. A **kit** names pieces (`Kit`); `kit` contains the base
+pieces, `groups` arranges them for the guide, and `kits` registers that kit as
+`base`. A **specimen** is a label and a React element showing a part or variant
+(`Specimen`).
 
 Parts present what their caller supplies. The caller chooses variants, owns
 state and handles presses; parts do not read a

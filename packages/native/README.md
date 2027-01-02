@@ -91,12 +91,22 @@ class styles as data imports `mount` and `drawing` from `@yaks/native/paint`
 instead, and builds its look with `drawing(colors, classes)`, keeping the
 registry of themes and skins out of its bundle.
 
-A host that has a control of its own for a kit part claims the part's class in
-its look (`claims`). The node painted for an element wearing that class carries
-it as `part`, and the host draws that node its own way from what it holds: its
-field, its presses, its words. `partIn(node, part)` finds one in a painting.
-Every other node is drawn as painted, so a host claims only what it draws
-better, and a part nobody claims still shows.
+Each platform decides how a kit part is drawn there, or whether it is drawn at
+all, and it need not look like the web:
+
+- A host that has a control of its own for a part claims it by name in its look
+  (`claims: ['Composer']`). The part's node says so (`as: 'Composer'`), and the
+  host draws it its own way from what it holds: its field, its presses, its
+  words. Each node in a claimed part carries the classes it wears of it
+  (`parts`: `Composer_Send`, `Button-go`), and `partIn(node, 'Composer_Send')`
+  finds one. Every other node is drawn as painted, so a part nobody claims still
+  shows.
+- The iOS shell's claims are `claims` from `@yaks/native/ios`, so a page showing
+  a part as an iPhone draws it mounts with the same ones.
+- A part's native entry, or the skin's in its place, may say `drawn: 'painted'`:
+  a host that claims the part draws it from its painted boxes instead, in that
+  entry's style.
+- An entry of `display: 'none'` leaves the part out, claimed or not.
 
 ```ts
 import { look } from '@yaks/native'

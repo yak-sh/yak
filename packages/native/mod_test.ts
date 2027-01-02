@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Check,
+  Composer,
   Field,
   Menu,
   Rows,
@@ -461,13 +462,47 @@ test('a part the host claims says so on its node, found wherever it is painted',
   let last: Node | null = null
   let free = mount(
     h(Card, {}, h(Button, { type: 'button', mod: 'go' }, 'Send')),
-    { ...look, claims: ['Button-go', 'Rows'] },
+    { ...look, claims: ['Button', 'Rows'] },
     (n) => last = n,
   )
   await settle()
   let send = partIn(last, 'Button-go')
   assertEquals(send?.kind == 'text' && send.runs, ['Send'])
   assertEquals(partIn(last, 'Rows'), undefined)
-  assertEquals(((last as unknown as Box).children[0] as Node).part, undefined)
+  assertEquals(((last as unknown as Box).children[0] as Node).parts, undefined)
   free()
+})
+
+test('a claimed part names its elements, and its entry may keep it painted or leave it out', async () => {
+  let drawn = async (classes: Look['classes']) => {
+    let last: Node | null = null
+    let free = mount(
+      h(
+        Composer,
+        {},
+        h(Composer.Field, { lines: true, placeholder: 'Message' }),
+        h(Composer.Send, { type: 'button' }, 'Send'),
+      ),
+      { tags: {}, classes, claims: ['Button', 'Composer'] },
+      (n) => last = n,
+    )
+    await settle()
+    free()
+    return last
+  }
+  let own = await drawn({})
+  assertEquals(partIn(own, 'Composer')?.as, 'Composer')
+  // Send is a Button the Composer names, so the host may draw it as either.
+  let send = partIn(own, 'Composer_Send')
+  assertEquals([send?.as, send == partIn(own, 'Button-go')], ['Button', true])
+
+  let kept = partIn(
+    await drawn({ Composer: { drawn: 'painted', gap: 8 } }),
+    'Composer',
+  )
+  assertEquals([kept?.as, kept?.style], [undefined, { gap: 8 }])
+  assertEquals(partIn(kept!, 'Composer_Send')?.as, 'Button')
+
+  let out = await drawn({ Composer: { display: 'none' } })
+  assertEquals(partIn(out, 'Composer'), undefined)
 })

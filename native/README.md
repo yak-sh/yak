@@ -57,16 +57,16 @@ as their web pages in a web view holding the same session (D-148409).
   the newest forty lines first and more as the person scrolls up. The box is the
   web page's own too (@yaks/ux `Conversation.Box`), mounted on a tree of its
   own, so a keystroke repaints nothing of the conversation. The shell claims the
-  kit's `Composer` (`appearance.tsx` `CLAIMS`), so `kit.tsx` draws it as iOS's
-  text view with the press that adds files and Send beside it, in any screen
-  that holds one. Its words are the person's draft in the Operator's store, the
-  one the web page's box types (`drafts.ts`). A message sent is kept on the
-  phone until the Operator takes it (`outbox.ts`), posted again under its own
-  request id after a failure that reached nobody and at once when the network or
-  the app comes back, and shown with the Operator's reason where it was refused,
-  to send again or delete. Photos, screenshots, a photo taken then and files
-  from Files go with it (`files.ts`), kept in the app's own files until it is
-  taken; a file a line links to opens in iOS's viewer, which shares or saves it.
+  kit's `Composer` (`kit.tsx` `OWN`), which draws it as iOS's text view with the
+  press that adds files and Send beside it, in any screen that holds one. Its
+  words are the person's draft in the Operator's store, the one the web page's
+  box types (`drafts.ts`). A message sent is kept on the phone until the
+  Operator takes it (`outbox.ts`), posted again under its own request id after a
+  failure that reached nobody and at once when the network or the app comes
+  back, and shown with the Operator's reason where it was refused, to send again
+  or delete. Photos, screenshots, a photo taken then and files from Files go
+  with it (`files.ts`), kept in the app's own files until it is taken; a file a
+  line links to opens in iOS's viewer, which shares or saves it.
 - `graph.ts`: the phone's page graph, over the door a yaks.app page's is
   (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
   socket says where the person is, as a browser tab does: looking at an Operator
@@ -79,7 +79,10 @@ as their web pages in a web view holding the same session (D-148409).
 - `talking.ts`: what the phone holds of a conversation, by the web page's own
   functions: its lines and entries, which folds are open, and what is still to
   be read (earlier lines, and what a lazy fold holds once it is opened).
-- `kit.tsx`: the React Native host for @yaks/native's nodes.
+- `kit.tsx`: the React Native host for @yaks/native's nodes. Its `OWN` names
+  each kit part iOS has a control of its own for and the component that draws it
+  (@yaks/native/ios `claims` lists them), in every screen and kit-built app; the
+  rest are drawn as painted.
 - `push.ts`: notifications. On every launch, whenever iOS hands the app a new
   token, and on each return to the foreground until yaks.app took it, the
   phone's Expo push token is posted to the Operator page's `?push` door, where
