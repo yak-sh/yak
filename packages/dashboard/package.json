@@ -14,6 +14,8 @@
     "./ui": "./ui.ts",
     "./updates-page": "./updates-page.ts",
     "./updates-view": "./updates-view.ts",
+    "./updates-held": "./updates-held.ts",
+    "./live-card": "./live-card.ts",
     "./views": "./views.ts",
     "./updates-browser": "./updates-browser.ts",
     "./updates-list-browser": "./updates-list-browser.ts",
@@ -98,6 +100,12 @@
       "browser"
     ],
     "./updates-view": [
+      "browser"
+    ],
+    "./updates-held": [
+      "browser"
+    ],
+    "./live-card": [
       "browser"
     ],
     "./views": [

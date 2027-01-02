@@ -575,3 +575,47 @@ test('a page is no press itself, though React hears clicks at its root', async (
   free()
   assertEquals((last as unknown as Box).press, undefined)
 })
+
+test('an item’s menu and a dialog paint while open, and a pick closes the menu first', async () => {
+  let did: string[] = []
+  let { now, free } = await painted(
+    h(
+      'div',
+      {},
+      h('button', { type: 'button', popoverTarget: 'menu' }, 'More'),
+      h(
+        Menu.Context,
+        { id: 'menu', 'aria-label': 'Trip' },
+        h(Menu.Item, { onClick: () => did.push('copied') }, 'Copy link'),
+        h(Menu.Item, { type: 'button', popoverTarget: 'until' }, 'Snooze'),
+      ),
+      h('div', { id: 'until', popover: 'auto' }, h('p', {}, 'Until when?')),
+    ),
+  )
+  let shown = () => (now() as Box).children
+  let more = () => (shown()[0] as Text).press!()
+  let menu = () => {
+    let found = shown().find((n) => n.kind == 'menu')
+    if (found?.kind != 'menu') throw new Error('No menu is open')
+    return found
+  }
+  assertEquals(shown().length, 1)
+  more()
+  await settle()
+  assertEquals(menu().label, 'Trip')
+  assertEquals(menu().items.map((i) => i.words), ['Copy link', 'Snooze'])
+  menu().items[0].press()
+  await settle()
+  assertEquals([did, shown().length], [['copied'], 1])
+  more()
+  await settle()
+  menu().items[1].press()
+  await settle()
+  let dialog = shown().find((n) => n.kind == 'dialog')
+  assertEquals(shown().length, 2)
+  assertEquals(
+    dialog?.kind == 'dialog' && dialog.children.map(words),
+    ['Until when?'],
+  )
+  free()
+})

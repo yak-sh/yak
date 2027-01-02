@@ -66,7 +66,7 @@ import { styled, Text, usePaint } from './appearance.tsx'
 import type { IconNode } from 'lucide'
 import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
 import { report } from './report.ts'
-import { Sheet } from './sheet.tsx'
+import { Dialog, Menu, Sheet } from './sheet.tsx'
 
 /** What a drawing knows of the page it is on: the address its relative
  * links and pictures are read against, and how to open it on the web. */
@@ -106,6 +106,38 @@ let run = (r: Run, i: number) =>
       {r.runs.map(run)}
     </Text>
   )
+
+// A field that takes a day, as a pick of the next two weeks. iOS's own calendar
+// is a native module, which the shell does not carry.
+let DAYS = 14
+let dayPick = (node: Field): Pick => ({
+  kind: 'pick',
+  key: node.key,
+  style: node.style,
+  value: node.value,
+  placeholder: 'Choose a day',
+  disabled: node.traits.editable === false,
+  options: Array.from({ length: DAYS }, (_, i) => {
+    let now = new Date()
+    let day = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + i + 1,
+    )
+    let two = (n: number) => String(n).padStart(2, '0')
+    return {
+      value: `${day.getFullYear()}-${two(day.getMonth() + 1)}-${
+        two(day.getDate())
+      }`,
+      label: day.toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+      }),
+    }
+  }),
+  choose: node.type,
+})
 
 // A pick opens iOS's action sheet of its options, the chosen one marked.
 let choose = (node: Pick) => {
@@ -408,10 +440,16 @@ let Tabbed = ({ node }: { node: Node }) => {
       ? tab.children.find((c): c is Drawing => c.kind == 'drawing')
       : undefined
     let press = pressOf(tab)
+    let badge = partIn(tab, 'Tabs_Badge')
+    let count = said(badge)
+    let label = tab.kind == 'box'
+      ? tab.children.filter((c) => c != badge).map(said).join(' ').trim()
+      : said(tab)
     return (
       <Pressable
         key={tab.key}
         accessibilityRole='tab'
+        accessibilityLabel={count ? `${label}, ${count} waiting` : label}
         accessibilityState={{ selected: on }}
         onPress={press && (() => {
           if (!on) tick()
@@ -436,8 +474,9 @@ let Tabbed = ({ node }: { node: Node }) => {
           )
           : null}
         <Text numberOfLines={1} style={[styles.tabText, { color: ink }]}>
-          {said(tab)}
+          {label}
         </Text>
+        {count ? <Text style={styles.tabCount}>{count}</Text> : null}
       </Pressable>
     )
   })
@@ -494,6 +533,7 @@ export let Draw = ({ node }: { node: Node }) => {
       )
     }
     case 'field':
+      if (node.date) return <Draw node={dayPick(node)} />
       return (
         <TextInput
           {
@@ -531,7 +571,8 @@ export let Draw = ({ node }: { node: Node }) => {
     }
     case 'pick': {
       let { words, box } = split(node.style)
-      let label = node.options.find((o) => o.value == node.value)?.label ?? ''
+      let label = node.options.find((o) => o.value == node.value)?.label ??
+        node.placeholder ?? ''
       return (
         <Pressable
           disabled={node.disabled}
@@ -556,6 +597,10 @@ export let Draw = ({ node }: { node: Node }) => {
       )
     case 'sheet':
       return <Sheet node={node} draw={(n) => <Draw node={n} />} />
+    case 'menu':
+      return <Menu node={node} />
+    case 'dialog':
+      return <Dialog node={node} draw={(n) => <Draw key={n.key} node={n} />} />
     case 'web':
       return <Elsewhere words={node.words} />
     case 'box': {
@@ -718,6 +763,13 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
       shadowOffset: { width: 0, height: 1 },
     },
     tabText: { fontSize: 13, fontWeight: '600' },
+    tabCount: {
+      ...classes.Badge,
+      position: 'absolute',
+      top: 2,
+      left: '50%',
+      marginLeft: 6,
+    },
     pick: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     elsewhere: {
       borderColor: colors.border2,

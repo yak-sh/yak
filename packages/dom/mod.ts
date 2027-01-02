@@ -144,6 +144,9 @@ export class TText extends TNode {
   }
 }
 
+// The selector of a popover standing open.
+let OPEN = ':popover-open'
+
 /** An element: children, class, attributes, listeners. */
 export class TElement extends TNode {
   // Preact uses native property presence to normalize event names to lowercase.
@@ -181,6 +184,40 @@ export class TElement extends TNode {
     if (on) this.setAttribute('checked', '')
     else this.removeAttribute('checked')
   }
+  /** Whether it is hidden, kept as its attribute. */
+  get hidden(): boolean {
+    return this.attrs.has('hidden')
+  }
+  set hidden(on: boolean) {
+    this.toggleAttribute('hidden', !!on)
+  }
+  /** Its `data-` attributes, by their names in camel case. */
+  get dataset(): Record<string, string | undefined> {
+    let named = (k: string | symbol) =>
+      'data-' + String(k).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+    return new Proxy({}, {
+      get: (_, k) => this.attr(named(k)),
+      has: (_, k) => this.hasAttribute(named(k)),
+      set: (_, k, v) => (this.setAttribute(named(k), v), true),
+      deleteProperty: (_, k) => (this.removeAttribute(named(k)), true),
+    })
+  }
+  /** Whether it is a popover standing open (`:popover-open`). */
+  popped = false
+  /** Open it over the page, closing any other that does not hold it. */
+  showPopover() {
+    if (this.popped) return
+    for (let el of (topOf(this) as TElement).querySelectorAll(OPEN)) {
+      if (!el.contains(this)) el.hidePopover()
+    }
+    this.popped = true
+    touch(this)
+  }
+  hidePopover() {
+    if (!this.popped) return
+    this.popped = false
+    touch(this)
+  }
   get ownerDocument(): typeof doc {
     return doc
   }
@@ -212,9 +249,10 @@ export class TElement extends TNode {
   }
   /** Press it, as a primary-button click does: a check box flips and a
    * radio turns on (back again when a listener cancels the click, else
-   * telling its `input` and `change`), a submit button submits its form, a
-   * `details`' summary opens or closes it, and a link no listener took is
-   * followed (`onNavigate`). */
+   * telling its `input` and `change`), a submit button submits its form, the
+   * one it stands in or names (`form`), a button opens or closes the popover
+   * it names (`popovertarget`), a `details`' summary opens or closes it, and
+   * a link no listener took is followed (`onNavigate`). */
   click() {
     let mark = this.matches('input') && this.attr('type')
     let was = this.checked
@@ -253,9 +291,27 @@ export class TElement extends TNode {
       if (details.hasAttribute('open')) details.removeAttribute('open')
       else details.setAttribute('open', '')
     }
-    let form = submits(this) && this.closest('form')
+    let named = (k: string) => {
+      let id = this.attr(k)
+      return id == null ? undefined : byId(topOf(this) as TElement, id)
+    }
+    let over = this.localName == 'button' && named('popovertarget')
+    if (over) {
+      let does = this.attr('popovertargetaction') ?? 'toggle'
+      if (does == 'hide' || does == 'toggle' && over.popped) over.hidePopover()
+      else over.showPopover()
+    }
+    let owner = named('form')
+    let form = submits(this) &&
+      (owner === undefined ? this.closest('form') : owner)
     if (form) {
-      dispatch(form, new Event('submit', { bubbles: true, cancelable: true }))
+      dispatch(
+        form,
+        Object.assign(
+          new Event('submit', { bubbles: true, cancelable: true }),
+          { submitter: this },
+        ),
+      )
     }
     let href = this.closest('a')?.attr('href') ?? this.attr('data-href')
     if (href) (screens.get(topOf(this) as TElement)?.follow ?? follow)(href)
@@ -412,6 +468,7 @@ export class TElement extends TNode {
         return this.className.split(' ').includes(s.slice(1))
       }
       if (s.startsWith('#')) return this.attr('id') == s.slice(1)
+      if (s == OPEN) return this.popped
       return s == '*'
     })
   }
@@ -502,8 +559,12 @@ export class TElement extends TNode {
     else if (!this.hasAttribute(k)) this.setAttribute(k, '')
     return on
   }
-  /** Record a listener. Pointer events bubble here; keys go through `screen`. */
-  addEventListener(t: string, fn: unknown) {
+  /** Record a listener, until `signal` aborts. Pointer events bubble here;
+   * keys go through `screen`. */
+  addEventListener(t: string, fn: unknown, o?: unknown) {
+    let { signal } = (o || {}) as { signal?: AbortSignal }
+    if (signal?.aborted) return
+    signal?.addEventListener('abort', () => this.removeEventListener(t, fn))
     let set = this.listeners.get(t) ?? new Set<EventListener>()
     set.add(fn as EventListener)
     this.listeners.set(t, set)

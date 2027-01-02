@@ -705,6 +705,11 @@ export let native = (c: Colors): Native => ({
     fontSize: 16,
     color: c.text,
   },
+  // Said by the other person, in a conversation between people.
+  'Transcript_Bubble-other': {
+    alignSelf: 'flex-start',
+    backgroundColor: c.surface,
+  },
   Transcript_Via: { color: c.dim },
   Transcript_Entry: { gap: 4 },
   'Transcript_Entry-hidden': { opacity: 0.5 },
@@ -729,7 +734,13 @@ export let native = (c: Colors): Native => ({
     paddingHorizontal: 12,
   },
   'Transcript_Quote-mine': { alignSelf: 'flex-end' },
-  Transcript_Sender: { color: c.text, fontSize: 14, fontWeight: '700' },
+  // A line of its own, over what it said.
+  Transcript_Sender: {
+    display: 'flex',
+    color: c.text,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   Transcript_Excerpt: { color: c.muted, fontSize: 14 },
   Transcript_Reply: { gap: 8, fontSize: 16, color: c.text },
   Transcript_Error: { gap: 6 },

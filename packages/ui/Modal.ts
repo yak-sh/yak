@@ -14,7 +14,7 @@ import { Close, IconButton } from './IconButton.ts'
 import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import { layer } from './Layer.ts'
 import { Surface, tagged } from './Surface.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 /** A dialog's frame, its card, and the backdrop that closes it. Under the
  * card's head, its `Main` pane holds what the dialog says, and `Actions`, a
@@ -81,6 +81,14 @@ export let sheet = (_c: Colors): Sheet => ({
   Modal_Title: { bold: true },
   Modal_Main: { col: true, gap: true },
   Modal_Actions: { row: true, spaced: true },
+})
+
+/** A phone's own sheet holds the card and is dragged away, so it needs no
+ * backdrop. */
+export let native = (_c: Colors): Native => ({
+  Modal: { padding: 16 },
+  Modal_Backdrop: { display: 'none' },
+  Modal_Main: { gap: 12 },
 })
 
 // The guide's dialog, opened and closed with no script by its popover.

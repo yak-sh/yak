@@ -27,7 +27,7 @@ import {
   type Part,
   type Props,
 } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 import { Button } from './Button.ts'
 import { drawNativeInput, Field } from './Field.ts'
 import { More } from './More.ts'
@@ -81,6 +81,19 @@ export let sheet = (c: Colors): Sheet => ({
   Form_Line: { spaced: true },
   Form_Actions: { spaced: true },
   Form_Trap: { hidden: true },
+})
+
+/** On a phone: one column, a field's line and the buttons wrapping. */
+export let native = (c: Colors): Native => ({
+  Form: { flexDirection: 'column', alignItems: 'stretch', gap: 14 },
+  Form_Field: { gap: 6 },
+  Form_Label: { color: c.text, fontSize: 15, fontWeight: '600' },
+  Form_Optional: { color: c.muted, fontWeight: '400' },
+  Form_Hint: { color: c.muted, fontSize: 14 },
+  Form_Row: { gap: 14 },
+  Form_Line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  Form_Actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  Form_Trap: { display: 'none' },
 })
 
 let { Label, Optional, Hint, Value, Row, Line, Actions } = Form

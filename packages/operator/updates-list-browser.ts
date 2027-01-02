@@ -10,9 +10,9 @@
 import { inPage } from '@yaks/ui/in-page'
 import { keepUpdates } from '@yaks/dashboard/updates-list-browser'
 import { updateWords } from '@yaks/dashboard/vocab'
-import { offerWords, updateOffers } from '@yaks/dashboard/offer-rows'
-import { appsOf, sideApps, sideWords } from '@yaks/dashboard/side-rows'
-import { cards } from '@yaks/dashboard/update-cards'
+import { offerWords } from '@yaks/dashboard/offer-rows'
+import { sideWords } from '@yaks/dashboard/side-rows'
+import { cards, lines } from '@yaks/dashboard/update-cards'
 import { drawn, pageGraph } from '@yaks/dashboard/page-graph'
 import { VIEW as TALK_VIEW, VIEWED } from '@yaks/platform/names'
 // The day's lines beside the cards, where Updates show in place.
@@ -26,17 +26,7 @@ if (inPage()) {
     return {
       graph: pageGraph([updateWords, offerWords, sideWords], person),
       cards,
-      also: { updateOffer: updateOffers },
-      // Only app titles and addresses are used by the cards.
-      apps: {
-        line: sideApps,
-        of: (rows, space) =>
-          appsOf(rows, space).map(({ eid, slug, title }) => ({
-            eid,
-            slug,
-            title,
-          })),
-      },
+      ...lines,
       drawn: drawn(person, root)?.rows,
       hidden: talk
         ? { now: () => !!talk.hidden, on: talk, shown: VIEWED }

@@ -1,10 +1,24 @@
 // A list a press opens over the page (@yaks/native's `sheet`, such as the
 // sidebar's space selector), as iOS's own sheet: it slides up, is dragged
-// away, and a long list is searched by typing. The caller draws its rows.
+// away, and a long list is searched by typing. The caller draws its rows. An
+// item's menu is iOS's action sheet, and a dialog a sheet of what it holds.
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native'
+import {
+  ActionSheetIOS,
+  FlatList,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native'
 import check from 'lucide/dist/esm/icons/check.mjs'
-import type { Node, Sheet as Listed } from '@yaks/native/paint'
+import type {
+  Dialog as Held,
+  Menu as Offered,
+  Node,
+  Sheet as Listed,
+} from '@yaks/native/paint'
 import { Icon } from './kit.tsx'
 import { styled, Text } from './appearance.tsx'
 
@@ -21,6 +35,53 @@ let up = 0
 /** Whether a sheet is over the page. React hands a touch in one to what holds
  * it in the tree too, so a gesture of the page's asks before taking it. */
 export let covered = () => up > 0
+
+/** An item's menu, asked as it opens; picking nothing closes it. */
+export let Menu = ({ node }: { node: Offered }) => {
+  useEffect(() => {
+    let { items, label, close } = node
+    let danger = items.findIndex((i) => i.danger)
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title: label || undefined,
+        options: [...items.map((i) => i.words), 'Cancel'],
+        cancelButtonIndex: items.length,
+        destructiveButtonIndex: danger < 0 ? undefined : danger,
+      },
+      (i) => items[i] ? items[i].press() : close(),
+    )
+  }, [])
+  return null
+}
+
+/** A dialog: what it holds, on a sheet that is dragged away. */
+export let Dialog = (
+  { node, draw }: { node: Held; draw: (node: Node) => ReactNode },
+) => {
+  let { styles } = useStyles()
+  useEffect(() => {
+    up++
+    return () => void up--
+  }, [])
+  return (
+    <Modal
+      visible
+      animationType='slide'
+      presentationStyle='pageSheet'
+      allowSwipeDismissal
+      onRequestClose={node.close}
+    >
+      <ScrollView
+        style={styles.sheet}
+        contentContainerStyle={node.style}
+        keyboardShouldPersistTaps='handled'
+        automaticallyAdjustKeyboardInsets
+      >
+        {node.children.map(draw)}
+      </ScrollView>
+    </Modal>
+  )
+}
 
 export let Sheet = (
   { node, draw }: { node: Listed; draw: (node: Node) => ReactNode },

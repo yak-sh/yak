@@ -175,6 +175,33 @@ export let kits: Record<string, Kit> = {
       description:
         'One thing for a person to read or answer: a notice, a question with its choices or a task.',
       sheet: () => ({}),
+      native: (c) => ({
+        Update_Words: { fontSize: 17 },
+        Update_Meta: {
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          color: c.muted,
+          fontSize: 14,
+        },
+        Update_Needs: { color: c.heading },
+        Update_Choices: { gap: 6, color: c.muted, fontSize: 15 },
+        'Update_Choices-shown': { gap: 20 },
+        Update_Choice: { gap: 8 },
+        Update_Picture: { width: '100%', height: 'auto', aspectRatio: 1.4 },
+        Update_Prose: { gap: 8 },
+        // A draft is opened by its link; a frame is a browser's.
+        Update_Frame: { display: 'none' },
+        Update_Form: { gap: 8 },
+        Update_Status: { color: c.muted, fontSize: 14 },
+        // A box of its own, so what follows it on the line stands apart.
+        Update_Where: {
+          display: 'flex',
+          flexShrink: 1,
+          color: c.accent,
+          fontSize: 14,
+        },
+      }),
       specimens: () => [
         [
           'A new notice',

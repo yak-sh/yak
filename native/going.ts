@@ -12,10 +12,11 @@ let routed = (path: string): ReturnType<typeof managed> => {
 }
 
 /** What a link opens: the space it is in, where it names one, and there its
- * Operator's conversation, an app, or a page on the web. */
+ * Operator's conversation, an app, or a page on the web; or the Updates of
+ * every space, a tab here, whose history is on the web. */
 export type Going =
   & { space?: string }
-  & ({ chat: true } | { app: string } | { url: string })
+  & ({ chat: true } | { updates: true } | { app: string } | { url: string })
 
 export let going = (href: string): Going => {
   let to = new URL(href, url())
@@ -29,7 +30,18 @@ export let going = (href: string): Going => {
     let app = asked.get('app')
     return app ? { space, app } : { space, chat: true }
   }
+  let history = ['q', 'dismissed', 'snoozed'].some((k) => asked.has(k))
+  if ('updates' in at && !history) return { space, updates: true }
   return { space, url: to.href }
+}
+
+/** The update a notification's page is about on the person's Updates, '' where
+ * it names none, or nothing where it opens a conversation. */
+export let updateIn = (href: string): string | undefined => {
+  let { pathname, hash } = new URL(href)
+  return pathname.endsWith('/updates')
+    ? hash.replace(/^#(ask-|u-)?/, '')
+    : undefined
 }
 
 /** Where a page on the web stands in the sidebar. */

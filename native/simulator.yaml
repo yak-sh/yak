@@ -142,6 +142,14 @@ appId: host.exp.Exponent
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
+# Every space's Updates, a tab of their own, its count read after its name.
+- tapOn: Updates.*
+- extendedWaitUntil:
+    visible: Search and archive
+    timeout: 30000
+    optional: true
+- assertVisible: All updates
+- takeScreenshot: 6e-updates
 - tapOn: Apps
 # A row is read as one element: its icon's letter, then its title.
 - extendedWaitUntil:

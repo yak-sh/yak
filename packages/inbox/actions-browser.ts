@@ -32,7 +32,9 @@ let paint = (card: HTMLElement, page: Client, eid: string) => {
     (taken ? actionLabel(action!) : '')
   let status = card.querySelector<HTMLOutputElement>('[data-inbox-status]')!
   let focused = card.ownerDocument.activeElement?.closest(FORM)
-  for (let form of card.querySelectorAll<HTMLElement>(FORM)) form.hidden = taken
+  for (let form of card.querySelectorAll<HTMLElement>(FORM)) {
+    form.hidden = taken
+  }
   for (let part of card.querySelectorAll<HTMLElement>('[data-inbox-pending]')) {
     part.hidden = taken
   }
@@ -61,7 +63,12 @@ let answered = (root: HTMLElement, slug: string) => {
 // shown sent at once, the box emptied, each send an action of its own that
 // leaves the card as it was. Once the host takes them, the conversation they
 // went to opens; a refusal puts the words back and says why.
-let say = (card: HTMLElement, form: HTMLFormElement, page: Client) => {
+let say = (
+  card: HTMLElement,
+  form: HTMLFormElement,
+  page: Client,
+  open: (href: string) => void,
+) => {
   let kind = form.dataset.inboxAction as ActionKind
   let field = (name: string) =>
     form.querySelector<HTMLInputElement>(`[name="${name}"]`)
@@ -86,9 +93,7 @@ let say = (card: HTMLElement, form: HTMLFormElement, page: Client) => {
       let receipt = applied.find((b) => b.entity.eid == entity.eid)
         ?.inboxReceipt as InboxReceipt | undefined
       tell(receipt?.label ?? '')
-      if (receipt?.href) {
-        card.ownerDocument.defaultView?.location.assign(receipt.href)
-      }
+      if (receipt?.href) open(receipt.href)
     } catch (error) {
       // Refused, the words come back to the box. Unconfirmed, they may
       // have gone, and the page graph sends them again.
@@ -102,11 +107,25 @@ let say = (card: HTMLElement, form: HTMLFormElement, page: Client) => {
   void send().catch((error) => globalThis.reportError?.(error))
 }
 
-/** Bind the live state of an inbox to its existing forms and card markup. */
+// What a form holds, and what it sends under `name`: the button pressed where
+// that is the button's name, else its field's words.
+let fields = (form: HTMLElement) => [
+  ...form.querySelectorAll<HTMLInputElement>('input,textarea,select'),
+]
+let sends = (form: HTMLElement, by: HTMLElement | null, name: string) =>
+  by?.getAttribute('name') == name
+    ? by.getAttribute('value') ?? ''
+    : fields(form).find((f) => f.getAttribute('name') == name)?.value ?? ''
+
+/** Bind the live state of an inbox to its existing forms and card markup.
+ * `open` goes to the conversation an action started: by default the page
+ * loads it. */
 export let bindActions = (
   root: HTMLElement,
   page: Client,
   lifetime: AbortSignal,
+  open: (href: string) => void = (href) =>
+    root.ownerDocument.defaultView?.location.assign(href),
 ): void => {
   let held = new Set<string>()
   root.addEventListener(REDRAWN, () => {
@@ -122,8 +141,13 @@ export let bindActions = (
     let eid = card.dataset.inboxCard!
     let entity = { eid }
     event.preventDefault()
+    // A browser holds back a form with a required field left empty; a host
+    // with no browser sends it here.
+    if (fields(form).some((f) => f.hasAttribute('required') && !f.value)) {
+      return
+    }
     if (sayKinds.includes(form.dataset.inboxAction as ActionKind)) {
-      return say(card, form, page)
+      return say(card, form, page, open)
     }
     if ((page.ent(eid)?.inboxAction as InboxAction | undefined)?.kind) return
     if (!held.has(eid)) {
@@ -139,12 +163,12 @@ export let bindActions = (
       held.add(eid)
     }
     let kind = form.dataset.inboxAction as ActionKind
-    let data = new FormData(form, (event as SubmitEvent).submitter)
+    let by = (event as SubmitEvent).submitter
     let inboxAction: InboxAction = {
       kind,
       space: form.dataset.inboxSpace!,
-      target: String(data.get(kind) ?? ''),
-      answer: String(data.get(answerField(kind)) ?? ''),
+      target: sends(form, by, kind),
+      answer: sends(form, by, answerField(kind)),
     }
     // A time on this person's clock, which only their browser knows.
     if (kind == 'snooze') {
@@ -152,7 +176,7 @@ export let bindActions = (
         inboxAction.answer as Snooze,
         Date.now(),
         Intl.DateTimeFormat().resolvedOptions().timeZone,
-        String(data.get('date') ?? ''),
+        sends(form, by, 'date'),
       )
       if (!until) return
       inboxAction.answer = until

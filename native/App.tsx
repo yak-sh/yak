@@ -26,15 +26,24 @@ import right from 'lucide/dist/esm/icons/chevron-right.mjs'
 import down from 'lucide/dist/esm/icons/chevron-down.mjs'
 import back from 'lucide/dist/esm/icons/chevron-left.mjs'
 import menu from 'lucide/dist/esm/icons/menu.mjs'
+import inbox from 'lucide/dist/esm/icons/inbox.mjs'
 import type { Bundle } from '@yaks/graph'
 import { countOf } from '@yaks/dashboard/places'
 import { SIDE_SPACES, sideApps } from '@yaks/dashboard/side-rows'
 import { UPDATE_WAITING, waitingCounts } from '@yaks/dashboard/update-waiting'
-import { ACCOUNT_VIEWS, chatPath, SPACE_VIEWS } from '@yaks/platform/routes'
-import { going, placed } from './going.ts'
+import type { Apps as Linked, Spot } from '@yaks/dashboard/updates-view'
+import { spaceHost } from '@yaks/platform/host'
+import {
+  ACCOUNT_VIEWS,
+  chatPath,
+  SPACE_VIEWS,
+  talkPath,
+} from '@yaks/platform/routes'
+import { going, placed, updateIn } from './going.ts'
 import { Drawer, Side, useRows } from './side.tsx'
 import { Operator } from './operator.tsx'
 import { TabBar } from './tabs.tsx'
+import { Updates } from './updates.tsx'
 import { nativeOf, type NativeView, viewAt } from '@yaks/native/remote'
 import { carried } from './remote.ts'
 import { look, spaceAt, usePush } from './push.ts'
@@ -56,7 +65,7 @@ import {
   whoami,
 } from './yaks.ts'
 
-type Tab = 'operator' | 'apps'
+type Tab = 'operator' | 'apps' | 'updates'
 
 let Web = ({ url }: { url: string }) => {
   let { styles, refresh } = useStyles()
@@ -208,10 +217,11 @@ let Apps = (
   )
 }
 
-let tabs = (space: Space) =>
+let tabs = (space: Space, count?: number) =>
   [
     ['operator', space.operator ?? 'Operator', chat],
     ['apps', 'Apps', apps],
+    ['updates', 'Updates', inbox, count],
   ] as const
 
 // An app, drawn natively when its page names a native view the shell can
@@ -290,19 +300,40 @@ let Shell = (
     [rows, all],
   )
   let waiting = useRows(person, UPDATE_WAITING)
-  let count = waiting && countOf(waitingCounts(waiting))
+  // What waits on the person in the spaces this variant shows.
+  let count = waiting &&
+    countOf(
+      new Map(
+        [...waitingCounts(waiting)].filter(([slug]) =>
+          all.some((s) => s.slug == slug)
+        ),
+      ),
+    )
   let [tab, setTab] = useState<Tab>('operator')
   let [open, setOpen] = useState<Open>(null)
   let [side, setSide] = useState(false)
   let picker = useRef(() => {})
-  // A notification pressed opens its space's Operator, or the page it is
-  // about (their Updates) over it.
+  // The update a notification is about, which Updates goes to.
+  let [about, setAbout] = useState({ eid: '', n: 0 })
+  // Updates stays drawn once shown, under what is opened from it, so the person
+  // comes back to where they were in it.
+  let [listed, setListed] = useState(false)
+  useEffect(() => {
+    if (tab == 'updates') setListed(true)
+  }, [tab])
+  // A notification pressed opens its space's Operator, or Updates at the one it
+  // is about, which belong to no one space.
   usePush(space, (url) => {
+    setSide(false)
+    setOpen(null)
+    let eid = updateIn(url)
+    if (eid != null) {
+      setAbout(({ n }) => ({ eid, n: n + 1 }))
+      return setTab('updates')
+    }
     let at = spaceAt(url, all)
     if (at) setSlug(at.slug)
-    setSide(false)
     setTab('operator')
-    setOpen(new URL(url).pathname.endsWith('/updates') ? { url } : null)
   })
   useEffect(() => {
     look(tab == 'operator' && !open ? space.slug : null)
@@ -311,6 +342,8 @@ let Shell = (
     went(
       open
         ? 'app' in open ? open.app.url : open.url
+        : tab == 'updates'
+        ? `${APEX}${talkPath('updates')}`
         : `${APEX}/manage/${space.slug}/${tab}`,
     )
   }, [space.slug, tab, open])
@@ -322,8 +355,23 @@ let Shell = (
     let app = 'app' in to && shelf.find((a) => a.slug == to.app)
     if (app) return setOpen({ app })
     if ('url' in to) return setOpen({ url: to.url })
-    setTab('operator')
+    setTab('updates' in to ? 'updates' : 'operator')
     setOpen(null)
+  }
+  // A link pressed in an update puts the person in the update's space, over
+  // the list they pressed it in.
+  let lead = (href: string, { slug }: Spot, linked: Linked) => {
+    let to = new URL(href, APEX)
+    let { host } = new URL(APEX)
+    if (to.host != host && !to.host.endsWith(`.${host}`)) {
+      return void Linking.openURL(to.href).catch(report)
+    }
+    setSlug(slug)
+    let app = linked.find((a) =>
+      to.href == `https://${spaceHost({}, slug)}/${a.slug}/`
+    )
+    if (app) return setOpen({ app: { ...app, url: to.href } })
+    go(to.href)
   }
   let place = useMemo(() => {
     let at = chatPath(space.slug)
@@ -331,10 +379,15 @@ let Shell = (
       ? 'app' in open ? { at, app: open.app.slug } : placed(open.url)
       : tab == 'apps'
       ? { at, setting: 'apps' as const }
+      : tab == 'updates'
+      ? { at, current: ['all' as const] }
       : { at }
   }, [space.slug, tab, open])
+  let across = tab == 'updates' && !open
   let title = open && 'app' in open
     ? open.app.title || open.app.slug
+    : across
+    ? 'All updates'
     : space.title || space.slug
   let body = open
     ? 'app' in open ? <Opened app={open.app} /> : <Web url={open.url} />
@@ -347,8 +400,10 @@ let Shell = (
         name={space.operator ?? 'Operator'}
       />
     )
-    : <Apps apps={shelf} open={(app) => setOpen({ app })} />
-  let many = all.length > 1 && !open
+    : tab == 'apps'
+    ? <Apps apps={shelf} open={(app) => setOpen({ app })} />
+    : null
+  let many = all.length > 1 && !open && !across
   return (
     <Drawer
       open={side}
@@ -373,18 +428,11 @@ let Shell = (
           <View style={styles.ends}>
             <Pressable
               accessibilityRole='button'
-              accessibilityLabel={count ? `Menu, ${count} updates` : 'Menu'}
+              accessibilityLabel='Menu'
               onPress={() => setSide(true)}
               style={styles.press}
             >
               <Icon of={menu} color={colors.text} size={24} />
-              {count
-                ? (
-                  <Text style={[styles.badge, styles.count]}>
-                    {count > 99 ? '99+' : count}
-                  </Text>
-                )
-                : null}
             </Pressable>
             {open
               ? (
@@ -405,7 +453,7 @@ let Shell = (
             onPress={many ? () => picker.current() : undefined}
             style={styles.brand}
           >
-            {space.logo && !open
+            {space.logo && !open && !across
               ? (
                 <Image
                   source={{ uri: new URL(space.logo, APEX).href }}
@@ -418,9 +466,35 @@ let Shell = (
           </Pressable>
           <View style={styles.ends} />
         </View>
-        <View style={styles.page}>{body}</View>
+        <View style={styles.page}>
+          {listed || across
+            ? (
+              // Kept laid out while hidden, which keeps its scroll.
+              <View
+                style={[StyleSheet.absoluteFill, !across && styles.behind]}
+                pointerEvents={across ? 'auto' : 'none'}
+                accessibilityElementsHidden={!across}
+              >
+                <Updates
+                  person={person}
+                  spaces={all}
+                  shown={across}
+                  about={about}
+                  open={lead}
+                  history={() =>
+                    setOpen({
+                      url: `${APEX}${
+                        talkPath('updates')
+                      }?dismissed&in=${space.slug}`,
+                    })}
+                />
+              </View>
+            )
+            : null}
+          {body}
+        </View>
         <TabBar
-          tabs={tabs(space)}
+          tabs={tabs(space, count)}
           on={tab}
           pick={(t) => {
             setTab(t)
@@ -569,8 +643,7 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badge: classes.Badge ?? {},
-    count: { position: 'absolute', top: 2, right: 0 },
+    behind: { opacity: 0 },
     logo: { width: 24, height: 24, borderRadius: 6 },
     barTitle: {
       flexShrink: 1,

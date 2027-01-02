@@ -2,7 +2,7 @@ import { equal, test } from '@yaks/testing'
 import { sideTree } from '@yaks/dashboard/side-tree'
 import { aboutPath, switchPage } from '@yaks/dashboard/space-switch'
 import { chatPath, managePath, talkPath } from '@yaks/platform/routes'
-import { going, placed } from './going.ts'
+import { going, placed, updateIn } from './going.ts'
 
 let there = (href: string) => `https://yaks.app${href}`
 
@@ -45,4 +45,18 @@ test('the page shown is the one lit in the sidebar', () => {
   equal(lit(managePath('people', 'ada')), ['People'])
   equal(lit(managePath('profile')), ['Your account'])
   equal(lit(talkPath('updates')), ['All updates'])
+})
+
+test('every space’s Updates are a tab here, and their history a web page', () => {
+  let updates = talkPath('updates')
+  equal(going(`${updates}?in=ada`), { space: 'ada', updates: true })
+  let archive = `${updates}?dismissed`
+  equal(going(archive), { space: undefined, url: there(archive) })
+})
+
+test('a notification about an update names it, and one from a conversation names none', () => {
+  let updates = there(talkPath('updates', 'ada'))
+  equal(updateIn(`${updates}#ask-e1`), 'e1')
+  equal(updateIn(updates), '')
+  equal(updateIn(there(chatPath('ada'))), undefined)
 })

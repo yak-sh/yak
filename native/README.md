@@ -14,11 +14,11 @@ as their web pages in a web view holding the same session (D-148409).
   plugins and apps it carries. `app.config.ts` makes `app.json` into the one
   `YAKS_VARIANT` names (yaks.app where it names none), and `eas.json` has a
   build profile for each.
-- `App.tsx`: sign-in, the Operator and Apps tabs, and what each opens, over the
-  sidebar. The bar's button opens the sidebar, and the space's name opens the
-  list of spaces. The person's spaces and apps are rows in the phone's page
-  graph, the ones the web's sidebar draws from, and what they last said is kept
-  on the phone for the next launch.
+- `App.tsx`: sign-in, the Operator, Apps and Updates tabs, and what each opens,
+  over the sidebar. The bar's button opens the sidebar, and the space's name
+  opens the list of spaces. The person's spaces and apps are rows in the phone's
+  page graph, the ones the web's sidebar draws from, and what they last said is
+  kept on the phone for the next launch.
 - `tabs.tsx`: the tabs under the page, the kit's `Tabs` on a tree of their own.
   The shell claims `Tabs` (@yaks/native/ios `claims`), so `kit.tsx` draws the
   row as iOS's tab bar: one capsule of Liquid Glass (`expo-glass-effect`) on iOS
@@ -77,6 +77,14 @@ as their web pages in a web view holding the same session (D-148409).
   to its space's chat page under its own request id.
 - `outbox.ts`: where the page graph's outbox keeps its writes on the phone
   (@yaks/sync `outboxShelf`), with the messages an earlier shell kept moved in.
+- `updates.tsx` and `updating.ts`: All updates, the tab for what every space's
+  Operator tells or asks the person, with the count of what waits on them. It
+  belongs to no space, so the sidebar doesn't list it. Each row is the web
+  page's own card (@yaks/dashboard/live-card) over the same live rows
+  (@yaks/dashboard/updates-held), on a tree of its own, its forms taken by the
+  same script (@yaks/inbox `bindActions`). A link in a card opens in that card's
+  space, with the list kept beneath as it was. Search, the snoozed and the
+  archive open as web pages.
 - `graph.ts`: the phone's page graph, over the door a yaks.app page's is
   (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
   socket says where the person is, as a browser tab does: looking at an Operator
@@ -102,8 +110,8 @@ as their web pages in a web view holding the same session (D-148409).
   its page is pushed through Expo (workers/yak/operator-alerts.ts); a token Expo
   says is gone is dropped and the person told by email or text how to turn
   notifications back on. Pressing a notification opens its space's Operator, or
-  their Updates over it; a reply to the Operator on screen shows no banner. Each
-  failure to register is reported (`report.ts`).
+  the Updates tab at the update it is about; a reply to the Operator on screen
+  shows no banner. Each failure to register is reported (`report.ts`).
 - `report.ts`: every failure the shell meets reaches the tracker where it is
   caught, posted to the apex's report door as a platform page's is
   (workers/yak/page-report.ts) and tagged with the variant, its version, the EAS

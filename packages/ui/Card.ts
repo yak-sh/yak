@@ -188,8 +188,19 @@ export let native = (c: Colors): Native => ({
   },
   Card_Status: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   Card_Sep: { color: c.dim },
-  Card_Sub: { fontSize: 14, color: c.muted },
-  Card_Actions: { flexDirection: 'row', marginLeft: 'auto', gap: 8 },
+  Card_Sub: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    fontSize: 14,
+    color: c.muted,
+  },
+  Card_Actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginLeft: 'auto',
+    gap: 8,
+  },
 })
 
 let { Mark, Sub, Action } = Card

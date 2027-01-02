@@ -13,6 +13,9 @@ import { type Client, shared, wireStash } from '@yaks/client'
 import type { Page } from '@yaks/notify/tab'
 import { REACH, TAB_PERSON } from '@yaks/platform/names'
 import { PAGE_EPOCH } from '@yaks/dashboard/page-graph'
+import { offerWords } from '@yaks/dashboard/offer-rows'
+import { updateWords } from '@yaks/dashboard/vocab'
+import { actionWords } from '@yaks/inbox/actions-browser'
 import { accountWords } from '@yaks/dashboard/account-rows'
 import { sideWords } from '@yaks/dashboard/side-rows'
 import { spacePagesWords } from '@yaks/dashboard/space-pages'
@@ -113,6 +116,9 @@ let opened = (person: string): Client =>
       accountWords,
       waitingWords,
       spacePagesWords,
+      updateWords,
+      offerWords,
+      ...actionWords,
     ],
     {
       vault: false,

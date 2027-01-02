@@ -88,6 +88,8 @@ export type Field = {
   value: string
   placeholder: string
   lines: boolean
+  /** it takes a day, as `2027-01-31` */
+  date?: boolean
   traits: Traits
   type: (text: string) => void
   submit: () => void
@@ -101,6 +103,8 @@ export type Pick = {
   style: Style
   value: string
   options: { value: string; label: string }[]
+  /** what it says while nothing is chosen */
+  placeholder?: string
   disabled: boolean
   choose: (value: string) => void
 }
@@ -177,6 +181,29 @@ export type Sheet = {
   close: () => void
 }
 
+/** A menu standing open over the page (a popover whose role is `menu`): what
+ * it is of, what it offers, each press closing it first, and the act of
+ * closing it. */
+export type Menu = {
+  kind: 'menu'
+  key: number
+  style: Style
+  label: string
+  items: { words: string; danger: boolean; press: () => void }[]
+  close: () => void
+}
+
+/** Any other popover standing open over the page: what it holds, and the act
+ * of closing it. */
+export type Dialog = {
+  kind: 'dialog'
+  key: number
+  style: Style
+  label: string
+  children: Node[]
+  close: () => void
+}
+
 /** What a native host draws. */
 export type Node =
   & (
@@ -188,6 +215,8 @@ export type Node =
     | Drawing
     | Picture
     | Sheet
+    | Menu
+    | Dialog
     | Web
   )
   & {
@@ -420,6 +449,7 @@ let field = (el: TElement, look: Look): Field => ({
   value: el.value,
   placeholder: el.getAttribute('placeholder') ?? '',
   lines: el.localName == 'textarea',
+  ...el.getAttribute('type') == 'date' && { date: true },
   traits: traits(el),
   type: (typed) => {
     el.value = typed
@@ -539,6 +569,52 @@ let sheet = (el: TElement, look: Look, around: Style): Sheet => {
   }
 }
 
+let menu = (el: TElement, look: Look): Menu => {
+  let close = () => el.hidePopover()
+  return {
+    kind: 'menu',
+    key: keyOf(el),
+    style: {},
+    label: el.getAttribute('aria-label') ?? '',
+    close,
+    items: presses(el, look).filter((c) => !c.hasAttribute('disabled')).map(
+      (c) => ({
+        words: words(c).trim(),
+        danger: classesOf(c).some((k) => k.endsWith('-danger')),
+        press: () => {
+          close()
+          c.click()
+        },
+      }),
+    ),
+  }
+}
+
+let dialog = (el: TElement, look: Look, around: Style): Dialog => {
+  let style = styleOf(el, look)
+  return {
+    kind: 'dialog',
+    key: keyOf(el),
+    style,
+    label: el.getAttribute('aria-label') ?? '',
+    close: () => el.hidePopover(),
+    children: within(el, look, { ...around, ...worn(style) }),
+  }
+}
+
+// What an element holds, each in the ink of the boxes around it.
+let within = (el: TElement, look: Look, inner: Style): Node[] =>
+  el.childNodes.flatMap((c): Node[] => {
+    if (shut(el, c)) return []
+    if (c instanceof TText) {
+      return c.data.trim()
+        ? [{ kind: 'text', key: keyOf(c), style: inner, runs: [c.data] }]
+        : []
+    }
+    let n = paint(c as TElement, look, inner)
+    return n ? [n] : []
+  })
+
 /** Paint one element and what it holds as native nodes; a text node beside
  * elements becomes a text of its own, since a native box holds no bare
  * words. */
@@ -571,10 +647,16 @@ let painted = (
   around: Style,
 ): Node | null => {
   if (UNSEEN.has(el.localName) || hidden(el, look)) return null
-  // A popover a fold opens is a sheet. Any other is opened by a browser's
-  // script, which a paint never runs.
+  // A popover a fold opens is a sheet. Any other shows once it is opened, by a
+  // button naming it, as an item's menu or as a dialog.
   if (el.hasAttribute('popover')) {
-    return floats(el) ? sheet(el, look, around) : null
+    return floats(el)
+      ? sheet(el, look, around)
+      : !el.popped
+      ? null
+      : el.getAttribute('role') == 'menu'
+      ? menu(el, look)
+      : dialog(el, look, around)
   }
   if (WEB.has(el.localName)) {
     return {
@@ -634,16 +716,7 @@ let painted = (
     kind: 'box',
     key: keyOf(el),
     style,
-    children: el.childNodes.flatMap((c): Node[] => {
-      if (shut(el, c)) return []
-      if (c instanceof TText) {
-        return c.data.trim()
-          ? [{ kind: 'text', key: keyOf(c), style: inner, runs: [c.data] }]
-          : []
-      }
-      let n = paint(c as TElement, look, inner)
-      return n ? [n] : []
-    }),
+    children: within(el, look, inner),
     ...pressOf(el) && { press: pressOf(el) },
   }
 }

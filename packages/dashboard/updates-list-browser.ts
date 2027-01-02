@@ -26,7 +26,8 @@ import type { Bundle } from '@yaks/graph'
 import { leaving, morph, PAGE } from '@yaks/ui/navigate'
 import { REDRAWN } from '@yaks/inbox/actions-browser'
 import { anchored, scroller } from '@yaks/ux/anchored'
-import { type Update, updateCards } from './update-rows.ts'
+import type { Update } from './update-rows.ts'
+import { holdUpdates, type Lines } from './updates-held.ts'
 import {
   type Apps,
   type Cards,
@@ -48,17 +49,8 @@ export let AHEAD = 8
 export type Hidden = { now: () => boolean; on: EventTarget; shown: string }
 
 /** What a host draws its cards again with. */
-export type Redrawing = {
+export type Redrawing = Lines & {
   cards: Cards
-  /** The host's other words holding updates (`updatesIn`), each with the
-   * line that asks for a space's. */
-  also?: Record<string, (space: string) => string>
-  /** The apps the cards of a space link to: the line asking for them, and
-   * them out of its rows. */
-  apps?: {
-    line: (space: string) => string
-    of: (rows: Bundle[], space: string) => Apps
-  }
   /** The rows the page was drawn from. */
   drawn?: Bundle[]
   hidden?: Hidden
@@ -101,37 +93,29 @@ export let bindUpdates = (
     Redrawing,
 ): () => void => {
   let view = JSON.parse(root.dataset.updatesView!) as UpdatesView
-  let lines = view.spaces.map(({ eid }) => ({
-    eid,
-    news: [updateCards, ...Object.values(also)].map((line) =>
-      graph.watch(line(eid))
-    ),
-    apps: apps && graph.watch(apps.line(eid)),
-  }))
-  let watched = lines.flatMap((l) => [...l.news, ...l.apps ? [l.apps] : []])
+  let news = holdUpdates(graph, view.spaces, { also, apps })
   let placed = (rows: Bundle[]) =>
     placedIn(rows, view.spaces, ...Object.keys(also))
-  let held = () => placed(lines.flatMap((l) => l.news.flatMap((w) => w.value)))
   let linked = (rows: Bundle[], space: string) => apps?.of(rows, space) ?? []
-  let opening = drawn ? placed(drawn) : held()
+  let opening = drawn ? placed(drawn) : news.updates()
   // New when the page opened, which opening it read.
   let fresh = new Set(opening.filter((u) => u.unread).map((u) => u.eid))
   let last = drawn
-    ? reading(opening, lines.map((l) => linked(drawn, l.eid)))
+    ? reading(opening, view.spaces.map((s) => linked(drawn, s.eid)))
     : ''
   let hidden = () => !!beside?.now()
   let draw = (most = hidden() ? AHEAD : Infinity) => {
     // The cards and their links are drawn together. A refused read keeps
     // what it last said.
-    if (!watched.every((w) => w.ready || w.refused)) return
-    let updates = held().map((u) =>
+    if (!news.ready()) return
+    let updates = news.updates().map((u) =>
       fresh.has(u.eid) ? { ...u, unread: true } : u
     ).slice(0, most)
-    let shelves = lines.map((l) => linked(l.apps?.value ?? [], l.eid))
+    let shelves = view.spaces.map((s) => news.apps(s.eid))
     let said = reading(updates, shelves)
     if (said == last) return
     last = said
-    let byId = new Map(lines.map((l, i) => [l.eid, shelves[i]]))
+    let byId = new Map(view.spaces.map((s, i) => [s.eid, shelves[i]]))
     let next = root.cloneNode(false) as HTMLElement
     next.append(
       fragment(
@@ -171,12 +155,12 @@ export let bindUpdates = (
     edge: 'start',
     idle: hidden,
   })
-  let off = watched.map((w) => w.subscribe(moved))
+  let off = news.subscribe(moved)
   return () => {
     list.stop()
     beside?.on.removeEventListener(beside.shown, viewed)
-    for (let stop of off) stop()
-    for (let w of watched) w.close()
+    off()
+    news.close()
   }
 }
 

@@ -48,7 +48,9 @@ import {
 import { views as shared } from './views.ts'
 import { messageLine } from './friend-message-view.ts'
 import { chatPath, talkPath } from '@yaks/platform/routes'
-import type { Update } from './offer-rows.ts'
+import { type Update, updateOffers } from './offer-rows.ts'
+import { appsOf, sideApps } from './side-rows.ts'
+import type { Lines } from './updates-held.ts'
 
 // What an offer is sent under (an app or domain offered, a friend request),
 // and the answers it takes.
@@ -238,6 +240,17 @@ export let cards: Cards = {
   kinds: define<UpdateKind>([...views.renderers, ...shared.renderers]),
 }
 
+/** What yaks.app's cards are drawn from beside the Operator's rows: the
+ * directory's offers, and the title and address of each of a space's apps. */
+export let lines: Lines = {
+  also: { updateOffer: updateOffers },
+  apps: {
+    line: sideApps,
+    of: (rows, space) =>
+      appsOf(rows, space).map(({ eid, slug, title }) => ({ eid, slug, title })),
+  },
+}
+
 /** Where an update opens its chat on yaks.app. */
 export let chatAt = (
   space: Pick<Spot, 'slug'>,
@@ -282,7 +295,11 @@ let UpdatePart = ({ e }: { e: Bundle }): ReactNode => {
     return given?.bind?.(root.current) || undefined
   }, [!at, given?.bind])
   if (!given || !at) {
-    return h('p', { className: 'Update_Words' }, update.subject || update.words)
+    return h(
+      'p',
+      { className: 'Update_Words' },
+      update.subject || update.words,
+    )
   }
   return h(
     'div',

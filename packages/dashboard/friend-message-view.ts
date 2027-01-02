@@ -25,7 +25,7 @@ export let messageLine = (
       { mod: mine ? 'theirs' : 'other' },
       h(
         Transcript.Bubble,
-        null,
+        { mod: !mine && 'other' },
         m.words,
         m.invite
           ? [' ', h('a', { href: m.invite, rel: 'noreferrer' }, 'Join game')]

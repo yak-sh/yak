@@ -465,6 +465,7 @@ let showing = (card: At, u: Update, s: Shown) => {
       'Open the draft',
     ),
     h(Preview.Frame, {
+      className: 'Update_Frame',
       mod: 'flat',
       src: at,
       loading: 'lazy',
@@ -931,6 +932,32 @@ let whereFrom = (paths: Paths, space: Spot) =>
     `${space.title || space.slug} · ${space.operator}`,
   )
 
+/** The card of one of the person's updates, as the list `view` draws it. */
+export let placedCard = (
+  cards: Cards & Pick<At, 'mint'>,
+  view: UpdatesView,
+  u: Placed,
+  apps: Apps,
+): ReactElement =>
+  card(
+    {
+      ...cards,
+      space: u.space,
+      apex: view.apex,
+      back: view.here ?? view.back,
+      aside: view.aside,
+      scope: view.filter ? 'history' : view.back ? 'all' : undefined,
+    },
+    u.dismissed ? { ...u, unread: false } : u,
+    apps,
+    h(
+      Fragment,
+      null,
+      view.back ? whereFrom(cards.paths, u.space) : null,
+      view.filter?.q && u.dismissed ? h(State, null, 'Archived') : null,
+    ),
+  )
+
 /** The cards of the person's `updates`, the first `SHOWN` of them, each
  * with the apps of its space (`apps`), or that there are none yet. */
 export let cardsView = (
@@ -942,24 +969,7 @@ export let cardsView = (
   updates.length
     ? [
       ...updates.slice(0, SHOWN).map((u) =>
-        card(
-          {
-            ...cards,
-            space: u.space,
-            apex: view.apex,
-            back: view.here ?? view.back,
-            aside: view.aside,
-            scope: view.filter ? 'history' : view.back ? 'all' : undefined,
-          },
-          u.dismissed ? { ...u, unread: false } : u,
-          apps(u.space),
-          h(
-            Fragment,
-            null,
-            view.back ? whereFrom(cards.paths, u.space) : null,
-            view.filter?.q && u.dismissed ? h(State, null, 'Archived') : null,
-          ),
-        )
+        placedCard(cards, view, u, apps(u.space))
       ),
       updates.length > SHOWN
         ? h(

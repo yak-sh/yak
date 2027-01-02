@@ -52,7 +52,7 @@ export let drawing = (
     dl: { gap: 4 },
     dt: { fontSize: 13, color: c.dim },
     dd: { fontSize: 15, color: c.text, paddingLeft: 8 },
-    time: { fontSize: 12, color: c.dim },
+    time: { fontSize: 14, color: c.muted },
     form: { flexDirection: 'row', gap: 8, alignItems: 'center' },
     button: {
       paddingVertical: 10,

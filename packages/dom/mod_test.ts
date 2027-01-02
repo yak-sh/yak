@@ -157,3 +157,42 @@ test('markup given to an element becomes its children, found by id and toggled',
   assertEquals([on, open], [[false, true], true])
   assertEquals(after, ['plain', 0])
 })
+
+test('a button submits the form it names, as the one that sent it', () => {
+  let { root, free } = install()
+  root.innerHTML =
+    '<form id="f"></form><button form="f" name="choice" value="Yes">Yes</button>'
+  let by: unknown
+  let gone = new AbortController()
+  root.querySelector('form')!.addEventListener(
+    'submit',
+    (e: Event) => void (by = (e as SubmitEvent).submitter),
+    { signal: gone.signal },
+  )
+  let button = root.querySelector('button')!
+  button.click()
+  assert(by == button)
+  by = undefined
+  gone.abort()
+  button.click()
+  assertEquals(by, undefined)
+  free()
+})
+
+test('a button opens the popover it names, closing another, and hides it', () => {
+  let { root, free } = install()
+  root.innerHTML = '<button popovertarget="a"></button>' +
+    '<button popovertarget="b"></button>' +
+    '<div id="a" popover></div><div id="b" popover>' +
+    '<button popovertarget="b" popovertargetaction="hide"></button></div>'
+  let [a, b, hide] = root.querySelectorAll('button')
+  let open = () =>
+    root.querySelectorAll(':popover-open').map((el) => el.getAttribute('id'))
+  a.click()
+  assertEquals(open(), ['a'])
+  b.click()
+  assertEquals(open(), ['b'])
+  hide.click()
+  assertEquals(open(), [])
+  free()
+})

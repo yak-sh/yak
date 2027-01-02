@@ -9,7 +9,7 @@
 import type { Sheet } from './sheet.ts'
 import { createElement as h } from 'react'
 import { el, type Part } from './el.ts'
-import type { Colors, Specimen } from './theme.ts'
+import type { Colors, Native, Specimen } from './theme.ts'
 
 /** A pip. */
 export let Dot: Part = el('span', 'Dot')
@@ -49,6 +49,14 @@ export let sheet = (c: Colors): Sheet => ({
   'Dot-cross': { glyph: '✕' },
   'Dot-alert': { glyph: '!', bold: true },
   ...Object.fromEntries(tones.map((t) => [`Dot-${t}`, { fg: c[t] }])),
+})
+
+/** On a phone: its colour. What holds it gives it a size (`State`). */
+export let native = (c: Colors): Native => ({
+  Dot: { backgroundColor: c.dim },
+  ...Object.fromEntries(
+    tones.map((t) => [`Dot-${t}`, { backgroundColor: c[t] ?? c.dim }]),
+  ),
 })
 
 /** Every shape, then every tone on the full disc and on a ring. */

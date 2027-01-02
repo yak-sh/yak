@@ -11,8 +11,9 @@ import { Icon, Tabs } from '@yaks/ui/parts'
 import { Draw, useDrawing } from './kit.tsx'
 import { report } from './report.ts'
 
-/** A tab: what picking it answers, its word and its icon. */
-export type TabOf<T extends string> = readonly [T, string, IconNode]
+/** A tab: what picking it answers, its word, its icon, and how many things wait
+ * behind it. */
+export type TabOf<T extends string> = readonly [T, string, IconNode, number?]
 
 type Shown<T extends string> = {
   tabs: readonly TabOf<T>[]
@@ -42,7 +43,7 @@ let Row = ({ held }: { held: ReturnType<typeof telling<string>> }) => {
   return h(
     Tabs as never,
     { mod: 'row' } as never,
-    tabs.map(([tab, label, icon]) =>
+    tabs.map(([tab, label, icon, count]) =>
       h(
         Tabs.Tab as never,
         {
@@ -53,6 +54,9 @@ let Row = ({ held }: { held: ReturnType<typeof telling<string>> }) => {
         } as never,
         h(Icon as never, { of: icon } as never),
         label,
+        count
+          ? h(Tabs.Badge as never, {} as never, count > 99 ? '99+' : `${count}`)
+          : null,
       )
     ),
   )
@@ -63,7 +67,7 @@ export let TabBar = <T extends string>(shown: Shown<T>) => {
   let { drawing, mounted } = useDrawing()
   let held = useRef<ReturnType<typeof telling<string>> | null>(null)
   held.current ??= telling(shown as unknown as Shown<string>)
-  let words = shown.tabs.map(([t, label]) => `${t}:${label}`).join()
+  let words = shown.tabs.map(([t, label, , n]) => `${t}:${label}:${n}`).join()
   useEffect(
     () => held.current!.tell(shown as unknown as Shown<string>),
     [shown.on, words],

@@ -10,8 +10,10 @@
 
 import { createElement as h, type CSSProperties, type ReactNode } from 'react'
 import type {
+  Dialog,
   Drawing,
   Field,
+  Menu,
   Node,
   Pick,
   Run,
@@ -256,6 +258,37 @@ let pick = (n: Pick) =>
     ),
   )
 
+// An item's menu and a dialog while they stand open, in place.
+let over = {
+  backgroundColor: 'var(--bg)',
+  borderColor: 'var(--border)',
+  borderWidth: 1,
+  borderRadius: 14,
+  padding: 16,
+  gap: 8,
+}
+let menu = (n: Menu) =>
+  h(
+    'div',
+    { role: 'menu', 'aria-label': n.label, style: look(BOX, over) },
+    n.items.map((i) =>
+      h('div', {
+        key: i.words,
+        style: look(WORDS, {
+          fontSize: 17,
+          color: i.danger ? 'var(--negative)' : 'var(--accent)',
+        }),
+        ...act(i.press),
+      }, i.words)
+    ),
+  )
+let dialog = (n: Dialog) =>
+  h(
+    'div',
+    { role: 'dialog', 'aria-label': n.label, style: look(BOX, over, n.style) },
+    n.children.map((c) => h(Draw, { key: c.key, node: c })),
+  )
+
 // iOS's sheet while it is open, in place rather than over the page.
 let sheet = (n: Sheet) =>
   n.open
@@ -344,6 +377,10 @@ export let Draw = ({ node: n }: { node: Node }): ReactNode => {
       })
     case 'sheet':
       return sheet(n)
+    case 'menu':
+      return menu(n)
+    case 'dialog':
+      return dialog(n)
     case 'web':
       return h(
         'div',

@@ -191,6 +191,8 @@ export let Side = (
       },
       { here, space: here.eid, ...place },
     ),
+    // Every space's Updates are a tab of their own here (updates.tsx).
+    personal: undefined,
   }), [person, spaces, apps, account, waiting, binned, here, place, env])
   let held = useRef<ReturnType<typeof telling> | null>(null)
   held.current ??= telling(tree)
