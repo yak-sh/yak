@@ -29,13 +29,11 @@ before, with nothing to re-attach and no DNS to change
 For a customer domain whose DNS is at Porkbun, use `domain_connect`: yaks.app
 adds the records in the person's own Porkbun account
 ([A domain at Porkbun](a-domain-at-porkbun.md#a-domain-at-porkbun)). For any
-other customer domain, use `domain_attach` and keep the existing DNS provider.
-Do not create a zone with `domain_connect` or ask for a nameserver change for
-one, even if a tool response suggests it.
+other domain there are two ways, and the first asks less of the person:
 
-- **Connect a yaks.app-owned domain** with `domain_connect`. This creates a zone
-  on yaks.app's Cloudflare account and is for domains yaks.app owns in its own
-  spaces. yaks.app answers the domain's DNS and writes every record.
+- **Connect the domain** with `domain_connect`. The person changes its
+  nameservers once, where they bought it. yaks.app then answers the domain's DNS
+  and writes every record, with the records it had before copied over.
 - **Keep their own DNS** with `domain_attach`. The person adds each record
   themselves. That works for a name below a domain (`www.example.com`,
   `shop.example.com`), and for a bare domain (`example.com`, with nothing in
@@ -52,7 +50,7 @@ that one of them calls above, below or next is in this list.
 
 - [A domain at Porkbun](a-domain-at-porkbun.md)
 - [Plan requirement](plan-requirement.md)
-- [Connecting a yaks.app-owned domain](connecting-a-yaksapp-owned-domain.md):
+- [Connecting a domain by its nameservers](connecting-a-domain-by-its-nameservers.md):
   Who you are helping; The steps; Preparing the domain: domain_connect; DNSSEC
   is turned off first; Their email keeps working; The one change at their
   registrar; Checking that it is live: domain_status; Following up with a wake;

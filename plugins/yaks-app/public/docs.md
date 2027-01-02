@@ -532,19 +532,19 @@ shape of the checkout endpoint, what an order contains, and who can read one.
 ## Custom Domains
 
 A space, or one app of it, can also answer at a domain the person already owns,
-with the `.yaks.app` address still working. For a customer domain, use
-`domain_attach` to get the records to add at the current DNS provider: an
-ownership TXT record and a site record pointing at `origin.saas.yaks.app`. Use
-`domain_status` to check which records have arrived. Keep the nameservers as
-they are. For a bare domain, attach its `www` first, then the bare domain with
-`to` naming that `www`; its own records are listed as each is ready. A name that
-already shows a site keeps its record until `domain_status` lists the site
-record. Attaching sets up the website only; `domain_mail` turns sending from the
-domain or receiving at it on or off. Custom domains need a paid plan. For a
-customer domain whose DNS is at Porkbun, use `domain_connect` instead: yaks.app
-adds the records in the person's own Porkbun account once they agree to them.
-Otherwise `domain_connect` is the nameserver path for domains yaks.app owns in
-its own spaces.
+with the `.yaks.app` address still working. `domain_connect` takes a whole
+domain: the person agrees to the records copied, changes the nameservers once
+where they bought it, and yaks.app writes every record. Where its DNS is at
+Porkbun, yaks.app adds the records in the person's own Porkbun account instead,
+once they agree to them. A person who keeps their DNS elsewhere uses
+`domain_attach` to get the records to add there: an ownership TXT record and a
+site record pointing at `origin.saas.yaks.app`. Use `domain_status` to check
+where either stands. For a bare domain added that way, attach its `www` first,
+then the bare domain with `to` naming that `www`; its own records are listed as
+each is ready. A name that already shows a site keeps its record until
+`domain_status` lists the site record. Attaching sets up the website only;
+`domain_mail` turns sending from the domain or receiving at it on or off. Custom
+domains need a paid plan.
 
 Deeper: <https://yaks.app/docs/domains.md> — the site and ownership records,
 email at the domain, and how to check that a domain is live.

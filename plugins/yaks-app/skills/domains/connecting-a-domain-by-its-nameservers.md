@@ -1,7 +1,7 @@
-## Connecting a yaks.app-owned domain
+## Connecting a domain by its nameservers
 
-This nameserver procedure is only for domains yaks.app owns in its own spaces.
-For customer domains, skip to
+This is for a person who can change the nameservers where they bought the
+domain. For one who can't, or would rather keep their DNS where it is, go to
 [Keeping their own DNS](keeping-their-own-dns-domainattach.md#keeping-their-own-dns-domainattach).
 
 ### Who you are helping
@@ -75,8 +75,7 @@ Once they agree nothing is missing, call `domain_connect` again with
 
 Once the nameservers have switched, the old site stays up until yaks.app is
 ready at both names. Then `www.<domain>` serves the space or app and the bare
-domain sends its visitors there, or the other way round where the old site sent
-`www` to the bare domain.
+domain sends its visitors there.
 
 ### DNSSEC is turned off first
 

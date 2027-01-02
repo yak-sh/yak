@@ -2,7 +2,7 @@
 
 This section and the ones after it, through "Troubleshooting a domain that stays
 pending", are for a person who keeps managing their own DNS: they add the
-records where that DNS is. Use this path for customer domains.
+records where that DNS is.
 
 - `domain_attach(app?, hostname, to?)` lists the site and ownership TXT records.
   It sets up the website only and turns on no email. For a bare domain, attach

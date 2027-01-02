@@ -195,9 +195,11 @@ MAIL_VIA = "resend"
 # is on. Not a secret either: a zone id names a zone, it does not open one.
 CF_ZONE = "3b2518c3647029d687bb4f40bebf0f77"
 # The names of our nameservers, in the zone above. With Bunny's key they also
-# keep an hourly copy of that zone there (@yaks/directory/standby). No
-# customer's domain goes to Bunny until DOMAIN_DNS says so.
+# keep an hourly copy of that zone there (@yaks/directory/standby).
 DNS_NAMESERVERS = "ns1.yaks.app,ns2.yaks.app"
+# A domain newly connected by its nameservers gets its zone at Bunny. Unsetting
+# it stops new ones; a domain already there stays, since its claim names Bunny.
+DOMAIN_DNS = "bunny"
 # The redirect host's load balancer (@yaks/redirect), which sends a bare domain
 # on to its www name. Setting it offers setup in a person's own Porkbun account.
 REDIRECT_ADDRESSES = "35.186.207.126,2600:1901:0:8276::"

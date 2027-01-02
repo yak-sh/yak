@@ -28,6 +28,12 @@ Porkbun has an **API Access** switch for each domain. When it is off, the answer
 says where it is: on porkbun.com, open Domain Management, click **Details**
 beside the domain, and turn on **API Access**.
 
+If the person would rather have yaks.app run the domain's DNS, call
+`domain_connect(hostname, nameservers: true)` once it is set up this way. That
+copies every record Porkbun lists and answers with the list. Once they agree,
+`confirmed: true` gives the two nameservers. Porkbun's own records stay as they
+are.
+
 yaks.app never buys, renews or transfers a domain through a person's Porkbun
 account.
 
