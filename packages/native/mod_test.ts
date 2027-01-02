@@ -366,3 +366,45 @@ test('every part of the kit paints without a render fault', async () => {
   }
   assertEquals(unpainted, [])
 })
+
+test('two trees stand at once, each painted and followed on its own', async () => {
+  let seen = { page: 0, side: 0 }
+  let went: string[] = []
+  let held: Record<string, Node | null> = {}
+  let up = (name: 'page' | 'side') =>
+    mount(
+      h(() => {
+        let [n, set] = useState(0)
+        return h(
+          'main',
+          {},
+          h('button', { type: 'button', onClick: () => set(n + 1) }, `${n}`),
+          h('a', { href: `/${name}` }, name),
+        )
+      }),
+      look,
+      (node) => {
+        held[name] = node
+        seen[name]++
+      },
+      { follow: (href) => went.push(`${name} ${href}`) },
+    )
+  let kids = (name: string) =>
+    ((held[name] as Box).children[0] as Box).children as Text[]
+  let page = up('page'), side = up('side')
+  await settle()
+  let was = { ...seen }
+  kids('side')[0].press!()
+  await settle()
+  assertEquals(seen.page, was.page)
+  assertEquals([words(kids('page')[0]), words(kids('side')[0])], ['0', '1'])
+  kids('page')[1].press!()
+  // The first down leaves the other standing.
+  page()
+  kids('side')[1].press!()
+  kids('side')[0].press!()
+  await settle()
+  assertEquals(words(kids('side')[0]), '2')
+  assertEquals(went, ['page /page', 'side /side'])
+  side()
+})

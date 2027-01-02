@@ -18,15 +18,7 @@
 import { Component, createElement as h, type ReactNode } from 'react'
 import { draw } from '@yaks/react/draw'
 import { contentsHidden } from '@yaks/ui/container'
-import {
-  dispatch,
-  install,
-  onNavigate,
-  onPaint,
-  TElement,
-  type TNode,
-  TText,
-} from '@yaks/dom'
+import { dispatch, install, TElement, type TNode, TText } from '@yaks/dom'
 
 /** A native style: a React Native style object's keys and values. */
 export type Style = Record<string, string | number>
@@ -531,8 +523,8 @@ class Kept
 export type Mounted = (() => void) & { wear: (next: Look) => void }
 
 /** Render a tree into the in-memory DOM and hand `drawn` its painted nodes
- * after every change, as a terminal repaints; the answer unmounts it. The
- * DOM is one per process, so one tree is mounted at a time. A tree that
+ * after every change, as a terminal repaints; the answer unmounts it. Several
+ * trees may be mounted at once, each painted only as it changes itself. A tree that
  * throws while it renders paints as a {@link Web} notice saying so, and
  * `fell` hears what it threw; a pressed link no listener took is `follow`ed,
  * as a browser loads it. */
@@ -545,7 +537,7 @@ export let mount = (
     follow?: (href: string) => void
   } = {},
 ): Mounted => {
-  let { root, free } = install()
+  let { root, free } = install({ paint: () => repaint(), follow })
   let stop: (() => void) | undefined
   let fault: Web | null = null
   let fall = (e: unknown) => {
@@ -554,8 +546,6 @@ export let mount = (
     drawn(fault)
   }
   let repaint = () => drawn(fault ?? paint(root, look))
-  onPaint(repaint)
-  onNavigate(follow)
   try {
     stop = draw(h(Kept, { fell: fall }, node), root as unknown as Element)
   } catch (e) {
@@ -563,8 +553,6 @@ export let mount = (
   }
   let unmount = () => {
     stop?.()
-    onPaint(() => {})
-    onNavigate(() => {})
     free()
   }
   return Object.assign(unmount, {

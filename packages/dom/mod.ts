@@ -20,17 +20,42 @@ export let onPaint = (fn: () => void): void => {
   paint.fn = fn
 }
 
+/** What one screen does for itself, where a process holds several: its own
+ * repaint, and how a link pressed in it is followed. */
+export type Own = { paint?: () => void; follow?: (href: string) => void }
+
+// The screens standing, in the order they were installed.
+let screens = new Map<TElement, Own>()
+let topOf = (n: TNode): TNode => {
+  while (n.parentNode) n = n.parentNode
+  return n
+}
+
+// The trees changed since the last paint; undefined is every one.
+let dirty = new Set<TNode | undefined>()
+let flushing = false
+
 // Exported because not every change to the screen is a change to the tree: a
 // scroll and a resize move no nodes and still owe a repaint.
-let dirty = false
-
-/** Ask for a repaint; many touches in one turn coalesce into one paint. */
-export let touch = (): void => {
-  if (dirty) return
-  dirty = true
+/** Ask for a repaint of the screen `at` is in, or of every one; many touches
+ * in one turn coalesce into one paint. */
+export let touch = (at?: TNode): void => {
+  dirty.add(at && topOf(at))
+  if (flushing) return
+  flushing = true
   queueMicrotask(() => {
-    dirty = false
-    paint.fn()
+    flushing = false
+    let tops = dirty
+    dirty = new Set()
+    let all = tops.has(undefined)
+    let shared = all
+    for (let top of tops) {
+      if (!screens.get(top as TElement)?.paint) shared = true
+    }
+    if (shared) paint.fn()
+    for (let [root, own] of [...screens]) {
+      if (all || tops.has(root)) own.paint?.()
+    }
   })
 }
 
@@ -115,7 +140,7 @@ export class TText extends TNode {
   }
   set data(v: string) {
     this.text = String(v)
-    touch()
+    touch(this)
   }
 }
 
@@ -174,7 +199,7 @@ export class TElement extends TNode {
     }
     this.dispatchEvent(new Event('focus'))
     this.dispatchEvent(new Event('focusin', { bubbles: true }))
-    touch()
+    touch(this)
   }
   blur() {
     let held = doc.activeElement == this
@@ -182,7 +207,7 @@ export class TElement extends TNode {
     this.removeAttribute('data-caret')
     this.dispatchEvent(new Event('blur'))
     if (held) this.dispatchEvent(new Event('focusout', { bubbles: true }))
-    touch()
+    touch(this)
   }
   /** Press it, as a primary-button click does: a check box flips and a
    * radio turns on (back again when a listener cancels the click, else
@@ -232,7 +257,7 @@ export class TElement extends TNode {
       dispatch(form, new Event('submit', { bubbles: true, cancelable: true }))
     }
     let href = this.closest('a')?.attr('href') ?? this.attr('data-href')
-    if (href) follow(href)
+    if (href) (screens.get(topOf(this) as TElement)?.follow ?? follow)(href)
   }
   /** Keep it in sight: the scroll region around it shows it on the next
    * paint, until another element asks. */
@@ -307,7 +332,7 @@ export class TElement extends TNode {
     for (let n of this.childNodes) n.parentNode = null
     this.childNodes = []
     if (text) this.appendChild(new TText(text))
-    touch()
+    touch(this)
   }
   private markup = ''
   /** The markup it was last given. */
@@ -447,7 +472,7 @@ export class TElement extends TNode {
     let i = ref ? this.childNodes.indexOf(ref) : -1
     this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, c)
     c.parentNode = this
-    touch()
+    touch(this)
     return c
   }
   /** Remove a child. */
@@ -455,19 +480,19 @@ export class TElement extends TNode {
     let i = this.childNodes.indexOf(c)
     if (i >= 0) this.childNodes.splice(i, 1)
     c.parentNode = null
-    touch()
+    touch(this)
   }
   /** Set an attribute; its name lowercased and its value stringified, as an
    * HTML document does (Preact writes `tabIndex`, a selector reads
    * `[tabindex]`). */
   setAttribute(k: string, v: unknown) {
     this.attrs.set(k.toLowerCase(), String(v))
-    touch()
+    touch(this)
   }
   /** Remove an attribute. */
   removeAttribute(k: string) {
     this.attrs.delete(k.toLowerCase())
-    touch()
+    touch(this)
   }
   /** Set or remove an attribute that is on or off; answers whether it is on. */
   toggleAttribute(k: string, on: boolean = !this.hasAttribute(k)): boolean {
@@ -546,8 +571,6 @@ export let dispatch = (target: TElement, event: Event): boolean => {
   return !event.defaultPrevented
 }
 
-// The root `install` handed out last, which the document's elements are under.
-let screen: TElement | null = null
 let byId = (el: TElement, id: string): TElement | null => {
   if (el.attr('id') == id) return el
   for (let c of el.childNodes) {
@@ -577,44 +600,48 @@ export let doc: {
   removeEventListener: globalThis.removeEventListener.bind(globalThis),
   getSelection: () => null,
   querySelector: (_s: string) => null,
-  getElementById: (id: string) => screen && byId(screen, id),
+  getElementById: (id: string) => {
+    for (let root of [...screens.keys()].reverse()) {
+      let found = byId(root, id)
+      if (found) return found
+    }
+    return null
+  },
 }
 
-/** Install that document, returning a fresh render root and the restore. */
-export let install = (): { root: TElement; free: () => void } => {
-  let priorElement = Object.getOwnPropertyDescriptor(globalThis, 'Element')
-  let priorHtml = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement')
-  Object.defineProperty(globalThis, 'Element', {
-    value: TElement,
-    configurable: true,
-  })
-  Object.defineProperty(globalThis, 'HTMLElement', {
-    value: TElement,
-    configurable: true,
-  })
-  let prior = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  Object.defineProperty(globalThis, 'document', {
-    value: doc,
-    configurable: true,
-  })
-  let root = screen = new TElement('root')
+// What `globalThis` held before the first screen, put back after the last, so
+// screens may come down in any order.
+let NAMES = ['Element', 'HTMLElement', 'document'] as const
+let prior: (PropertyDescriptor | undefined)[] = []
+
+/** Install that document, returning a fresh render root and the restore. A
+ * process may hold several screens at once, each with its `own` paint. */
+export let install = (own: Own = {}): { root: TElement; free: () => void } => {
+  if (!screens.size) {
+    prior = NAMES.map((n) => Object.getOwnPropertyDescriptor(globalThis, n))
+  }
+  for (let name of NAMES) {
+    Object.defineProperty(globalThis, name, {
+      value: name == 'document' ? doc : TElement,
+      configurable: true,
+    })
+  }
+  let root = new TElement('root')
+  screens.set(root, own)
   return {
     root,
     free: () => {
-      if (screen == root) screen = null
-      for (
-        let [name, descriptor] of [['Element', priorElement], [
-          'HTMLElement',
-          priorHtml,
-        ]] as const
-      ) {
-        if (descriptor) Object.defineProperty(globalThis, name, descriptor)
-        else Reflect.deleteProperty(globalThis, name)
+      if (!screens.delete(root)) return
+      // The tree is gone, and with it whatever in it held the focus.
+      let held = doc.activeElement
+      if (held && (!screens.size || topOf(held) == root)) {
+        doc.activeElement = null
       }
-      if (prior) Object.defineProperty(globalThis, 'document', prior)
-      else delete (globalThis as { document?: unknown }).document
-      // The tree is gone, and with it whatever held the focus.
-      doc.activeElement = null
+      if (screens.size) return
+      NAMES.forEach((name, i) => {
+        if (prior[i]) Object.defineProperty(globalThis, name, prior[i])
+        else Reflect.deleteProperty(globalThis, name)
+      })
     },
   }
 }
