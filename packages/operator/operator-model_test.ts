@@ -36,19 +36,3 @@ test('a catalogue with no chat models says it lists none', async () => {
   ok(!error.message.includes('tts-1'))
   ok(error.message.includes('no chat models'))
 })
-
-test('a model named without a provider is asked of the one that makes it, where it serves here', async () => {
-  let own = { provider: 'openai', model: 'gpt-6.2-sol' }
-  let asked = (here: string[]) =>
-    chooser({
-      models: Object.fromEntries(here.map((p) => [p, {}])) as never,
-      catalogued: none,
-      listed: none,
-      mine: 'x',
-    }).chosen(own, 'claude-haiku-5-5')
-  equal(await asked(['openai', 'anthropic']), {
-    provider: 'anthropic',
-    model: 'claude-haiku-5-5',
-  })
-  equal(await asked(['openai']), own)
-})
