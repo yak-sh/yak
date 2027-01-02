@@ -30,6 +30,7 @@
     "npm:@jsr/std__path@1.1.2": "1.1.2",
     "npm:@jsr/std__testing@1": "1.0.21",
     "npm:@jsr/std__yaml@1.2.0": "1.2.0",
+    "npm:@mdn/browser-compat-data@8.1.14": "8.1.14",
     "npm:@modelcontextprotocol/client@2.2.0": "2.2.0",
     "npm:@modelcontextprotocol/core@2.2.0": "2.2.0",
     "npm:@modelcontextprotocol/sdk@^1.29.0": "1.32.2_@cfworker+json-schema@4.1.1_zod@3.25.76",
@@ -939,6 +940,9 @@
         "@types/geojson",
         "pbf@5.2.0"
       ]
+    },
+    "@mdn/browser-compat-data@8.1.14": {
+      "integrity": "sha512-nIUMIb8iiEJMU9B/gPRTn01WAgZ0xw1Ig6QHY/4FLe/J7WpwruAZfJXwtnI/iiHPoVsMgCuZEZzNv+uff4RBeA=="
     },
     "@modelcontextprotocol/client@2.2.0": {
       "integrity": "sha512-LxCou/CSYQ6dwEnjhLZY0KnEuc8V4UJ3IEQCl/uR2yHobSQIEdJKUlKLRYRF5i5FqRGHy1eK7une3aAWDHLtig==",
@@ -3421,6 +3425,7 @@
         "npm:@jsr/std__path@1.1.2",
         "npm:@jsr/std__testing@1",
         "npm:@jsr/std__yaml@1.2.0",
+        "npm:@mdn/browser-compat-data@8.1.14",
         "npm:@modelcontextprotocol/client@2.2.0",
         "npm:@modelcontextprotocol/core@2.2.0",
         "npm:@modelcontextprotocol/sdk@^1.29.0",
@@ -4898,6 +4903,7 @@
             "npm:@yaks/dashboard@0.2.43",
             "npm:@yaks/directory@0.2.43",
             "npm:@yaks/feedback@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/html@0.2.43",
             "npm:@yaks/identity@0.2.43",
@@ -5604,6 +5610,7 @@
             "npm:@jsr/std__assert@1",
             "npm:@modelcontextprotocol/sdk@^1.29.0",
             "npm:@yaks/cli@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/react@0.2.43",
@@ -6540,6 +6547,7 @@
       "packages/research": {
         "packageJson": {
           "dependencies": [
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/platform@0.2.43",
             "npm:@yaks/query@0.2.43",
@@ -6570,6 +6578,7 @@
           "dependencies": [
             "npm:@jsr/std__assert@1",
             "npm:@yaks/effects@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/outside@0.2.43",
             "npm:@yaks/ram@0.2.43",
@@ -7674,6 +7683,7 @@
             "npm:@yaks/edge@0.2.43",
             "npm:@yaks/effects@0.2.43",
             "npm:@yaks/file@0.2.43",
+            "npm:@yaks/fp@0.2.43",
             "npm:@yaks/graph@0.2.43",
             "npm:@yaks/host@0.2.43",
             "npm:@yaks/id@0.2.43",

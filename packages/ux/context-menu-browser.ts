@@ -134,7 +134,8 @@ let focusable = (item: HTMLElement) =>
     : item.querySelector<HTMLElement>(FOCUSABLE) ?? item
 
 let MENU = '[role="menu"]:is(.Menu, [data-menu-entity])'
-let open = (menu: HTMLElement) => menu.matches(':popover-open')
+let open = (menu: HTMLElement) =>
+  typeof menu.hidePopover == 'function' && menu.matches(':popover-open')
 
 // Whether a finger held on `el` is the browser's rather than `item`'s: on a
 // link within the item, or on words outside a control, which it selects.
@@ -337,14 +338,14 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
     // invoker's popover.
     let dialog = pressed.getAttribute('popovertarget')
     if (dialog) e.preventDefault()
-    if (open(menu)) menu.hidePopover()
-    if (dialog) doc.getElementById(dialog)?.showPopover()
+    if (open(menu)) menu.hidePopover?.()
+    if (dialog) doc.getElementById(dialog)?.showPopover?.()
   }, true)
 
   doc.addEventListener('keydown', (e) => {
     let menu = near(e.target, '[role="menu"]')
     if (menu && open(menu)) {
-      if (e.key == 'Tab') return menu.hidePopover()
+      if (e.key == 'Tab') return menu.hidePopover?.()
       let all = items(menu)
       let to = moved(e.key, all.indexOf(e.target as HTMLElement), all.length)
       if (to == undefined) return
@@ -372,7 +373,7 @@ export let contextMenus = (doc: Document, after: After = timer): void => {
       let more = [...mores].find((b) => b == doc.activeElement) ?? mores[0]
       if (!more) return
       offerAsk(menu)
-      if (!items(menu).length) return menu.hidePopover()
+      if (!items(menu).length) return menu.hidePopover?.()
       let box = more.getBoundingClientRect()
       show(menu, more, { x: box.right, y: box.bottom + 4, align: 'right' })
       return

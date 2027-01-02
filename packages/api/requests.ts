@@ -1,6 +1,6 @@
 // Read requests can be cancelled; admitted writes finish before their graph
 // closes. These lifetimes belong to the HTTP server, not its storage adapter.
-import { resolvers } from '@yaks/fp'
+import { anySignal, resolvers } from '@yaks/fp'
 import { Refused } from '@yaks/graph/errors'
 import { WRITE_BYTES } from './body.ts'
 import { rebuild } from './deno.ts'
@@ -251,7 +251,7 @@ export let requests = (handler: Handler) => {
       }
       if (reading(request)) {
         let scoped = new Request(request, {
-          signal: AbortSignal.any([request.signal, cut.signal]),
+          signal: anySignal([request.signal, cut.signal]),
         })
         return receive(scoped, () => handler(scoped)).then(
           (answer) => response(answer, scoped.signal),

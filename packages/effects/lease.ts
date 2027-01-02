@@ -33,7 +33,7 @@
 // contend with — one process, one graph — so every take succeeds and nothing
 // is written.
 
-import { after } from '@yaks/fp'
+import { after, anySignal } from '@yaks/fp'
 import type { Access, Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { guarded, Stale, token } from '@yaks/graph/guard'
@@ -427,7 +427,7 @@ export let holding = async <T = void>(
     let lost = new AbortController()
     let leave = beside(g, { name, ask, lost, report })
     try {
-      out = await work(AbortSignal.any([signal, lost.signal]))
+      out = await work(anySignal([signal, lost.signal]))
     } finally {
       leave()
       await drop(g, name, { holder: o.holder }).catch(report)

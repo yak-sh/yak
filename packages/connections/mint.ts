@@ -5,6 +5,7 @@
 // A call that answers with a credential would hand it to whoever asked, so
 // only `connection_mint` sends one, and what it answers goes to the vault.
 
+import { parseUrl } from '@yaks/fp'
 import type { Bundle, Comp } from '@yaks/graph'
 import type { Integration } from './integrations.ts'
 import { MINTED, MINTING } from './identity.ts'
@@ -308,7 +309,7 @@ export let onlyReads = (
   req: Asked,
 ): boolean => {
   let { origin } = new URL(req.url)
-  let base = URL.parse(i?.api?.base ?? '')?.pathname.replace(/\/$/, '') ?? ''
+  let base = parseUrl(i?.api?.base ?? '')?.pathname.replace(/\/$/, '') ?? ''
   let calls = (i?.api?.reads ?? []).map((read) => {
     let [method, path] = read.split(' ')
     let slotted = path.split('/').map((s) => s == '*' ? '{any}' : s).join('/')

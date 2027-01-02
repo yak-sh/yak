@@ -314,7 +314,7 @@ export let painter = (make: () => Surface): Painter => {
 let page = painter(() =>
   typeof document == 'object'
     ? document.createElement('canvas')
-    : new OffscreenCanvas(1, 1)
+    : new OffscreenCanvas!(1, 1)
 )
 
 /** A picture through a filter, onto a canvas of its own (one holding no

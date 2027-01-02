@@ -419,6 +419,9 @@ importers:
         specifier: 3.25.76
         version: 3.25.76
     devDependencies:
+      '@mdn/browser-compat-data':
+        specifier: 8.1.14
+        version: 8.1.14
       '@types/jsdom':
         specifier: ^21.1.7
         version: 21.1.7
@@ -3873,6 +3876,9 @@ importers:
       '@yaks/feedback':
         specifier: 0.2.43
         version: link:../feedback
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -5606,6 +5612,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.29.0
         version: 1.32.2(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@3.25.76)
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -7829,6 +7838,9 @@ importers:
 
   packages/research:
     dependencies:
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -7887,6 +7899,9 @@ importers:
       '@yaks/effects':
         specifier: 0.2.43
         version: link:../effects
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -10631,6 +10646,9 @@ importers:
       '@yaks/file':
         specifier: 0.2.43
         version: link:../file
+      '@yaks/fp':
+        specifier: 0.2.43
+        version: link:../fp
       '@yaks/graph':
         specifier: 0.2.43
         version: link:../graph
@@ -12136,6 +12154,9 @@ packages:
 
   '@maplibre/vt-pbf@4.3.3':
     resolution: {integrity: sha512-dEe5XUd64RQbxNxy2OzIkJnwNDWjVmSXjCd0A7zLirm7QJ/WWbmtDFIkfsiM4yt1cplqzG6oSivRYeWx1SM1yg==}
+
+  '@mdn/browser-compat-data@8.1.14':
+    resolution: {integrity: sha512-nIUMIb8iiEJMU9B/gPRTn01WAgZ0xw1Ig6QHY/4FLe/J7WpwruAZfJXwtnI/iiHPoVsMgCuZEZzNv+uff4RBeA==}
 
   '@modelcontextprotocol/client@2.2.0':
     resolution: {integrity: sha512-LxCou/CSYQ6dwEnjhLZY0KnEuc8V4UJ3IEQCl/uR2yHobSQIEdJKUlKLRYRF5i5FqRGHy1eK7une3aAWDHLtig==}
@@ -14501,6 +14522,8 @@ snapshots:
       '@mapbox/point-geometry': 1.1.0
       '@types/geojson': 7946.0.16
       pbf: 5.2.0
+
+  '@mdn/browser-compat-data@8.1.14': {}
 
   '@modelcontextprotocol/client@2.2.0':
     dependencies:

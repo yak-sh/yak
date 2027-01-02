@@ -6,6 +6,7 @@
 // `resolve` the way it reads a file of the served folder (yaks.app's from R2,
 // workers/yak files.ts; this machine's from the release directory,
 // ./files-routes.ts).
+import { parseUrl } from '@yaks/fp'
 import type { Loaded } from '@yaks/blob'
 import { cleanPageHref, cleanPagePath } from '@yaks/client/router'
 import type { Config } from '@yaks/store/app-worker-config'
@@ -136,7 +137,7 @@ export let pageHrefs = (
   return (href, base = here.href) => {
     let clean = cleanPageHref(href)
     if (clean == href) return href
-    let to = URL.parse(href, base)
+    let to = parseUrl(href, base)
     if (
       !to || to.origin != root.origin ||
       !to.pathname.startsWith(root.pathname) ||
@@ -165,7 +166,7 @@ export let sitemap = (
   [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...[...new Set(urls)].filter((url) => URL.parse(url)?.origin == origin).map(
+    ...[...new Set(urls)].filter((url) => parseUrl(url)?.origin == origin).map(
       (url) =>
         `  <url><loc>${esc(url)}</loc>${
           lastmod ? `<lastmod>${esc(lastmod)}</lastmod>` : ''

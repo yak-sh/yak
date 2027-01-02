@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { INVITE } from '@yaks/platform/names'
 import { referredBy } from './referral-link.ts'
 
@@ -8,7 +9,7 @@ let referralLink = (
   name: 'from_app' | 'from_space',
   eid: string,
 ): string => {
-  let to = URL.parse(href, base)
+  let to = parseUrl(href, base)
   if (
     !to || to.origin != origin || to.username || to.password ||
     to.pathname == INVITE || referredBy(to)

@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { bodyOf, type Streamed } from './stream.ts'
 import { sentOnce } from '@yaks/outside/http'
 import { mimeOf } from './mime.ts'
@@ -31,7 +32,7 @@ export type ChatFile = {
 // Only the chat host's file service may supply the bytes. Recheck each
 // redirect and never forward credentials or keep the temporary address.
 let fileUrl = (value: string, previous?: URL) => {
-  let url = URL.parse(value, previous)
+  let url = parseUrl(value, previous)
   if (
     !url || url.protocol != 'https:' || url.username || url.password ||
     url.port || !url.hostname.endsWith('.oaiusercontent.com')

@@ -1,4 +1,5 @@
 /** Chat Completions for generated media and Alibaba explicit-cache models. */
+import { anySignal } from '@yaks/fp'
 import {
   acknowledged,
   began,
@@ -137,7 +138,7 @@ export let chat = async (
     },
     body: JSON.stringify(body),
     signal: req.signal && options.signal
-      ? AbortSignal.any([req.signal, options.signal])
+      ? anySignal([req.signal, options.signal])
       : req.signal ?? options.signal,
   }
   if (media) await mediaRoom(options.media)
@@ -307,7 +308,7 @@ export let chat = async (
   let reply = await deliver(complete, {
     ...options,
     signal: req.signal && options.signal
-      ? AbortSignal.any([req.signal, options.signal])
+      ? anySignal([req.signal, options.signal])
       : req.signal ?? options.signal,
   })
   await options.receipts?.save({ ...complete, cost: reply.cost, reply })

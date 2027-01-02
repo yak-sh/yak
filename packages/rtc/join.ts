@@ -30,6 +30,7 @@
 // some other way. So every stream `hear` hands back is already playing
 // through a muted <audio>.
 
+import { anySignal } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { KEY } from './door.ts'
 
@@ -164,7 +165,7 @@ export let join = async (opts: Opts): Promise<Call> => {
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.any([AbortSignal.timeout(15_000), leaving.signal]),
+      signal: anySignal([AbortSignal.timeout(15_000), leaving.signal]),
     })
     let said = await res.json().catch(() => null)
     if (!res.ok) {

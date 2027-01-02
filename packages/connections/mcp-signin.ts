@@ -1,3 +1,5 @@
+import { parseUrl } from '@yaks/fp'
+
 // Legacy MCP hosts that refuse this platform's OAuth clients, and the
 // built integrations that can connect to the same service.
 let alternatives = new Map([
@@ -5,7 +7,7 @@ let alternatives = new Map([
 ])
 
 export let mcpAlternative = (url?: string) =>
-  url && URL.canParse(url)
+  url && parseUrl(url)
     ? alternatives.get(new URL(url).hostname.replace(/\.$/, ''))
     : undefined
 

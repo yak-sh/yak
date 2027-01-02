@@ -1,6 +1,7 @@
 // Reporting hands scrubbed bundles to a generic sink. Neither capture nor a
 // failed sink can change the caller's result; fallback never calls the reporter.
 
+import { parseUrl } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { status, unheard } from '@yaks/graph/errors'
 import { minted } from '@yaks/graph/identity'
@@ -464,7 +465,7 @@ let pathOf = (url: unknown) => {
 }
 
 let sourceOf = (url: unknown) =>
-  URL.parse(String(url))?.searchParams.get('utm_source')?.slice(0, 200) ||
+  parseUrl(String(url))?.searchParams.get('utm_source')?.slice(0, 200) ||
   undefined
 
 // The trail a page keeps (page.js `crumb`): what it asked, what the person

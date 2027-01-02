@@ -42,7 +42,7 @@ export let chatScript = (
   `<script type="module" data-operator-chat="${visit}">
 import { follow } from '${file('follow.js')}'
 import { frames } from '${file('frames.js')}'
-import { actedOf, afterPaint, browserDrafts, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
+import { actedOf, afterPaint, anySignal, browserDrafts, dates, entryPresses, heed, keepTurn, keptOffline, leaving, long, menus, mountAside, mountAsk, mountConnected, mountTalk, operatorAt, operatorReading, operatorRetry, operatorScreen, operatorStop, pageDrafts, pageGo, pageTalk, readConversation, readingOf, refreshing, rememberChat, rereading, showing, takeEarlyDraft, takeTurn, turnClock, updateAct } from '${
     file('_talk.js')
   }'
 import words from '${file('_words.js')}'
@@ -252,7 +252,7 @@ let talk = mountTalk({
     await store.apply([operatorRetry(request, { chat: true })])
     await read()
   },
-  older: (before, reading) => talked({ open: talk.task(), before }, 'Earlier lines of the conversation', AbortSignal.any([signal, reading])).then((got) => got.read),
+  older: (before, reading) => talked({ open: talk.task(), before }, 'Earlier lines of the conversation', anySignal([signal, reading])).then((got) => got.read),
   threaded: { ...${
     script({
       root,
@@ -266,7 +266,7 @@ let talk = mountTalk({
   unfold: async ({ line, chat, before }, reading) => {
     let start = selectedApp ? null : talk.from()
     let where = before != null ? { before } : { from: start }
-    return (await talked({ open: talk.task(), line, chat, ...where }, 'A fold of line ' + line, AbortSignal.any([signal, reading]))).lines
+    return (await talked({ open: talk.task(), line, chat, ...where }, 'A fold of line ' + line, anySignal([signal, reading]))).lines
   },
 })
 mount?.remove()

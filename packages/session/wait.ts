@@ -1,7 +1,7 @@
 // Poll committed revisions, not computed session status. A file can be written
 // by another process, which an in-process subscription would never hear; the
 // store's own commits, where the waiter can hear them, end a beat early.
-import { type Clock, sleep, system } from '@yaks/fp'
+import { anySignal, type Clock, sleep, system } from '@yaks/fp'
 import type { Graph } from '@yaks/graph'
 
 // The first beat. Each beat doubles it up to `every`, so a wait answers within
@@ -57,9 +57,7 @@ export async function* changes(
       wake = () => cut.abort()
       await sleep(
         Math.min(beat, Math.max(0, end - clock.now())),
-        options.signal
-          ? AbortSignal.any([options.signal, cut.signal])
-          : cut.signal,
+        options.signal ? anySignal([options.signal, cut.signal]) : cut.signal,
         clock,
       )
       wake = () => {}

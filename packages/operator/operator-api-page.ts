@@ -1,6 +1,7 @@
 // The Operator page's half of its store's door (yaks.app's operator-api.ts): @yaks/api's
 // `/apply` and `/query`, asked once. It runs in the browser as part of
 // `_talk.js` (yaks.app's assets.ts).
+import { anySignal } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 
 /** How long a write waits on its door before it is given up, ms: a request
@@ -40,7 +41,7 @@ export let operatorAt = (url: string, signal?: AbortSignal) => ({
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ q: query }),
-      signal: AbortSignal.any([
+      signal: anySignal([
         wait,
         ...signal ? [signal] : [],
         ...reading ? [reading] : [],

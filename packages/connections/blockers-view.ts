@@ -21,6 +21,7 @@
  *
  * @module
  */
+import { parseUrl } from '@yaks/fp'
 import { createElement as h, Fragment, type ReactNode } from 'react'
 import { Markdown } from '@yaks/markdown'
 import { Button } from '@yaks/ui/Button'
@@ -91,7 +92,7 @@ let outside = (link: string): ReactNode =>
   h(
     Button,
     { href: link, ...away(link) },
-    `Open ${URL.parse(link)?.host.replace(/^www\./, '') ?? link}`,
+    `Open ${parseUrl(link)?.host.replace(/^www\./, '') ?? link}`,
   )
 
 let step = (

@@ -1,5 +1,5 @@
 /** The page an app or extension sends with a message from its chat. @module */
-import { type Clock, within } from '@yaks/fp'
+import { type Clock, resolvers, toBase64, within } from '@yaks/fp'
 import {
   type PageContext,
   pageContext,
@@ -32,7 +32,7 @@ export let panelSnapshots = (
   let pending = new Map<string, (data: Snapshot) => void>()
   let snapshot = async () => {
     let id = crypto.randomUUID()
-    let { promise, resolve } = Promise.withResolvers<Snapshot>()
+    let { promise, resolve } = resolvers<Snapshot>()
     pending.set(id, resolve)
     ask({ id, ...screen ? { screen: true } : {} })
     let data = await within(promise, 3200, clock)
@@ -64,9 +64,11 @@ export let panelSnapshots = (
       JSON.stringify([address, sent]),
       ...image ? [image] : [],
     ])
-    let hash = new Uint8Array(
-      await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer()),
-    ).toHex()
+    let hash = toBase64(
+      new Uint8Array(
+        await crypto.subtle.digest('SHA-256', await bytes.arrayBuffer()),
+      ),
+    )
     let repeat = last?.hash == hash ? last.request : undefined
     // The screen names this turn's socket, so it rides even on a repeat.
     form.set(

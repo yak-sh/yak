@@ -1,3 +1,4 @@
+import { anySignal } from '@yaks/fp'
 import type { Access, Eid } from '@yaks/graph'
 import { type Effects, HOLD, holding } from '@yaks/effects'
 import type { Host } from './types.ts'
@@ -37,7 +38,7 @@ export let roles = (graph: Access, opts: Roles): Host => {
   return {
     duties: (signal, only) => {
       if (stopping.signal.aborted) return Promise.resolve()
-      let until = AbortSignal.any([signal, stopping.signal])
+      let until = anySignal([signal, stopping.signal])
       let doing = Promise.all(
         mine.filter((r) => !only || only.includes(r)).map((role) =>
           role == 'effects'

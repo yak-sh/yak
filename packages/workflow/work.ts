@@ -1,5 +1,6 @@
 /** Graph patches for a shared queue of tasks. The app supplies the actor,
  * the time and the graph that commits the patches. @module */
+import { parseUrl } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import { type Built, line } from '@yaks/query'
@@ -141,7 +142,7 @@ export let evidence = (
 })
 
 export let webLink = (value?: string): string | undefined => {
-  let url = value && URL.parse(value)
+  let url = value && parseUrl(value)
   if (url && (url.protocol == 'https:' || url.protocol == 'http:')) {
     return url.href
   }

@@ -1,3 +1,4 @@
+import { groupBy } from '@yaks/fp'
 import type { Compute } from '@yaks/platform/directory-types'
 // A space's monthly model and voice budget as a person reads it, the same on
 // the box's admin_budget and the platform admin's Operator (workers/yak
@@ -186,7 +187,7 @@ export let unmeasuredBy = (
     return id ? idOf(id) : ''
   }
   return new Map(
-    [...Map.groupBy(rows.filter(paid), of)].map((
+    [...groupBy(rows.filter(paid), of)].map((
       [id, mine],
     ) => [id, unmeasuredOf(mine)]),
   )

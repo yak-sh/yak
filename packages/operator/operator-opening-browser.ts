@@ -3,6 +3,7 @@
  * read once the page is idle and drawn in the frame that shows it: read only
  * as it showed, it came a second later and moved the whole page.
  * The slot's stage goes with a timeout in the browser's loading reporter. */
+import { anySignal, parseUrl } from '@yaks/fp'
 import { inPage } from '@yaks/ui/in-page'
 import { type Later, whenIdle } from '@yaks/ui/idle'
 import { LEAVE, leaving, PAGE, SHOWN, sources, swap } from '@yaks/ui/navigate'
@@ -131,7 +132,7 @@ export let openSlot = (
     if (answer) return show()
     attempt?.abort()
     let reading = attempt = new AbortController()
-    let until = AbortSignal.any([signal, reading.signal])
+    let until = anySignal([signal, reading.signal])
     try {
       let streamed = !retry && url == initial.href &&
         slot.hasAttribute('data-operator-stream')
@@ -148,7 +149,7 @@ export let openSlot = (
             'x-yak-page-request': id,
             'x-yak-page-retry': `${first ??= id}:${++tries}:0`,
           },
-          signal: AbortSignal.any([until, AbortSignal.timeout(10_000)]),
+          signal: anySignal([until, AbortSignal.timeout(10_000)]),
         })
         // The conversation door draws its ordinary missing page at 404.
         if (!res.ok && res.status != 404) {
@@ -157,7 +158,7 @@ export let openSlot = (
         text = await res.text()
         if (stale()) return
         if (res.redirected) {
-          let at = URL.parse(res.url)
+          let at = parseUrl(res.url)
           if (at?.origin == initial.origin) {
             at.searchParams.delete('conversation')
             canonical = at

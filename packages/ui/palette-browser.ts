@@ -23,7 +23,7 @@ export let openPalette = (
   panel.style.margin = '0'
   doc.body.append(panel)
   let opener = doc.activeElement as HTMLElement | null
-  panel.showPopover()
+  panel.showPopover?.()
   let put = () => place(panel, anchor.getBoundingClientRect(), 'below')
   put()
   let view = doc.defaultView
@@ -41,7 +41,9 @@ export let openPalette = (
     dismissed()
   }
   let close = () => {
-    if (panel.matches(':popover-open')) panel.hidePopover()
+    if (panel.hidePopover && panel.matches(':popover-open')) {
+      panel.hidePopover()
+    }
     finish()
   }
   let drop = openOverlay(panel, close, { opener, blur: false })

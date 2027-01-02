@@ -30,6 +30,7 @@ export { mountAside } from './operator-aside-browser.ts'
 export { dates } from '@yaks/dashboard/dates'
 
 export { menus, tips } from '@yaks/ui/parts'
+export { anySignal } from '@yaks/fp'
 export { afterPaint, leaving } from '@yaks/ui/navigate'
 export { sleep } from '@yaks/fp'
 

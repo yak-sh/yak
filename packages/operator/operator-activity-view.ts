@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { type Standing } from '@yaks/session/now'
 import { Mark } from '@yaks/session/ui'
 import type { ReactNode } from 'react'
@@ -20,7 +21,7 @@ import { APPROVE, chatPath } from '@yaks/platform/routes'
 
 // An approval's link is an act: its button, not a line of text.
 let approves = (href: string) =>
-  URL.parse(href, 'https://x/')?.pathname == APPROVE
+  parseUrl(href, 'https://x/')?.pathname == APPROVE
 
 /** What can be done with a row of Watching or Activity, declared once: its
  * own link and its menu (a right-click, a long press: @yaks/ux context-menu)

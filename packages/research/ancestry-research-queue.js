@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { h, render } from 'preact'
 import { composition } from '@yaks/ui/ui'
 import { wear } from '@yaks/ui/wear'
@@ -29,7 +30,7 @@ function conversations(client) {
     read: client.operatorRecords,
     retry: (standing) => client.retryOperatorRecord(standing.request),
     changeLink(row, suggested) {
-      const target = suggested && URL.parse(suggested)
+      const target = suggested && parseUrl(suggested)
       if (
         target?.origin === location.origin &&
         target.pathname ===

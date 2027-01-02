@@ -1,4 +1,5 @@
 /** The app panel's shared conversation, composer and live subscription. @module */
+import { anySignal } from '@yaks/fp'
 import type { TalkRead } from './operator-conversation.ts'
 import {
   operatorReading,
@@ -332,9 +333,7 @@ export let mountPanel = (
     let q = operatorReading({ space, ...asked })
     let response = await sendTo(
       `${at}/query?${new URLSearchParams({ q })}`,
-      reading
-        ? { signal: AbortSignal.any([signal.signal, reading]) }
-        : undefined,
+      reading ? { signal: anySignal([signal.signal, reading]) } : undefined,
     )
     if (response.ok) {
       let got = readingOf(await response.json())

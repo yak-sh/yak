@@ -122,7 +122,7 @@ export let advertise = (req: Request): Response => {
 let asked = async (req: Request): Promise<Pkt[]> => {
   let body = req.body ?? new Blob([]).stream()
   if (req.headers.get('content-encoding') == 'gzip') {
-    body = body.pipeThrough(new DecompressionStream('gzip'))
+    body = body.pipeThrough(new DecompressionStream!('gzip'))
   }
   return read(new Uint8Array(await new Response(body).arrayBuffer()))
 }

@@ -5,8 +5,13 @@ import { projectEvents } from './facebook-events.js'
 
 let bySource = (part, source) => at(part + '.source', source)
 let safeLink = (href) => {
-  let url = URL.parse(href ?? '')
-  return url?.protocol === 'https:' && !url.username && !url.password &&
+  let url
+  try {
+    url = new URL(href ?? '')
+  } catch {
+    return ''
+  }
+  return url.protocol === 'https:' && !url.username && !url.password &&
       ['facebook.com', 'www.facebook.com', 'm.facebook.com'].includes(
         url.hostname,
       )

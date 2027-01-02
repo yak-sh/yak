@@ -1,7 +1,7 @@
 // One implementation of the Responses HTTP protocol, shared by the
 // provider-neutral Model adapter and
 // callers that need provider-native items, usage, evidence, and frame hooks.
-import { type Clock, sleep, system } from '@yaks/fp'
+import { type Clock, parseUrl, sleep, system } from '@yaks/fp'
 import { CODEX, type Credential as ProviderCredential } from './credential.ts'
 import {
   asking,
@@ -636,7 +636,7 @@ export let transport = (options: ResponseOptions): {
       ? { service: 'codex' }
       : endpoint == PUBLIC
       ? { service: 'openai' }
-      : { service: 'openai', scope: URL.parse(endpoint)?.host ?? 'custom' }
+      : { service: 'openai', scope: parseUrl(endpoint)?.host ?? 'custom' }
   // An upgrade is asked for once: a request it fails goes over HTTP. One a
   // reply waits on is given up after `HANDSHAKE`, which is our haste and says
   // nothing of the service, so only a warming one counts its time running out.

@@ -10,6 +10,7 @@
 // the service's other calls to copy the key or what it opens. The vault keeps
 // that list; the graph's `limited` is a copy to read.
 
+import { parseUrl } from '@yaks/fp'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { identityEid } from '@yaks/graph/identity'
 import { line } from '@yaks/query'
@@ -44,7 +45,7 @@ let reaching = (i: Integration): Reach => ({
   endpoints: [
     ...new Set(
       [i.token, i.api?.token?.url, probeOf(i)?.url]
-        .flatMap((url) => URL.parse(url ?? '')?.host ?? []),
+        .flatMap((url) => parseUrl(url ?? '')?.host ?? []),
     ),
   ],
 })
@@ -224,7 +225,7 @@ export let callable = (said: unknown, hosts: readonly string[]): string[] => {
   return [
     ...new Set(said.map((call) => {
       let [method, address, ...more] = String(call).trim().split(/\s+/)
-      let to = URL.parse(address ?? '')
+      let to = parseUrl(address ?? '')
       if (
         !/^[A-Z]+$/.test(method) || !to || more.length ||
         to.protocol != 'https:' || to.username || to.password ||

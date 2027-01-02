@@ -45,6 +45,7 @@
     "@yaks/dashboard": "0.2.43",
     "@yaks/directory": "0.2.43",
     "@yaks/feedback": "0.2.43",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/html": "0.2.43",
     "@yaks/identity": "0.2.43",

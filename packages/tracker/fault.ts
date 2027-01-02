@@ -1,5 +1,6 @@
 // Fault grouping, independent of storage and the reporter.
 
+import { parseUrl } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { replaceIds } from '@yaks/id'
@@ -97,7 +98,7 @@ let resource = (message: string): string | undefined => {
     message,
   )
   if (!match) return
-  let url = URL.parse(match[2])
+  let url = parseUrl(match[2])
   if (!url) return
   return `${match[1]} ${url.host}${assetPath(url.pathname)}`
 }

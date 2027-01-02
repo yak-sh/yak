@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { caught } from '@yaks/client/caught'
 import { Idiomorph } from 'idiomorph'
 import { unanswered } from './release-fetch.js'
@@ -20,7 +21,7 @@ let appPath = (url, at) => {
     return null
   }
 }
-let urlOf = (el, attr, base) => URL.parse(el.getAttribute(attr) ?? '', base)
+let urlOf = (el, attr, base) => parseUrl(el.getAttribute(attr) ?? '', base)
 let attributes = (el, skip) =>
   [...el.attributes]
     .filter(({ name }) => !skip.includes(name))
@@ -101,7 +102,7 @@ let runModule = (doc, { el, url }, signal) =>
   })
 
 let baseOf = (doc, href) =>
-  URL.parse(doc.querySelector('base[href]')?.getAttribute('href') ?? '', href)
+  parseUrl(doc.querySelector('base[href]')?.getAttribute('href') ?? '', href)
     ?.href ?? href
 
 let changedSheets = (doc, next, base) => {

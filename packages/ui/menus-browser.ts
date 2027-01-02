@@ -30,7 +30,7 @@ export let foldMenus = (doc: Document): void => {
     let { panel } = active
     active = undefined
     observer?.disconnect()
-    panel.hidePopover()
+    panel.hidePopover?.()
   }
   let position = () => {
     if (!active) return

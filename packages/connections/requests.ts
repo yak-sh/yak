@@ -9,6 +9,7 @@
 // kind already. A shared chat bot is read through its platform within the
 // servers it serves. A workspace's own OAuth grant can be called here.
 
+import { parseUrl } from '@yaks/fp'
 import { line } from '@yaks/query'
 import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { CallError } from '@yaks/tools/errors'
@@ -180,7 +181,7 @@ let object = (v: unknown): v is Record<string, unknown> =>
 let methodOf = (i: Integration, url: string) => {
   if (!i.api?.reads?.length) return 'GET'
   let base = new URL(i.api.base)
-  let at = URL.parse(url)
+  let at = parseUrl(url)
   let prefix = base.pathname.replace(/\/$/, '')
   if (at?.origin != base.origin || !at.pathname.startsWith(prefix + '/')) {
     return 'GET'
@@ -229,7 +230,7 @@ export let awaits = async (
   a: { at: string; owners: Eid[]; args: Record<string, unknown> },
 ): Promise<{ say: string; by: string } | undefined> => {
   let { url } = a.args
-  if (typeof url != 'string' || !URL.canParse(url) || !approvalAt(url)) return
+  if (typeof url != 'string' || !parseUrl(url) || !approvalAt(url)) return
   let i = await sendable(c.graph.read, a.at, a.owners)
   let req = asked(i, a.args)
   let body = await req.clone().text()

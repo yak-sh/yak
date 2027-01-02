@@ -31,6 +31,7 @@ export {
   paneAddress,
   paneValue,
 } from '@yaks/dashboard/sidecar-address'
+import { parseUrl } from '@yaks/fp'
 import { FRIENDS_TAB } from '@yaks/dashboard/sidecar-address'
 
 /** The mark on the friends tab's face, which the dock draws into. */
@@ -76,7 +77,7 @@ export let paneParent = (
   origin: string | null | undefined,
   apex: string,
 ): string | undefined => {
-  let at = origin ? URL.parse(origin) : null
+  let at = origin ? parseUrl(origin) : null
   if (!at || at.protocol != 'https:' || at.origin != origin) return undefined
   let host = at.hostname
   return host == apex || host.endsWith('.' + apex) ? at.origin : undefined

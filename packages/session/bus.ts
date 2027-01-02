@@ -25,7 +25,15 @@
 
 import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import type { Feed } from '@yaks/host'
-import { after, type Clock, groupBy, resolvers, sleep, system } from '@yaks/fp'
+import {
+  after,
+  anySignal,
+  type Clock,
+  groupBy,
+  resolvers,
+  sleep,
+  system,
+} from '@yaks/fp'
 import { derivedEid } from '@yaks/graph/identity'
 import { who } from '@yaks/graph/call'
 import {
@@ -434,7 +442,7 @@ export let follow = async (
     let woken = new AbortController()
     await Promise.race([
       bell.promise,
-      wait(opens - clock.now(), AbortSignal.any([signal, woken.signal])),
+      wait(opens - clock.now(), anySignal([signal, woken.signal])),
     ])
     woken.abort()
   }

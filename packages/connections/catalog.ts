@@ -15,7 +15,7 @@
 // Every offer can have its own integration row before anyone connects it.
 // Connecting marks it built only once its broker is ready (`adopted`).
 
-import { cmp } from '@yaks/fp'
+import { cmp, parseUrl } from '@yaks/fp'
 import type { Listing } from './brokers.ts'
 import {
   type Integration,
@@ -100,7 +100,7 @@ export let stepless = (i: Integration, owner: unknown): string =>
 /** A link to the credential page or guide, for a listing with no written
  * steps. */
 export let keyGuide = (l?: Listing): string => {
-  let url = l?.keyGuide && URL.canParse(l.keyGuide) && new URL(l.keyGuide)
+  let url = l?.keyGuide && parseUrl(l.keyGuide) && new URL(l.keyGuide)
   return l?.connects == 'key' && url && url.protocol == 'https:' &&
       !url.username && !url.password
     ? `[Where to get your key](<${url.href}>)`

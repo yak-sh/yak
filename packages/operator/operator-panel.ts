@@ -1,5 +1,6 @@
 /** An Operator chat framed beside a page, an app’s or a browser extension’s side panel’s, and the page’s context. @module */
 
+import { parseUrl } from '@yaks/fp'
 import { snapshotScale } from '@yaks/feedback/limits'
 import { derivedEid } from '@yaks/graph/identity'
 import { minted } from '@yaks/graph'
@@ -179,7 +180,7 @@ export let pageContext = (
   if (!given || typeof given != 'object') return null
   let value = given as Record<string, unknown>
   if (typeof value.page != 'string' || value.page.length > 2000) return null
-  let address = URL.parse(value.page)
+  let address = parseUrl(value.page)
   let web = address?.protocol == 'https:' ||
     origin == null && address?.protocol == 'http:'
   if (!address || !web || origin != null && address.origin != origin) {
@@ -258,7 +259,7 @@ export let pageContext = (
  * `recipes/x?y=1` for `https://space.yaks.app/app/recipes/x?y=1`, `''` at
  * the mount, undefined beyond it. */
 export let appPath = (page: string, app: string): string | undefined => {
-  let url = URL.parse(page)
+  let url = parseUrl(page)
   let mount = `/${app}/`
   if (!url || !url.pathname.startsWith(mount)) return undefined
   let rest = url.pathname.slice(mount.length)

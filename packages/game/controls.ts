@@ -312,7 +312,7 @@ export let listen = (
   let mouse = mouseButtons(() => s.mouse)
   let locked = () => document.pointerLockElement == stage
   let unlock = () => {
-    if (locked()) document.exitPointerLock()
+    if (locked()) document.exitPointerLock?.()
   }
   let cancelMouse = () => {
     mouse.cancel()
@@ -452,9 +452,10 @@ export let listen = (
   })
   on(stage, 'mousemove', (e) => {
     if (!locked() || !mouse.active()) return
-    mouse.move(e.buttons, Math.hypot(e.movementX, e.movementY))
-    s.orbit[0] -= e.movementX * 0.006
-    s.orbit[1] += e.movementY * 0.006
+    let { movementX: mx = 0, movementY: my = 0 } = e
+    mouse.move(e.buttons, Math.hypot(mx, my))
+    s.orbit[0] -= mx * 0.006
+    s.orbit[1] += my * 0.006
     let d = [...drags.values()].find((d) => d.type == 'mouse')
     if (d && !mouse.chorded() && isLook(d.button, d.type)) s.looked = true
   })
@@ -471,8 +472,8 @@ export let listen = (
     }
     let d = drags.get(e.pointerId)
     if (!d) return
-    let mx = e.pointerType == 'touch' ? e.clientX - d.x : e.movementX
-    let my = e.pointerType == 'touch' ? e.clientY - d.y : e.movementY
+    let mx = e.pointerType == 'touch' ? e.clientX - d.x : e.movementX ?? 0
+    let my = e.pointerType == 'touch' ? e.clientY - d.y : e.movementY ?? 0
     d.far += Math.hypot(mx, my)
     if (e.pointerType == 'mouse') {
       mouse.move(e.buttons, Math.hypot(mx, my))

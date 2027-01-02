@@ -36,7 +36,7 @@ export { type Speech, speechFrom } from './speech-from.ts'
 import { SpeechError } from './error.ts'
 import { message } from '@yaks/model'
 import { AttemptFailure, call, CallFailed, type Observe } from '@yaks/outside'
-import { type Clock, system } from '@yaks/fp'
+import { anySignal, type Clock, system } from '@yaks/fp'
 import { muted, recoded, sounds, trimmed } from './audio.ts'
 
 /** How audio is encoded: an MP3, or raw samples at a rate (`mulaw` is the
@@ -724,7 +724,7 @@ async (path, init = {}) => {
         let got = await (given ?? globalThis.fetch)(provider.api + path, {
           ...init,
           // The caller's own signal goes with the answer, to stop its body.
-          signal: signal ? AbortSignal.any([scoped, signal]) : scoped,
+          signal: signal ? anySignal([scoped, signal]) : scoped,
           headers: {
             [provider.header ?? 'authorization']: provider.authorization(key),
             ...init.headers as Record<string, string>,

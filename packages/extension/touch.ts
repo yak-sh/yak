@@ -74,8 +74,7 @@ export let touch = (
         HIDDEN.test(at.getAttribute('style') ?? '')
       ) return true
     }
-    return 'checkVisibility' in el &&
-      !el.checkVisibility({ visibilityProperty: true })
+    return el.checkVisibility?.({ visibilityProperty: true }) === false
   }
   let tag = (el: Element) => el.tagName.toLowerCase()
   let type = (el: Element) => (el.getAttribute('type') ?? '').toLowerCase()

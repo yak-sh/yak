@@ -40,7 +40,7 @@ let KEPT = 60_000
 
 let gzipped = (text: string) =>
   new Response(
-    new Blob([text]).stream().pipeThrough(new CompressionStream('gzip')),
+    new Blob([text]).stream().pipeThrough(new CompressionStream!('gzip')),
   ).blob()
 
 let px = (n: number) => Math.max(0, Math.round(n))

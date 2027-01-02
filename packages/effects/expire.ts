@@ -1,6 +1,7 @@
 // One sweep over the composed vocabulary's regenerable cache declarations.
 // Removal goes through apply so references, journal and subscribers see the
 // ordinary component edit. Trash and its identities never expire.
+import { anySignal } from '@yaks/fp'
 import { expireOf } from '@yaks/vocab'
 import {
   after as past,
@@ -196,9 +197,7 @@ export let expireDaily = async (
   try {
     await expire(g, {
       now: now(),
-      signal: opts.signal
-        ? AbortSignal.any([opts.signal, lost.signal])
-        : lost.signal,
+      signal: opts.signal ? anySignal([opts.signal, lost.signal]) : lost.signal,
     })
   } finally {
     clearInterval(beat)

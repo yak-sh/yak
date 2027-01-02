@@ -1,4 +1,5 @@
 /** Point into a rendered page, directly or from its address. @module */
+import { parseUrl } from '@yaks/fp'
 import { mark, paint } from '@yaks/ui/highlight-browser'
 import { PAGE, SHOWN } from '@yaks/ui/navigate'
 import { screenTarget } from './screen.ts'
@@ -70,7 +71,7 @@ export let bindHighlights = (doc: Document): () => void => {
   let win = doc.defaultView!
   let follow = () => {
     page[active]?.()
-    let hash = URL.parse(doc.URL)?.hash ?? ''
+    let hash = parseUrl(doc.URL)?.hash ?? ''
     if (!hash.startsWith('#highlight=')) return
     let ref = new URLSearchParams(hash.slice(1)).get('highlight')
     if (ref) show(doc, ref, undefined, true)

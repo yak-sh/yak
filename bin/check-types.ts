@@ -53,6 +53,7 @@ import { base, changes, editsApart, git, member } from './test-changes.ts'
 import { tested } from '@yaks/testing/find'
 import { doors, loads } from './check-loads.ts'
 import { generate, MODULES } from './workspace-dependencies.ts'
+import { browserDom } from './browser-dom.ts'
 import { type Info, type Project, project, relative } from './tsconfig.ts'
 import { type Boundary, platformConfig } from './check-platform.ts'
 import { incremental } from './check-incremental.ts'
@@ -346,6 +347,8 @@ type Platform = {
   importMap?: string
   options: Record<string, unknown>
   globals: () => Promise<Record<string, string>>
+  /** TypeScript's own libs this platform declares otherwise, by name. */
+  libs?: () => Promise<Record<string, string>>
   hosted: boolean
   examples: boolean
   boundaries?: Boundary[]
@@ -397,6 +400,17 @@ let deno = (name: 'deno' | 'preact' = 'deno'): Platform => {
   }
 }
 
+/** The DOM the oldest browsers a page supports have (browser-dom.ts). */
+let dom = once(async () => {
+  let [lib, data] = await Promise.all([
+    Deno.readTextFile(`${CHECKOUT}/node_modules/typescript/lib/lib.dom.d.ts`),
+    Deno.readTextFile(
+      `${CHECKOUT}/node_modules/@mdn/browser-compat-data/data.json`,
+    ),
+  ])
+  return browserDom(lib, JSON.parse(data).api)
+})
+
 /** A host's program and entries. Workers globals are supplied for every entry,
  * including shipped entries without a conformance file's type reference.
  * `bounds` are entries it is only asked whether it can load. */
@@ -436,6 +450,9 @@ let host = (name: 'workers' | 'browser') =>
 `,
             }
             : { 'text.d.ts': TEXT },
+        libs: name == 'browser'
+          ? async () => ({ dom: await dom() })
+          : undefined,
         hosted: name == 'workers',
         examples: false,
         boundaries,
@@ -1014,6 +1031,22 @@ let shared = (name: string, config: string): [string, string] => {
   ]
 }
 
+/** A project whose `libs` are its own files, wherever one is named: in its
+ * options or by a package's `/// <reference lib>`. */
+let replaced = (config: Project['config'], libs: string[]) => ({
+  ...config,
+  compilerOptions: {
+    ...config.compilerOptions,
+    libReplacement: !!libs.length,
+    paths: {
+      ...config.compilerOptions.paths as Record<string, string[]>,
+      ...Object.fromEntries(
+        libs.map((l) => [`@typescript/lib-${l}`, [`./lib/${l}.d.ts`]]),
+      ),
+    },
+  },
+})
+
 /** Check the types of `roots` in a platform's program, and of their doc
  * comment examples where it checks those. */
 let program = async (
@@ -1063,7 +1096,7 @@ let program = async (
       shared(on.hosted ? `${on.name}-workerd` : on.name, settings)
     // Examples need the same resolution as source files, including imports
     // only an example names. Otherwise tsc follows workspace symlinks for them.
-    let [found, globals] = await Promise.all([
+    let [found, globals, libs] = await Promise.all([
       own
         ? remembered(resolve, ...own)(loaded, snapshot?.said)
         : (async () =>
@@ -1076,6 +1109,7 @@ let program = async (
               snapshot?.said,
             ))(),
       on.globals(),
+      on.libs?.() ?? Promise.resolve<Record<string, string>>({}),
     ])
     if (!found) throw new Error('Cannot resolve source types')
     let graphed = { ...found, npmPackages: found.npmPackages ?? {} } as Info
@@ -1131,7 +1165,9 @@ let program = async (
         `file://${CHECKOUT}/`,
         '<checkout>/',
       ),
-      Object.entries(globals).map(([name, text]) => [name, hex(text)]),
+      Object.entries({ ...globals, ...libs }).map((
+        [name, text],
+      ) => [name, hex(text)]),
     ]))
     let proven = await proofs(
       graphed,
@@ -1169,7 +1205,13 @@ let program = async (
     for (let [name, text] of Object.entries(globals)) {
       put(`${on.dir}/${name}`, text)
     }
-    put(tsconfig, JSON.stringify(p.config, null, 1))
+    for (let [name, text] of Object.entries(libs)) {
+      put(`${on.dir}/lib/${name}.d.ts`, text)
+    }
+    put(
+      tsconfig,
+      JSON.stringify(replaced(p.config, Object.keys(libs)), null, 1),
+    )
     let tsc = all
       ? await incremental(
         on.dir,

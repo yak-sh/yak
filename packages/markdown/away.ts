@@ -25,6 +25,8 @@
  * @module
  */
 
+import { parseUrl } from '@yaks/fp'
+
 /** The hosts that are a page's own site. Preact draws it from the `Site`
  * context (@yaks/markdown/site). */
 export type Site = readonly string[]
@@ -42,7 +44,7 @@ let bare = (host: string) => host.toLowerCase().replace(/^www\./, '')
 /** Whether `href` leads off `site` to another site's http or https address. */
 export let leaves = (href: unknown, site: Site = here()): boolean => {
   if (typeof href != 'string') return false
-  let to = URL.parse(href.startsWith('//') ? `https:${href}` : href)
+  let to = parseUrl(href.startsWith('//') ? `https:${href}` : href)
   return !!to && /^https?:$/.test(to.protocol) &&
     !site.some((host) => bare(host) == bare(to.hostname))
 }

@@ -117,7 +117,7 @@ import type {
   HookContext,
   Tx,
 } from '@yaks/graph'
-import { after, type Clock, groupBy, system } from '@yaks/fp'
+import { after, anySignal, type Clock, groupBy, system } from '@yaks/fp'
 import {
   during,
   outcome,
@@ -743,7 +743,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
     // that has failed before has anything to write.
     let attempt: Attempt = {
       leaving: held.lost && loop
-        ? AbortSignal.any([held.lost.signal, loop.signal])
+        ? anySignal([held.lost.signal, loop.signal])
         : held.lost?.signal ?? loop?.signal,
       last: () => tries >= limit(s),
       stays: !!loop && max == Infinity && !opts.singleOwner,
@@ -1397,7 +1397,7 @@ export let pool = (ctx: Ctx, opts: Partial<PoolOpts> = {}): Pool => {
         // the next; a wake ends the nap at once, never the turn.
         await turn()
         if (!more) {
-          await sleep(CAP, AbortSignal.any([signal, nap!.signal]), time)
+          await sleep(CAP, anySignal([signal, nap!.signal]), time)
         }
         if (nap!.signal.aborted) {
           nap = new AbortController()

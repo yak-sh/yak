@@ -1,6 +1,6 @@
 // The document outlives a page transition. One call owns the mic, socket and
 // controls until it ends. The composer only supplies an entry point to it.
-import { type Clock, system } from '@yaks/fp'
+import { anySignal, type Clock, system } from '@yaks/fp'
 import { SIDECAR } from '@yaks/platform/names'
 import { fill } from '@yaks/ui/meter-browser'
 import { loudness, microphone, player } from './operator-voice-audio.ts'
@@ -98,7 +98,10 @@ let draw = (template: HTMLTemplateElement, style: string) => {
   let meter = bar.querySelector<HTMLElement>('[role=meter]')!
   let shown = 0
   let camera = bar.querySelector<HTMLButtonElement>('[data-call-camera]')
-  let screen = bar.querySelector<HTMLButtonElement>('[data-call-screen]')
+  // A phone's browser shares a camera and has no way to share its screen.
+  let screen = typeof navigator.mediaDevices?.getDisplayMedia == 'function'
+    ? bar.querySelector<HTMLButtonElement>('[data-call-screen]')
+    : null
   let view = bar.querySelector<HTMLVideoElement>('[data-call-view]')
   let note = bar.querySelector<HTMLElement>('[data-call-note]')!
   // The account pill is kept across page swaps, just like the standalone
@@ -302,7 +305,7 @@ let start = async (
       if (was == source) return
       let media = source == 'camera'
         ? await navigator.mediaDevices.getUserMedia({ video: true })
-        : await navigator.mediaDevices.getDisplayMedia({
+        : await navigator.mediaDevices.getDisplayMedia!({
           video: true,
           audio: false,
         })
@@ -358,7 +361,7 @@ let start = async (
   // A connection of the browser's own, its offer sent as the socket opens.
   let connecting = async () => {
     let off = new AbortController()
-    let signal = AbortSignal.any([released.signal, off.signal])
+    let signal = anySignal([released.signal, off.signal])
     let stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,

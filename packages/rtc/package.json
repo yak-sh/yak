@@ -23,6 +23,7 @@
   "description": "Voice between pages over Cloudflare Realtime: a page joins a session, publishes its microphone and hears the tracks it asks for, and a host answers the door that keeps the secret, the sessions and the meter.",
   "dependencies": {
     "@yaks/effects": "0.2.43",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/outside": "0.2.43",
     "@yaks/vocab": "0.2.43"

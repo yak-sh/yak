@@ -31,7 +31,7 @@ let permission = (): Device['state'] =>
     : !navigator.serviceWorker || !('PushManager' in globalThis) ||
         !('Notification' in globalThis)
     ? 'unsupported'
-    : Notification.permission == 'denied'
+    : Notification!.permission == 'denied'
     ? 'blocked'
     : 'ready'
 
@@ -39,9 +39,9 @@ let permission = (): Device['state'] =>
 export let device = async (): Promise<Device> => {
   let state = permission()
   if (state != 'ready') return { state }
-  if (Notification.permission != 'granted') return { state }
+  if (Notification!.permission != 'granted') return { state }
   let worker = await navigator.serviceWorker.getRegistration('/')
-  let sub = await worker?.pushManager.getSubscription()
+  let sub = await worker?.pushManager?.getSubscription()
   return { state, endpoint: sub?.endpoint }
 }
 
@@ -117,11 +117,11 @@ export let subscribe = async (
   let state = permission()
   if (state != 'ready') throw new Unallowed(pushHelp(state))
   if (
-    Notification.permission != 'granted' &&
-    await Notification.requestPermission() != 'granted'
+    Notification!.permission != 'granted' &&
+    await Notification!.requestPermission() != 'granted'
   ) {
     throw new Unallowed(
-      Notification.permission == 'denied'
+      Notification!.permission == 'denied'
         ? pushHelp('blocked')
         : 'Allow notifications when prompted to turn them on.',
     )
@@ -132,7 +132,7 @@ export let subscribe = async (
     atob(key.replaceAll('-', '+').replaceAll('_', '/')),
     (c) => c.charCodeAt(0),
   )
-  let current = await registered.pushManager.getSubscription()
+  let current = await registered.pushManager!.getSubscription()
   if (current) {
     let old = current.options.applicationServerKey
     let changed = old && (old.byteLength != server.length ||
@@ -141,7 +141,7 @@ export let subscribe = async (
     await current.unsubscribe()
   }
   return await persist(() =>
-    registered.pushManager.subscribe({
+    registered.pushManager!.subscribe({
       userVisibleOnly: true,
       applicationServerKey: server,
     }), { waiting })

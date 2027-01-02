@@ -115,7 +115,7 @@ export let scanlines = (
 // long. A refusal reaches the reader, so the writes' own are dropped, and
 // stopping early cancels it.
 let inflates = async (idat: Uint8Array[], scan: Scan) => {
-  let inflater = new DecompressionStream('deflate')
+  let inflater = new DecompressionStream!('deflate')
   let writer = inflater.writable.getWriter()
   for (let data of idat) writer.write(data as BufferSource).catch(() => {})
   writer.close().catch(() => {})

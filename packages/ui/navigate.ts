@@ -40,7 +40,7 @@
 
 import { slideIn } from './slide.ts'
 import { ARRIVE, depart, LEAVING } from './motion.ts'
-import { type Clock, hedge, system } from '@yaks/fp'
+import { type Clock, hedge, parseUrl, system } from '@yaks/fp'
 import { rayOf } from '@yaks/trace/browser'
 import type { HistoryPort } from './history.ts'
 import { type Result, result } from './interaction.ts'
@@ -825,7 +825,7 @@ export let start = (
     let url = new URL(answer.url || to.href)
     if (url.origin != to.origin) return null
     let location = answer.ok && answer.headers.get('content-location')
-    let at = location && URL.parse(location, url)
+    let at = location && parseUrl(location, url)
     if (at && at.origin == url.origin) url = at
     let received = now()
     let page = new win.DOMParser().parseFromString(text, 'text/html')

@@ -31,6 +31,7 @@
 // everything a blip left behind. Transient failures are logged while retrying;
 // a delayed letter reports the outage that held it up when the edge recovers.
 
+import { anySignal } from '@yaks/fp'
 import { answered, failing, type Outage } from '@yaks/effects/outage'
 import type { Eid, Graph } from '@yaks/graph'
 import { hooked, type Request } from '@yaks/hook'
@@ -126,7 +127,7 @@ export let edge = (
   // The answer's body, parsed, or null where the edge has no such tray.
   let call = async (method: string, path: string, body?: unknown) => {
     let late = AbortSignal.timeout(wait)
-    let signal = stop ? AbortSignal.any([stop, late]) : late
+    let signal = stop ? anySignal([stop, late]) : late
     try {
       let res = await go(`${root}${path}`, {
         method,

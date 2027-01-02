@@ -1,3 +1,4 @@
+import { anySignal } from '@yaks/fp'
 import { line, sub } from '@yaks/query'
 import { derivedEid } from '@yaks/graph/identity'
 // Hosted transcripts advance through independently owed effects: session_run
@@ -512,7 +513,7 @@ let step = async (
   read?: Reading,
 ): Promise<Step> => {
   let stop = new AbortController()
-  let signal = r.signal ? AbortSignal.any([r.signal, stop.signal]) : stop.signal
+  let signal = r.signal ? anySignal([r.signal, stop.signal]) : stop.signal
   let since = (await newest(g, session)).seq
   let unwatch = watching(
     g,
@@ -1227,9 +1228,7 @@ export let running = (
     // A tool that does not hear its worker leave is let go as a step is, so
     // it cannot hold the worker past its shutdown.
     let drained = draining(r.stopping, stop, r.clock, r.grace)
-    let signal = r.signal
-      ? AbortSignal.any([r.signal, stop.signal])
-      : stop.signal
+    let signal = r.signal ? anySignal([r.signal, stop.signal]) : stop.signal
     let s = await react(g, String(session), { ...deps, signal }, read)
       .finally(() => {
         drained()

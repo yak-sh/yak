@@ -1,4 +1,11 @@
-import { type Hold, type Scope, sharing, sleep } from '@yaks/fp'
+import {
+  anySignal,
+  type Hold,
+  parseUrl,
+  type Scope,
+  sharing,
+  sleep,
+} from '@yaks/fp'
 import { listing } from './list.ts'
 import { described } from './info.ts'
 import { reads } from './reads.ts'
@@ -318,7 +325,7 @@ let citedText = (part: Frame): string => {
     record(a) && a.type == 'url_citation' && typeof a.url == 'string'
   )
   for (let a of links) {
-    let url = URL.parse(String(a.url))
+    let url = parseUrl(String(a.url))
     if (url?.protocol != 'https:' && url?.protocol != 'http:') continue
     // The model often links its source inline itself, where the citation's
     // offsets point; then the text has it already.
@@ -492,7 +499,7 @@ let ask =
     let attempt: Awaited<ReturnType<typeof observePrefix>>
     let background = !!opts.background && !!req.onAck
     let signal = req.signal && opts.signal
-      ? AbortSignal.any([req.signal, opts.signal])
+      ? anySignal([req.signal, opts.signal])
       : req.signal ?? opts.signal
     try {
       // The endpoint decides support, including OAuth and custom deployments.

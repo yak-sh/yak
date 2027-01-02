@@ -32,6 +32,7 @@
   "description": "Consume remote MCP tools as portable graph Tool definitions over Streamable HTTP.",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/outside": "0.2.43",
     "@yaks/vocab": "0.2.43",

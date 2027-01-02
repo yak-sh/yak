@@ -6,6 +6,8 @@
 // code now served, rather than its refusals reported as bugs: a refusal on a
 // page still running what is served is a bug, and is reported.
 
+import { parseUrl } from '@yaks/fp'
+
 /**
  * Where the tag of the bundle at `url` is asked: the bundle's route, at
  * another address. Chrome drops the page's cached bundle when the page fetches
@@ -26,7 +28,7 @@
  * ```
  */
 export let tagAt = (url: string | undefined): string | null => {
-  let at = url ? URL.parse(url) : null
+  let at = url ? parseUrl(url) : null
   if (!at || !/^https?:$/.test(at.protocol)) return null
   at.search = '?tag'
   at.hash = ''

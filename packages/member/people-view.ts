@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { groupBy } from '@yaks/fp'
 import { Search } from '@yaks/ui/Search'
 import {
   createElement as h,
@@ -462,7 +463,7 @@ let titleOf = (app: PeopleApp, role: string) =>
 
 // What someone may do on the apps they hold: "Viewer of 12 apps".
 let access = (held: Held[]) =>
-  [...Map.groupBy(
+  [...groupBy(
     held,
     ({ app, roles }) => AND.format(roles.map((r) => titleOf(app, r))),
   )].map(([roles, on]) =>
@@ -792,14 +793,14 @@ let list = (key: string, title: string, rows: El[]) =>
 let onApps = (at: PeopleView, { apps, holders }: PeopleRows) => {
   let byEid = new Map(apps.map((a) => [a.eid, a]))
   let given = holders.filter((p) => byEid.has(p.on))
-  return [...Map.groupBy(given, (p) => memberId(p, at.space.eid))].map((
+  return [...groupBy(given, (p) => memberId(p, at.space.eid))].map((
     [key, all],
   ) =>
     h(HolderRow, {
       ...all[0],
       key,
       at,
-      given: [...Map.groupBy(all, (p) => p.on)].map(([on, some]) => ({
+      given: [...groupBy(all, (p) => p.on)].map(([on, some]) => ({
         app: byEid.get(on)!,
         roles: [
           ...new Set(some.flatMap((p) => p.role.split(', ')).filter(Boolean)),

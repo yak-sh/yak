@@ -11,10 +11,10 @@ let zlib = async (data: Uint8Array, stream: GenericTransformStream) =>
   )
 
 export let inflated = (data: Uint8Array) =>
-  zlib(data, new DecompressionStream('deflate'))
+  zlib(data, new DecompressionStream!('deflate'))
 
 export let deflated = (data: Uint8Array) =>
-  zlib(data, new CompressionStream('deflate'))
+  zlib(data, new CompressionStream!('deflate'))
 
 /** A PNG's header and its joined zlib stream, unread. */
 type Png = {

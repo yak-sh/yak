@@ -1,5 +1,6 @@
 /** One HTTP request sent through {@link call}: which answers are the service's
  * own passing failure, and when to ask again. @module */
+import { anySignal } from '@yaks/fp'
 import {
   AttemptFailure,
   call,
@@ -79,7 +80,7 @@ export let http = async (
         let response = await send(
           timeout == null
             ? scoped
-            : AbortSignal.any([scoped, AbortSignal.timeout(timeout)]),
+            : anySignal([scoped, AbortSignal.timeout(timeout)]),
         )
         if (!passing(response.status)) return response
         throw new AttemptFailure({

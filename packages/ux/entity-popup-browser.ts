@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import { navigable } from '@yaks/ui/navigable'
 import { slideIn } from '@yaks/ui/slide'
 
@@ -80,7 +81,7 @@ export let entityPopups = (doc: Document, read: typeof fetch = fetch): void => {
   let nav = win
     ? navigable(win, NAME, {
       show: (to) => {
-        let url = URL.parse(to)
+        let url = parseUrl(to)
         if (url) open(url, false)
       },
       hide: close,

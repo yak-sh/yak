@@ -78,6 +78,7 @@
     "zod": "3.25.76"
   },
   "devDependencies": {
+    "@mdn/browser-compat-data": "8.1.14",
     "@types/jsdom": "^21.1.7",
     "@types/semver": "^7.8.0",
     "jsdom": "^26.1.0",

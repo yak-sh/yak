@@ -12,7 +12,7 @@ import type {
   ReadOpts,
   ReadTx,
 } from '@yaks/graph'
-import { backoff, type Clock, system } from '@yaks/fp'
+import { anySignal, backoff, type Clock, system } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { and, eq, every, list, stringify as text, want } from '@yaks/query'
 import type { Vocab } from '@yaks/vocab'
@@ -286,7 +286,7 @@ export let worker = (
     let handler = String(c.effect.handler)
     let tell = (err: unknown) => report(err, { handler, event })
     let lost = new AbortController()
-    let leaving = signal ? AbortSignal.any([signal, lost.signal]) : lost.signal
+    let leaving = signal ? anySignal([signal, lost.signal]) : lost.signal
     // Each claim call settles before the next begins, so the answer never
     // crosses a renewal.
     let over = false

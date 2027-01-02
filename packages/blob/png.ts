@@ -23,7 +23,7 @@ let chunk = (type: string, data: Uint8Array) => {
 let deflate = async (bytes: Uint8Array<ArrayBuffer>) =>
   new Uint8Array(
     await new Response(
-      new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate')),
+      new Blob([bytes]).stream().pipeThrough(new CompressionStream!('deflate')),
     ).arrayBuffer(),
   )
 

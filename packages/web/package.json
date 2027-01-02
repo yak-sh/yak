@@ -28,6 +28,7 @@
     "@yaks/api": "0.2.43",
     "@yaks/cli": "0.2.43",
     "@yaks/file": "0.2.43",
+    "@yaks/fp": "0.2.43",
     "@yaks/graph": "0.2.43",
     "@yaks/host": "0.2.43",
     "@yaks/id": "0.2.43",

@@ -46,7 +46,7 @@ import type {
 import { type Asker, asker, asking } from '@yaks/graph/asker'
 import { namesBetween } from '@yaks/graph'
 import { sha256 } from '@yaks/graph/sha256'
-import { after, groupBy, isPromise, over } from '@yaks/fp'
+import { after, anySignal, groupBy, isPromise, over } from '@yaks/fp'
 import { counted } from '@yaks/fp/census'
 import { during, link, parent, peek, scope, unlink } from '@yaks/trace'
 import type { TransientFrame } from '@yaks/graph'
@@ -699,7 +699,7 @@ export let subscriptions = (graph: Graph, opts: {
     return {
       ...opts,
       signal: opts?.signal
-        ? AbortSignal.any([ending.signal, opts.signal])
+        ? anySignal([ending.signal, opts.signal])
         : ending.signal,
     }
   }

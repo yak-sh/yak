@@ -97,7 +97,7 @@ async function* zipped(
     if (measured != size) throw new Error('git: truncated object body')
   }
   let input = fromChunks(checked()) as ReadableStream<BufferSource>
-  yield* input.pipeThrough(new CompressionStream('deflate'))
+  yield* input.pipeThrough(new CompressionStream!('deflate'))
 }
 
 // Every byte of the packfile, in order, with the trailer digest folded in as

@@ -1,4 +1,4 @@
-import { sleep } from '@yaks/fp'
+import { anySignal, sleep } from '@yaks/fp'
 
 let PAUSES = [1000, 2000, 4000, 8000]
 
@@ -29,7 +29,7 @@ export let readConversation = async (
           'x-yak-page-request': i == 0 ? first : crypto.randomUUID(),
           'x-yak-page-retry': `${first}:${i + 1}:${PAUSES[i - 1] ?? 0}`,
         },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
+        signal: anySignal([signal, AbortSignal.timeout(timeout)]),
       })
       if (response.ok) return await response.json()
     } catch (error) {

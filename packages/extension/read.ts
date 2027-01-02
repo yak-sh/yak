@@ -34,8 +34,7 @@ export let read = (
     el.hasAttribute('hidden') || el.getAttribute('aria-hidden') == 'true' ||
     HIDDEN.test(el.getAttribute('style') ?? '') ||
     // A browser knows what its stylesheets hid; a parsed document doesn't.
-    ('checkVisibility' in el &&
-      !el.checkVisibility({ visibilityProperty: true }))
+    el.checkVisibility?.({ visibilityProperty: true }) === false
   let isEl = (n: Node): n is Element => n.nodeType == 1
   // The text so far, in parts. Whitespace is collapsed as it arrives, so a
   // run that spans two text nodes still ends up one space, and a `pre` keeps

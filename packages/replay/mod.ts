@@ -378,7 +378,7 @@ export let gzip = async (
 ): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(
     await new Response(
-      new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')),
+      new Blob([bytes]).stream().pipeThrough(new CompressionStream!('gzip')),
     ).arrayBuffer(),
   )
 
@@ -390,7 +390,7 @@ export let gunzip = async (
   let out: Uint8Array[] = []
   let n = 0
   let reader = new Blob([bytes]).stream()
-    .pipeThrough(new DecompressionStream('gzip')).getReader()
+    .pipeThrough(new DecompressionStream!('gzip')).getReader()
   for (;;) {
     let { done, value } = await reader.read()
     if (done || !value) break

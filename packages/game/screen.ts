@@ -84,8 +84,8 @@ export let fullscreen = (
       busy = true
       changed()
       try {
-        if (doc.fullscreenElement) await doc.exitFullscreen()
-        else await root.requestFullscreen()
+        if (doc.fullscreenElement) await doc.exitFullscreen?.()
+        else await root.requestFullscreen?.()
       } catch (error) {
         refused(error)
       } finally {

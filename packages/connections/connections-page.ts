@@ -21,6 +21,7 @@
  *
  * @module
  */
+import { parseUrl } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 import { part, type Progress, progress } from '@yaks/effects/progress'
 import { derivedEid } from '@yaks/graph/identity'
@@ -483,7 +484,7 @@ export let inspected = (c: Connections): Connections => {
 // whole by its origin, and its path and query alone by an ellipsis. A path
 // with no origin (a server on a machine) is all path.
 let cutsOf = (url: string): [string, string][] => {
-  let u = URL.canParse(url) ? new URL(url) : null
+  let u = parseUrl(url) ? new URL(url) : null
   let origin = u?.origin ?? ''
   let rest = u ? u.href.slice(origin.length) : url
   let forms = (s: string) => [s, decoded(s)]

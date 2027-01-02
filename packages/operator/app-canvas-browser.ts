@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import type { DraftAction } from '@yaks/release/draft-choice'
 import type { MarkedApp } from '@yaks/platform/routes'
 /**
@@ -282,7 +283,7 @@ export let canvases = (
         root,
         pageGraph([sideWords, appCanvasWords], person),
         // The app's page the full chat was opened at (`?page=`).
-        URL.parse(doc.URL)?.searchParams.get('page') ?? undefined,
+        parseUrl(doc.URL)?.searchParams.get('page') ?? undefined,
       )
     }
     afterPaint(doc.defaultView, watch)

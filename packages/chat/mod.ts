@@ -4,6 +4,7 @@
 // what a platform heard as `Said`, keeps it as rows, and says it to whoever
 // answers it, so a host wires every platform the same way.
 
+import { groupBy, parseUrl } from '@yaks/fp'
 import type { Bundle, Comp, Graph } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import {
@@ -693,7 +694,7 @@ let ending = (url: string): [string, string] => {
 }
 
 let web = (href: string) => {
-  let url = URL.parse(href.trim())
+  let url = parseUrl(href.trim())
   return url && /^https?:$/.test(url.protocol) ? url.href : undefined
 }
 
@@ -764,7 +765,7 @@ let takes = (people: Named[]) => {
  * ```
  */
 export let mentionable = (people: Named[]): string =>
-  [...Map.groupBy(takes(people).values(), (p) => p.account).values()]
+  [...groupBy(takes(people).values(), (p) => p.account).values()]
     .map((one) => one.map((p) => `@${p.name}`).join(' or '))
     .join('; ')
 

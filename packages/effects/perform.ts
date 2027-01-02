@@ -1,6 +1,7 @@
 // Separate the attempts an operation spent from a handler's crash allowance.
 // The operation's count and due time travel with the target, even when its
 // first attempt happened in another system.
+import { anySignal } from '@yaks/fp'
 import type { Clock } from '@yaks/fp'
 import type { Bundle } from '@yaks/graph'
 
@@ -115,7 +116,7 @@ export let perform =
   (ctx: Context): Perform => async <T>(action: Action<T>) => {
     let { previous, timeout, backoff } = action
     let signal = action.signal && ctx.leaving
-      ? AbortSignal.any([action.signal, ctx.leaving])
+      ? anySignal([action.signal, ctx.leaving])
       : action.signal ?? ctx.leaving
     let now = () => ctx.clock.now()
     let start = now()
@@ -134,7 +135,7 @@ export let perform =
     let result: Outcome<T>
     try {
       let value = await action.run(
-        signal ? AbortSignal.any([signal, timer.signal]) : timer.signal,
+        signal ? anySignal([signal, timer.signal]) : timer.signal,
       )
       result = {
         at: stamp(now()),

@@ -2,6 +2,7 @@
 // The SDK maps a subpath's types to `<subpath>.d.ts`, so a type is imported
 // without `.js` (`sdk/types`, not `sdk/types.js`, which Deno types as any);
 // code is still loaded from the `.js` path.
+import { anySignal } from '@yaks/fp'
 import type { Client } from '@modelcontextprotocol/sdk/client'
 import type { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp'
 import type {
@@ -283,7 +284,7 @@ export const connect = (server: Server, options: Options = {}): Connection => {
       headers,
       redirect: 'manual',
       signal: init?.signal
-        ? AbortSignal.any([
+        ? anySignal([
           init.signal,
           AbortSignal.timeout(options.timeout ?? 60000),
         ])

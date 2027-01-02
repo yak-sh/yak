@@ -1,4 +1,5 @@
 export { packagePath } from '@yaks/esbuild/built'
+import { parseUrl } from '@yaks/fp'
 import type { Withholds } from '@yaks/model'
 /**
  * `@yaks/platform/routes` — where a request is going, read from its hostname
@@ -890,7 +891,7 @@ export let ADMIN_BROWSE = `${BROWSE}/admin`
 
 export let adminPage = (href: unknown, env: Host = {}): boolean => {
   if (typeof href != 'string') return false
-  let url = URL.parse(href)
+  let url = parseUrl(href)
   return !!url && url.origin == `https://${apex(env)}` &&
     !url.username && !url.password &&
     adminPath(url.pathname)
@@ -971,7 +972,7 @@ export let returnOn = (
   page: URL,
   to: string | null | undefined,
 ): string | null => {
-  let url = to ? URL.parse(to, page) : null
+  let url = to ? parseUrl(to, page) : null
   return url && url.origin == page.origin && url.pathname != page.pathname
     ? url.href
     : null

@@ -1,4 +1,5 @@
 /** Formatted prose for conversation replies and cards. @module */
+import { parseUrl } from '@yaks/fp'
 import {
   createElement as h,
   Fragment,
@@ -12,7 +13,7 @@ import { Button } from './Button.ts'
 // A bare URL is drawn as its hostname.
 let shortened = (href: unknown, kids: Node[]): Node[] => {
   let url = typeof href == 'string' && /^https?:/.test(href) &&
-    URL.parse(href)
+    parseUrl(href)
   return url && kids.flat().join('') == href
     ? [url.host.replace(/^www\./, '')]
     : kids

@@ -42,8 +42,12 @@ export let linkOf = (typed: string): string =>
   !typed || /^[a-z][a-z+-]*:(?!\d)/i.test(typed) ? typed : `https://${typed}`
 
 let isLink = (href: string) => {
-  let url = URL.parse(href)
-  return !!url && /^https?:$/.test(url.protocol) && url.hostname.includes('.')
+  try {
+    let url = new URL(href)
+    return /^https?:$/.test(url.protocol) && url.hostname.includes('.')
+  } catch {
+    return false
+  }
 }
 
 /** The form's values for a stored post. */

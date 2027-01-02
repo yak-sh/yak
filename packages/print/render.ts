@@ -1,3 +1,4 @@
+import { parseUrl } from '@yaks/fp'
 import type { Clock } from '@yaks/fp'
 import { AttemptFailure, call, CallFailed, type Operation } from '@yaks/outside'
 import {
@@ -95,7 +96,7 @@ export let documents = (
   clock?: Clock,
 ): DocumentIO => ({
   read: async (blob) => {
-    let remote = URL.canParse(blob)
+    let remote = parseUrl(blob)
     if (remote && new URL(blob).protocol != 'https:') {
       throw new DocumentInputError('Source assets require HTTPS')
     }

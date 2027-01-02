@@ -1,5 +1,5 @@
 /** Browser navigation for views under one app's mount. */
-import { type Clock, system } from '@yaks/fp'
+import { type Clock, parseUrl, system } from '@yaks/fp'
 
 export type Route = {
   /** Encoded path relative to the app's root, which is the empty string. */
@@ -67,7 +67,7 @@ let clean = (to: URL) => {
 }
 
 let address = (base: URL, path: string) => {
-  let to = URL.parse(path.replace(/^\/(?!\/)/, ''), base)
+  let to = parseUrl(path.replace(/^\/(?!\/)/, ''), base)
   if (!to || !inside(to, base)) {
     throw new TypeError(`Route is outside the app: ${path}`)
   }
@@ -271,7 +271,7 @@ export let router = (options: RouterOptions = {}): Router => {
         !link || link.hasAttribute('download') ||
         (link.target && link.target != '_self')
       ) return
-      let to = URL.parse(link.getAttribute('href')!, base)
+      let to = parseUrl(link.getAttribute('href')!, base)
       if (!to || !inside(to, base)) return
       event.preventDefault()
       move(normalize(to), {})

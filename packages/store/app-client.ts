@@ -9,7 +9,7 @@ import {
 } from '@yaks/graph'
 import { composed, comps, dead } from '@yaks/graph/bundle'
 import { isAlias, mint, minted } from '@yaks/graph/identity'
-import { type Clock, same } from '@yaks/fp'
+import { type Clock, resolvers, same } from '@yaks/fp'
 import {
   asksPage,
   type Fetch,
@@ -328,7 +328,7 @@ export let appClient = (opts: Options) => {
   }
   let watch = (query = '') => {
     let line = opts.line(query)
-    let first = Promise.withResolvers<Snapshot>()
+    let first = resolvers<Snapshot>()
     void first.promise.catch(() => {})
     let listeners = new Set<(rows: Bundle[]) => void>()
     let inner: ReturnType<Client['watch']> | undefined

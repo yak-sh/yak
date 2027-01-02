@@ -18,6 +18,6 @@ export type Later = (run: () => void) => void
 
 /** Run `run` when the tab is next idle, within two seconds. */
 export let whenIdle: Later = (run) =>
-  'requestIdleCallback' in globalThis
-    ? void requestIdleCallback(run, { timeout: 2000 })
+  globalThis.requestIdleCallback
+    ? void globalThis.requestIdleCallback(run, { timeout: 2000 })
     : void setTimeout(run, 500)

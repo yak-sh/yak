@@ -17,7 +17,7 @@
 // writes over a built integration, or changes where its tokens are sent.
 
 import { joined, type Line, line, sub } from '@yaks/query'
-import { after, cmp } from '@yaks/fp'
+import { after, cmp, parseUrl } from '@yaks/fp'
 import type { Bundle, Eid, Reads } from '@yaks/graph'
 import { token } from '@yaks/graph/sha256'
 import type { Scheme } from '@yaks/hook'
@@ -275,7 +275,7 @@ let SHIPPED = new Set(
     i.api?.token?.url,
     i.userinfo,
     i.mcp,
-  ]).flatMap((at) => at && URL.canParse(at) ? [new URL(at).host] : []),
+  ]).flatMap((at) => at && parseUrl(at) ? [new URL(at).host] : []),
 )
 
 /** `observe` for a request to a service this package ships an integration
@@ -316,7 +316,7 @@ export let withheldFor = (i?: Integration): string[] => [
  * equal(serves(ads, 'https://other.test/mcp'), false)
  * ``` */
 export let serves = (i: Pick<Integration, 'mcp'>, url?: string): boolean =>
-  !!i.mcp && !!url && URL.canParse(url) &&
+  !!i.mcp && !!url && !!parseUrl(url) &&
   new URL(i.mcp).hostname == new URL(url).hostname.replace(/\.$/, '')
 
 /** The built integration whose MCP server is at `url`, as this package ships

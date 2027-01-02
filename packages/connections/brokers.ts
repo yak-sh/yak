@@ -12,6 +12,7 @@
 // is implemented once, here, and each integration it serves is a row. Its key
 // is the secret `broker <name>`, kept the way an OAuth client is.
 
+import { parseUrl } from '@yaks/fp'
 import { AttemptFailure, call, type Observe, original } from '@yaks/outside'
 import { http, passing } from '@yaks/outside/http'
 import { reveal, sealed, type Vault } from '@yaks/secrets'
@@ -154,7 +155,7 @@ export let listingOf = (
   if (!connects || !p.name || !p.display_name) return undefined
   if (connects == 'signin' && !managed.has(p.name)) return undefined
   let base = p.proxy?.base_url ?? ''
-  let host = !base.includes('${') && URL.canParse(base)
+  let host = !base.includes('${') && parseUrl(base)
     ? new URL(base).hostname
     : ''
   let given = connects == 'key' ? Object.entries(p.credentials ?? {}) : []

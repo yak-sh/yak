@@ -8,7 +8,7 @@ import { router as routes } from '@yaks/client/router'
 import { mint } from '@yaks/graph/identity'
 import { decode, stringify } from '@yaks/vocab/wire'
 import { browserDrafts, draftEid } from '@yaks/draft/browser'
-import { sleep, system } from '@yaks/fp'
+import { resolvers, sleep, system } from '@yaks/fp'
 import { carried } from '@yaks/platform/installs'
 import { bindSync } from './edit-sync.ts'
 import { CLIENT_MODULES } from './client-modules.ts'
@@ -606,7 +606,7 @@ export let store = (base, {
   // draw keeps its arity: one that takes `state` is told when only it changes.
   /** @type {(filter: string, draw: (rows: any, state: { status: 'loading' | 'cached' | 'live' | 'refused', offline: boolean, refused?: string }) => void) => (() => void) & { ready: Promise<any> }} */
   let subscribe = (filter, draw) => {
-    let drew = Promise.withResolvers()
+    let drew = resolvers()
     let off = client.subscribe(
       filter,
       draw.length < 2

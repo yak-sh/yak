@@ -33,8 +33,12 @@ export function frames(win, document, signal) {
     let frame = sender(event)
     if (!frame) return
     let href = event.data?.['yak-location']
-    if (typeof href != 'string' || !URL.canParse(href)) return
-    if (new URL(href).origin != origin(frame)) return
+    if (typeof href != 'string') return
+    try {
+      if (new URL(href).origin != origin(frame)) return
+    } catch {
+      return
+    }
     frame.dataset.at = href
     opened()
   }, { signal })

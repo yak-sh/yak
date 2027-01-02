@@ -1,6 +1,7 @@
 // OpenRouter's speech door answers audio bytes rather than a chat message.
 // The adapter keeps those bytes in the caller's artifact store before the
 // session records their address.
+import { anySignal } from '@yaks/fp'
 import {
   acknowledged,
   type MediaReceipt,
@@ -91,7 +92,7 @@ export let speech = async (
     },
     body: JSON.stringify(body),
     signal: req.signal && options.signal
-      ? AbortSignal.any([req.signal, options.signal])
+      ? anySignal([req.signal, options.signal])
       : req.signal ?? options.signal,
   }
   await mediaRoom(options.media)
@@ -107,9 +108,7 @@ export let speech = async (
           'https://openrouter.ai/api/v1/audio/speech',
           {
             ...init,
-            signal: init.signal
-              ? AbortSignal.any([signal, init.signal])
-              : signal,
+            signal: init.signal ? anySignal([signal, init.signal]) : signal,
           },
         )
       } catch (error) {
@@ -165,7 +164,7 @@ export let speech = async (
   let reply = await deliver(complete, {
     ...options,
     signal: req.signal && options.signal
-      ? AbortSignal.any([req.signal, options.signal])
+      ? anySignal([req.signal, options.signal])
       : req.signal ?? options.signal,
   })
   await options.receipts?.save({ ...complete, cost: reply.cost, reply })

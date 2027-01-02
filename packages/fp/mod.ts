@@ -532,6 +532,21 @@ export let wellFormed = (text: string): string =>
     (c) => c.length == 2 ? c : '�',
   )
 
+/// parseUrl('/a', 'https://x.com')?.href -> 'https://x.com/a'
+/// parseUrl('nope') -> null
+/**
+ * The address text names, or null where it names none: `URL.parse`, which
+ * browsers before Safari 18 and Chrome 126 lack. It answers for
+ * `URL.canParse` too, which those before Safari 17 and Chrome 120 lack.
+ */
+export let parseUrl = (url: string | URL, base?: string | URL): URL | null => {
+  try {
+    return new URL(url, base)
+  } catch {
+    return null
+  }
+}
+
 /// size(512) -> '512 B'
 /// size(1536) -> '1.5 KB'
 /// size(252706816) -> '241 MB'
@@ -550,6 +565,28 @@ export let size = (bytes: number): string => {
   }
   let round = !n || bytes >= 10 || Number.isInteger(bytes)
   return `${round ? Math.round(bytes) : bytes.toFixed(1)} ${units[n]}`
+}
+
+/// anySignal([AbortSignal.abort('stop'), new AbortController().signal]).reason -> 'stop'
+/**
+ * A signal that aborts when the first of `signals` does, with its reason:
+ * `AbortSignal.any`, which browsers before Safari 17.4 and Chrome 116 lack.
+ */
+export let anySignal = (signals: AbortSignal[]): AbortSignal => {
+  let builtin = AbortSignal as { any?: (signals: AbortSignal[]) => AbortSignal }
+  if (builtin.any) return builtin.any(signals)
+  let first = new AbortController()
+  for (let signal of signals) {
+    if (signal.aborted) {
+      first.abort(signal.reason)
+      break
+    }
+    signal.addEventListener('abort', () => first.abort(signal.reason), {
+      once: true,
+      signal: first.signal,
+    })
+  }
+  return first.signal
 }
 
 /** A promise and the two calls that settle it. */

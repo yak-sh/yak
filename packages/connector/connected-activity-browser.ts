@@ -1,3 +1,4 @@
+import { groupBy } from '@yaks/fp'
 import { createElement as h } from 'react'
 import { fragment } from '@yaks/html/dom'
 import type { Frame } from '@yaks/sync'
@@ -238,7 +239,7 @@ export let mountConnected = (
   let draw = () => {
     let now = feed.now()
     let steps = recentActivity(rows.values(), now)
-    let groups = Map.groupBy(steps, (step) => step.group)
+    let groups = groupBy(steps, (step) => step.group)
     let live = !!stop && shown() && fresh
     let kept = new Set(steps.map((step) => step.id))
     for (let [id, row] of calls) {

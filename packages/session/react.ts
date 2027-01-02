@@ -41,7 +41,7 @@ import type { Refusal } from '@yaks/tools'
 export { CallError as ToolError } from '@yaks/tools/errors'
 import { argsOf } from '@yaks/graph/call'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
-import { type Clock, unless } from '@yaks/fp'
+import { anySignal, type Clock, unless } from '@yaks/fp'
 import { Refused, Stale } from '@yaks/graph/errors'
 import { sha256, token } from '@yaks/graph/sha256'
 import { instructionsOf, toldOf, toldRow } from './told.ts'
@@ -225,7 +225,7 @@ export type ToolContext = {
 // What a tool's wait gives up on: the step withdrawn, or the process leaving.
 let halting = (deps: Pick<Deps, 'signal' | 'stopping'>) =>
   deps.signal && deps.stopping
-    ? AbortSignal.any([deps.signal, deps.stopping])
+    ? anySignal([deps.signal, deps.stopping])
     : deps.signal ?? deps.stopping
 
 /** A refused tool invocation: expected, recorded as its result carrying
