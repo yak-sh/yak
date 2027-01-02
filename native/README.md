@@ -69,17 +69,18 @@ as their web pages in a web view holding the same session (D-148409).
   the newest forty lines first and more as the person scrolls up. The box is the
   web page's own too (@yaks/ux `Conversation.Box`), mounted on a tree of its
   own, so a keystroke repaints nothing of the conversation. The shell claims the
-  kit's `Composer` (`kit.tsx` `OWN`), which draws it as iOS's text view with the
-  press that adds files and Send beside it, in any screen that holds one. Its
-  words are the person's draft in the Operator's store, the one the web page's
-  box types (`drafts.ts`). A message sent is a write to the page graph
-  (@yaks/operator/operator-message), whose outbox keeps it on the phone and
-  sends it in turn until the Operator takes it, and at once when the network or
-  the app comes back. The conversation draws it meanwhile, with the Operator's
-  reason where it was refused, to try again or delete. Photos, screenshots, a
-  photo taken then and files from Files go with it (`files.ts`), kept in the
-  app's own files until it is taken; a file a line links to opens in iOS's
-  viewer, which shares or saves it.
+  kit's `Composer` (`kit.tsx` `OWN`), which draws it in any screen that holds
+  one as one floating pill holding the press that adds files, iOS's text view
+  and Send; with the caret in it the pill grows into a rounded box, the words
+  across its width and the presses in a row beneath. Its words are the person's
+  draft in the Operator's store, the one the web page's box types (`drafts.ts`).
+  A message sent is a write to the page graph (@yaks/operator/operator-message),
+  whose outbox keeps it on the phone and sends it in turn until the Operator
+  takes it, and at once when the network or the app comes back. The conversation
+  draws it meanwhile, with the Operator's reason where it was refused, to try
+  again or delete. Photos, screenshots, a photo taken then and files from Files
+  go with it (`files.ts`), kept in the app's own files until it is taken; a file
+  a line links to opens in iOS's viewer, which shares or saves it.
 - `messages.ts`: the page graph's `fetch`, which posts a message and its files
   to its space's chat page under its own request id.
 - `outbox.ts`: where the page graph's outbox keeps its writes on the phone
