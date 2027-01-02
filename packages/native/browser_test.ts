@@ -97,3 +97,10 @@ test('a tree holding a script paints', () => {
   let drawn = html(h('div', {}, h('script', {}, 'let a'), h('p', {}, 'Apps')))
   assert(drawn.includes('Apps') && !drawn.includes('let a'))
 })
+
+test('a still keeps the words in a textarea, and leaves no window behind it', () => {
+  let before = 'window' in globalThis
+  let drawn = html(h('textarea', { defaultValue: 'Bring soup' }))
+  assert(drawn.includes('Bring soup'))
+  assertEquals('window' in globalThis, before)
+})

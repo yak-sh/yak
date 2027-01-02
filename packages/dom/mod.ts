@@ -166,7 +166,8 @@ export class TElement extends TNode {
   selectionEnd = 0
   /** Forms share their value and selection with browser components. */
   get value(): string {
-    return this.attr('value') ?? ''
+    return this.attr('value') ??
+      (this.localName == 'textarea' ? this.textContent ?? '' : '')
   }
   set value(text: string) {
     this.setAttribute('value', text)

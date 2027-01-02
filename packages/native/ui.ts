@@ -1,10 +1,9 @@
 /** The iPhone's column of @yaks/ui's style guide, the ./ui plugin facet: each
  * specimen as the iOS shell paints it, drawn in the browser. @module */
 
-import { createElement as h, type ReactNode } from 'react'
+import { createElement as h, Fragment, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { install } from '@yaks/dom'
-import { draw } from '@yaks/react/draw'
+import { TElement } from '@yaks/dom'
 import type { Beside, Colors, Composition } from '@yaks/ui'
 import { rendering } from '@yaks/ui'
 import { sections } from '@yaks/ui/guide'
@@ -13,17 +12,14 @@ import { look } from './index.ts'
 import { claims } from './ios.ts'
 import { type Look, type Node, paint } from './mod.ts'
 
-/** Paint a tree once, as it first draws. One that throws paints as the notice
- * `mount` gives it. */
+/** Paint a tree once, as it first draws. It is drawn as markup, with no live
+ * root, so nothing of React's is left to run once it is painted. One that
+ * throws paints as the notice `mount` gives it. */
 export let still = (node: ReactNode, look: Look): Node | null => {
-  let { root, free } = install()
   try {
-    let stop = draw(node, root as unknown as Element)
-    try {
-      return paint(root, look)
-    } finally {
-      stop()
-    }
+    let root = new TElement('root')
+    root.innerHTML = renderToStaticMarkup(h(Fragment, null, node))
+    return paint(root, look)
   } catch (e) {
     return {
       kind: 'web',
@@ -32,8 +28,6 @@ export let still = (node: ReactNode, look: Look): Node | null => {
       tag: 'error',
       words: String((e as Error)?.message ?? e),
     }
-  } finally {
-    free()
   }
 }
 
