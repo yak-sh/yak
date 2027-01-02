@@ -452,6 +452,12 @@ where the spec names the subclass's own members:
   works that ended since, and logged as "yak durable lag" by default: the entry
   or work that held a request waiting. `lag.asked(from, to)` adds the queries
   that ran meanwhile, values hidden, with the rows each read.
+- `unconfirmed(held)` hears an alarm change the runtime took `LAG` or longer to
+  make durable, and is logged as "yak durable unconfirmed" by default. Until
+  then the runtime holds the object's answers and calls while its timers go on,
+  so a call can time out before it is sent. `began` names the entries that
+  started meanwhile and when: an object that stood still starts none until the
+  end.
 - `billed(bill)` hears what the object's written rows were spent on, each time
   they pass a thousand (`./bill.ts` `EVERY`): the entries and works that wrote
   the most, and the statements of each by shape, with no values. It is logged as

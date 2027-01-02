@@ -16,6 +16,7 @@ import {
   running,
   type Spec,
   type Start,
+  type Unconfirmed,
 } from './object.ts'
 import type { Bill } from './bill.ts'
 import { LOAD, Stopped } from './ceiling.ts'
@@ -308,6 +309,42 @@ test('a timer held late by compute is heard with what the object was running', a
   assertEquals(heard.length, 1)
   assertEquals(heard[0][1], ['GET /'])
   assertEquals(heard[0][0] >= 40, true)
+})
+
+test('an alarm change slow to be confirmed is heard with what began meanwhile', async () => {
+  let now = 1000, heard: Unconfirmed[] = [], confirm = () => {}
+  let storage = {
+    ...durable(),
+    sync: () => new Promise<void>((r) => confirm = r),
+  }
+  let made = new Durable({
+    id: { name: 'pat', toString: () => 'pat' },
+    storage,
+    acceptWebSocket() {},
+    getWebSockets: () => [],
+  }, {
+    report: () => {},
+    open: () => Promise.resolve(ok),
+    alarm: { now: () => now },
+    lag: { now: () => now, heard: () => {} },
+    unconfirmed: (held) => void heard.push(held),
+  })
+  await made.clock.arm(5000)
+  now += 1700
+  await get(made)
+  now += 9300
+  confirm()
+  await new Promise((r) => setTimeout(r, 0))
+  assertEquals(heard, [{
+    object: 'pat',
+    ms: 11_000,
+    began: [{ name: 'GET /', after: 1700 }],
+  }])
+  // One confirmed at once says nothing.
+  await made.clock.arm(4000)
+  confirm()
+  await new Promise((r) => setTimeout(r, 0))
+  assertEquals(heard.length, 1)
 })
 
 test('what the isolate runs names each object’s entry until it ends', async () => {

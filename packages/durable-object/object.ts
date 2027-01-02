@@ -82,7 +82,7 @@ import { openingRoom } from './socket-openings.ts'
 /** The slice of `DurableObjectState` the class uses. */
 export type State = Hibernation & {
   id?: { name?: string; toString(): string }
-  storage: DurableStorage & Alarms & { kv?: Kv }
+  storage: DurableStorage & Alarms & { kv?: Kv; sync?(): Promise<void> }
 }
 
 /** What a frame or a close asks of an object's sockets. */
@@ -171,9 +171,28 @@ export type Spec = {
   /** Hears what the object's written rows were spent on (`./bill.ts`);
    * logged as `yak durable writes` by default. */
   billed?(bill: Bill): unknown
+  /** Hears an alarm change the runtime took {@link LAG} or longer to confirm;
+   * logged as `yak durable unconfirmed` by default. */
+  unconfirmed?(held: Unconfirmed): unknown
   /** Hears each instance of the object start, at its first entry; logged as
    * `yak durable start` by default, for an object the runtime gave an id. */
   started?(start: Start): unknown
+}
+
+/** An alarm change the runtime was slow to confirm. Until a write is durable
+ * the runtime holds what the object sends, its answers and its own calls
+ * alike, while its timers go on. A Builder's read of the directory timed out
+ * at 10 s and reached it at 11, its alarm just as late, and nothing said
+ * whether a write was held or the object stood still (bug 9e9b3e3e). `began`
+ * does: entries that began well before the end ran while the write was held,
+ * and a still object begins none until it moves again. */
+export type Unconfirmed = {
+  object?: string
+  /** How long the change took to be confirmed. */
+  ms: number
+  /** The entries and works that began meanwhile, each by how long after the
+   * change, the first ones first. */
+  began: { name: string; after: number }[]
 }
 
 /** An instance starting. The runtime restarts an object without always saying
@@ -243,6 +262,8 @@ export let PROBE = 100
 export let TURN = 1000
 // How many entries and works that ended a hearing names.
 let ENDED = 8
+// How many that began while an alarm change was unconfirmed are named.
+let BEGAN = 16
 
 // What every object in this isolate runs now, each since when. The runtime
 // kills the isolate, not the object, for its memory, and the report of the
@@ -398,6 +419,8 @@ export class Durable {
   #seen = 0
   // What ended since the timer was last heard, the latest last.
   #ended: string[] = []
+  // What began since an alarm change not confirmed yet, if there is one.
+  #began?: { name: string; at: number }[]
   // What its written rows were spent on.
   #bill = billing((bill) => {
     try {
@@ -487,6 +510,10 @@ export class Durable {
         wait: () => this.ceiling.stopped(true),
         report: (e, work) => this.spec.report(e, `alarm ${work}`),
         ...this.spec.alarm,
+        changed: (at) => {
+          void this.#confirm()
+          this.spec.alarm?.changed?.(at)
+        },
         around: (name, run) =>
           this.#timed(`alarm ${name}`, async () => {
             let around = this.spec.alarm?.around
@@ -577,6 +604,9 @@ export class Durable {
     }
     this.#running.add(doing)
     isolate.add(doing)
+    if (this.#began && this.#began.length < BEGAN) {
+      this.#began.push({ name, at: doing.at })
+    }
     this.#time()
     try {
       return await this.ceiling.metered(
@@ -645,6 +675,34 @@ export class Durable {
       started ? started(start) : console.info('yak durable start', start)
     } catch (e) {
       this.spec.report(e, 'start')
+    }
+  }
+
+  // Times the alarm change just made until the runtime confirms it. Written
+  // rows are synced, and so timed in a trace, by the object's notes; an alarm
+  // alone is not. One change at a time: a later one is confirmed after it.
+  async #confirm() {
+    let { storage } = this.ctx
+    if (this.#began || !storage.sync) return
+    let began: { name: string; at: number }[] = this.#began = []
+    let from = this.#now()
+    try {
+      await storage.sync()
+      let ms = this.#now() - from
+      if (ms < LAG) return
+      let held: Unconfirmed = {
+        object: this.ctx.id?.name,
+        ms,
+        began: began.map(({ name, at }) => ({ name, after: at - from })),
+      }
+      this.spec.unconfirmed
+        ? this.spec.unconfirmed(held)
+        : console.info('yak durable unconfirmed', held)
+    } catch {
+      // A write the runtime could not keep resets the object, which the work
+      // it cut off reports.
+    } finally {
+      this.#began = undefined
     }
   }
 
