@@ -555,6 +555,9 @@ export let recording = () => {
 
 // The run's deployed directory and signed-in owner come from one boot. Every
 // kernel with the standard bindings opens its own copy, with private stores.
+// Start on demand: a test importing this module can also import the Worker
+// fixtures. Booting here during module evaluation could read their exports
+// before they were initialized.
 let signing: Promise<SignedDirectory> | undefined
 let signedDirectory = () =>
   signing ??= (async () => {
@@ -1303,8 +1306,3 @@ export let suggested = (
       .map(([, name, value]) => [name, JSON.parse(value)]),
   )
 }
-
-// The run's first boot imports the whole Worker and deploys the directory,
-// seconds of work that every kernel after it shares. It is done as this module
-// loads, so it is timed as loading and never as whichever test boots first.
-await signedDirectory()
