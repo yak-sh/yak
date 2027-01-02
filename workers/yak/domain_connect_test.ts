@@ -1087,6 +1087,26 @@ test('a domain set up at Porkbun moves to our nameservers in steps its owner agr
     }, ['read', 'dns', 'domains'])
   ))
 
+test('a Porkbun key for DNS alone says why the nameservers were not changed', () =>
+  atBunny(() =>
+    atPorkbun(async (at, join) => {
+      await join()
+      let name = `${unique('bun-dns')}.com`
+      k.dns.ns(name, 'maceio.ns.porkbun.com.')
+      at.hold(name, [{ name, type: 'MX', content: 'mx.b.net', prio: '10' }])
+      let ask = (more = {}) =>
+        ours.tool('domain_connect', { space: mine, hostname: name, ...more })
+      await ask()
+      await ask({ confirmed: true })
+      await ask({ nameservers: true })
+      await ask({ confirmed: true })
+      let told = await ask({ nameservers: true })
+      ok(told.includes('ns1.dns.test'), told)
+      ok(told.includes('porkbun.com/account/api'), told)
+      equal(at.domain(name)!.ns, [])
+    })
+  ))
+
 test('a domain with Porkbun’s API Access off says where the switch is', () =>
   atPorkbun(async (at, join) => {
     await join()

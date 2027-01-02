@@ -260,9 +260,13 @@ export let theirAccount = async (
             ...here && listOf(env.DNS_NAMESERVERS).length
               ? { ours: { provider: 'bunny', zones: () => bunnyZones(env) } }
               : {},
-            ...owned.registered && may('domains')
+            // A key for DNS alone sets the domain up here, and cannot change
+            // its nameservers: that is said where they are asked for.
+            ...!owned.registered
+              ? {}
+              : may('domains')
               ? { point: (ns: string[]) => account.point(domain, ns) }
-              : {},
+              : { problem: shut('INSUFFICIENT_SCOPE') },
           },
       }
     } catch (e) {
