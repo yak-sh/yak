@@ -433,7 +433,7 @@ let Written = ({ node }: { node: Node }) => {
               <View style={styles.writtenAdd}>
                 <Offers
                   symbol='plus'
-                  says={said(attach)}
+                  says={attach.offers.label || said(attach) || 'Attach a file'}
                   items={attach.offers.items}
                 />
               </View>
@@ -441,7 +441,7 @@ let Written = ({ node }: { node: Node }) => {
             : (
               <Pressable
                 onPress={add}
-                accessibilityLabel={said(attach)}
+                accessibilityLabel={said(attach) || 'Attach a file'}
                 style={styles.writtenAdd}
               >
                 <Icon of={paperclip} color={colors.text} size={22} />
@@ -458,7 +458,7 @@ let Written = ({ node }: { node: Node }) => {
               <Pressable
                 onPress={go}
                 accessibilityRole='button'
-                accessibilityLabel={said(send)}
+                accessibilityLabel={said(send) || 'Send'}
                 style={(s) => [styles.writtenSend, dimmed(s)]}
               >
                 <Icon of={arrowUp} color={colors.bg} size={20} />
