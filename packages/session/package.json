@@ -24,6 +24,7 @@
     "./inspect": "./inspect.ts",
     "./scrub": "./scrub.ts",
     "./intake": "./intake.ts",
+    "./input-id": "./input-id.ts",
     "./answer": "./answer.ts",
     "./escalate": "./escalate.ts",
     "./service": "./service.ts",

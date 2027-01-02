@@ -3,11 +3,13 @@
 // input once each, with how they came and what came with them. What is
 // addressed to a session in the graph is delivered by ./bus.ts.
 import type { ApplyOpts, Bundle, Comp, Eid, Graph } from '@yaks/graph'
-import { derivedEid } from '@yaks/graph/identity'
 import { Stale } from '@yaks/graph/errors'
 import { token } from '@yaks/graph/sha256'
 import { type Attached, attachmentRows } from '@yaks/blob/attachment'
 import { and, eq, fields, line as q, present } from '@yaks/query'
+import { inputOf } from './input-id.ts'
+
+export { inputOf } from './input-id.ts'
 
 let comp = (b: Bundle, name: string): Comp => (b[name] ?? {}) as Comp
 
@@ -33,12 +35,6 @@ export type Intake = {
   system?: boolean
   with?: Record<string, Comp>
 }
-
-/** The input the words named `id` become in the session that takes them
- * in: one id, so a request and its line are one, and giving them again
- * writes nothing. The words it is derived from are the ones its first rows
- * were named by. */
-export let inputOf = (id: string): Eid => derivedEid('operator-input|' + id)
 
 /** The rows that give a session these words: its input, linked back to the
  * item it came in (`intake{item}`), and each file's attachment to that item, or
