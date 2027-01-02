@@ -430,10 +430,23 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   equal(await read(owner), pdf)
   let foreign = await assertRejects(() => read(member), Error)
   assertStringIncludes(foreign.message, 'keeps no attachment')
+  await set({ origin: browser.origin, pages: browser.pages })
+  let unsigned = await call(operator, 'browser_start', {
+    ...args,
+    connection: eid,
+  })
+  assertStringIncludes(unsigned.text, 'opened without signing in')
   await set({})
-  await assertRejects(() =>
-    call(operator, 'browser_start', { ...args, connection: eid })
+  let missing = await assertRejects(
+    () => call(operator, 'browser_start', { ...args, connection: eid }),
+    Error,
   )
+  assertStringIncludes(missing.message, 'nobody needs to enter')
+  assertStringIncludes(missing.message, 'integration_set')
+  let waiting = await call(operator, 'browser_connections', args)
+  equal(waiting.value!.unenrolled, [
+    { connection: eid, integration: 'shop-orders' },
+  ])
 })
 
 test('a different member cannot open the owner’s browser viewer', async () => {

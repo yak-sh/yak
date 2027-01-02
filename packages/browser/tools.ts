@@ -57,6 +57,8 @@ export type Enrolled = {
   connection: string
   /** its integration's name */
   name: string
+  /** whether it keeps a username and a password */
+  saved?: boolean
   integration?: {
     title?: string
     browser?: unknown
@@ -124,6 +126,25 @@ type Lent<S extends Space = Space> = Browsed<S> & {
   /** the space the arguments name, refused where the caller may not enter */
   space: (args: Comp) => Promise<{ space: S }>
 }
+
+/** The space's connections that keep a username and password for a site no
+ * browser knows how to sign in to yet. */
+let unenrolled = async <S extends Space>(host: Browsing<S>, space: S) =>
+  (await host.enrolled(space)).filter((at) =>
+    at.saved && !browserSite(at.name, host.apex, at.integration)
+  )
+
+let enrollAdvice = (waiting: Enrolled[]) =>
+  refusalWords(
+    `The username and password are saved for ${
+      waiting.map(({ name, connection }) => `${name} (${connection})`)
+        .join(', ')
+    }, so nobody needs to enter or approve them again. What is missing is the integration’s browser section, which says where the site’s pages and sign-in form are. An owner’s agent adds it with `,
+    commandRef('integration_set'),
+    ', its browser naming the origin, pages, login and signedIn. To read a sign-in form first, name only origin and pages: ',
+    commandRef('browser_start'),
+    ' then opens the site without signing in.',
+  )
 
 let signInAdvice = async <S extends Space>(
   { browsers: host }: Lent<S>,
@@ -233,6 +254,15 @@ let browserFor = async <S extends Space>(
     ? (await host.logins(principal)).find(({ name }) => name == PILOT_ID)
     : undefined
   if (!login) {
+    let waiting = (await unenrolled(host, space))
+      .filter(({ connection }) => connection == args.connection)
+    if (waiting.length) {
+      throw new CallError(
+        'missing',
+        'The browser has no sign-in form set up for this connection’s website.',
+        enrollAdvice(waiting),
+      )
+    }
     throw new CallError(
       'missing',
       'No saved sign-in for this browser connection.',
@@ -318,12 +348,26 @@ export let runs = <S extends Space>(
     let connections = (await host.logins(principal)).map(
       ({ connection, name }) => ({ connection, site: name }),
     )
+    let waiting = await unenrolled(host, space)
+    let listed = connections.map(({ site, connection }) =>
+      `${site} · ${connection}`
+    ).join('\n')
     return saying(
-      connections.length
-        ? connections.map(({ site, connection }) => `${site} · ${connection}`)
-          .join('\n')
-        : refusalWords(await signInAdvice(reach, space)).text,
-      { ...connections[0], connections },
+      [listed, waiting.length ? enrollAdvice(waiting).text : '']
+        .filter(Boolean).join('\n\n') ||
+        (await signInAdvice(reach, space)).text,
+      {
+        ...connections[0],
+        connections,
+        ...waiting.length
+          ? {
+            unenrolled: waiting.map(({ connection, name }) => ({
+              connection,
+              integration: name,
+            })),
+          }
+          : {},
+      },
     )
   },
   browser_start: async (asked) => {
@@ -371,13 +415,18 @@ export let runs = <S extends Space>(
     let run = await valid(host.start(lease, login.site, restore), advice)
     await host.watched(lease)
     let reference = runReference(lease.id, connection)
-    let named =
-      `Run: ${reference}. Connection: ${connection}. Pass run and space (${space.slug}) to browser_act.`
+    let named = `It runs on ${
+      machine
+        ? 'the space’s registered browser machine'
+        : 'the cloud browser, since no registered browser machine here belongs to a current owner of the space'
+    }. Run: ${reference}. Connection: ${connection}. Pass run and space (${space.slug}) to browser_act.`
     return saying(
       run.mode == 'challenge'
         ? `Waiting for sign-in or verification. ${named} ${advice.verify.text}`
         : login.row
-        ? `Browser opened and signed in. ${named}`
+        ? login.site.login
+          ? `Browser opened and signed in. ${named}`
+          : `Browser opened without signing in: the integration’s browser section names no login. ${named}`
         : `Browser opened with the extension loaded. ${named} Open its side panel with action {kind:"extension"}.`,
       {
         ...run,

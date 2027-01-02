@@ -220,13 +220,15 @@ connector fetches it, unpacks it into the run's profile and starts Chromium with
 names another of its pages). Without `connection`, the run signs in to no site:
 its web pages are yaks.app's own, the only host it reaches. Pass the full `run`
 reference from `browser_start` and the same `space` to `browser_act`. A site
-with no `login` opens on its first page. Cloudflare's browser loads no
-extensions.
+with no `login` opens on its first page, and may leave out `signedIn`.
+Cloudflare's browser loads no extensions.
 
 Space Settings lists registered machines and their browser capability. The same
 `browser_start` and `browser_act` tools use the registered backend and the same
 vault sign-in, site policy and private takeover. Machine runs use the guest's
-resources without drawing on the space's browser budget.
+resources without drawing on the space's browser budget. A machine is used only
+while the person who registered it owns the space; otherwise the run opens in
+the cloud browser, and `browser_start` says so.
 
 ## Visits
 

@@ -334,7 +334,8 @@ let list = <T>(
 /** A site given as data, such as a person enrolls for a site they sign in to,
  * read into the shape the driver follows: every path a path, every origin an
  * https origin, every selector a string. Its own policy is what this checks;
- * the hosts a credential may go to are the caller's to compare.
+ * the hosts a credential may go to are the caller's to compare. A site without
+ * `login` may leave out `signedIn` too.
  *
  * ```ts
  * import { assertEquals, assertThrows } from '@std/assert'
@@ -347,6 +348,9 @@ let list = <T>(
  * }
  * assertEquals(siteOf(shop).pages, ['/orders', '/orders/*'])
  * assertThrows(() => siteOf({ ...shop, origin: 'http://shop.example' }))
+ * let { origin, pages } = shop
+ * assertEquals(siteOf({ origin, pages }).signedIn.path, '/orders')
+ * assertThrows(() => siteOf({ ...shop, signedIn: undefined }))
  * ``` */
 export let siteOf = (data: unknown): Site => {
   let d = record(data, 'site')
@@ -387,9 +391,12 @@ export let siteOf = (data: unknown): Site => {
       ...optional('button'),
     }
   })
-  let s = record(d.signedIn, 'signedIn')
   let pages = list(d.pages, 'pages', page)
   if (!pages.length) throw new SiteRefused('pages names at least one page')
+  // With nothing to sign in to, a run is ready wherever it opens.
+  let s = d.signedIn == null && !login
+    ? { path: pages[0].replace(/\?\*$/, ''), marker: 'body', cookies: [] }
+    : record(d.signedIn, 'signedIn')
   let own = origin(d.origin, 'origin')
   let dependencies = maybe(
     d.dependencies,

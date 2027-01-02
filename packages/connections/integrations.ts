@@ -33,7 +33,7 @@ import {
 } from './identity.ts'
 import { type Field, fieldsOf, KEY, loginFields } from './field.ts'
 
-export { type Field, fieldsOf, KEY }
+export { type Field, fieldsOf, KEY, loginFields }
 import { type Mint, withheldOf } from './mint.ts'
 import type { Signs } from './signs.ts'
 import anthropic from './anthropic.json' with { type: 'json' }

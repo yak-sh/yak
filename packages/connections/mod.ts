@@ -77,6 +77,7 @@ export {
   knownIn,
   type Listed,
   listing,
+  loginFields,
   type Marked,
   PUBLISHED,
   type Read,

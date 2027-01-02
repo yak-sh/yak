@@ -7,7 +7,13 @@ import {
   type ManagedEnv,
   viewerRef,
 } from '@yaks/browser/managed-host'
-import { knownAll, knownIn } from '@yaks/connections'
+import {
+  fieldsOf,
+  holds,
+  knownAll,
+  knownIn,
+  loginFields,
+} from '@yaks/connections'
 import type { BrowserSignIns } from '@yaks/connections/browser-signins'
 import { comp } from '@yaks/connections/connection-reads'
 import { fromBase64 } from '@yaks/fp'
@@ -83,20 +89,25 @@ export let browserReach = <E extends ManagedEnv & WireEnv>(
     // Read as asked, since reacquiring a target replaces the caller's directory.
     enrolled: async (space) => {
       let rows = await ctx.dir.read(
-        line`.connection.owner=${space.eid}&.fields=connection.integration`,
+        line`.connection.owner=${space.eid}&?secret`,
       )
       let named = rows.map((row) => ({
         connection: row.entity.eid,
         name: String(comp(row, 'connection').integration ?? ''),
+        held: holds(row),
       }))
       let integrations = await knownAll(
         host.read(env),
         [...new Set(named.map(({ name }) => name))].filter(Boolean),
       )
-      return named.map((at) => ({
-        ...at,
-        integration: knownIn(integrations, at.name),
-      }))
+      return named.map(({ held, ...at }) => {
+        let integration = knownIn(integrations, at.name)
+        return {
+          ...at,
+          saved: held && !!integration && loginFields(fieldsOf(integration)),
+          integration,
+        }
+      })
     },
     pages: (space) => ({
       connections: manageAt(space.slug, 'connections', env),
