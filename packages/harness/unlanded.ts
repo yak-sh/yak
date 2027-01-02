@@ -4,6 +4,10 @@
 // without landing or discarding that work, the task is left open and
 // unclaimed, naming the checkout, for whoever takes it next.
 //
+// A session another one started may have been asked to leave its work unlanded.
+// It is told once too, and closing the task again leaves the work to its caller,
+// who reads its report.
+//
 // A run that changed nothing leaves a clean checkout, so closing a task with
 // no change is never questioned, and nothing here stands before a landing.
 
@@ -67,7 +71,7 @@ export let recoverUnlanded =
   async (session: string): Promise<boolean> => {
     if (!g.vocab.comp('task') || !g.vocab.comp('claim')) return false
     let tail = await tailOf(g, session)
-    let [row] = await g.get([session], ['session'])
+    let [row] = await g.get([session], ['session', 'spawned'])
     let id = comp(row, 'session')?.task
     // A task made from a caller's words closes with the report, and the caller
     // decides what becomes of the work.
@@ -89,12 +93,14 @@ export let recoverUnlanded =
       await workingChildren(g, session, true) ||
       (await openOf(g, session)).length
     ) return false
+    let told = derivedEid(`unlanded|${session}|${id}`)
+    let again = !!(await g.get([told], ['entry']))[0]?.entry
+    let caller = !!comp(row, 'spawned')?.parent
+    if (again && caller) return false
     let at = await checkoutOf(g, session)
     let held = at && await holding(at.path, at.base)
     if (!at || !held) return false
 
-    let told = derivedEid(`unlanded|${session}|${id}`)
-    let again = !!(await g.get([told], ['entry']))[0]?.entry
     let name = human(g.vocab)(task)
     let open = {
       entity: task.entity,
@@ -134,6 +140,9 @@ export let recoverUnlanded =
             }, so ${name} is open again and still yours. ` +
             'If they are part of the work, land them with `yak land` and check what the task asks to see live. ' +
             'If they are not, or another change replaced them, discard them. ' +
+            (caller
+              ? 'If you were asked not to land them, leave them there and name the checkout in your report: your caller decides what becomes of them. '
+              : '') +
             'Then mark it done again. If you cannot finish, leave it open and say what is left.',
         },
       }

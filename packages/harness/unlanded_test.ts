@@ -101,6 +101,25 @@ test('a task closed over unlanded work returns to its session, then to the next'
   equal(reports.length, 1)
 })
 
+let asked = await fixture('unlanded', [
+  { entity: { eid: 'caller' }, session: {} },
+  { entity: { eid: 'run' }, spawned: { parent: 'caller' } },
+])
+test('a session told once may leave unlanded work to its caller', async () => {
+  let { g, close, recover, work, reports } = asked
+  equal(await recover('run'), true)
+  equal((await work()).completed, undefined)
+  let [told] = await g.read('.entry.session=run&.system&.fields=content.body')
+  let said = String((told.content as Comp).body)
+  equal(said.includes('your caller decides'), true)
+
+  await close()
+  equal(await recover('run'), false)
+  equal(!!(await work()).completed, true)
+  equal((await g.read('.comment.target=work')).length, 0)
+  equal(reports.length, 0)
+})
+
 let clean = await fixture()
 test('a task closed with nothing left in its checkout stays done', async () => {
   equal(await clean.recover('run'), false)

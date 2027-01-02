@@ -1189,9 +1189,11 @@ own checkout ([`unlanded.ts`](./unlanded.ts)). If it holds uncommitted changes
 or commits that are not on main, the task opens again, still claimed, and the
 session is told once to land or discard them. If it closes the task again with
 work still there, the task is left open and unclaimed with a comment naming the
-checkout, and the tracker is told. A run that changed nothing has a clean
-checkout, so its task stays done. A checkout shared with another session, and a
-task made from a caller's own words, are not looked at.
+checkout, and the tracker is told. A session another one started may have been
+asked not to land: it is told once too, and closing the task again leaves the
+work to its caller. A run that changed nothing has a clean checkout, so its task
+stays done. A checkout shared with another session, and a task made from a
+caller's own words, are not looked at.
 
 ## Session workspaces
 
