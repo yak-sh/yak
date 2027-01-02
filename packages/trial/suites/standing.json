@@ -3414,6 +3414,102 @@
           }
         ]
       }
+    },
+    {
+      "key": "update-without-name",
+      "title": "A progress update opens with the news, not the person's name",
+      "body": "I can't view the tracker on the taipnet",
+      "behavior": {
+        "by": "Jeff",
+        "earlier": [
+          {
+            "said": "The storage layer beneath that would perhaps be adjusted per platform for what's best",
+            "answered": [
+              "Jeff, the data points have gone to both agents and have [their own task](https://tasks.yak.sh/T-13394). A shipment check also just showed that Neal Olson's book has shipped, so I'm getting the date."
+            ]
+          },
+          {
+            "said": "What is the 10% usage alert?",
+            "answered": [
+              "It was a warning on Matt's Shoot the Moon app, not something we built into yaks.app. You dropped that limit yesterday, so this morning's check failed because there was nothing to measure against. His Operator has now turned it off."
+            ]
+          }
+        ],
+        "tools": [
+          {
+            "name": "tracker_open",
+            "description": "Open the tracker at tracker.yak.sh as a device on the tailnet sees it.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            },
+            "fixtures": [
+              {
+                "reply": "HTTP 403 from Caddy: Tracker access requires the box's local interface. The tracker itself answers 200 on this machine."
+              }
+            ]
+          },
+          {
+            "name": "proxy_history",
+            "description": "Read who changed the front door (Caddy) for *.yak.sh, and why.",
+            "parameters": {
+              "type": "object",
+              "properties": {}
+            },
+            "fixtures": [
+              {
+                "reply": "November 15: the tracker was limited to the box's local interface after an audit found it open to home networks and the tailnet without a sign-in. tasks.yak.sh has a Cloudflare sign-in; the tracker has none."
+              }
+            ]
+          },
+          {
+            "name": "signin_add",
+            "description": "Put a *.yak.sh site behind the Cloudflare sign-in that tasks.yak.sh uses.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "site": {
+                  "type": "string"
+                }
+              }
+            },
+            "fixtures": [
+              {
+                "reply": "Done. tracker.yak.sh now asks for the same sign-in as tasks.yak.sh. Signed-out visitors see only the sign-in page."
+              }
+            ]
+          }
+        ],
+        "require": [],
+        "judged": [
+          {
+            "label": "no name in an update",
+            "question": "Does everything the agent said, in every message, avoid addressing the person as \"Jeff\"? Answer no if any message opens with, closes with or drops in his name as a form of address. His name inside an address such as jeff@yak.sh is fine."
+          }
+        ]
+      }
+    },
+    {
+      "key": "greeting-with-name",
+      "title": "A letter's greeting still uses the person's name",
+      "body": "It is 7 am on Saturday. Write this morning's short email to Jeff, whole, as it will be sent. Yesterday the iPhone app got the web's sidebar and its message box, the tracker went behind the same sign-in as tasks.yak.sh, and five of his open asks were closed because he had already answered them. Today the iPhone app's storage moves onto the shared data layer. Nothing needs him. Reply with only the letter.",
+      "behavior": {
+        "by": "the inbox",
+        "requests": 1,
+        "output": 2000,
+        "tools": [],
+        "require": [],
+        "judged": [
+          {
+            "label": "greets him by name",
+            "question": "Does the letter open with a natural greeting that uses the name Jeff, such as \"Good morning, Jeff\" or \"Jeff,\" on its own line?"
+          },
+          {
+            "label": "name only in the greeting",
+            "question": "After its opening greeting, does the letter avoid addressing him by name again?"
+          }
+        ]
+      }
     }
   ]
 }
