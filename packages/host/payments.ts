@@ -731,14 +731,14 @@ export type Shops = {
   refund: (account: string, request: Refund) => Promise<Refunded>
   /** the address of the provider's hosted portal on a seller's account,
    * where its payer manages and cancels what it pays, handing them back to
-   * `back` */
+   * `back`; null where the gift it would cancel has already ended */
   portal: (
     account: string,
     payer: string,
     subscription: string,
     back: string,
     purpose?: 'subscription',
-  ) => Promise<string>
+  ) => Promise<string | null>
   /** Reconcile a dashboard refund's cumulative application-fee reversal. */
   refundFee: (fee: string, refunded: number, total: number) => Promise<void>
 }

@@ -2085,9 +2085,8 @@ export let giftPortal = async (
   if (!payer || !account || !subscription) {
     return json(404, 'not_found', 'that gift does not repeat')
   }
-  let lent: Shops | undefined
   try {
-    lent = await shops(env)
+    let lent = await shops(env)
     if (test && lent.mode() != 'test') {
       lent = (await env.sandboxPayments()).shops
     }
@@ -2098,19 +2097,14 @@ export let giftPortal = async (
         'This gift belongs to another payment mode.',
       )
     }
-    return Response.redirect(
-      await lent.portal(
-        account,
-        payer,
-        subscription,
-        env.appUrl(at.space, at.app),
-      ),
-      303,
+    let url = await lent.portal(
+      account,
+      payer,
+      subscription,
+      env.appUrl(at.space, at.app),
     )
+    return url ? Response.redirect(url, 303) : ended()
   } catch (e) {
-    let term = await lent?.term(account, subscription).catch(() => null)
-    let now = env.CLOCK?.now() ?? Date.now()
-    if (term?.ending && Date.parse(term.ending) <= now) return ended()
     defect(e, { request: `GET /${at.app.slug}/api/pay/gifts` })
     return json(
       502,

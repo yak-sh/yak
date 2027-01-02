@@ -1,4 +1,4 @@
-import { ask, type Keyed } from './mod.ts'
+import { ask, type Keyed, StripeError } from './mod.ts'
 
 let profiles = {
   gift: {
@@ -65,6 +65,13 @@ let configuration = async (
 export let renewalPortal = (options: Keyed): Promise<string> =>
   configuration(options, undefined, profiles.subscription)
 
+// Stripe opens no cancel page for a subscription that is over. Its refusal
+// carries no code, so the status it names is read from its sentence.
+let over = (e: unknown) =>
+  e instanceof StripeError &&
+  /with status `(canceled|incomplete_expired)`/.test(e.message)
+
+/** The portal's address, or null where the gift it would cancel has ended. */
 export let shopPortal = async (
   options: Keyed,
   account: string,
@@ -72,7 +79,7 @@ export let shopPortal = async (
   subscription: string,
   back: string,
   purpose: keyof typeof profiles = 'gift',
-) => {
+): Promise<string | null> => {
   if (!account) throw new Error('a shop portal requires a connected account')
   let portal = await ask(options, '/v1/billing_portal/sessions', {
     customer: payer,
@@ -90,7 +97,11 @@ export let shopPortal = async (
         },
       }
       : {}),
-  }, account)
+  }, account).catch((e) => {
+    if (over(e)) return null
+    throw e
+  })
+  if (!portal) return null
   if (!portal.url) throw new Error('stripe made a portal session with no url')
   return String(portal.url)
 }

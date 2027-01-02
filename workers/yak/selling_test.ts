@@ -1526,19 +1526,15 @@ test('a gift is given, received, receipted, cancellable and stated', async () =>
   answers.push(
     { data: [{ id: 'bpc_1', metadata: { yaks: 'yaks.app monthly gifts' } }] },
     Response.json({
-      error: { message: 'This PortalSession cannot cancel subscription' },
+      error: {
+        type: 'invalid_request_error',
+        message:
+          'This PortalSession cannot cancel subscription `sub_1` with status `canceled`. Its status must be in one of `["active", "past_due", "unpaid", "paused"]`.',
+      },
     }, { status: 400 }),
-    {
-      id: 'sub_1',
-      status: 'canceled',
-      ended_at: 1771156800,
-      latest_invoice: { status: 'paid' },
-    },
-    { data: [] },
   )
   let again = await sell.giftPortal(env, at, id, ticket, ended)
   assertEquals(await again.text(), 'ended')
-  answers.length = 0
 
   // One statement per donor and year, sent once.
   let onlySandbox = { ...env, STRIPE_KEY: 'rk_test_probe' }
