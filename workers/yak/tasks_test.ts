@@ -141,3 +141,28 @@ test("a task filed on an app by its address is the app's on the Tasks page", asy
     .map((h) => h.textContent)
   assertEquals(sections.slice(-2), ['recipes', 'Space tasks'])
 })
+
+test('an agent in a space with no apps files, updates and lists its task there', async () => {
+  let k = await kernel()
+  let slug = unique('bare')
+  let owner = await seed(k, [{ slug, apps: [] }])
+  let agent = connector(k, owner.cookie)
+  let { rows: [made] } = await agent.answer('task_new', {
+    space: slug,
+    title: 'Plan the garden',
+  })
+  let task = made.entity.eid
+  await agent.answer('task_update', {
+    space: slug,
+    task,
+    status: 'wip',
+    title: 'Plan the herb garden',
+    request: 'Can you plan a herb garden?',
+  })
+  let { rows } = await agent.answer('task_list', {
+    space: slug,
+    query: '.task.status=wip',
+  })
+  let kept = (rows as Bundle[]).find((b) => b.entity.eid == task)!
+  assertEquals(taskPart(kept, 'doc')?.title, 'Plan the herb garden')
+})
