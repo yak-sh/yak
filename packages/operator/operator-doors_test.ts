@@ -1,7 +1,8 @@
 // What a space's kernel asks its Operator by `/operator/*`: who is let in, and
 // that a write's alarm is kept before it is answered.
 import type { Space } from '@yaks/platform/directory-types'
-import { equal, test } from '@yaks/testing'
+import { cleanup, equal, test, until } from '@yaks/testing'
+import { installPair, made } from '../workerd/testing.ts'
 import type { Lent } from './routes.ts'
 import { operatorMemory } from './testing.ts'
 
@@ -33,7 +34,7 @@ let opened = (own: Partial<Lent> = {}) => {
       did.push(`heard ${held.role}`)
       return Promise.resolve(Response.json({}, { status: 202 }))
     },
-    call: () => Promise.resolve(new Response(null, { status: 204 })),
+    call: () => Promise.resolve(void did.push('called')),
     ...own,
   } as Lent)
   let ask = async (
@@ -82,9 +83,19 @@ test('words asked for a person need their seat in the space', async () => {
 })
 
 let calls = opened()
-test('a call is answered for a space that stands, and a browser call only on a socket', async () => {
-  let { ask } = calls
-  equal(await ask('call'), 204)
-  equal(await ask('call', { 'x-space-eid': crypto.randomUUID() }), 404)
-  equal(await ask('voice', { 'x-yak-person': writer }), 426)
+test('a call is carried for a space that stands, and the line of any other is closed', async () => {
+  cleanup(installPair())
+  let { ask, did } = calls
+  equal(await ask('call'), 101)
+  await until(() => did.length == 1)
+  equal(did, ['called'])
+  equal(await ask('call', { 'x-space-eid': crypto.randomUUID() }), 101)
+  let line = made.at(-1)![1]
+  await until(() => line.closed != undefined)
+  equal(line.closed, 1011)
+  equal(did, ['called'])
+})
+
+test('a browser call is answered only on a socket', async () => {
+  equal(await calls.ask('voice', { 'x-yak-person': writer }), 426)
 })

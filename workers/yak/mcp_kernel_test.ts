@@ -29,6 +29,7 @@ import {
   wrote,
 } from './probe.ts'
 import { letters } from '../../packages/cloudflare-mail/testing.ts'
+import { installPair } from '../../packages/workerd/testing.ts'
 import { hearing, HELLO, minted } from '../../packages/mcp/testing.ts'
 import { PLATFORM_OBJECT } from '@yaks/platform/hosted-children'
 import { storeName } from './directory.ts'
@@ -452,17 +453,20 @@ test("a call's stream reaches its call with no seat in the space", async () => {
     at: Date.now(),
   }
   let sealed = await seal('call', ticket, k.env.SESSION_SECRET!)
+  cleanup(installPair())
   let answer = await k.at(
     k.host,
     `/telnyx/stream?call=${encodeURIComponent(sealed)}`,
     { headers: { upgrade: 'websocket' } },
   )
   await answer.body?.cancel()
-  // No speech is bound here, so the call itself refuses the stream.
-  assertEquals(answer.status, 404)
-  await k.settled()
-  await k.flushReports()
-  assertStringIncludes(JSON.stringify(k.reported), 'speech is off')
+  // The line is accepted first. No speech is bound here, so the call itself
+  // then refuses the stream.
+  assertEquals(answer.status, 101)
+  await until(async () => {
+    await k.flushReports()
+    return JSON.stringify(k.reported).includes('speech is off')
+  })
 })
 
 test('a stranger is refused a space, its store tools and the platform directory', async () => {

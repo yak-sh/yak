@@ -71,6 +71,10 @@ export type Half = Socket & {
   sent: Frame[]
   /** whether `accept()` has been called on it */
   accepted: boolean
+  /** the code this half was closed with, once it has been */
+  closed?: number
+  /** close this half, as the runtime's own half does */
+  close: (code?: number, reason?: string) => void
   /** start handling frames, as the runtime's own half does */
   accept: () => void
   /** fire an event at the listeners something registered; a close takes its
@@ -93,6 +97,9 @@ let half = (): Half => {
     sent,
     accept() {
       this.accepted = true
+    },
+    close(code = 1005) {
+      this.closed = code
     },
     send: (data) => {
       sent.push(JSON.parse(data))
