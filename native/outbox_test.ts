@@ -1,99 +1,52 @@
 import { equal, test } from '@yaks/testing'
-import {
-  backoff,
-  flushing,
-  type Letter,
-  outbox,
-  type Posted,
-} from './outbox.ts'
+import { messageKey, unsentIn } from '@yaks/operator/operator-message'
+import { phoneOutbox } from './outbox.ts'
 
-let shelf = () => {
-  let kept = new Map<string, string>()
+let shelf = (rows: Record<string, string>) => {
+  let kept = new Map(Object.entries(rows))
   return {
+    kept,
+    get length() {
+      return kept.size
+    },
+    key: (i: number) => [...kept.keys()][i] ?? null,
     getItem: (k: string) => kept.get(k) ?? null,
     setItem: (k: string, v: string) => void kept.set(k, v),
     removeItem: (k: string) => void kept.delete(k),
   }
 }
-let letter = (request: string): Letter => ({
-  request,
-  to: 'operator',
-  say: `words ${request}`,
-  files: [],
-  at: 0,
-})
-let settle = () => new Promise((done) => setTimeout(done))
 
-// A box with a post that answers what `answers` says for each request, in
-// turn (a thrown answer is the network), and a clock woken by hand.
-let rig = (answers: Record<string, (Posted | 'down')[]>) => {
-  let box = outbox(shelf(), 'out')
-  let posted: string[] = [], waits: number[] = []
-  let wake: (() => void) | undefined
-  let flush = flushing({
-    box,
-    post: (l) => {
-      posted.push(l.request)
-      let got = answers[l.request].shift()!
-      return got == 'down'
-        ? Promise.reject(new TypeError('Network request failed'))
-        : Promise.resolve(got)
-    },
-    wait: (ms, w) => (waits.push(ms), wake = w, () => wake = undefined),
+test('messages an earlier shell kept are moved in once, under their own requests', async () => {
+  let files = [{ uri: 'file:///a.png', name: 'a.png', type: 'image/png' }]
+  let web = shelf({
+    'yaks:outbox:ada': JSON.stringify([
+      { request: 'r1', to: 'operator', say: 'One', files, at: 5 },
+      { request: 'r2', to: 'machine', say: 'Two', files: [], at: 5 },
+    ]),
+    'yaks:outbox:bea': JSON.stringify([
+      {
+        request: 'r3',
+        to: 'operator',
+        say: 'No',
+        files: [],
+        at: 1,
+        refused: 'Too big.',
+      },
+    ]),
+    'yaks:person': 'P',
   })
-  return { box, posted, waits, flush, wake: () => wake?.() }
-}
-
-test('messages go in the order sent, and leave the box once taken', async () => {
-  let r = rig({ a: [{ taken: true }], b: [{ taken: true }] })
-  r.box.add(letter('a'))
-  r.box.add(letter('b'))
-  r.flush.kick()
-  await settle()
-  equal(r.posted, ['a', 'b'])
-  equal(r.box.all(), [])
-})
-
-test('one that reached nobody waits, then goes again under its own id', async () => {
-  let r = rig({ a: ['down', 'down', { taken: true }] })
-  r.box.add(letter('a'))
-  r.flush.kick()
-  await settle()
-  r.wake()
-  await settle()
-  equal(r.waits, [1000, 2000])
-  r.wake()
-  await settle()
-  equal(r.posted, ['a', 'a', 'a'])
-  equal(r.box.all(), [])
-})
-
-test('a kick tries at once, from the first wait again', async () => {
-  let r = rig({ a: ['down', 'down', { taken: true }] })
-  r.box.add(letter('a'))
-  r.flush.kick()
-  await settle()
-  r.flush.kick()
-  await settle()
-  equal(r.waits, [1000, 1000])
-})
-
-test('a refused one stays with its reason, and the next still goes', async () => {
-  let r = rig({
-    a: [{ refused: 'Too big.' }, { taken: true }],
-    b: [{ taken: true }],
-  })
-  r.box.add(letter('a'))
-  r.box.add(letter('b'))
-  r.flush.kick()
-  await settle()
-  equal(r.box.all().map((l) => [l.request, l.refused]), [['a', 'Too big.']])
-  r.box.again('a')
-  r.flush.kick()
-  await settle()
-  equal(r.box.all(), [])
-})
-
-test('the wait grows to half a minute', () => {
-  equal([1, 2, 3, 6, 9].map(backoff), [1000, 2000, 4000, 30_000, 30_000])
+  let rows = await phoneOutbox(web, 'P').load()
+  equal(
+    unsentIn(rows).map((
+      m,
+    ) => [m.request, m.space, m.to, m.say, m.files.length, m.refused]),
+    [
+      ['r3', 'bea', 'operator', 'No', 0, 'Too big.'],
+      ['r1', 'ada', 'operator', 'One', 1, undefined],
+      ['r2', 'ada', 'machine', 'Two', 0, undefined],
+    ],
+  )
+  equal(rows.find((r) => r.key == messageKey('r3'))?.state, 'refused')
+  equal([...web.kept.keys()].filter((k) => k.startsWith('yaks:outbox')), [])
+  equal((await phoneOutbox(web, 'P').load()).length, 3)
 })

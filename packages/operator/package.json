@@ -59,6 +59,7 @@
     "./operator-voice": "./operator-voice.ts",
     "./operator-voice-view": "./operator-voice-view.ts",
     "./operator-drafts": "./operator-drafts.ts",
+    "./operator-message": "./operator-message.ts",
     "./operator-go": "./operator-go.ts",
     "./operator-go-tool": "./operator-go-tool.ts",
     "./operator-go-step": "./operator-go-step.ts",

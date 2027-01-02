@@ -65,13 +65,18 @@ as their web pages in a web view holding the same session (D-148409).
   kit's `Composer` (`kit.tsx` `OWN`), which draws it as iOS's text view with the
   press that adds files and Send beside it, in any screen that holds one. Its
   words are the person's draft in the Operator's store, the one the web page's
-  box types (`drafts.ts`). A message sent is kept on the phone until the
-  Operator takes it (`outbox.ts`), posted again under its own request id after a
-  failure that reached nobody and at once when the network or the app comes
-  back, and shown with the Operator's reason where it was refused, to send again
-  or delete. Photos, screenshots, a photo taken then and files from Files go
-  with it (`files.ts`), kept in the app's own files until it is taken; a file a
-  line links to opens in iOS's viewer, which shares or saves it.
+  box types (`drafts.ts`). A message sent is a write to the page graph
+  (@yaks/operator/operator-message), whose outbox keeps it on the phone and
+  sends it in turn until the Operator takes it, and at once when the network or
+  the app comes back. The conversation draws it meanwhile, with the Operator's
+  reason where it was refused, to try again or delete. Photos, screenshots, a
+  photo taken then and files from Files go with it (`files.ts`), kept in the
+  app's own files until it is taken; a file a line links to opens in iOS's
+  viewer, which shares or saves it.
+- `messages.ts`: the page graph's `fetch`, which posts a message and its files
+  to its space's chat page under its own request id.
+- `outbox.ts`: where the page graph's outbox keeps its writes on the phone
+  (@yaks/sync `outboxShelf`), with the messages an earlier shell kept moved in.
 - `graph.ts`: the phone's page graph, over the door a yaks.app page's is
   (`/manage/account/reach`), holding the conversations' rows and the drafts. Its
   socket says where the person is, as a browser tab does: looking at an Operator

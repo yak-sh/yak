@@ -8,6 +8,7 @@ import {
   type TalkRead,
 } from '@yaks/operator/operator-conversation'
 import type { Lines } from '@yaks/operator/operator-draw'
+import { inputOf } from '@yaks/session/intake'
 import { filling, rowsOf, talking } from './talking.ts'
 
 let beside = {
@@ -158,4 +159,81 @@ test('what a lazy fold holds is read once it opens, and again after a read leave
   talk.read(closed)
   await settle()
   equal([asked.length, talk.held()!.lines[0].uses], [3, ['a']])
+})
+
+test('a message waiting is a line of the conversation, until its own line comes', async () => {
+  let talk = talking()
+  let m = {
+    request: 'r1',
+    space: 'ada',
+    to: 'operator' as const,
+    say: 'And the bread?',
+    files: [{
+      uri: 'file:///soup.pdf',
+      name: 'soup.pdf',
+      type: 'application/pdf',
+    }],
+    at: 0,
+  }
+  let View = () => {
+    let [, again] = useState(0)
+    useEffect(() => talk.on(() => again((n) => n + 1)), [])
+    let drawn = talk.drawn()
+    if (!drawn) return null
+    let { beside: _, ...held } = drawn.held
+    return h(Talk, {
+      ...held,
+      lines: drawnFrom(drawn.held, talk.ent, drawn.files),
+      e: talk.reader(),
+      state: talk.ent,
+      onChange: talk.change,
+    })
+  }
+  let painted: Node | null = null
+  let stop = mount(
+    h('main', null, h(View)),
+    { tags: {}, classes: {} } as never,
+    (n) => painted = n,
+  )
+  let shown = async () => {
+    await settle()
+    await settle()
+    return rowsOf(painted).map(saying).join('|')
+  }
+  // Waiting before anything was read, as at the start of a conversation.
+  talk.sent([m], false)
+  let said = await shown()
+  equal(
+    ['Waiting for the network', 'And the bread?'].map((s) => said.includes(s)),
+    [true, true],
+  )
+  talk.read(read(['a'], 0))
+  talk.sent([{ ...m, refused: 'Too big.' }])
+  said = await shown()
+  equal(
+    ['Said a', 'And the bread?', 'Too big.', 'Try again', 'Delete', 'Sending…']
+      .map((s) => said.includes(s)),
+    [true, true, true, true, true, false],
+  )
+  talk.sent([m])
+  equal((await shown()).includes('Sending…'), true)
+  // Taken, it stays drawn until the store's line for it comes, once.
+  talk.sent([])
+  equal((await shown()).includes('And the bread?'), true)
+  talk.step({
+    task: 'T',
+    now: '',
+    lines: {
+      ...sent(inputOf('r1'), 2),
+      entries: [{
+        entity: { eid: inputOf('r1') },
+        entry: { session: 'T', seq: 2 },
+        content: { body: 'And the bread?' },
+      }],
+    },
+  })
+  said = await shown()
+  stop()
+  equal(said.split('And the bread?').length, 2)
+  equal(talk.drawn()!.held.lines.map((l) => l.id), ['a', inputOf('r1')])
 })

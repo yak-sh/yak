@@ -180,6 +180,9 @@ export type Sync = {
   onPending: (fn: () => void) => () => void
   retry: (key: string) => Promise<void>
   forget: (key: string) => Promise<void>
+  /** Try the writes that wait now rather than after their delay: for a host
+   * that hears its network, or the app itself, come back. */
+  wake: () => void
   /** resolves when every write in flight has been answered */
   idle: () => Promise<void>
   /** close the socket and stop reconnecting */
@@ -483,7 +486,9 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       // Here, because the precondition's own `$was` check runs before its
       // hooks and would refuse the id as naming nothing.
       prepare: (bundles, tx) => {
-        if (bundles.some(echoed) || !bundles.some((b) => b.$was)) return bundles
+        if (bundles.some(echoed) || !bundles.some((b) => b.$was)) {
+          return bundles
+        }
         return after(holding(bundles, tx), (was) => {
           let asked = touched(bundles, was)
           let page = pageOnlyIn(asked, graph.vocab)
@@ -567,7 +572,9 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
       return received(frame)
     },
     report: (error) => {
-      if (error instanceof WriteUnknown || error instanceof WriteRefused) return
+      if (error instanceof WriteUnknown || error instanceof WriteRefused) {
+        return
+      }
       // A relayed value this writer may not say (a signed-out visitor's
       // presence, where only editors write) is the server's answer, as a
       // refused query is. It was never a saved write, so no outbox holds it.
@@ -716,6 +723,7 @@ export let sync = (graph: Graph, opts: SyncOpts): Sync => {
     onPending: outbox.onPending,
     retry: outbox.retry,
     forget: outbox.forget,
+    wake: outbox.wake,
     close: () => {
       outbox.close()
       w.close()

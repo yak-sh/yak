@@ -342,6 +342,7 @@ let Shell = (
     ? (
       <Operator
         key={space.slug}
+        person={person}
         space={space}
         name={space.operator ?? 'Operator'}
       />

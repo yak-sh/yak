@@ -1,6 +1,11 @@
 /// <reference lib="deno.ns" />
 import { clock, equal, match, ok, test, throws } from '@yaks/testing'
-import { durableOutbox, type OutboxStore, type Pending } from './outbox.ts'
+import {
+  durableOutbox,
+  outboxShelf,
+  type OutboxStore,
+  type Pending,
+} from './outbox.ts'
 
 type Intent = { title: string; nested: { count: number } }
 let intent = (): Intent => ({ title: 'Keep this write', nested: { count: 1 } })
@@ -405,4 +410,51 @@ test('outbox rejects every admission after startup load failure without sending 
   } finally {
     unreadable.close()
   }
+})
+
+let shelf = () => {
+  let kept = new Map<string, string>()
+  return {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => void kept.set(k, v),
+    removeItem: (k: string) => void kept.delete(k),
+  }
+}
+
+test('writes kept in Web Storage are sent in order by the next outbox of their scope', async () => {
+  let web = shelf()
+  let down = await fixture(
+    () => Promise.reject(new TypeError('down')),
+    outboxShelf<Intent>(web, 'a'),
+  )
+  for (let key of ['one', 'two']) {
+    down.box.submit(intent(), key).catch(() => {})
+  }
+  await changedTo(down.box, () => down.box.pending().length == 2)
+  down.box.close()
+  equal(await outboxShelf<Intent>(web, 'b').load(), [])
+  let sent: string[] = []
+  let up = await fixture((key) => {
+    sent.push(key)
+    return Promise.resolve('saved')
+  }, outboxShelf<Intent>(web, 'a'))
+  await changedTo(up.box, () => !up.box.pending().length)
+  up.box.close()
+  equal(sent, ['one', 'two'])
+  equal(await outboxShelf<Intent>(web, 'a').load(), [])
+})
+
+test('waking sends what waits without its delay', async () => {
+  let tries = 0
+  let { box } = await fixture(() =>
+    tries++ ? Promise.resolve('saved') : Promise.reject(new TypeError('down'))
+  )
+  await box.submit(intent(), 'k').catch(() => {})
+  // The failed drain has armed its timer once its caller has heard.
+  await new Promise((done) => setTimeout(done))
+  equal([tries, box.pending().length], [1, 1])
+  box.wake()
+  await changedTo(box, () => !box.pending().length)
+  box.close()
+  equal(tries, 2)
 })

@@ -153,6 +153,7 @@ export {
   type Outbox,
   outboxHolds,
   outboxIdb,
+  outboxShelf,
   type OutboxStore,
   type Pending,
 } from './outbox.ts'

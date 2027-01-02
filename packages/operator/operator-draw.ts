@@ -1307,8 +1307,13 @@ let callLine = ({ via, seconds, notes }: Call): Said => {
   }
 }
 
-/** Retry the saved request, including its files, only after intake failed. */
-export let intakeStopped = (message: string, request: string): ReactNode =>
+/** Retry the saved request, including its files, only after intake failed.
+ * One the Operator never took (`unsent`) can be deleted too. */
+export let intakeStopped = (
+  message: string,
+  request: string,
+  unsent = false,
+): ReactNode =>
   h(
     Fragment,
     null,
@@ -1318,6 +1323,13 @@ export let intakeStopped = (message: string, request: string): ReactNode =>
       { type: 'button', mod: 'quiet', 'data-intake-retry': request },
       'Try again',
     ),
+    unsent
+      ? h(
+        Button,
+        { type: 'button', mod: 'quiet', 'data-intake-drop': request },
+        'Delete',
+      )
+      : null,
   )
 
 // A person's line, as `input` draws it with what the conversation knows of
@@ -1337,7 +1349,7 @@ let theirLine = (b: Bundle, { files, roomNames }: Heard) => {
       null,
       words,
       intake?.retry
-        ? intakeStopped(status.message, String(intake.item))
+        ? intakeStopped(status.message, String(intake.item), !!intake.unsent)
         : status.state == 'failed'
         ? trouble(status.message)
         : h(Notice, {}, status.message),

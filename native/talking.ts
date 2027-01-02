@@ -4,6 +4,7 @@
 import type { Bundle } from '@yaks/graph'
 import { conversed, conversingOf, TAKE } from '@yaks/ux/conversation'
 import {
+  awaiting,
   heard,
   type Held,
   type Kept,
@@ -15,17 +16,46 @@ import {
   type TalkRead,
 } from '@yaks/operator/operator-conversation'
 import { type Lines, standsFor } from '@yaks/operator/operator-draw'
+import { type Unsent, unsentLines } from '@yaks/operator/operator-message'
 import type { Read, Reading } from '@yaks/operator/operator-reading'
 import type { Node } from '@yaks/native/paint'
 
-export let talking = () => {
+// A conversation before anything in it is read: one with the person's machine
+// begins with the message that is waiting to go.
+let NONE: Held = {
+  task: '',
+  now: '',
+  pending: false,
+  earlier: 0,
+  lines: [],
+  beside: {
+    tools: {},
+    steps: {},
+    details: {},
+    offers: {},
+    instructions: {},
+    helpers: [],
+  },
+}
+
+/** What the phone holds of the conversation in `session`, where it is one with
+ * the person's machine. */
+export let talking = (session?: string) => {
   let held: Held | null = null
   let rows = new Map<string, Bundle>()
   let hear = new Set<() => void>()
   // The lines a lazy fold was opened in, whose entries a read leaves out.
   let unfolded = new Set<string>()
+  // What the person sent that no step or read has brought back: what waits to
+  // be taken, and what was just taken.
+  let waiting: Unsent[] = [], taken: Unsent[] = [], going = true
   let tell = () => {
     for (let f of hear) f()
+  }
+  // One taken is the store's to draw once its line has come.
+  let settle = () => {
+    let ids = new Set(held?.lines.flatMap((l) => [l.id, ...l.of ?? []]))
+    taken = taken.filter((m) => !ids.has(unsentLines([m], session).lines[0].id))
   }
   let ent = (eid: string) => rows.get(eid)
   let keep = (bundles: Bundle[]) => {
@@ -41,18 +71,48 @@ export let talking = () => {
   let take = () => conversingOf(reader()).take ?? TAKE
   return {
     held: () => held,
+    /** What the person sent and is not taken yet; `online` says whether it is
+     * going now. One taken is drawn until its own line comes. */
+    sent: (messages: Unsent[], online = true) => {
+      let ids = new Set(messages.map((m) => m.request))
+      if (
+        online == going && JSON.stringify(messages) == JSON.stringify(waiting)
+      ) return
+      taken = [...taken, ...waiting.filter((m) => !m.refused)]
+        .filter((m) => !ids.has(m.request))
+      waiting = messages
+      going = online
+      settle()
+      keep(unsentLines([...taken, ...waiting], session).entries)
+      tell()
+    },
+    /** The conversation as it is drawn, with what the person sent, and the
+     * files that go with it. */
+    drawn: () => {
+      let { lines, files } = unsentLines([...taken, ...waiting], session)
+      let now = waiting.some((m) => !m.refused) && !going
+        ? 'Waiting for the network'
+        : taken.length || waiting.some((m) => !m.refused)
+        ? 'Sending…'
+        : ''
+      return held || lines.length
+        ? { held: awaiting(held ?? NONE, lines, now), files }
+        : null
+    },
     ent,
     reader,
     on: (f: () => void) => (hear.add(f), () => void hear.delete(f)),
     read: ({ entries, ...read }: TalkRead) => {
       keep(entries)
       held = reread(held, read).held
+      settle()
       tell()
     },
     step: (step: Stepped) => {
       if (!held || !step.lines) return
       keep(step.lines.entries)
       held = stepped(held, step)
+      settle()
       tell()
     },
     /** Its earlier lines, read before `before`. */

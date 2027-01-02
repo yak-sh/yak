@@ -7,9 +7,10 @@
 // write in is the web page's own too (@yaks/ux `Conversation.Box`), on a tree
 // of its own and drawn as iOS's text view, so a keystroke redraws nothing of
 // the conversation; what is typed is the person's draft in the Operator's
-// store (drafts.ts), the one the web page's box types. A message sent is kept on the phone until the Operator takes it
-// (outbox.ts), with the files chosen for it (files.ts), and goes when the
-// network lets it, however long that is.
+// store (drafts.ts), the one the web page's box types. A message sent is a write
+// to the page graph, whose outbox keeps it on the phone until the Operator takes
+// it (messages.ts), with the files chosen for it (files.ts); the conversation
+// draws it meanwhile.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActionSheetIOS,
@@ -21,7 +22,6 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import NetInfo from '@react-native-community/netinfo'
 import { h } from 'preact'
 import { useEffect as useSoon, useState as useHeld } from 'preact/hooks'
 import { mount, type Node, partIn } from '@yaks/native/paint'
@@ -40,128 +40,17 @@ import {
 } from '@yaks/operator/operator-conversation'
 import { CHAT_SESSION } from '@yaks/operator/operator-draw'
 import { operatorRetry } from '@yaks/operator/operator-retry'
-import { BROWSER_ZONE } from '@yaks/dashboard/local-time'
+import { type Carried, messagesIn } from '@yaks/operator/operator-message'
 import { Draw, Host, useDrawing } from './kit.tsx'
 import { styled, Text } from './appearance.tsx'
 import { report } from './report.ts'
-import { APEX, MACHINE_MODEL, type Space } from './yaks.ts'
+import { APEX, type Space } from './yaks.ts'
 import { following, type Got } from './live.ts'
 import { filling, rowsOf, type Talking, talking } from './talking.ts'
-import {
-  type Carried,
-  flushing,
-  type Letter,
-  outbox,
-  type Posted,
-} from './outbox.ts'
+import { chatOf, machineSession } from './messages.ts'
 import { draftsIn } from './drafts.ts'
 import { looking, phoneGraph } from './graph.ts'
 import * as files from './files.ts'
-
-// The space's chat page, which answers the conversation and the files its
-// lines link to (`?attachment=`).
-let chatOf = (space: Space) => `${APEX}/manage/${space.slug}/operator`
-
-// Where the phone keeps the session of the person's conversation with their
-// machine in `space`, once it has begun.
-let machineKey = (space: Space) => `yaks:machine:${space.slug}`
-
-// --- Sending ---------------------------------------------------------------
-
-// What a post's answer comes to: taken; refused with what the Operator said,
-// for anything the person can change; anything else reached nobody.
-let answered = async (r: Response): Promise<Posted> => {
-  if (r.ok) return { taken: true }
-  if (r.status < 500 && r.status != 408 && r.status != 429) {
-    let said = await r.json().catch(() => null) as { message?: string } | null
-    return { refused: said?.message ?? 'The message was refused.' }
-  }
-  throw new Error(`The Operator answered ${r.status}`)
-}
-
-let zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
-
-// A message posted to the space's chat page as the web page's box posts it,
-// under its own request id, with its files, and the fields `more` names.
-let post = (space: Space, l: Letter, more: Record<string, string> = {}) => {
-  let form = new FormData()
-  form.append('request', l.request)
-  form.append('say', l.say)
-  for (let [name, value] of Object.entries(more)) form.append(name, value)
-  for (let f of l.files) {
-    // React Native's FormData sends a file it is given by its address.
-    form.append('file', { uri: f.uri, name: f.name, type: f.type } as never)
-  }
-  return fetch(chatOf(space), {
-    method: 'POST',
-    body: form,
-    headers: { accept: 'application/json', [BROWSER_ZONE]: zone() },
-  })
-}
-
-// A message to the space's Operator.
-let toOperator = async (space: Space, l: Letter) =>
-  answered(await post(space, l))
-
-// A message to the agent on the person's machine, with its files: the first
-// begins the conversation, whose session the page answers, and the rest
-// carry it on.
-let toMachine = async (space: Space, l: Letter): Promise<Posted> => {
-  let session = localStorage.getItem(machineKey(space))
-  let r = await post(space, l, {
-    to: 'machine',
-    model: MACHINE_MODEL,
-    ...session ? { session } : {},
-  })
-  if (r.ok && !session) {
-    let begun = await r.json() as { session: string }
-    localStorage.setItem(machineKey(space), begun.session)
-  }
-  return answered(r)
-}
-
-// Each space's messages waiting to go, kept on the phone, and posted for as
-// long as the app runs, whichever tab is open.
-let mailrooms = new Map<string, ReturnType<typeof mailroom>>()
-let mailroom = (space: Space) => {
-  let box = outbox(localStorage, `yaks:outbox:${space.slug}`)
-  let heard = new Set<() => void>()
-  let flush = flushing({
-    box,
-    // A message taken no longer needs the files kept for it.
-    post: async (l) => {
-      let got = await (l.to == 'machine' ? toMachine : toOperator)(space, l)
-      if ('taken' in got) files.release(l.request)
-      return got
-    },
-    changed: () => {
-      for (let f of heard) f()
-    },
-    // A phone with no network is no break; a server that fails is.
-    failed: (e) => {
-      if (!(e instanceof TypeError)) report(e as Error)
-    },
-  })
-  return {
-    box,
-    kick: flush.kick,
-    on: (f: () => void) => (heard.add(f), () => void heard.delete(f)),
-    tell: () => {
-      for (let f of heard) f()
-    },
-  }
-}
-let roomOf = (space: Space) => {
-  let room = mailrooms.get(space.slug)
-  if (!room) mailrooms.set(space.slug, room = mailroom(space))
-  return room
-}
-// The phone came back: whatever waits goes now.
-let comeBack = () => {
-  for (let room of mailrooms.values()) room.kick()
-}
-AppState.addEventListener('change', (s) => s == 'active' && comeBack())
-NetInfo.addEventListener((n) => n.isConnected && comeBack())
 
 // --- The drawing -----------------------------------------------------------
 
@@ -178,24 +67,29 @@ let lineAt = (talk: Talking, el: Element): Kept | undefined => {
 // The conversation, drawn as the web page draws it. A press on Retry, or on a
 // fold whose words the phone does not hold, acts here, as the page's own does;
 // so does one on any fold of a line held as the server drew it, which has no
-// listeners of its own.
+// listeners of its own, and on Delete under a message that was refused.
 let Drawing = (
-  { talk, retry, chat }: {
+  { talk, retry, drop, chat }: {
     talk: Talking
     retry: (request: string) => void
+    drop: (request: string) => void
     chat: (line: Kept, chat: string) => void
   },
 ) => {
   let [, again] = useHeld(0)
   useSoon(() => talk.on(() => again((n) => n + 1)), [])
-  let held = talk.held()
-  if (!held) return null
+  let drawn = talk.drawn()
+  if (!drawn) return null
+  let { held, files } = drawn
   let { beside, ...rest } = held
   let press = (e: Event) => {
     let target = e.target as Element
     let request = target.closest('[data-intake-retry]')
       ?.getAttribute('data-intake-retry')
     if (request) return retry(request)
+    let dropped = target.closest('[data-intake-drop]')
+      ?.getAttribute('data-intake-drop')
+    if (dropped) return drop(dropped)
     let eid = target.closest('[data-disclosure-mark]')
       ?.getAttribute('data-disclosure-mark') ??
       target.closest('summary')?.closest('[data-disclosure]')
@@ -220,7 +114,7 @@ let Drawing = (
     h(Conversation as never, {
       ...rest,
       called: beside.called,
-      lines: drawnFrom(held, talk.ent),
+      lines: drawnFrom(held, talk.ent, files),
       e: talk.reader(),
       state: talk.ent,
       onChange: talk.change,
@@ -247,7 +141,8 @@ type Which = 'operator' | 'machine'
 type Mine = { person: string; place: string; space: string }
 
 let Talk = (
-  { space, which, open, placeholder, top }: {
+  { person, space, which, open, placeholder, top }: {
+    person: string
     space: Space
     which: Which
     /** how far down the window the tab's page begins, which the keyboard
@@ -261,8 +156,11 @@ let Talk = (
 ) => {
   let { styles } = useStyles()
   let { drawing, mounted } = useDrawing()
-  let at = chatOf(space)
-  let room = roomOf(space)
+  let at = chatOf(space.slug)
+  let mail = useMemo(
+    () => messagesIn(phoneGraph(person), space.slug),
+    [person, space.slug],
+  )
   // The conversation as read last, kept on the phone, drawn at once while
   // it is read again.
   let keptAt = `yaks:talk:${at}:${open}`
@@ -276,10 +174,10 @@ let Talk = (
     }
   }, [keptAt])
   let talk = useMemo(() => {
-    let talk = talking()
+    let talk = talking(open || undefined)
     if (kept?.read) talk.read(kept.read)
     return talk
-  }, [kept])
+  }, [kept, open])
   let [rows, setRows] = useState<Node[]>([])
   let [typing, setTyping] = useState('')
   let [trouble, setTrouble] = useState('')
@@ -289,7 +187,6 @@ let Talk = (
       ? { person: kept.person, place: kept.place, space: space.eid }
       : null
   )
-  let [letters, setLetters] = useState(() => room.box.all())
   let follower = useRef<ReturnType<typeof following> | null>(null)
   let fail = (e: Error) => {
     report(e)
@@ -301,8 +198,15 @@ let Talk = (
     mounted.current = mount(
       h(Drawing, {
         talk,
+        drop: (request) => {
+          mail.drop(request).then(() => files.release(request)).catch(fail)
+        },
         retry: async (request) => {
           try {
+            // One the Operator never took goes again as it was.
+            if (mail.all().some((m) => m.request == request)) {
+              return await mail.again(request)
+            }
             let r = await fetch(`${at}/apply`, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
@@ -337,7 +241,7 @@ let Talk = (
       drawing,
       (painted) => setRows(rowsOf(painted)),
       { fell: report, follow: follow(at) },
-    ), [talk])
+    ), [talk, mail])
   // The conversation, kept current, and the phone looking at it while it
   // is on screen (graph.ts).
   useEffect(() => looking(), [])
@@ -382,8 +286,11 @@ let Talk = (
       follower.current = null
     }
   }, [at, open, space.eid, talk])
-  useEffect(() => room.on(() => setLetters(room.box.all())), [room])
-  let waiting = letters.filter((l) => l.to == which)
+  useEffect(() => {
+    let show = () => talk.sent(mail.all().filter((m) => m.to == which), online)
+    show()
+    return mail.on(show)
+  }, [mail, talk, which, online])
   return (
     <KeyboardAvoidingView
       style={styles.page}
@@ -410,23 +317,6 @@ let Talk = (
           ListHeaderComponent={
             <View style={styles.foot}>
               {typing ? <Text style={styles.typing}>{typing}</Text> : null}
-              {waiting.map((l) => (
-                <Waiting
-                  key={l.request}
-                  letter={l}
-                  online={online}
-                  again={() => {
-                    room.box.again(l.request)
-                    room.tell()
-                    room.kick()
-                  }}
-                  drop={() => {
-                    room.box.drop(l.request)
-                    files.release(l.request)
-                    room.tell()
-                  }}
-                />
-              ))}
               {!online
                 ? (
                   <Text style={styles.now}>
@@ -453,63 +343,10 @@ let Talk = (
         mine={mine}
         keep={`yaks:draft:${space.slug}:${which}`}
         placeholder={placeholder}
-        send={(say, carried, request) => {
-          room.box.add({
-            request,
-            to: which,
-            say,
-            files: carried,
-            at: Date.now(),
-          })
-          room.tell()
-          room.kick()
-        }}
+        send={(say, carried, request) =>
+          mail.send({ request, to: which, say, files: carried })}
       />
     </KeyboardAvoidingView>
-  )
-}
-
-// A message the Operator has not taken yet: going, waiting for the network,
-// or refused, with what it said and a way to send it again or take it back.
-let Waiting = (
-  { letter, online, again, drop }: {
-    letter: Letter
-    online: boolean
-    again: () => void
-    drop: () => void
-  },
-) => {
-  let { styles } = useStyles()
-  return (
-    <View style={styles.mine}>
-      <Text style={styles.mineText}>{letter.say}</Text>
-      {letter.files.length
-        ? (
-          <Text style={styles.mineNote}>
-            {letter.files.map((f) => f.name).join(', ')}
-          </Text>
-        )
-        : null}
-      {letter.refused
-        ? (
-          <View style={{ gap: 6 }}>
-            <Text style={styles.trouble}>{letter.refused}</Text>
-            <View style={styles.acts}>
-              <Pressable onPress={again}>
-                <Text style={styles.act}>Send again</Text>
-              </Pressable>
-              <Pressable onPress={drop}>
-                <Text style={styles.act}>Delete</Text>
-              </Pressable>
-            </View>
-          </View>
-        )
-        : (
-          <Text style={styles.mineNote}>
-            {online ? 'Sending…' : 'Waiting for the network'}
-          </Text>
-        )}
-    </View>
   )
 }
 
@@ -582,7 +419,7 @@ let Asking = (
     drafts: Drafts
     place: string
     placeholder: string
-    send: (say: string, files: Carried[], request: string) => void
+    send: (say: string, files: Carried[], request: string) => Promise<void>
   },
 ) => {
   let [, again] = useHeld(0)
@@ -595,7 +432,17 @@ let Asking = (
     attached: carried.length > 0,
     words: (body: string) => ({ entity: { eid: request }, content: { body } }),
     onSend: ({ content }: { content: { body: string } }) => {
-      send(content.body.trim(), carried, request)
+      let say = content.body.trim()
+      // One the phone could not keep goes back in the box, before whatever was
+      // typed since, under the id its files are kept by.
+      send(say, carried, request).catch((e) => {
+        report(e as Error)
+        drafts.type(
+          place,
+          [say, drafts.text(place)].filter(Boolean).join('\n'),
+        )
+        next.set({ request, carried: [...carried, ...next.get().carried] })
+      })
       next.set({ request: crypto.randomUUID(), carried: [] })
       drafts.type(place, '')
     },
@@ -637,7 +484,7 @@ let Box = (
     mine: Mine | null
     keep: string
     placeholder: string
-    send: (say: string, files: Carried[], request: string) => void
+    send: (say: string, files: Carried[], request: string) => Promise<void>
   },
 ) => {
   let { drawing, mounted } = useDrawing()
@@ -685,24 +532,23 @@ let Box = (
 /** The space's Operator, and where their own machine answers them there
  * (`Space.machine`), the agent on it. */
 export let Operator = (
-  { space, name }: { space: Space; name: string },
+  { person, space, name }: { person: string; space: Space; name: string },
 ) => {
   let { styles } = useStyles()
-  let room = roomOf(space)
   let [which, setWhich] = useState<Which>(() =>
     space.machine &&
       localStorage.getItem(`yaks:which:${space.slug}`) == 'machine'
       ? 'machine'
       : 'operator'
   )
-  let [session, setSession] = useState(() =>
-    localStorage.getItem(machineKey(space))
-  )
+  let [session, setSession] = useState(() => machineSession(space.slug))
   // The conversation with the machine begins when its first message is
   // taken.
   useEffect(
-    () => room.on(() => setSession(localStorage.getItem(machineKey(space)))),
-    [room],
+    () =>
+      messagesIn(phoneGraph(person), space.slug)
+        .on(() => setSession(machineSession(space.slug))),
+    [person, space.slug],
   )
   // Where the page begins in the window, which the keyboard rises to.
   let page = useRef<
@@ -742,6 +588,7 @@ export let Operator = (
         ? (
           <Talk
             key='operator'
+            person={person}
             space={space}
             which='operator'
             open=''
@@ -752,6 +599,7 @@ export let Operator = (
         : (
           <Talk
             key={`machine:${session ?? ''}`}
+            person={person}
             space={space}
             which='machine'
             open={session}
@@ -763,7 +611,7 @@ export let Operator = (
   )
 }
 
-let useStyles = styled(({ colors, drawing: { classes } }) =>
+let useStyles = styled(({ colors }) =>
   StyleSheet.create({
     page: { flex: 1 },
     content: { paddingVertical: 12, paddingHorizontal: 16, gap: 14 },
@@ -771,14 +619,6 @@ let useStyles = styled(({ colors, drawing: { classes } }) =>
     typing: { color: colors.text, fontSize: 16, lineHeight: 22 },
     now: { color: colors.muted, fontSize: 14 },
     trouble: { color: colors.negative, fontSize: 14 },
-    mine: {
-      ...classes.Transcript_Bubble,
-      gap: 4,
-    },
-    mineText: { color: colors.text, fontSize: 16, lineHeight: 22 },
-    mineNote: { color: colors.muted, fontSize: 13 },
-    acts: { flexDirection: 'row', gap: 16 },
-    act: { color: colors.accent, fontSize: 15, fontWeight: '600' },
     switch: {
       flexDirection: 'row',
       margin: 8,

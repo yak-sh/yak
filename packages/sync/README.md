@@ -727,10 +727,12 @@ Every HTTP write has a stable `outbox:` identity. In a browser sync commits its
 immutable server batch to IndexedDB **before** posting it. A new page for the
 same store and identity replays pending entries, in order, with the same key.
 Replica eviction and a closed socket do not remove intent. Non-browser runtimes
-use the same delivery queue in memory unless `outbox` supplies a disk store.
-`outboxScope` isolates applications and authenticated accounts sharing an
-origin; cookie-authenticated callers must supply an account-specific scope (or
-an `OutboxStore` whose startup waits for the account).
+use the same delivery queue in memory unless `outbox` supplies a disk store;
+`outboxShelf` is one over Web Storage. A host that hears its network come back
+calls `wake()` to send what waits without its delay. `outboxScope` isolates
+applications and authenticated accounts sharing an origin; cookie-authenticated
+callers must supply an account-specific scope (or an `OutboxStore` whose startup
+waits for the account).
 
 A lost response or HTTP 202 rejects the awaiting caller with `WriteUnknown`,
 which means **unsaved**, not refused or lost. Background delivery retries while

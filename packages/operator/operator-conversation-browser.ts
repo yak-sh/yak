@@ -49,6 +49,7 @@ import {
   standsFor,
 } from './operator-draw.ts'
 import {
+  awaiting,
   drawnFrom,
   heard,
   type Held,
@@ -398,15 +399,8 @@ export let mountTalk = (
         of: [...turn.of ?? [turn.id], c.line],
       }
     }
-    return {
-      ...talk,
-      lines: [...lines, ...going, ...hearing],
-      ...talk.now || !going.length ? {} : {
-        now: 'Sending…',
-        pending: true,
-        stages: ['read'],
-      },
-    }
+    let next = awaiting({ ...talk, lines }, going)
+    return { ...next, lines: [...next.lines, ...hearing] }
   }
   let lined = ({ beside, ...talk }: Held) =>
     h(

@@ -1,0 +1,45 @@
+{
+  "$id": "urn:uuid:655dd4d7-80a0-4bb7-b0fc-c1212b867664",
+  "$defs": {
+    "operatorMessage": {
+      "$id": "urn:uuid:02c80ddc-826c-4721-b5ae-301a04c49990",
+      "component": true,
+      "type": "object",
+      "description": "A message the person sent a space's Operator, or the agent on their machine, until it is taken: a write the page graph's outbox keeps and sends, and no store holds. Its entity is the request it is sent under.",
+      "properties": {
+        "space": {
+          "$id": "urn:uuid:72eae367-e85a-41aa-acfc-42cdeed9ea67",
+          "type": "string",
+          "description": "The slug of the space whose chat it is sent in."
+        },
+        "to": {
+          "$id": "urn:uuid:30b4ffa1-bb12-4ca0-bd45-a3f5fe73ea9c",
+          "type": "string",
+          "enum": [
+            "operator",
+            "machine"
+          ],
+          "description": "Who it is for: the space's Operator, or the agent on the person's own machine."
+        },
+        "say": {
+          "$id": "urn:uuid:7933d720-f64f-489d-888c-545e7a737448",
+          "type": "string",
+          "description": "The words."
+        },
+        "files": {
+          "$id": "urn:uuid:dd1cedf6-f594-402d-9a30-084d75d45c96",
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The files that go with it, each where the device keeps it until it is taken: uri, name, type and size."
+        }
+      },
+      "required": [
+        "space",
+        "to",
+        "say"
+      ]
+    }
+  }
+}

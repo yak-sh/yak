@@ -115,7 +115,9 @@ let quoted = (lines: TalkLine[], called = 'Operator') => {
   return lines.map((line) => {
     let reply = line.chat?.replyTo
     let last = previous
-    if (!line.transient && (!line.is || line.is == 'theirs')) previous = line.id
+    if (!line.transient && (!line.is || line.is == 'theirs')) {
+      previous = line.id
+    }
     return reply && !line.chat?.to && (reply.entity || reply.id != last)
       ? {
         ...line,
@@ -507,6 +509,24 @@ export let prior = (was: Held, read: Held, before: string): Held => {
     earlier: read.earlier,
     ...read.more ? { more: true } : {},
     ...read.from ?? was.back ? { back: read.from ?? was.back } : {},
+  }
+}
+
+/** The conversation with what the person sent and no step or read has brought
+ * yet drawn under its lines, doing `now` until one does. */
+export let awaiting = (
+  talk: Held,
+  sent: Kept[],
+  now = 'Sending…',
+): Held => {
+  let ids = new Set(talk.lines.flatMap((l) => [l.id, ...l.of ?? []]))
+  let lines = sent.filter((l) => !ids.has(l.id))
+  return {
+    ...talk,
+    lines: [...talk.lines, ...lines],
+    ...talk.now || !now || !lines.length
+      ? {}
+      : { now, pending: true, stages: ['read'] },
   }
 }
 

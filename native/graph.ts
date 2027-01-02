@@ -19,9 +19,20 @@ import { spacePagesWords } from '@yaks/dashboard/space-pages'
 import { waitingWords } from '@yaks/dashboard/update-waiting'
 import { operatorTalkWords } from '@yaks/operator/operator-talk'
 import { operatorDraftWords } from '@yaks/operator/operator-drafts'
+import {
+  messageOf,
+  operatorMessageWords,
+  SignedOut,
+} from '@yaks/operator/operator-message'
 import { draftDoc } from '@yaks/draft/vocab'
 import { APEX } from './yaks.ts'
+import { sending } from './messages.ts'
+import { phoneOutbox } from './outbox.ts'
 import { report } from './report.ts'
+
+// The graph the phone holds, and whose: nobody else's writes are sent in their
+// session, so someone signing in after them opens their own.
+let open: { person: string; graph: Client } | undefined
 
 // Whether a conversation is on screen, and who hears that it changed.
 let shown = 0
@@ -37,8 +48,12 @@ AppState.addEventListener('change', (state) => {
 
 // The socket reopens at once when the network comes back, as a browser's
 // `online` tells it (@yaks/sync `Network`), and when the app comes back to
-// the front, where iOS may have closed it while the app slept.
-let back = () => dispatchEvent(new Event('online'))
+// the front, where iOS may have closed it while the app slept. What waits to be
+// sent goes then too.
+let back = () => {
+  dispatchEvent(new Event('online'))
+  open?.graph.wire?.wake()
+}
 NetInfo.addEventListener((n) => n.isConnected && back())
 let on = (type: string, fn: () => void) =>
   void hearing.set(type, (hearing.get(type) ?? new Set()).add(fn))
@@ -73,13 +88,27 @@ export let looking = () => {
 }
 
 /** `person`'s page graph, the one for every space they talk in. */
-export let phoneGraph = (person: string): Client =>
+export let phoneGraph = (person: string): Client => {
+  if (open?.person != person) {
+    open?.graph.close()
+    open = { person, graph: opened(person) }
+  }
+  return open.graph
+}
+
+// A phone with no network or nobody signed in is no break.
+let waits = (e: unknown): boolean =>
+  e instanceof TypeError || e instanceof SignedOut ||
+  e instanceof Error && e.cause != null && waits(e.cause)
+
+let opened = (person: string): Client =>
   shared(
     new URL(REACH, APEX).href,
     [
       operatorTalkWords,
       draftDoc,
       operatorDraftWords,
+      operatorMessageWords,
       sideWords,
       accountWords,
       waitingWords,
@@ -101,13 +130,14 @@ export let phoneGraph = (person: string): Client =>
         ) => WebSocket
         return new Socket(at.href, undefined, { headers: { origin: APEX } })
       },
-      outboxScope: `${REACH}:${person}`,
+      outbox: phoneOutbox(localStorage, `${REACH}:${person}`),
+      fetch: sending,
       page: phonePage,
       // A drop that stays (@yaks/sync `Dropped`) and a refusal are breaks; a
-      // phone with no network is not.
-      report: ({ error, refused, subscription }) => {
-        if (error && !(error instanceof TypeError)) report(error as Error)
-        if (refused) {
+      // message refused says why where it was sent.
+      report: ({ sent, error, refused, subscription }) => {
+        if (error && !waits(error)) report(error as Error)
+        if (refused && !messageOf(sent)) {
           report(
             Error(`The page graph refused ${subscription ?? 'a write'}`, {
               cause: refused,

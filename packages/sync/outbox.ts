@@ -79,6 +79,28 @@ export let outboxIdb = <T>(scope: string): OutboxStore<T> => {
   }
 }
 
+/** A disk over Web Storage, for a host that has it and no IndexedDB, such as
+ * a phone. Each scope's writes are one value, as JSON, so it suits writes that
+ * are few and carry no bytes.
+ */
+export let outboxShelf = <T>(
+  shelf: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>,
+  scope: string,
+): OutboxStore<T> => {
+  let at = `yaks-write-outbox:${scope}`
+  let rows = (): Pending<T>[] => JSON.parse(shelf.getItem(at) ?? '[]')
+  let save = (kept: Pending<T>[]) =>
+    kept.length ? shelf.setItem(at, JSON.stringify(kept)) : shelf.removeItem(at)
+  let but = (key: string) => rows().filter((row) => row.key != key)
+  // Each runs in a promise, so a full disk rejects the write it was for.
+  let soon = <R>(run: () => R) => Promise.resolve().then(run)
+  return {
+    load: () => soon(rows),
+    put: (entry) => soon(() => save([...but(entry.key), entry])),
+    remove: (key) => soon(() => save(but(key))),
+  }
+}
+
 /** Whether this origin keeps a write under a scope starting with `prefix`.
  * Asking creates no database, unless the browser cannot list them. */
 export let outboxHolds = async (prefix: string): Promise<boolean> => {
@@ -110,6 +132,8 @@ export type Outbox<T, R> = {
     refusal: NonNullable<Pending<T>['refusal']>,
     key: string,
   ) => Promise<void>
+  /** Try what waits now, from the first delay again: the network is back. */
+  wake: () => void
   close: () => void
 }
 
@@ -145,6 +169,7 @@ export let durableOutbox = <T, R>(opts: {
   let last = 0
   let alarm: unknown
   let failures = 0
+  let turn = 0 // the alarm that is live; waking retires it
   let report = (error: unknown) => opts.report?.(error)
   let notify = () => {
     for (let fn of listeners) {
@@ -160,8 +185,10 @@ export let durableOutbox = <T, R>(opts: {
   let arm = (error?: unknown) => {
     if (closed || alarm !== undefined) return
     let asked = (error as { retry?: { after?: unknown } } | null)?.retry?.after
+    let mine = ++turn
     alarm = (opts.timer ?? setTimeout)(
       () => {
+        if (mine != turn) return
         alarm = undefined
         void drain()
       },
@@ -260,6 +287,12 @@ export let durableOutbox = <T, R>(opts: {
         void drain()
       }
     }
+  }
+  let quiet = () => {
+    if (alarm === undefined) return
+    turn++
+    ;(opts.cancelTimer ?? ((handle) => clearTimeout(handle as number)))(alarm)
+    alarm = undefined
   }
   // Queue disk admissions too: a slower first put must not let the second
   // write pass it, and startup replay must precede newly submitted intent.
@@ -361,13 +394,14 @@ export let durableOutbox = <T, R>(opts: {
       })
       return admission
     },
+    wake: () => {
+      failures = 0
+      quiet()
+      void drain()
+    },
     close: () => {
       closed = true
-      if (alarm !== undefined) {
-        ;(opts.cancelTimer ?? ((handle) => clearTimeout(handle as number)))(
-          alarm,
-        )
-      }
+      quiet()
       disk?.close?.()
       listeners.clear()
     },

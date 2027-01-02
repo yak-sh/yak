@@ -8,7 +8,7 @@
 import { Directory, File, Paths } from 'expo-file-system'
 import * as ImagePicker from 'expo-image-picker'
 import * as Sharing from 'expo-sharing'
-import type { Carried } from './outbox.ts'
+import type { Carried } from '@yaks/operator/operator-message'
 
 // Where files waiting to go are kept, one folder for each message.
 let waiting = (request: string) =>
@@ -46,7 +46,9 @@ export let photos = async (request: string): Promise<Carried[]> => {
 /** A photo taken now, kept for `request`. */
 export let camera = async (request: string): Promise<Carried[]> => {
   let { granted } = await ImagePicker.requestCameraPermissionsAsync()
-  if (!granted) throw new Error('Allow the camera in Settings to take a photo.')
+  if (!granted) {
+    throw new Error('Allow the camera in Settings to take a photo.')
+  }
   let got = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'] })
   return got.canceled ? [] : Promise.all(got.assets.map(picture(request)))
 }
