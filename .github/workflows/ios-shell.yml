@@ -104,7 +104,7 @@ jobs:
           mkdir -p shots
           # The flow's own screenshots, and none of Maestro's debug output,
           # whose command log holds the sign-in link.
-          find native shots "$RUNNER_TEMP/maestro" ~/.maestro/tests -name '[0-9]-*.png' \
+          find native shots "$RUNNER_TEMP/maestro" ~/.maestro/tests -name '[0-9]*-*.png' \
             -exec cp {} shots/ \; 2>/dev/null || true
           xcrun simctl io booted screenshot shots/last.png || true
           pass="${LINK#*\?}"
