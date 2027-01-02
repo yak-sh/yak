@@ -5,7 +5,7 @@
 
 import type { Bundle, Comp } from '@yaks/graph'
 import { type Built, line } from '@yaks/query'
-import { asked, shortened } from './alerts.ts'
+import { asked } from './alerts.ts'
 
 type Read = (q: Built) => Bundle[] | Promise<Bundle[]>
 
@@ -30,12 +30,10 @@ let message = (row: Bundle): Bundle => {
 // How a text carrying this alert begins (./alerts.ts `tell`).
 let opening = (row: Bundle) => {
   let decision = part(row, 'decision'), doc = part(row, 'doc')
-  return shortened(
-    decision
-      ? asked(row)
-      : [doc?.title, doc?.body].map((s) => String(s ?? '').trim())
-        .filter(Boolean).join('\n\n'),
-  )
+  return decision
+    ? asked(row)
+    : [doc?.title, doc?.body].map((s) => String(s ?? '').trim())
+      .filter(Boolean).join('\n\n')
 }
 
 /** The notifications to a person and the decisions asked of them, as messages

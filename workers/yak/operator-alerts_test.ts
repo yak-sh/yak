@@ -281,6 +281,13 @@ let byText = await told(
 )
 let textedAlert = take(texted)
 let spent = (await dir.at(eid))!.meter!.texts! - before
+let several = 'The alert is off, since nothing caps visits now. '.repeat(8)
+  .trim()
+await told(several)
+let textedWhole = take(texted)
+test('a text says all of an alert of several sentences', () => {
+  assertStringIncludes(textedWhole[0].text, several)
+})
 test('an alert to a person who agreed to texts is a text to their number, signed and paid for', () => {
   assertEquals(byText.reaches, 'text')
   assertEquals(textedAlert, [{
