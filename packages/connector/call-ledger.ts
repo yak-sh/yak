@@ -42,19 +42,13 @@ import { sessionDoc } from '@yaks/session/vocab'
 import { appKeywords } from '@yaks/store/manifest-words'
 import { writeSpace } from '@yaks/store/store-reach'
 
-/** The words an invocation is made of: what stays in the ledger. */
-let INVOCATION = [
-  'call',
-  'result',
-  'execution',
-  'returned',
-  'content',
-  'output',
-  'refusal',
-  'exception',
+/** The words an invocation is made of, which stay in the ledger: every
+ * component @yaks/tools declares, and who was heard asking. */
+let INVOCATION = new Set([
+  ...Object.entries(toolsDoc.$defs!).filter(([, def]) => def.component)
+    .map(([name]) => name),
   'heard',
-  'tool',
-]
+])
 
 /** The diagnostic word the ledger widens. */
 let SHARED = ['exception']
@@ -109,7 +103,7 @@ let VOCAB = loadVocab([spineDoc, provenanceDoc, {
 let mine = (b: Bundle): boolean => {
   let said = comps(b)
   return !('$app' in b || writeSpace in b) && said.length > 0 &&
-    said.every(([name]) => INVOCATION.includes(name))
+    said.every(([name]) => INVOCATION.has(name))
 }
 
 /**

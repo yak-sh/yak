@@ -528,8 +528,9 @@ export let under = async (
  * the components and properties it was read with, and the SHA-256 of each
  * property's value as JSON, so a reader can tell whether it has changed since.
  * Words (`$` rows) and components the vocabulary keeps out of the journal are
- * left out. */
+ * left out. Nothing, where the graph has no `shown` to record it in. */
 export let showing = (answer: Bundle[], vocab: Vocab): Comp | undefined => {
+  if (!vocab.comp('shown')) return
   let rows = answer.flatMap((b) => {
     if (b.entity.eid.startsWith('$')) return []
     let read = Object.entries(b).filter(([k, v]) =>
