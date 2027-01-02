@@ -24,8 +24,6 @@ type Turn = {
   update?: Promise<void>
   stopUpdate?: () => void
   updates: number
-  /** handed over by a duplex model, whose next turn is never told here */
-  handed?: boolean
 }
 
 /** Give a spoken tool turn its first sound before dispatch, then fill a
@@ -45,9 +43,7 @@ export let voiceFeedback = (
   begin: () => void
   played: (synthesized?: boolean) => void
   before: () => Promise<void>
-  work: (
-    handed?: boolean,
-  ) => { ready: Promise<void>; done: () => void | Promise<void> }
+  work: () => { ready: Promise<void>; done: () => void | Promise<void> }
   done: () => void | Promise<void>
   over: () => void
   clear: () => void
@@ -156,19 +152,7 @@ export let voiceFeedback = (
       if (turn.progress) arm(turn)
     },
     before,
-    // Work a duplex model hands over (`handed`) comes with no turn begun, and
-    // the model acknowledges it itself: only its waits are filled.
-    work: (handed = false) => {
-      if (handed && !turn?.working) {
-        clear()
-        turn = {
-          played: true,
-          working: 0,
-          updates: 0,
-          since: ends(),
-          handed: true,
-        }
-      }
+    work: () => {
       let mine = turn
       if (mine) mine.working++
       return {
@@ -179,10 +163,12 @@ export let voiceFeedback = (
       }
     },
     done,
-    // The caller talked over it. Work handed over goes on, and so do the
+    // The caller talked over it. Work under way goes on, and so do the
     // lines that fill its wait, counted from now.
     over: () => {
-      if (!turn?.handed || !turn.working) return clear()
+      if (!turn?.working) return clear()
+      turn.lead?.abort()
+      turn.release?.()
       turn.stopUpdate?.()
       turn.since = time.now()
       arm(turn)

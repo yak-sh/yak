@@ -188,14 +188,13 @@ test('a progress line on a talking call waits until the acknowledgement has play
   await c.call.ended
 })
 
-// A duplex model says nothing here of the caller's turn ending: the work it
-// hands over starts the wait.
 test('a caller waiting on work a duplex model handed over keeps hearing that it goes on, even after talking over it', async () => {
   let time = clock()
   let c = talkingCall(false, { time, quiet: 120_000 }, pageLine)
   let second = new Uint8Array(48_000).fill(16)
-  let answer = c.told().delegate!('What apps do I have?')
+  c.told().stopped!()
   c.told().audio(second)
+  let answer = c.told().delegate!('What apps do I have?')
   await time.advance(4900)
   equal(c.said, [])
   await time.advance(100)
