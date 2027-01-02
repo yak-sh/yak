@@ -23,28 +23,51 @@ import {
   ActionSheetIOS,
   Alert,
   Image,
+  Keyboard,
   Linking,
   Platform,
   Pressable,
   RefreshControl,
   ScrollView,
+  type StyleProp,
   StyleSheet,
   Switch,
   TextInput,
   type TextInputProps,
   View,
+  type ViewStyle,
 } from 'react-native'
 import * as Haptics from 'expo-haptics'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
+import { BlurView } from 'expo-blur'
+import MaskedView from '@react-native-masked-view/masked-view'
+import {
+  Button as Offer,
+  Host as Swift,
+  HStack,
+  Image as Symbol,
+  Menu as Grown,
+  Text as Said,
+} from '@expo/ui/swift-ui'
+import {
+  accessibilityLabel,
+  font as faced,
+  foregroundStyle,
+  lineLimit,
+  padding,
+} from '@expo/ui/swift-ui/modifiers'
 import Svg, {
   Circle,
+  Defs,
   Ellipse,
   G,
   Line,
+  LinearGradient,
   Path,
   Polygon,
   Polyline,
   Rect,
+  Stop,
   Text as SvgText,
 } from 'react-native-svg'
 import { h } from 'preact'
@@ -65,11 +88,17 @@ import type { App } from './yaks.ts'
 import { styled, Text, usePaint } from './appearance.tsx'
 import type { IconNode } from 'lucide'
 import paperclip from 'lucide/dist/esm/icons/paperclip.mjs'
+import arrowUp from 'lucide/dist/esm/icons/arrow-up.mjs'
 import { report } from './report.ts'
 import { Dialog, Menu, Sheet } from './sheet.tsx'
 
 /** What a drawing knows of the page it is on: the address its relative
  * links and pictures are read against, and how to open it on the web. */
+/** How far a page's content is inset so its ends clear what floats over it:
+ * the shell's buttons above and its tab bar below. A page scrolls the whole
+ * height of the screen and pads its content by this. */
+export let Room = createContext({ top: 0, bottom: 0 })
+
 export let Host = createContext<
   { base: string; web?: (url: string) => void }
 >({
@@ -353,17 +382,27 @@ let Written = ({ node }: { node: Node }) => {
   return (
     <View style={styles.written}>
       {rest(node, [...own, well, tools])}
-      <View style={styles.writtenRow}>
+      <Glass style={styles.writtenRow}>
         {attach
-          ? (
-            <Pressable
-              onPress={add}
-              accessibilityLabel={said(attach)}
-              style={styles.writtenAdd}
-            >
-              <Icon of={paperclip} color={colors.accent} size={24} />
-            </Pressable>
-          )
+          ? attach.offers
+            ? (
+              <View style={styles.writtenAdd}>
+                <Offers
+                  symbol='plus'
+                  says={said(attach)}
+                  items={attach.offers.items}
+                />
+              </View>
+            )
+            : (
+              <Pressable
+                onPress={add}
+                accessibilityLabel={said(attach)}
+                style={styles.writtenAdd}
+              >
+                <Icon of={paperclip} color={colors.text} size={22} />
+              </Pressable>
+            )
           : null}
         <View style={styles.writtenWell}>
           {field
@@ -387,13 +426,15 @@ let Written = ({ node }: { node: Node }) => {
           ? (
             <Pressable
               onPress={go}
+              accessibilityRole='button'
+              accessibilityLabel={said(send)}
               style={(s) => [styles.writtenSend, dimmed(s)]}
             >
-              <Text style={styles.writtenSendText}>{said(send)}</Text>
+              <Icon of={arrowUp} color={colors.bg} size={20} />
             </Pressable>
           )
           : null}
-      </View>
+      </Glass>
     </View>
   )
 }
@@ -407,35 +448,206 @@ let GLASS = (() => {
   }
 })()
 
-/** Whether a part is drawn in Liquid Glass: where the phone has it, and the
- * person has not asked iOS to reduce transparency. */
-export let useGlass = () => {
-  let [clear, setClear] = useState(GLASS)
+/** What floats over a page is made of: Liquid Glass where the phone has it,
+ * iOS's blurred material before iOS 26, and a plain card where the person has
+ * asked iOS to reduce transparency. */
+export type Material = 'glass' | 'blur' | 'solid'
+
+export let useMaterial = (): Material => {
+  let [reduced, setReduced] = useState(false)
   useEffect(() => {
-    if (!GLASS) return
-    AccessibilityInfo.isReduceTransparencyEnabled().then(
-      (reduced) => setClear(!reduced),
-      () => {},
-    )
+    AccessibilityInfo.isReduceTransparencyEnabled().then(setReduced, () => {})
     let heard = AccessibilityInfo.addEventListener(
       'reduceTransparencyChanged',
-      (reduced) => setClear(!reduced),
+      setReduced,
     )
     return () => heard.remove()
   }, [])
-  return clear
+  return reduced ? 'solid' : GLASS ? 'glass' : 'blur'
+}
+
+/** Whether a part is drawn in Liquid Glass: where the phone has it, and the
+ * person has not asked iOS to reduce transparency. */
+export let useGlass = () => useMaterial() == 'glass'
+
+/** A surface that floats over the page, in the phone's own material; its
+ * shape is its `style`'s. `interactive` glass answers the finger. */
+export let Glass = (
+  { style, interactive, children }: {
+    style?: StyleProp<ViewStyle>
+    interactive?: boolean
+    children?: ReactNode
+  },
+) => {
+  let { styles } = useStyles()
+  let material = useMaterial()
+  return material == 'glass'
+    ? (
+      <GlassView
+        glassEffectStyle='regular'
+        isInteractive={interactive}
+        style={[styles.glass, style]}
+      >
+        {children}
+      </GlassView>
+    )
+    : material == 'blur'
+    ? (
+      <BlurView
+        tint='systemChromeMaterial'
+        intensity={90}
+        style={[styles.glass, styles.frost, style]}
+      >
+        {children}
+      </BlurView>
+    )
+    : <View style={[styles.glass, styles.solid, style]}>{children}</View>
+}
+
+/** Where a page's content meets the top or bottom of the screen: it blurs
+ * and fades away under what floats there, over `size` points. With reduced
+ * transparency it fades into the page's ground alone. */
+export let Edge = ({ at, size }: { at: 'top' | 'bottom'; size: number }) => {
+  let { colors } = useStyles()
+  let material = useMaterial()
+  let [from, to] = at == 'top' ? ['0', '1'] : ['1', '0']
+  return (
+    <MaskedView
+      pointerEvents='none'
+      style={{ position: 'absolute', left: 0, right: 0, [at]: 0, height: size }}
+      maskElement={
+        <Svg width='100%' height='100%'>
+          <Defs>
+            <LinearGradient id={`edge-${at}`} x1='0' y1={from} x2='0' y2={to}>
+              <Stop offset='0' stopColor='#000' stopOpacity='1' />
+              <Stop offset='0.5' stopColor='#000' stopOpacity='0.8' />
+              <Stop offset='1' stopColor='#000' stopOpacity='0' />
+            </LinearGradient>
+          </Defs>
+          <Rect width='100%' height='100%' fill={`url(#edge-${at})`} />
+        </Svg>
+      }
+    >
+      {material == 'solid' ? null : (
+        <BlurView
+          tint='default'
+          intensity={16}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View
+        style={[StyleSheet.absoluteFill, {
+          backgroundColor: colors.bg,
+          opacity: material == 'solid' ? 1 : 0.55,
+        }]}
+      />
+    </MaskedView>
+  )
+}
+
+/** Whether the keyboard is up, or on its way. */
+export let useTyping = () => {
+  let [up, setUp] = useState(false)
+  useEffect(() => {
+    let heard = [
+      Keyboard.addListener('keyboardWillShow', () => setUp(true)),
+      Keyboard.addListener('keyboardWillHide', () => setUp(false)),
+    ]
+    return () => heard.forEach((h) => h.remove())
+  }, [])
+  return up
+}
+
+/** One thing a menu offers. */
+export type Offered = {
+  words: string
+  danger?: boolean
+  /** it is the one chosen now */
+  on?: boolean
+  press: () => void
+}
+
+/** A press that opens iOS's own menu, which grows out of it and goes back
+ * into it: its words, or an SF Symbol where it has none, and what it offers.
+ * `trail` is a symbol after the words, and `fit` keeps long words within the
+ * room its parent has. */
+export let Offers = (
+  { label, symbol, trail, says, items, ink, fit }: {
+    label?: string
+    symbol?: 'plus' | 'ellipsis'
+    trail?: 'chevron.down' | 'chevron.up.chevron.down'
+    /** what VoiceOver reads for a symbol */
+    says?: string
+    items: Offered[]
+    ink?: string
+    fit?: boolean
+  },
+) => {
+  let { colors, font } = useStyles()
+  let color = ink ?? colors.text
+  return (
+    <Swift {...fit ? { fitContents: true } : { matchContents: true }}>
+      <Grown
+        label={
+          <HStack
+            spacing={6}
+            modifiers={[
+              padding({ horizontal: 6, vertical: 8 }),
+              ...says ? [accessibilityLabel(says)] : [],
+            ]}
+          >
+            {symbol
+              ? <Symbol systemName={symbol} size={20} color={color} />
+              : null}
+            {label
+              ? (
+                <Said
+                  modifiers={[
+                    faced({
+                      family: font ? 'NunitoBold' : undefined,
+                      size: 17,
+                      weight: 'bold',
+                    }),
+                    foregroundStyle(color),
+                    lineLimit(1),
+                  ]}
+                >
+                  {label}
+                </Said>
+              )
+              : null}
+            {trail
+              ? <Symbol systemName={trail} size={12} color={colors.muted} />
+              : null}
+          </HStack>
+        }
+      >
+        {items.map((item, i) => (
+          <Offer
+            key={i}
+            label={item.words}
+            systemImage={item.on ? 'checkmark' : undefined}
+            role={item.danger ? 'destructive' : undefined}
+            onPress={() => {
+              tick()
+              item.press()
+            }}
+          />
+        ))}
+      </Grown>
+    </Swift>
+  )
 }
 
 // The kit's Tabs as iOS's tab bar: each tab its icon over its word, the one
-// that is on in the accent. In Liquid Glass the bar floats as one capsule of
-// glass that answers the finger; without it, a plain bar under a hairline.
+// that is on in the accent, on one capsule that floats over the page in the
+// phone's material (`Glass`).
 let Tabbed = ({ node }: { node: Node }) => {
   let { colors, styles } = useStyles()
-  let glass = useGlass()
   let tabs = node.kind == 'box' ? node.children : []
   let row = tabs.map((tab) => {
     let on = !!tab.parts?.includes('Tabs_Tab-on')
-    let ink = on ? colors.accent : glass ? colors.text : colors.muted
+    let ink = on ? colors.accent : colors.text
     let mark = tab.kind == 'box'
       ? tab.children.find((c): c is Drawing => c.kind == 'drawing')
       : undefined
@@ -457,9 +669,7 @@ let Tabbed = ({ node }: { node: Node }) => {
         })}
         style={(s) => [
           styles.tab,
-          glass
-            ? on && styles.tabLit
-            : [split(tab.style).box, on && styles.tabRaised],
+          on && styles.tabLit,
           dimmed(s),
         ]}
       >
@@ -480,19 +690,11 @@ let Tabbed = ({ node }: { node: Node }) => {
       </Pressable>
     )
   })
-  return glass
-    ? (
-      <View style={styles.tabsFloat}>
-        <GlassView
-          glassEffectStyle='regular'
-          isInteractive
-          style={styles.tabsGlass}
-        >
-          {row}
-        </GlassView>
-      </View>
-    )
-    : <View style={styles.tabs}>{row}</View>
+  return (
+    <View style={styles.tabsFloat}>
+      <Glass interactive style={styles.tabsGlass}>{row}</Glass>
+    </View>
+  )
 }
 
 // The kit parts iOS has a control of its own for, by the part's name, each
@@ -520,6 +722,19 @@ export let Draw = ({ node }: { node: Node }) => {
   let { colors, styles, font } = useStyles()
   let Own = node.as && OWN[node.as as Claim]
   if (Own) return <Own node={node} />
+  // A press that opens a menu is iOS's own, which grows out of it.
+  if (node.offers) {
+    let label = said(node)
+    return (
+      <Offers
+        label={label}
+        symbol={label ? undefined : 'ellipsis'}
+        says={node.offers.label}
+        items={node.offers.items}
+        ink={colors.accent}
+      />
+    )
+  }
   switch (node.kind) {
     case 'text': {
       if (!node.press) {
@@ -573,6 +788,25 @@ export let Draw = ({ node }: { node: Node }) => {
       let { words, box } = split(node.style)
       let label = node.options.find((o) => o.value == node.value)?.label ??
         node.placeholder ?? ''
+      // iOS's menu of its options grows out of the pick, the chosen one
+      // marked.
+      if (Platform.OS == 'ios' && !node.disabled) {
+        return (
+          <View style={[box, styles.pick]}>
+            <Offers
+              fit
+              label={label}
+              trail='chevron.up.chevron.down'
+              ink={words.color as string | undefined}
+              items={node.options.map((o) => ({
+                words: o.label,
+                on: o.value == node.value,
+                press: () => node.choose(o.value),
+              }))}
+            />
+          </View>
+        )
+      }
       return (
         <Pressable
           disabled={node.disabled}
@@ -645,6 +879,7 @@ export let Kit = (
   },
 ) => {
   let { colors, styles } = useStyles()
+  let room = useContext(Room)
   let { drawing, mounted } = useDrawing()
   let [node, setNode] = useState<Node | null>(null)
   // A pull mounts the view again, which reads its rows afresh.
@@ -674,7 +909,11 @@ export let Kit = (
     <Host.Provider value={{ base: app.url, web }}>
       <ScrollView
         style={styles.page}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={{
+          paddingTop: room.top,
+          paddingBottom: room.bottom + 48,
+        }}
+        scrollIndicatorInsets={room}
         keyboardShouldPersistTaps='handled'
         keyboardDismissMode='interactive'
         automaticallyAdjustKeyboardInsets
@@ -682,6 +921,7 @@ export let Kit = (
           <RefreshControl
             refreshing={pulled}
             tintColor={colors.muted}
+            progressViewOffset={room.top}
             onRefresh={() => {
               setPulled(true)
               setRound((r) => r + 1)
@@ -698,54 +938,54 @@ export let Kit = (
 let useStyles = styled(({ colors, drawing: { classes }, font }) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.bg },
-    written: { paddingHorizontal: 12, paddingVertical: 8, gap: 6 },
-    writtenRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+    glass: { overflow: 'hidden' },
+    frost: {
+      borderColor: colors.border,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    solid: {
+      backgroundColor: colors.card,
+      borderColor: colors.border2,
+      borderWidth: StyleSheet.hairlineWidth,
+    },
+    written: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
+    writtenRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 4,
+      padding: 5,
+      borderRadius: 27,
+    },
     writtenAdd: {
       width: 44,
       height: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    writtenWell: {
-      flex: 1,
-      ...classes.Field,
-      minHeight: 44,
-      borderWidth: 1,
-    },
+    writtenWell: { flex: 1, minHeight: 44, justifyContent: 'center' },
     writtenField: {
       maxHeight: 140,
       color: colors.text,
       fontFamily: font,
-      fontSize: 16,
-      paddingHorizontal: 14,
-      paddingTop: 9,
-      paddingBottom: 9,
+      fontSize: 17,
+      paddingHorizontal: 6,
+      paddingTop: 11,
+      paddingBottom: 11,
     },
     writtenSend: {
-      ...classes.Button,
-      ...classes['Button-go'],
-      minHeight: 44,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 14,
-      paddingVertical: 9,
+      backgroundColor: colors.accent,
     },
-    writtenSendText: { color: colors.bg, fontSize: 16, fontWeight: '600' },
-    content: { paddingBottom: 48 },
-    tabs: {
-      flexDirection: 'row',
-      gap: 10,
-      paddingTop: 7,
-      paddingHorizontal: 5,
-      borderTopColor: colors.border,
-      borderTopWidth: StyleSheet.hairlineWidth,
-    },
-    tabsFloat: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 2 },
+    tabsFloat: { paddingHorizontal: 20 },
     tabsGlass: {
       flexDirection: 'row',
       gap: 4,
       padding: 4,
       borderRadius: 32,
-      overflow: 'hidden',
     },
     tab: {
       flex: 1,
@@ -756,12 +996,6 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
       gap: 2,
     },
     tabLit: { borderRadius: 28, backgroundColor: colors.accent + '24' },
-    tabRaised: {
-      shadowColor: colors.text,
-      shadowOpacity: .1,
-      shadowRadius: 3,
-      shadowOffset: { width: 0, height: 1 },
-    },
     tabText: { fontSize: 13, fontWeight: '600' },
     tabCount: {
       ...classes.Badge,

@@ -225,6 +225,11 @@ export type Node =
     /** the classes it wears of any claimed part: the part's own, its
      * variants' (`Button-go`) and its elements' (`Composer_Send`) */
     parts?: string[]
+    /** the menu its press opens (a button naming a `role="menu"` popover in
+     * `popovertarget`), for a host whose own menu grows out of the press:
+     * what the menu is of and what it offers. A host without one presses it,
+     * and the menu paints once open. */
+    offers?: Pick<Menu, 'label' | 'items'>
   }
 
 // Elements whose words run inline with their neighbours'.
@@ -624,7 +629,25 @@ export let paint = (
   around: Style = {},
 ): Node | null => {
   let node = painted(el, look, around)
-  return node && { ...node, ...claimed(el, look) }
+  return node && { ...node, ...claimed(el, look), ...offered(el, look) }
+}
+
+let named = (el: TElement, id: string): TElement | undefined =>
+  el.getAttribute('id') == id ? el : elements(el).reduce<TElement | undefined>(
+    (found, c) => found ?? named(c, id),
+    undefined,
+  )
+
+// The menu a button's press opens, found by the id it names in its own tree.
+let offered = (el: TElement, look: Look): { offers?: Node['offers'] } => {
+  let id = el.localName == 'button' && el.getAttribute('popovertarget')
+  if (!id || el.hasAttribute('disabled')) return {}
+  let top = el
+  while (top.parentNode instanceof TElement) top = top.parentNode
+  let over = named(top, id)
+  if (over?.getAttribute('role') != 'menu') return {}
+  let { label, items } = menu(over, look)
+  return { offers: { label, items } }
 }
 
 /** The first node in `node`, itself or within its boxes, that wears `part`, a

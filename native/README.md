@@ -15,15 +15,22 @@ as their web pages in a web view holding the same session (D-148409).
   `YAKS_VARIANT` names (yaks.app where it names none), and `eas.json` has a
   build profile for each.
 - `App.tsx`: sign-in, the Operator, Apps and Updates tabs, and what each opens,
-  over the sidebar. The bar's button opens the sidebar, and the space's name
-  opens the list of spaces. The person's spaces and apps are rows in the phone's
-  page graph, the ones the web's sidebar draws from, and what they last said is
-  kept on the phone for the next launch.
+  over the sidebar. A page runs the whole height of the screen and blurs away at
+  its top and bottom edges (`kit.tsx` `Edge`); the sidebar's button, the space's
+  name and the tab bar float over it, and each page pads its ends by `Room` so
+  its first and last lines clear them. The space's name opens iOS's menu of the
+  person's spaces, which grows out of it. The person's spaces and apps are rows
+  in the phone's page graph, the ones the web's sidebar draws from, and what
+  they last said is kept on the phone for the next launch.
 - `tabs.tsx`: the tabs under the page, the kit's `Tabs` on a tree of their own.
   The shell claims `Tabs` (@yaks/native/ios `claims`), so `kit.tsx` draws the
-  row as iOS's tab bar: one capsule of Liquid Glass (`expo-glass-effect`) on iOS
-  26 and later, and a plain bar before it or where the person has turned on
-  Reduce Transparency.
+  row as iOS's tab bar: one capsule floating over the page in the phone's
+  material (`kit.tsx` `Glass`): Liquid Glass (`expo-glass-effect`) on iOS 26 and
+  later, iOS's blurred material (`expo-blur`) before it, and a plain card where
+  the person has turned on Reduce Transparency. A press that opens a menu (a
+  button naming a `role="menu"` popover, a `select`) is iOS's own menu
+  (`@expo/ui/swift-ui` `Menu`, `kit.tsx` `Offers`), which grows out of the press
+  and goes back into it, and is still under Reduce Motion as iOS decides.
 - `side.tsx`: the web's sidebar (@yaks/dashboard/Sidebar over
   @yaks/dashboard/side-tree), painted by @yaks/native under the page, which
   slides aside to show it at a press or a swipe to the right. An app or a web

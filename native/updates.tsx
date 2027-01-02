@@ -3,7 +3,7 @@
 // list each. It belongs to no space: a link in a card opens in that card's space
 // (`open`), and the shell keeps this drawn beneath, so the person comes back to
 // where they were.
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   AppState,
@@ -16,7 +16,7 @@ import {
 import type { Apps, Spot } from '@yaks/dashboard/updates-view'
 import type { Node } from '@yaks/native/paint'
 import { managePath } from '@yaks/platform/routes'
-import { Draw, Host, useDrawing } from './kit.tsx'
+import { Draw, Host, Room, useDrawing } from './kit.tsx'
 import { styled, Text } from './appearance.tsx'
 import { phoneGraph } from './graph.ts'
 import { report } from './report.ts'
@@ -76,6 +76,7 @@ export let Updates = (
 ) => {
   let { colors, styles } = useStyles()
   let { drawing } = useDrawing()
+  let room = useContext(Room)
   let opening = useRef(open)
   opening.current = open
   // The spaces as the cards name them: the same words, the same list.
@@ -146,7 +147,11 @@ export let Updates = (
       <FlatList
         ref={list}
         style={styles.page}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, {
+          paddingTop: room.top + 12,
+          paddingBottom: room.bottom,
+        }]}
+        scrollIndicatorInsets={room}
         data={rows}
         keyExtractor={(r) => r.key}
         renderItem={({ item }) => <Card row={item} />}
@@ -201,7 +206,7 @@ let useStyles = styled(({ colors }) =>
   StyleSheet.create({
     page: { flex: 1 },
     center: { justifyContent: 'center', alignItems: 'center' },
-    content: { paddingHorizontal: 12, paddingTop: 12 },
+    content: { paddingHorizontal: 12 },
     card: { marginBottom: 12 },
     foot: { alignItems: 'center', paddingBottom: 24 },
     note: { color: colors.muted, fontSize: 14 },

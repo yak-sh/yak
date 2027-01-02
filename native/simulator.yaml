@@ -98,6 +98,27 @@ appId: host.exp.Exponent
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 6-scrolled
+# The press that adds files opens iOS's menu, which grows out of it.
+- tapOn: Attach a file
+- extendedWaitUntil:
+    visible: Photo Library
+    timeout: 15000
+- takeScreenshot: 6-attach-menu
+- tapOn:
+    point: 50%,25%
+- waitForAnimationToEnd:
+    timeout: 5000
+# The oldest lines it holds, at the top of the screen under the buttons.
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          start: 50%,30%
+          end: 50%,85%
+          duration: 200
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 6-oldest
 # The sidebar, by its button and then by a swipe, and its list of spaces.
 - tapOn: Menu.*
 - extendedWaitUntil:
@@ -119,7 +140,8 @@ appId: host.exp.Exponent
     point: 95%,50%
 - waitForAnimationToEnd:
     timeout: 5000
-# The space's name opens the list of spaces; one picked is the one shown.
+# The space's name opens iOS's menu of the spaces, which grows out of it; one
+# picked is the one shown.
 - tapOn: checks
 - extendedWaitUntil:
     visible: .*Checks T-5207.*
@@ -156,6 +178,20 @@ appId: host.exp.Exponent
     visible: .*Packing List.*
     timeout: 30000
 - takeScreenshot: 7-apps
+# The list's last row clears the tab bar.
+- swipe:
+    start: 50%,75%
+    end: 50%,20%
+    duration: 300
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 7-apps-end
+- swipe:
+    start: 50%,30%
+    end: 50%,85%
+    duration: 300
+- waitForAnimationToEnd:
+    timeout: 5000
 - tapOn: .*Packing List.*
 - waitForAnimationToEnd:
     timeout: 20000

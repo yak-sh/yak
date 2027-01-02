@@ -13,7 +13,6 @@
 // draws it meanwhile.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ActionSheetIOS,
   AppState,
   FlatList,
   KeyboardAvoidingView,
@@ -31,7 +30,7 @@ import {
   disclosed,
   isOpen,
 } from '@yaks/ux/conversation'
-import { Attachments, Composer } from '@yaks/ui/parts'
+import { Attachments, Composer, Menu } from '@yaks/ui/parts'
 import { Filed } from '@yaks/session/conversation'
 import {
   drawnFrom,
@@ -41,7 +40,8 @@ import {
 import { CHAT_SESSION } from '@yaks/operator/operator-draw'
 import { operatorRetry } from '@yaks/operator/operator-retry'
 import { type Carried, messagesIn } from '@yaks/operator/operator-message'
-import { Draw, Host, useDrawing } from './kit.tsx'
+import { useContext } from 'react'
+import { Draw, Glass, Host, Room, useDrawing, useTyping } from './kit.tsx'
 import { styled, Text } from './appearance.tsx'
 import { report } from './report.ts'
 import { APEX, type Space } from './yaks.ts'
@@ -156,6 +156,11 @@ let Talk = (
 ) => {
   let { styles } = useStyles()
   let { drawing, mounted } = useDrawing()
+  let room = useContext(Room)
+  // The box floats over the tab bar, and just over the keyboard while it is
+  // up, which covers the bar.
+  let under = useTyping() ? 4 : room.bottom
+  let [box, setBox] = useState(56)
   let at = chatOf(space.slug)
   let mail = useMemo(
     () => messagesIn(phoneGraph(person), space.slug),
@@ -291,6 +296,9 @@ let Talk = (
     show()
     return mail.on(show)
   }, [mail, talk, which, online])
+  // The conversation runs the whole height of the screen, under the box and
+  // whatever floats over the page; its ends clear them. The list is inverted,
+  // so its container's top is the bottom of the screen.
   return (
     <KeyboardAvoidingView
       style={styles.page}
@@ -301,7 +309,11 @@ let Talk = (
         <FlatList
           inverted
           style={styles.page}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, {
+            paddingTop: under + box + 12,
+            paddingBottom: room.top + 12,
+          }]}
+          scrollIndicatorInsets={{ top: under + box, bottom: room.top }}
           data={rows}
           keyExtractor={(row, i) => `${row.key ?? i}`}
           renderItem={({ item }) => <Draw node={item} />}
@@ -338,14 +350,19 @@ let Talk = (
             : undefined}
         />
       </Host.Provider>
-      <Box
-        key={`${at}|${which}|${mine?.place ?? ''}`}
-        mine={mine}
-        keep={`yaks:draft:${space.slug}:${which}`}
-        placeholder={placeholder}
-        send={(say, carried, request) =>
-          mail.send({ request, to: which, say, files: carried })}
-      />
+      <View
+        style={[styles.box, { bottom: under }]}
+        onLayout={(e) => setBox(e.nativeEvent.layout.height)}
+      >
+        <Box
+          key={`${at}|${which}|${mine?.place ?? ''}`}
+          mine={mine}
+          keep={`yaks:draft:${space.slug}:${which}`}
+          placeholder={placeholder}
+          send={(say, carried, request) =>
+            mail.send({ request, to: which, say, files: carried })}
+        />
+      </View>
     </KeyboardAvoidingView>
   )
 }
@@ -391,24 +408,24 @@ let holding = () => {
   }
 }
 
-// The files iOS offers to add, kept for the next message.
-let attach = (next: ReturnType<typeof holding>) =>
-  ActionSheetIOS.showActionSheetWithOptions(
-    {
-      options: ['Photo Library', 'Take Photo', 'Choose File', 'Cancel'],
-      cancelButtonIndex: 3,
-    },
-    async (i) => {
-      let pick = [files.photos, files.camera, files.documents][i]
-      if (!pick) return
-      try {
-        let got = await pick(next.get().request)
-        next.set({ carried: [...next.get().carried, ...got] })
-      } catch (e) {
-        report(e as Error)
-      }
-    },
-  )
+// The files iOS offers to add, each kept for the next message once chosen.
+let ADDS = [
+  ['Photo Library', files.photos],
+  ['Take Photo', files.camera],
+  ['Choose File', files.documents],
+] as const
+let ADD = 'add-files'
+let add = async (
+  next: ReturnType<typeof holding>,
+  pick: typeof ADDS[number][1],
+) => {
+  try {
+    let got = await pick(next.get().request)
+    next.set({ carried: [...next.get().carried, ...got] })
+  } catch (e) {
+    report(e as Error)
+  }
+}
 
 // The web page's box (@yaks/ux `Conversation.Box`), with what is the phone's
 // handed to it: iOS's pickers behind the press that adds files, and the files
@@ -447,11 +464,26 @@ let Asking = (
       drafts.type(place, '')
     },
     onStop: () => {},
-    before: h(
-      Composer.Attach,
-      { as: 'button', type: 'button', onClick: () => attach(next) },
-      h(Composer.Name, null, 'Attach a file'),
-    ),
+    // The press names its menu, which kit.tsx draws as iOS's own, growing
+    // out of the press.
+    before: [
+      h(
+        Composer.Attach,
+        { key: 'add', as: 'button', type: 'button', popovertarget: ADD },
+        h(Composer.Name, null, 'Attach a file'),
+      ),
+      h(
+        Menu.Context,
+        { key: 'adds', id: ADD, 'aria-label': 'Attach a file' },
+        ADDS.map(([words, pick]) =>
+          h(Menu.Item, {
+            key: words,
+            type: 'button',
+            onClick: () => add(next, pick),
+          }, words)
+        ),
+      ),
+    ],
     held: h(
       Attachments,
       { mod: 'held', 'aria-label': 'Files to send' },
@@ -535,6 +567,7 @@ export let Operator = (
   { person, space, name }: { person: string; space: Space; name: string },
 ) => {
   let { styles } = useStyles()
+  let room = useContext(Room)
   let [which, setWhich] = useState<Which>(() =>
     space.machine &&
       localStorage.getItem(`yaks:which:${space.slug}`) == 'machine'
@@ -565,7 +598,7 @@ export let Operator = (
     <View style={styles.page} ref={page as never} onLayout={placed}>
       {space.machine
         ? (
-          <View style={styles.switch}>
+          <Glass style={[styles.switch, { top: room.top }]}>
             {([['operator', name], ['machine', 'Your machine']] as const).map((
               [w, label],
             ) => (
@@ -581,32 +614,36 @@ export let Operator = (
                 </Text>
               </Pressable>
             ))}
-          </View>
+          </Glass>
         )
         : null}
-      {which == 'operator'
-        ? (
-          <Talk
-            key='operator'
-            person={person}
-            space={space}
-            which='operator'
-            open=''
-            top={top}
-            placeholder={`Message ${name}`}
-          />
-        )
-        : (
-          <Talk
-            key={`machine:${session ?? ''}`}
-            person={person}
-            space={space}
-            which='machine'
-            open={session}
-            top={top}
-            placeholder='Message the agent on your machine'
-          />
-        )}
+      <Room.Provider
+        value={space.machine ? { ...room, top: room.top + 44 } : room}
+      >
+        {which == 'operator'
+          ? (
+            <Talk
+              key='operator'
+              person={person}
+              space={space}
+              which='operator'
+              open=''
+              top={top}
+              placeholder={`Message ${name}`}
+            />
+          )
+          : (
+            <Talk
+              key={`machine:${session ?? ''}`}
+              person={person}
+              space={space}
+              which='machine'
+              open={session}
+              top={top}
+              placeholder='Message the agent on your machine'
+            />
+          )}
+      </Room.Provider>
     </View>
   )
 }
@@ -614,17 +651,20 @@ export let Operator = (
 let useStyles = styled(({ colors }) =>
   StyleSheet.create({
     page: { flex: 1 },
-    content: { paddingVertical: 12, paddingHorizontal: 16, gap: 14 },
+    content: { paddingHorizontal: 16, gap: 14 },
+    box: { position: 'absolute', left: 0, right: 0 },
     foot: { gap: 10, paddingTop: 6 },
     typing: { color: colors.text, fontSize: 16, lineHeight: 22 },
     now: { color: colors.muted, fontSize: 14 },
     trouble: { color: colors.negative, fontSize: 14 },
     switch: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      zIndex: 1,
       flexDirection: 'row',
-      margin: 8,
       padding: 2,
-      borderRadius: 10,
-      backgroundColor: colors.surface,
+      borderRadius: 12,
     },
     side: {
       flex: 1,

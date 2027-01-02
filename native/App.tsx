@@ -15,15 +15,19 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import {
+  SafeAreaProvider,
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { WebView } from 'react-native-webview'
-import { Icon, Kit } from './kit.tsx'
+import { useContext } from 'react'
+import { Edge, Glass, Icon, Kit, Offers, Room } from './kit.tsx'
 import { Appearance, styled, Text } from './appearance.tsx'
 import chat from 'lucide/dist/esm/icons/message-circle.mjs'
 import apps from 'lucide/dist/esm/icons/layout-grid.mjs'
 import right from 'lucide/dist/esm/icons/chevron-right.mjs'
-import down from 'lucide/dist/esm/icons/chevron-down.mjs'
 import back from 'lucide/dist/esm/icons/chevron-left.mjs'
 import menu from 'lucide/dist/esm/icons/menu.mjs'
 import inbox from 'lucide/dist/esm/icons/inbox.mjs'
@@ -35,7 +39,10 @@ import type { Apps as Linked, Spot } from '@yaks/dashboard/updates-view'
 import { spaceHost } from '@yaks/platform/host'
 import {
   ACCOUNT_VIEWS,
+  appMark,
   chatPath,
+  fill,
+  letter,
   SPACE_VIEWS,
   talkPath,
 } from '@yaks/platform/routes'
@@ -69,14 +76,18 @@ type Tab = 'operator' | 'apps' | 'updates'
 
 let Web = ({ url }: { url: string }) => {
   let { styles, refresh } = useStyles()
+  let room = useContext(Room)
   useEffect(() => url.startsWith(`${APEX}/manage/`) ? refresh : undefined, [
     url,
     refresh,
   ])
+  // A web page lays itself out to its window, so it is given the room between
+  // what floats, not run under it.
   return (
     <WebView
       source={{ uri: url }}
       style={styles.page}
+      containerStyle={{ marginTop: room.top, marginBottom: room.bottom }}
       sharedCookiesEnabled
       allowsInlineMediaPlayback
       mediaPlaybackRequiresUserAction={false}
@@ -191,25 +202,57 @@ let SignIn = ({ done }: { done: () => void }) => {
   )
 }
 
+// An app's own icon, over its letter on its colour until the icon comes, or
+// where it has none: the web's mark (@yaks/platform/routes `appMark`).
+let Mark = ({ app }: { app: AppRow }) => {
+  let { styles } = useStyles()
+  let [none, setNone] = useState(false)
+  return (
+    <View style={[styles.mark, { backgroundColor: fill(app.eid) }]}>
+      <Text style={styles.markText}>{letter(app.title || app.slug)}</Text>
+      {none ? null : (
+        <Image
+          source={{ uri: appMark(app.url.replace(/\/$/, ''), app) }}
+          style={StyleSheet.absoluteFill}
+          onError={() => setNone(true)}
+        />
+      )}
+    </View>
+  )
+}
+
+// The space's apps, as the rows of one list.
 let Apps = (
   { apps, open }: { apps: AppRow[]; open: (app: AppRow) => void },
 ) => {
   let { colors, styles } = useStyles()
+  let room = useContext(Room)
   return (
     <FlatList
       style={styles.page}
-      contentContainerStyle={{ padding: 16, gap: 8 }}
+      contentContainerStyle={{
+        paddingTop: room.top + 8,
+        paddingBottom: room.bottom + 8,
+        paddingHorizontal: 16,
+      }}
+      scrollIndicatorInsets={room}
       data={apps}
       keyExtractor={(a) => a.slug}
-      renderItem={({ item }) => (
+      ItemSeparatorComponent={() => <View style={styles.rowLine} />}
+      renderItem={({ item, index }) => (
         <Pressable
           onPress={() => open(item)}
-          style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+          style={({ pressed }) => [
+            styles.row,
+            index == 0 && styles.rowFirst,
+            index == apps.length - 1 && styles.rowLast,
+            pressed && { backgroundColor: colors.surface },
+          ]}
         >
-          <View style={styles.mark}>
-            <Text style={styles.markText}>{item.title.slice(0, 1)}</Text>
-          </View>
-          <Text style={[styles.rowTitle, { flex: 1 }]}>{item.title}</Text>
+          <Mark app={item} />
+          <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
+            {item.title || item.slug}
+          </Text>
           <Icon of={right} color={colors.muted} size={16} />
         </Pressable>
       )}
@@ -404,6 +447,14 @@ let Shell = (
     ? <Apps apps={shelf} open={(app) => setOpen({ app })} />
     : null
   let many = all.length > 1 && !open && !across
+  // Where the buttons and the tab bar float, and the room a page leaves its
+  // ends to clear them. The bar sits low, beside the home indicator.
+  let inset = useSafeAreaInsets()
+  let low = Math.max(inset.bottom - 14, 8)
+  let room = useMemo(
+    () => ({ top: inset.top + 4 + 44 + 8, bottom: low + 56 + 8 }),
+    [inset.top, low],
+  )
   return (
     <Drawer
       open={side}
@@ -423,49 +474,11 @@ let Shell = (
         />
       }
     >
-      <SafeAreaView style={styles.page} edges={['top', 'bottom']}>
-        <View style={styles.bar}>
-          <View style={styles.ends}>
-            <Pressable
-              accessibilityRole='button'
-              accessibilityLabel='Menu'
-              onPress={() => setSide(true)}
-              style={styles.press}
-            >
-              <Icon of={menu} color={colors.text} size={24} />
-            </Pressable>
-            {open
-              ? (
-                <Pressable
-                  accessibilityRole='button'
-                  accessibilityLabel='Back'
-                  onPress={() => setOpen(null)}
-                  style={styles.press}
-                >
-                  <Icon of={back} color={colors.accent} size={26} />
-                </Pressable>
-              )
-              : null}
-          </View>
-          <Pressable
-            accessibilityRole={many ? 'button' : undefined}
-            accessibilityHint={many ? 'Chooses another space' : undefined}
-            onPress={many ? () => picker.current() : undefined}
-            style={styles.brand}
-          >
-            {space.logo && !open && !across
-              ? (
-                <Image
-                  source={{ uri: new URL(space.logo, APEX).href }}
-                  style={styles.logo}
-                />
-              )
-              : null}
-            <Text style={styles.barTitle} numberOfLines={1}>{title}</Text>
-            {many ? <Icon of={down} color={colors.muted} size={16} /> : null}
-          </Pressable>
-          <View style={styles.ends} />
-        </View>
+      {
+        /* The page runs the whole height of the screen. Its buttons and its
+          tabs float over it, and its ends clear them (`Room`). */
+      }
+      <Room.Provider value={room}>
         <View style={styles.page}>
           {listed || across
             ? (
@@ -493,15 +506,78 @@ let Shell = (
             : null}
           {body}
         </View>
-        <TabBar
-          tabs={tabs(space, count)}
-          on={tab}
-          pick={(t) => {
-            setTab(t)
-            setOpen(null)
-          }}
-        />
-      </SafeAreaView>
+        <Edge at='top' size={room.top + 12} />
+        <Edge at='bottom' size={room.bottom + 12} />
+        <View
+          style={[styles.bar, { top: inset.top + 4 }]}
+          pointerEvents='box-none'
+        >
+          <View style={styles.ends}>
+            <Glass interactive style={styles.round}>
+              <Pressable
+                accessibilityRole='button'
+                accessibilityLabel='Menu'
+                onPress={() => setSide(true)}
+                style={styles.press}
+              >
+                <Icon of={menu} color={colors.text} size={22} />
+              </Pressable>
+            </Glass>
+            {open
+              ? (
+                <Glass interactive style={styles.round}>
+                  <Pressable
+                    accessibilityRole='button'
+                    accessibilityLabel='Back'
+                    onPress={() => setOpen(null)}
+                    style={styles.press}
+                  >
+                    <Icon of={back} color={colors.text} size={24} />
+                  </Pressable>
+                </Glass>
+              )
+              : null}
+          </View>
+          <Glass interactive={many} style={styles.brand}>
+            {space.logo && !open && !across
+              ? (
+                <Image
+                  source={{ uri: new URL(space.logo, APEX).href }}
+                  style={styles.logo}
+                />
+              )
+              : null}
+            {many
+              ? (
+                // iOS's own menu of the person's spaces, which grows out of
+                // the name.
+                <Offers
+                  fit
+                  label={title}
+                  trail='chevron.down'
+                  ink={colors.heading}
+                  items={all.map((s) => ({
+                    words: s.title || s.slug,
+                    on: s.slug == space.slug,
+                    press: () => setSlug(s.slug),
+                  }))}
+                />
+              )
+              : <Text style={styles.barTitle} numberOfLines={1}>{title}</Text>}
+          </Glass>
+          <View style={styles.ends} />
+        </View>
+        <View style={[styles.tabs, { bottom: low }]} pointerEvents='box-none'>
+          <TabBar
+            tabs={tabs(space, count)}
+            on={tab}
+            pick={(t) => {
+              setTab(t)
+              setOpen(null)
+            }}
+          />
+        </View>
+      </Room.Provider>
     </Drawer>
   )
 }
@@ -622,21 +698,26 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
     quietText: { color: colors.accent, fontSize: 16 },
     trouble: { color: colors.negative, fontSize: 15 },
     bar: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 8,
-      height: 50,
-      borderBottomColor: colors.border,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+      gap: 8,
     },
+    tabs: { position: 'absolute', left: 0, right: 0 },
     brand: {
       flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
+      minHeight: 44,
+      paddingHorizontal: 12,
+      borderRadius: 22,
     },
-    ends: { width: 88, flexDirection: 'row', alignItems: 'center' },
+    ends: { width: 96, flexDirection: 'row', alignItems: 'center', gap: 8 },
+    round: { width: 44, height: 44, borderRadius: 22 },
     press: {
       width: 44,
       height: 44,
@@ -644,28 +725,37 @@ let useStyles = styled(({ colors, drawing: { classes }, font }) =>
       justifyContent: 'center',
     },
     behind: { opacity: 0 },
-    logo: { width: 24, height: 24, borderRadius: 6 },
+    logo: { width: 26, height: 26, borderRadius: 7 },
     barTitle: {
       flexShrink: 1,
       color: colors.heading,
-      fontSize: 19,
+      fontSize: 17,
       fontWeight: '700',
     },
     row: {
-      ...classes.Card,
       flexDirection: 'row',
       alignItems: 'center',
-      padding: 14,
+      gap: 12,
+      minHeight: 56,
+      paddingHorizontal: 14,
+      backgroundColor: colors.card,
+    },
+    rowFirst: { borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+    rowLast: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16 },
+    rowLine: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: 62,
+      backgroundColor: colors.border,
     },
     mark: {
       width: 36,
       height: 36,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.surface,
-      borderRadius: 10,
+      borderRadius: 9,
+      overflow: 'hidden',
     },
-    markText: { fontWeight: '700', fontSize: 19, color: colors.accent },
-    rowTitle: { color: colors.heading, fontSize: 17, fontWeight: '700' },
+    markText: { fontWeight: '700', fontSize: 18, color: '#fff' },
+    rowTitle: { color: colors.heading, fontSize: 17, fontWeight: '600' },
   })
 )

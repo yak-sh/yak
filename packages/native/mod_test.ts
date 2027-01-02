@@ -600,6 +600,11 @@ test('an item’s menu and a dialog paint while open, and a pick closes the menu
     return found
   }
   assertEquals(shown().length, 1)
+  // The press says what it opens, for a host whose menu grows out of it.
+  assertEquals(
+    [shown()[0].offers?.label, shown()[0].offers?.items.map((i) => i.words)],
+    ['Trip', ['Copy link', 'Snooze']],
+  )
   more()
   await settle()
   assertEquals(menu().label, 'Trip')
