@@ -57,8 +57,9 @@ export type Enrolled = {
   connection: string
   /** its integration's name */
   name: string
-  /** whether it keeps a username and a password */
-  saved?: boolean
+  /** whether it keeps a username and a password for an integration this
+   * space made, whose browser section its owner may set */
+  enrollable?: boolean
   integration?: {
     title?: string
     browser?: unknown
@@ -131,7 +132,7 @@ type Lent<S extends Space = Space> = Browsed<S> & {
  * browser knows how to sign in to yet. */
 let unenrolled = async <S extends Space>(host: Browsing<S>, space: S) =>
   (await host.enrolled(space)).filter((at) =>
-    at.saved && !browserSite(at.name, host.apex, at.integration)
+    at.enrollable && !browserSite(at.name, host.apex, at.integration)
   )
 
 let enrollAdvice = (waiting: Enrolled[]) =>

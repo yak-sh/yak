@@ -443,6 +443,28 @@ test('an owner enrolls any website’s sign-in as data, and the browser signs in
   )
   assertStringIncludes(missing.message, 'nobody needs to enter')
   assertStringIncludes(missing.message, 'integration_set')
+  // Another space's integration is not this one's to enroll.
+  let fields = [{ name: 'username', label: 'Username' }, {
+    name: 'password',
+    label: 'Password',
+  }]
+  await ctx.graph.apply(
+    await need(ctx.graph.read, {
+      owner: space,
+      integration: 'phone-service',
+      hosts: ['phone.example'],
+      fields,
+    }),
+  )
+  let [theirs] = await ctx.graph.apply(
+    await need(ctx.graph.read, {
+      owner: ashcombe,
+      integration: 'phone-service',
+    }),
+  )
+  await connect(ctx, theirs.entity.eid, {
+    fields: { username: 'caller', password: 'fixture password' },
+  })
   let waiting = await call(operator, 'browser_connections', args)
   equal(waiting.value!.unenrolled, [
     { connection: eid, integration: 'shop-orders' },

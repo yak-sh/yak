@@ -104,7 +104,8 @@ export let browserReach = <E extends ManagedEnv & WireEnv>(
         let integration = knownIn(integrations, at.name)
         return {
           ...at,
-          saved: held && !!integration && loginFields(fieldsOf(integration)),
+          enrollable: held && integration?.owner == space.eid &&
+            loginFields(fieldsOf(integration)),
           integration,
         }
       })
