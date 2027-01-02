@@ -8,8 +8,10 @@
 # runners cost nothing for a public repository. bin/ci-monitor reports a
 # failed run to the tracker.
 #
-# EXPO_TOKEN is the token of the robot "yak main update publisher" on the Expo
-# account justyaks, which may view and publish and nothing else.
+# EXPO_TOKEN is the token of the robot "yak main update publisher"
+# (2882be46-5695-40a3-b566-b05b9cb2fcea) on the Expo account justyaks, which
+# may view, publish and run. Expo refuses the first update for a new native
+# fingerprint to a robot without run.
 name: native-update
 
 on:
