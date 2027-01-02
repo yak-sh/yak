@@ -101,7 +101,7 @@ appId: host.exp.Exponent
 # The sidebar, by its button and then by a swipe, and its list of spaces.
 - tapOn: Menu.*
 - extendedWaitUntil:
-    visible: Your account
+    visible: Edit apps
     timeout: 30000
 - takeScreenshot: 6a-sidebar
 - tapOn:

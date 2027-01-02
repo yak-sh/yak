@@ -26,6 +26,7 @@ import {
   useRef as useHeldRef,
   useState as useHeld,
 } from 'preact/hooks'
+import ellipsis from 'lucide/dist/esm/icons/ellipsis.mjs'
 import type { Bundle } from '@yaks/graph'
 import { mount, type Node } from '@yaks/native/paint'
 import { Sidebar } from '@yaks/dashboard/Sidebar'
@@ -96,18 +97,36 @@ let telling = (first: Drawn) => {
   }
 }
 
+// How many apps the side lists before its More, so the person's account under
+// them stays near.
+let FIRST = 6
+let MORE = '#more'
+
+// The apps a side shows: the first few and the one open, then a More.
+let cut = <I extends { current?: boolean }>(items: I[]) =>
+  items.length <= FIRST + 1 ? items : [
+    ...items.filter((a, i) => i < FIRST || a.current),
+    { href: MORE, label: 'More', icon: ellipsis },
+  ]
+
 // The side, and its one fold, Manage: its toggle opens and closes it in place,
 // and it opens by itself over the page being shown.
 let Drawing = ({ held }: { held: ReturnType<typeof telling> }) => {
   let [, again] = useHeld(0)
   let [open, setOpen] = useHeld<boolean | undefined>(undefined)
+  let [whole, setWhole] = useHeld(false)
   useSoon(() => held.on(() => again((n) => n + 1)), [])
   let side = useHeldRef<Element>(null)
   held.pick = () =>
     side.current?.querySelector('.Menu_Fold')?.setAttribute('open', '')
   let { space, ...rest } = held.now
   let press = (e: Event) => {
-    let toggle = (e.target as Element).closest('.SideNav_Toggle')
+    let pressed = e.target as Element
+    if (pressed.closest('a')?.getAttribute('href') == MORE) {
+      e.preventDefault()
+      return setWhole(true)
+    }
+    let toggle = pressed.closest('.SideNav_Toggle')
     if (toggle) setOpen(toggle.getAttribute('aria-expanded') != 'true')
   }
   return h(
@@ -119,9 +138,11 @@ let Drawing = ({ held }: { held: ReturnType<typeof telling> }) => {
         ...space,
         sections: space.sections.map((s) => ({
           ...s,
-          // A phone scrolls its apps whole, so none is cut to a More.
+          // The web's script fits its apps to the side; here a count does.
           fit: false,
-          items: s.items.map((i) => i.items ? { ...i, open } : i),
+          items: (s.fit && !whole ? cut(s.items) : s.items).map((i) =>
+            i.items ? { ...i, open } : i
+          ),
         })),
       },
     } as never),
