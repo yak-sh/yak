@@ -987,7 +987,7 @@
       "component": true,
       "type": "object",
       "embed": false,
-      "description": "on a pair: a person's tap on it is kept out of every selector's examples, so a selector can be tested on it. Marked before the pair is tapped (`yak trial hold`) and never moved, so the split is the same on every run",
+      "description": "kept apart from tuning, so it can test what was tuned. On a pair: a person's tap on it is kept out of every selector's examples, so a selector can be tested on it. Marked before the pair is tapped (`yak trial hold`) and never moved, so the split is the same on every run. On a case: a round that tunes a text leaves it out, and it runs only to check a text that is finished (`yak trial calibrate --held`); its suite file marks it `held_out`",
       "properties": {
         "at": {
           "$id": "urn:uuid:35ca5bea-0ecd-408c-be34-4fa9c52f4851",

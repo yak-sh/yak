@@ -477,7 +477,12 @@ export let commands: CliCommand[] = [{
         type: 'array',
         items: { type: 'string' },
         description:
-          "the suite's cases to run, by key (default every behavior case)",
+          "the suite's cases to run, by key (default every behavior case not held out of tuning)",
+      },
+      held: {
+        type: 'boolean',
+        description:
+          'check a finished text: run only the cases held out of tuning (`held_out` in the suite), which no round that tunes a text runs',
       },
       after: {
         type: 'array',
@@ -492,10 +497,11 @@ export let commands: CliCommand[] = [{
     let { readTextFile } = await import('@yaks/file/io')
     let { calibration, missed } = await import('./calibrate.ts')
     let { address, find, gather } = await import('./round.ts')
-    let { named } = await import('./skill.ts')
+    let { named, runnable } = await import('./skill.ts')
     let { text, version } = await wornAs(host, String(args.persona))
     let suite = JSON.parse(await readTextFile(String(args.suite)))
     let cases: string[] | undefined = args.cases ? words(args.cases) : undefined
+    let held = args.held === true
     let after = words(args.after)
     if (after.length) {
       let rounds = await Promise.all(after.map((r) => find(host.graph, r)))
@@ -510,8 +516,9 @@ export let commands: CliCommand[] = [{
           c.key,
         ]),
       )
+      let among = cases ?? runnable(suite, held)
       cases = keyed.filter(([e]) => e && failed.every((f) => f.has(e)))
-        .map(([, k]) => k!).filter((k) => !cases || cases.includes(k))
+        .map(([, k]) => k!).filter((k) => among.includes(k))
       if (!cases.length) {
         context.out('no case was missed with the persona on every model so far')
         return 0
@@ -529,8 +536,11 @@ export let commands: CliCommand[] = [{
       },
       key: typeof args.key == 'string'
         ? args.key
-        : `calibrate-${version.replace('@', '-')}-${model}`,
+        : `calibrate-${version.replace('@', '-')}-${model}${
+          held ? '-held' : ''
+        }`,
       cases,
+      held,
     })
     context.out(JSON.stringify(file, null, 2))
     return 0

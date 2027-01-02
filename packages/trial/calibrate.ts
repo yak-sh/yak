@@ -6,15 +6,18 @@
  * @module
  */
 import type { Bundle, Eid } from '@yaks/graph'
-import type { RoundFile, Using } from './skill.ts'
+import { type RoundFile, runnable, type Using } from './skill.ts'
 import { arms } from './verdict.ts'
 
 /// let suite = { key: 's', title: 'S', skill: 'standing', output: ['behavior'], behavior: true, cases: [{ key: 'c', title: 'C', body: '', behavior: {} }, { key: 'r', title: 'R', body: '' }] } as never
 /// let file = calibration({ version: 'N-1@x', body: 'be good', suite, using: { provider: 'claude', model: 'm' }, key: 'k' })
 /// file.variants!.map((v) => [v.key, v.body]) -> [['N-1@x.whole', 'be good'], ['bare', '']]
 /// [file.using, file.plan!.cases, file.bar] -> [{ provider: 'claude', model: 'm' }, ['c'], undefined]
+/// let kept = { ...(suite as { cases: unknown[] }), cases: [{ key: 'c', title: 'C', body: '', behavior: {} }, { key: 'h', title: 'H', body: '', behavior: {}, held_out: true }] } as never
+/// [false, true].map((held) => calibration({ version: 'N-1@x', body: 'be good', suite: kept, using: { provider: 'claude', model: 'm' }, key: 'k', held }).plan!.cases) -> [['c'], ['h']]
 /** The round file of one calibration: the persona as worn against no
- * instructions, on one model, at the suite's behavior cases (or `cases`).
+ * instructions, on one model, at the suite's behavior cases (or `cases`),
+ * less those held out of tuning; `held` runs only those.
  * It states no bar, so it adopts nothing. */
 export let calibration = (o: {
   /** the persona's id and a version of its text (`N-1@6c20ed0e`) */
@@ -25,6 +28,8 @@ export let calibration = (o: {
   using: Using
   key: string
   cases?: string[]
+  /** run only the cases held out of tuning: a check of a finished text */
+  held?: boolean
 }): RoundFile => {
   let variants = [
     {
@@ -45,8 +50,7 @@ export let calibration = (o: {
     variants,
     plan: {
       variants: variants.map((v) => v.key),
-      cases: o.cases ??
-        (o.suite.cases ?? []).filter((c) => c.behavior).map((c) => c.key),
+      cases: o.cases ?? runnable(o.suite, o.held),
       personas: [false],
     },
   }

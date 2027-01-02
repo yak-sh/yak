@@ -938,6 +938,23 @@ yak trial run <s> --cap 1
 yak trial cases
 ```
 
+A case marked `held_out` in the suite file (its row wears `held_out{}`) is kept
+apart from tuning: a calibration or an ablation leaves it out unless `--cases`
+names it, so whoever tunes a text never sees how it did there. When the text is
+finished, `--held` runs only those cases:
+
+```sh
+yak trial calibrate <persona> --suite packages/trial/suites/standing.json --model claude-sonnet-5-6 --held > check.json
+```
+
+A pass on cases a text was tuned on says less than it looks, since the text can
+come to read like them. So don't open the held-out cases while writing or tuning
+a text, and never take an example for a text from one. The standing suite holds
+out five writing-for-agents cases: `handoff-mid-work`,
+`instructions-nightly-agent` and `tool-description-stakes`, where the right text
+is goals and facts, and `persona-fixed-policy` and `fix-rule-where-goal-failed`,
+where it is a plain rule and leaving it out is the miss.
+
 A case that passes bare everywhere needs a harder moment or is not about the
 persona. One that fails whole on every model may have fixtures a model cannot
 get past, such as a path no fixture answers.
@@ -1077,7 +1094,7 @@ the writers writes a round file; everything after that is rows.
 | `writing{round, case, variant, persona, run, model, at, ms, reply, output, session}` | what one writer returned, beside @yaks/model's `usage{input_tokens, output_tokens}` and `cost{dollars, reported}`           |
 | `pair{round, a, b, ord, question}`                                                   | two sides planned for comparison under one question; a side is any entity                                                   |
 | `known{winner}`                                                                      | on a pair: its winner was settled when it was planned (a planted known answer)                                              |
-| `held_out{at, by, via}`                                                              | on a pair: a person's tap on it is kept from every selector's examples                                                      |
+| `held_out{at, by, via}`                                                              | on a pair: a person's tap on it is kept from every selector's examples; on a case: no round that tunes a text runs it       |
 | `preference{first, second, chose, pair, judge, why}`                                 | one comparison of the `pair` it names; no `chose` is neither, no `judge` is a person's tap, by its `created.by`             |
 | `grabbed{attempt}`                                                                   | its `created.by` found the side appealing on its own                                                                        |
 | `judge{taught, form, shown, question, cap}` + `doc{title}`                           | an automated judge; `taught` when it was handed a person's taps as examples; one that guesses says how and what it is asked |

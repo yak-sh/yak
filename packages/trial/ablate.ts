@@ -20,7 +20,7 @@ import type { Bundle, Comp, Eid } from '@yaks/graph'
 import { derivedEid } from '@yaks/graph/identity'
 import { bodyIn, type Worn } from '@yaks/persona'
 import { docOf, type Edit, edited } from './edit.ts'
-import type { RoundFile, Using } from './skill.ts'
+import { type RoundFile, runnable, type Using } from './skill.ts'
 
 /** What a model's migration guidance says of a persona: the documents it no
  * longer needs, by id, and text it asks to add. */
@@ -226,8 +226,8 @@ export let ablated = (o: Ablation): RoundFile => {
   // copied: each resolves to the suite's case as the graph holds it
   // (./skill.ts `rows`), so loading an ablation never writes over a case
   // the graph holds newer than this checkout's suite file.
-  let cases = o.cases ??
-    (o.suite.cases ?? []).filter((c) => c.behavior).map((c) => c.key)
+  // A case held out of tuning is never among them: an ablation tunes a text.
+  let cases = o.cases ?? runnable(o.suite)
   return {
     key: o.key,
     title: `Ablation of ${o.version}`,

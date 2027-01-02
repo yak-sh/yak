@@ -114,6 +114,10 @@ export type RoundFile = {
      * `source`; anything else is a brief */
     kind?: string
     behavior?: Behavior
+    /** kept apart from tuning (`held_out{}` on its row): a round that tunes
+     * a text leaves it out, and it runs only to check a text that is
+     * finished ({@link runnable}) */
+    held_out?: boolean
     /** a qualitative case's questions, one per dimension, and the dimensions
      * a win must hold (./contest.ts) */
     rubric?: Rubric
@@ -198,6 +202,17 @@ export let named = {
   case: (skill: string, key: string): string => `case:${skill}:${key}`,
   judge: (skill: string, key: string): string => `judge:${skill}:${key}`,
 }
+
+/// let suite = { key: 's', title: 'S', skill: 's', output: [], cases: [{ key: 'a', title: 'A', body: '', behavior: {} }, { key: 'h', title: 'H', body: '', behavior: {}, held_out: true }, { key: 'r', title: 'R', body: '' }] } as never
+/// [runnable(suite), runnable(suite, true)] -> [['a'], ['h']]
+/// rows(suite).filter((b) => b.held_out).map((b) => (b.alias as { name: string }).name) -> ['case:s:h']
+/** The keys of the behavior cases a round over a suite runs by default:
+ * those a text may be tuned on, or, `held`, only those held out of tuning,
+ * which check a text that is finished. A held-out case is never among the
+ * first, so whoever tunes a text never sees how it did on one. */
+export let runnable = (suite: RoundFile, held = false): string[] =>
+  (suite.cases ?? []).filter((c) => c.behavior && !!c.held_out == held)
+    .map((c) => c.key)
 
 /** The eid of a row a load must find again and nobody names: an attempt, a
  * pair, a guess, each derived from its round's key and its own. */
@@ -397,6 +412,7 @@ export let rows = (file: RoundFile): Bundle[] => {
         behavior: c.behavior,
       }),
       ...c.benchmark ? { benchmark: some(c.benchmark) } : {},
+      ...c.held_out ? { held_out: {} } : {},
       doc: { title: c.title },
       ...c.rubric ? { rubric: some({ ...c.rubric }) } : {},
       ...c.kind == 'found'
