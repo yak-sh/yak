@@ -154,6 +154,9 @@ export let worker = async (
             }),
           ),
         grace: GRACE,
+        // Past the declared facets, as the store's own host lends it.
+        load: <M>(plugin: string, subpath: string) =>
+          facet(plugin, subpath as never) as Promise<M | null>,
         artifacts: artifactsAt(dbOf(config)),
         observed: report.observe,
         report: told,

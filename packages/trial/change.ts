@@ -480,9 +480,11 @@ export let trialed = async (
       : {},
   })
   if (!planned.length) {
-    return tell(
-      `No case bears on ${text.title}, so its change ran nothing: no critical case was shown to need it, and no regression case checks a behavior it shapes (\`yak trial bearing\`).`,
-    )
+    // Nothing ran, so nobody is knocked: a line for whoever asked.
+    return {
+      said:
+        `No case bears on ${text.title}, so its change ran nothing: no critical case was shown to need it, and no regression case checks a behavior it shapes (\`yak trial bearing\`).`,
+    }
   }
   let key = `change-${
     derivedEid([part, change.was, change.now].join('|')).slice(0, 8)

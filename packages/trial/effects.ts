@@ -50,7 +50,11 @@ export let effects = (host: Host, config: Config = {}): Handlers => ({
           '@yaks/trial',
           'behavior-run',
         )
-        if (!fixtures) return
+        if (!fixtures) {
+          throw new Error(
+            'change_trial needs a host that loads @yaks/trial/behavior-run',
+          )
+        }
         let { trialed } = await import('./change.ts')
         let { human } = await import('@yaks/id')
         let asking = fixtures.fixtureAsking(host as never)
