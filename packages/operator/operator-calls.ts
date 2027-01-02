@@ -519,7 +519,13 @@ export let calling = async (
   // What a talking model knows as its session opens: the time and the
   // newest of the conversation, in its instructions. Appended to a stream
   // already open, GPT-Live speaks up, and said it aloud after the greeting.
-  let told = await toldOf(caller, ticket, glance, setup.talks)
+  let told = await toldOf(
+    caller,
+    ticket,
+    glance,
+    setup.talks,
+    setup.talks && setup.duplex,
+  )
   words = callWords([space.operator ?? '', ...await naming])
   let how: How = {
     instructions: [

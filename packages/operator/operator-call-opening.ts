@@ -18,7 +18,7 @@ import {
   UNPROVEN,
   vouched,
 } from './operator-call-words.ts'
-import { type Glance, recentText } from './operator-glance.ts'
+import { type Glance, recentText, statusText } from './operator-glance.ts'
 import { type Holds, holdsIn } from './operator-phoned.ts'
 import { doorOf, roleOf } from './operator-role.ts'
 import type { Operator } from './operator-runtime.ts'
@@ -84,18 +84,27 @@ export let callerOf = async (
 
 /** What a model on the call knows of its caller as it opens: what it may not
  * say, and with `recent` the time and the newest of their conversation, kept
- * from a caller nobody vouched for. */
+ * from a caller nobody vouched for. With `status`, for a voice that holds no
+ * status tools, also how things stand for a caller it may tell. */
 export let toldOf = async (
-  { guest, aloud, apart }: Caller,
+  { guest, known, aloud, apart }: Caller,
   ticket: Ticket,
   glance: Glance,
   recent = true,
-): Promise<string[]> => [
-  aloud ? '' : UNPROVEN,
-  guest ? GUEST : '',
-  apart ? UNKNOWN : '',
-  vouched(ticket) && recent ? await recentText(glance) : '',
-]
+  status = false,
+): Promise<string[]> =>
+  await Promise.all([
+    aloud ? '' : UNPROVEN,
+    guest ? GUEST : '',
+    apart ? UNKNOWN : '',
+    vouched(ticket) && recent ? recentText(glance) : '',
+    known && status
+      ? statusText(glance).catch((e) => {
+        defect(e, { request: 'call status' })
+        return ''
+      })
+      : '',
+  ])
 
 /** The time zone `person` lives by, where it is known. */
 export let zoneAt = async (

@@ -31,6 +31,20 @@ export let modelFamily = (name: unknown): ModelFamily | undefined =>
 export let familyProvider = (family: ModelFamily): string => families[family][0]
 
 /**
+ * The provider whose family a model's release is of, by its name.
+ *
+ * ```ts
+ * import { makerOf } from '@yaks/model/app-models'
+ * import { equal } from '@yaks/testing'
+ *
+ * let names = ['claude-haiku-5-5', 'gpt-6.2-sol', 'mine']
+ * equal(names.map(makerOf), ['anthropic', 'openai', undefined])
+ * ```
+ */
+export let makerOf = (name: string): string | undefined =>
+  Object.values(families).find(([, pattern]) => pattern.test(name))?.[0]
+
+/**
  * Whether a hosted model is of the frontier grade (`model.grade`), by its name:
  * a family, a release of it or a dated snapshot.
  *

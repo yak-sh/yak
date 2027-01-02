@@ -159,15 +159,16 @@ export let updatesList = (g: Glance): Tool => ({
   run: () => updatesAnswered(g, 20, true),
 })
 
-/** Their apps, in every space they are in, as space/app and its title. */
-export let appsText = async (g: Glance): Promise<string> => {
-  let apps = await g.dir.reachable(g.person, true)
-  return apps.length
+let appLines = (apps: Awaited<ReturnType<Directory['reachable']>>) =>
+  apps.length
     ? apps.map(({ space, app }) =>
       `- ${space.slug}/${app.slug}: ${app.title || app.slug}`
     ).join('\n')
     : 'They have no apps.'
-}
+
+/** Their apps, in every space they are in, as space/app and its title. */
+export let appsText = async (g: Glance): Promise<string> =>
+  appLines(await g.dir.reachable(g.person, true))
 
 /** What the voice is told as the call starts: the time and the newest of
  * the conversation. */
@@ -179,6 +180,27 @@ export let recentText = async (g: Glance): Promise<string> => {
       ? `The newest of your conversation with them, oldest first:\n${said}`
       : 'They have not talked with you before.',
   ].join('\n')
+}
+
+// How many apps a voice is told of as the call starts.
+let APPS = 100
+
+/** How things stand as the call starts, for a voice with no status tools of
+ * its own: their apps, the work under way and their Updates. */
+export let statusText = async (g: Glance): Promise<string> => {
+  let [apps, work, updates] = await Promise.all([
+    g.dir.reachable(g.person, true),
+    workingOf(g),
+    updatesAnswered(g),
+  ])
+  let rest = apps.length - APPS
+  return [
+    `Their apps (${apps.length}), as space/app and title:\n${
+      appLines(apps.slice(0, APPS))
+    }${rest > 0 ? `\n(and ${rest} more)` : ''}`,
+    `Your work for them, newest first:\n${work}`,
+    `Their Updates:\n${updates}`,
+  ].join('\n\n')
 }
 
 /** A status tool of the call's voice: read-only, answered at once. */

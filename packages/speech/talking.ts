@@ -151,10 +151,14 @@ export let talking = (o: Talking): Call => {
   let activity = (state: Activity) => {
     if (!c.over()) o.activity?.(state)
   }
-  let working = async <T>(read: () => Promise<T>, speaking = true) => {
+  let working = async <T>(
+    read: () => Promise<T>,
+    speaking = true,
+    handed = false,
+  ) => {
     activity('working')
     // A model that takes no words mid-call fills its own waits.
-    let work = speaking && !talker?.wordless ? feedback.work() : undefined
+    let work = speaking && !talker?.wordless ? feedback.work(handed) : undefined
     try {
       if (work) await work.ready
       return await read()
@@ -202,7 +206,7 @@ export let talking = (o: Talking): Call => {
   talker = o.talk({
     over: () => {
       generation++
-      feedback.clear()
+      feedback.over()
       c.clear()
       for (let cancel of captions.splice(0)) cancel()
     },
@@ -274,10 +278,14 @@ export let talking = (o: Talking): Call => {
         return { text: await ask(input), from: o.names.answers }
       }, speaking !== false && name != o.names.notes),
     delegate: (request, speaking) =>
-      working(async () => ({
-        text: await ask(request),
-        from: o.names.answers,
-      }), speaking),
+      working(
+        async () => ({
+          text: await ask(request),
+          from: o.names.answers,
+        }),
+        speaking,
+        true,
+      ),
     lost: (why) => {
       let error = new Lost(`A call's talk stream was lost: ${why.message}`, why)
       if (!o.stream && why.code != undefined) {

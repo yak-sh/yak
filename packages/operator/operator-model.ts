@@ -13,6 +13,7 @@ import type { Bundle, Comp, Eid, Graph } from '@yaks/graph'
 import { derivedEid, identityEid } from '@yaks/graph/identity'
 import {
   type Listed,
+  listPrice,
   MODEL,
   type Model,
   ModelError,
@@ -32,6 +33,7 @@ import {
 import {
   familyOutput,
   familyProvider,
+  makerOf,
   modelFamilies,
   type ModelFamily,
 } from '@yaks/model/app-models'
@@ -382,6 +384,14 @@ export let chooser = (
     if (!model || (from == own.provider && model == own.model)) {
       return { provider: from, model: own.model }
     }
+    // Named without a provider, a release another provider makes is asked of
+    // that one where it serves here: a call names Claude Haiku while the
+    // Operator's own model is OpenAI's.
+    let maker = asked ? undefined : makerOf(model)
+    if (
+      maker && maker != from && models[maker] && available?.(maker) !== false &&
+      listPrice(model)
+    ) return { provider: maker, model }
     if (await catalogued(model)) return { provider: from, model }
     let info = await catalogue(from, () => listed(model, from))
     if (info) return { provider: from, model }

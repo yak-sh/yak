@@ -10,6 +10,7 @@ import {
   looks,
   recentOf,
   recentText,
+  statusText,
   updatesList,
 } from './operator-glance.ts'
 
@@ -185,6 +186,13 @@ test("a call's voice looks up its work, their Updates, their apps and more of th
     apps: '- home/recipes: Recipe Box',
     conversation: SAID,
   })
+})
+
+test('a voice with no status tools is told their apps, its work and their Updates', async () => {
+  let text = await statusText(g)
+  for (let part of ['- home/recipes: Recipe Box', WORK, UPDATES]) {
+    equal(text.includes(part), true)
+  }
 })
 
 test('the Operator reads their Updates as the voice does', async () => {

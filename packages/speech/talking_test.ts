@@ -188,6 +188,34 @@ test('a progress line on a talking call waits until the acknowledgement has play
   await c.call.ended
 })
 
+// A duplex model says nothing here of the caller's turn ending: the work it
+// hands over starts the wait.
+test('a caller waiting on work a duplex model handed over keeps hearing that it goes on, even after talking over it', async () => {
+  let time = clock()
+  let c = talkingCall(false, { time, quiet: 120_000 }, pageLine)
+  let second = new Uint8Array(48_000).fill(16)
+  let answer = c.told().delegate!('What apps do I have?')
+  c.told().audio(second)
+  await time.advance(4900)
+  equal(c.said, [])
+  await time.advance(100)
+  equal(c.said.length, 1)
+  c.told().audio(second)
+  await time.advance(10_900)
+  equal(c.said.length, 1)
+  await time.advance(100)
+  equal(c.said.length, 2)
+  c.told().over!()
+  await time.advance(10_000)
+  equal(c.said.length, 3)
+  c.call.answered('Two.')
+  equal(replyText(await answer), 'Two.')
+  await time.advance(30_000)
+  equal(c.said.length, 3)
+  c.frame({ stop: true })
+  await c.call.ended
+})
+
 test('what a talking model says is captioned as its audio plays, and kept once it has', async () => {
   let time = clock()
   let captions: [string, string][] = []
